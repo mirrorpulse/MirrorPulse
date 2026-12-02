@@ -472,6 +472,23 @@ $directProfile
             throw 'The optional update check did not return an accurate no-offer result for the official Local Worker.'
         }
         Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
+        $evidence.phase = 'Verify the direct root across disable and reenable'
+        $originalBinding = (Invoke-EditionCli $custom @('--no-start', 'adapter', 'list')).roots[0]
+        foreach ($enabled in @($false, $true)) {
+            $action = if ($enabled) { 'enable' } else { 'disable' }
+            $expectedRootState = if ($enabled) { 'Active' } else { 'Disabled' }
+            $null = Invoke-EditionCli $custom @('--no-start', 'instance', $action, '--instance-id', $directInstanceId)
+            $custom.HostId = (Invoke-EditionCli $custom @('host', 'restart')).processId
+            Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
+            $binding = (Invoke-EditionCli $custom @('--no-start', 'adapter', 'list')).roots[0]
+            if ($binding.state -cne $expectedRootState -or $binding.directoryName -cne $originalBinding.directoryName -or
+                $binding.uniquenessKey -cne $originalBinding.uniquenessKey -or (Get-EditionHost $standard) -ne $standard.HostId) {
+                throw 'Changing the direct deployment state changed its stable route or the standard edition.'
+            }
+            $evidence.directLocal[$action + 'Binding'] = @{
+                rootId=$binding.rootId;directoryName=$binding.directoryName;state=$binding.state;hostProcessId=$custom.HostId
+            }
+        }
     }
 
     $evidence.phase = 'Concurrent application activation'
