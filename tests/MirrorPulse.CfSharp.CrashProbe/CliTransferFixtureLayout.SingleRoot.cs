@@ -66,6 +66,7 @@ public static partial class CliTransferFixtureLayout
         allowed.Add(sides["left"].DirectoryName + "/reverse-moved.bin", false);
         allowed.Add(sides["right"].DirectoryName + "/reverse.bin", false);
         allowed.Add(sides["right"].DirectoryName + "/forward-moved.bin", false);
+        AddPollPrefixFiles(marker, sides["left"], allowed);
         if (marker.DirectoryTransferOperationId is { } directoryOperation)
         {
             if (directoryOperation == Guid.Empty || marker.TransferOperationIds?.Contains(directoryOperation) != false)

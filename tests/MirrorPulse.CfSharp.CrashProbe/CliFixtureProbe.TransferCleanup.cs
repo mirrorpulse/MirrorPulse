@@ -34,6 +34,20 @@ public static partial class CliFixtureProbe
 
     private static async Task<TransferFixtureCatalog> OpenTransferFixtureAsync(string directory, Action<string> setStage)
     {
+        var (root, paths, marker) = await ReadTransferFixtureInputsAsync(directory);
+        setStage("CatalogOwnership");
+        var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
+        try
+        {
+            setStage("RouteValidation");
+            var inventory = CliTransferFixtureLayout.Authenticate(root, marker, await catalog.ReadAdapterTopologyAsync());
+            return new(root, paths, marker, catalog, inventory);
+        }
+        catch { await catalog.DisposeAsync(); throw; }
+    }
+
+    private static async Task<(string Root, MirrorPulseStoragePaths Paths, CliTransferFixtureMarker Marker)> ReadTransferFixtureInputsAsync(string directory)
+    {
         string root = CliTransferFixtureLayout.RequireFixtureDirectory(directory);
         string markerPath = Path.Combine(root, CliTransferFixtureLayout.MarkerFileName);
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
@@ -45,14 +59,6 @@ public static partial class CliFixtureProbe
             throw new InvalidDataException("The synthetic transfer marker exceeds its bounded inventory.");
         var marker = JsonSerializer.Deserialize<CliTransferFixtureMarker>(await File.ReadAllBytesAsync(markerPath), JsonOptions)
             ?? throw new InvalidDataException("The synthetic transfer fixture marker is empty.");
-        setStage("CatalogOwnership");
-        var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
-        try
-        {
-            setStage("RouteValidation");
-            var inventory = CliTransferFixtureLayout.Authenticate(root, marker, await catalog.ReadAdapterTopologyAsync());
-            return new(root, paths, marker, catalog, inventory);
-        }
-        catch { await catalog.DisposeAsync(); throw; }
+        return (root, paths, marker);
     }
 }

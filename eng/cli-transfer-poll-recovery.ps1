@@ -15,6 +15,95 @@ function Invoke-TransferPollAudit {
     return ($observed | ConvertFrom-Json)
 }
 
+function Invoke-TransferPollPrefixProbe {
+    param([string]$Stage, [string]$BatchId)
+    $arguments = @($script:transferProbe, '--cli-poll-prefix', $fixture, $Stage)
+    if ($BatchId) { $arguments += $BatchId }
+    $observed = & dotnet @arguments
+    if ($LASTEXITCODE -ne 0) { throw "The polling prefix probe failed during $Stage." }
+    if ($observed) { return ($observed | ConvertFrom-Json) }
+}
+
+function Invoke-TransferPollPrefix {
+    param([object]$Left, [string]$LeftSnapshot, [string]$RightSnapshot, [string]$RightRemote)
+    $beforeLeft = Read-TransferPollSnapshot $LeftSnapshot
+    $beforeRight = Read-TransferPollSnapshot $RightSnapshot
+    if (-not $beforeLeft.cursor -or -not $beforeRight.cursor) { throw 'The partial poll requires two published baselines.' }
+
+    Invoke-TransferCli @('--json', '--no-start', 'host', 'stop') | Out-Null
+    Wait-TransferHostStopped
+    Invoke-TransferPollPrefixProbe -Stage 'prepare'
+    $names = @('poll-prefix-a.bin', 'poll-prefix-b.bin')
+    foreach ($name in $names) {
+        [IO.File]::WriteAllText((Join-Path $fixture "source/left/$name"), "Original durable bytes for $name")
+    }
+    [IO.File]::WriteAllText($RightRemote, 'The peer advanced while the first deployment held an incomplete batch.')
+    Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+    Wait-TransferWorkersConnected
+    $bound = Invoke-TransferPollPrefixProbe -Stage 'wait'
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(35)
+    do {
+        $peer = Read-TransferPollSnapshot $RightSnapshot
+        if ($peer.cursor -and $peer.cursor -cne $beforeRight.cursor) { break }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTimeOffset]::UtcNow -lt $deadline)
+    if (-not $peer.cursor -or $peer.cursor -ceq $beforeRight.cursor) {
+        throw 'The independent deployment did not advance while its peer held a partial batch.'
+    }
+
+    $hostId = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
+    $process = Get-Process -Id $hostId
+    try {
+        if ($process.MainModule.FileName -ine (Join-Path $fixture 'host/MirrorPulse.Host.exe')) {
+            throw 'The process is outside the signed polling fixture.'
+        }
+        $process.Kill()
+        if (-not $process.WaitForExit(12000)) { throw 'The fixture Host stayed alive after its partial batch interruption.' }
+    } finally { $process.Dispose() }
+    Wait-TransferHostStopped
+    $cut = Invoke-TransferPollPrefixProbe -Stage 'cut' -BatchId $bound.batchId
+    Write-TransferOriginal -Name 'poll-prefix-cut' -Value $cut
+    if ($cut.leftCursor -cne $beforeLeft.cursor -or $cut.rightCursor -cne $peer.cursor) {
+        throw 'The partial batch advanced its own cursor or lost the peer checkpoint.'
+    }
+
+    Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+    Wait-TransferWorkersConnected
+    $replacement = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
+    if ($replacement -eq $hostId) { throw 'The original partial poll must recover in a different Host process.' }
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(35)
+    do {
+        $repaired = Read-TransferPollSnapshot $LeftSnapshot
+        if ($repaired.cursor -and $repaired.cursor -cne $cut.leftCursor) { break }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTimeOffset]::UtcNow -lt $deadline)
+    if (-not $repaired.cursor -or $repaired.cursor -ceq $cut.leftCursor) {
+        throw 'The restarted Host did not commit the remaining original entry.'
+    }
+
+    Invoke-TransferCli @('--json', '--no-start', 'host', 'stop') | Out-Null
+    Wait-TransferHostStopped
+    $replayed = Invoke-TransferPollPrefixProbe -Stage 'replayed' -BatchId $cut.batchId
+    Write-TransferOriginal -Name 'poll-prefix-replayed' -Value $replayed
+    if ($replayed.fingerprint -cne $cut.fingerprint -or $replayed.rightCursor -cne $cut.rightCursor -or
+        $replayed.members[0].memberId -cne $cut.members[0].memberId -or $replayed.members[0].itemId -cne $cut.members[0].itemId -or
+        $replayed.members[0].changeId -cne $cut.members[0].changeId -or $replayed.members[1].name -ceq $cut.members[0].name) {
+        throw 'Recovery changed the original batch, settled member, or peer cursor.'
+    }
+
+    Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+    Wait-TransferWorkersConnected
+    Assert-TransferRootsReady
+    $hashes = [ordered]@{}
+    foreach ($name in $names) {
+        $local = Join-Path $sync ($Left.directoryName + '/' + $name)
+        $sourceHash = Read-TransferHash (Join-Path $fixture "source/left/$name")
+        Wait-TransferHash $local $sourceHash
+        $hashes[$name] = $sourceHash
+    }
+    return [ordered]@{interruptedHostProcessId=$hostId;recoveringHostProcessId=$replacement;cut=$cut;replayed=$replayed;projectionHashes=$hashes}
+}
+
 function Invoke-TransferPollDisable {
     param([object]$Left, [object]$Right, [string]$LeftSnapshot, [string]$RightSnapshot,
         [string]$LeftRemote, [string]$RightRemote)
@@ -153,6 +242,7 @@ function Invoke-TransferPollRecovery {
     Assert-TransferRootsReady
     $disabledRefresh = Invoke-TransferPollDisable -Left $left -Right $right -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot `
         -LeftRemote $leftRemote -RightRemote $rightRemote
+    $partialApply = Invoke-TransferPollPrefix -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot -RightRemote $rightRemote
     $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     if ($status.pendingRemoteConflicts -ne 0 -or $status.pendingUploadConflicts -ne 0) {
         throw 'The clean online-only updates created unexpected local or remote content conflicts.'
@@ -162,6 +252,6 @@ function Invoke-TransferPollRecovery {
     $phase = 'RemoteSyncRecovery.RightProjection'
     Wait-TransferHash $rightLocal (Read-TransferHash $rightRemote)
     return [ordered]@{interruptedHostProcessId=$hostId;recoveringHostProcessId=$replacement
-        retained=$stopped;replayed=$replayed;disabledRefresh=$disabledRefresh;leftProjectionSha256=(Read-TransferHash $leftLocal)
+        retained=$stopped;replayed=$replayed;disabledRefresh=$disabledRefresh;partialApply=$partialApply;leftProjectionSha256=(Read-TransferHash $leftLocal)
         rightProjectionSha256=(Read-TransferHash $rightLocal)}
 }

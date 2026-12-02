@@ -61,6 +61,7 @@ public static partial class CliTransferFixtureLayout
         allowed.Add(sides["left"].DirectoryName + "/reverse-moved.bin", false);
         allowed.Add(sides["right"].DirectoryName + "/reverse.bin", false);
         allowed.Add(sides["right"].DirectoryName + "/forward-moved.bin", false);
+        AddPollPrefixFiles(marker, sides["left"], allowed);
         return new(Array.AsReadOnly(new[] { sides["left"], sides["right"] }), new ReadOnlyDictionary<string, bool>(allowed));
     }
 }

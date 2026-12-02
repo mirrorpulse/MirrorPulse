@@ -13,6 +13,7 @@ public sealed record CliTransferFixtureMarker(int SchemaVersion, IReadOnlyList<C
     public IReadOnlyList<Guid>? TransferOperationIds { get; init; }
     public Guid? DirectoryTransferOperationId { get; init; }
     public string? WebDavEndpoint { get; init; }
+    public bool PollPrefixInterruption { get; init; }
     public bool LegacySourceConfiguration { get; init; }
     public Guid? LegacySourceInstallId { get; init; }
     public string? LegacySourcePackageSha256 { get; init; }
@@ -26,6 +27,7 @@ public static partial class CliTransferFixtureLayout
 {
     public const string DirectoryPrefix = "MirrorPulse-cli-transfer-";
     public const string MarkerFileName = ".mp-cli-transfer-fixture.json";
+    internal static IReadOnlyList<string> PollPrefixFiles { get; } = Array.AsReadOnly(new[] { "poll-prefix-a.bin", "poll-prefix-b.bin" });
 
     public static CliTransferFixtureInventory Authenticate(string directory, CliTransferFixtureMarker marker,
         MirrorPulseAdapterTopology topology)
@@ -38,7 +40,7 @@ public static partial class CliTransferFixtureLayout
         if (marker.DirectoryTransferOperationId is not null)
             throw new InvalidDataException("This transfer fixture does not own an additional directory operation.");
         if (marker.SchemaVersion == 3) return AuthenticateCrossPackageInstances(root, marker, topology);
-        if (marker.SchemaVersion != 1 || marker.Routes is not { Count: 3 } || topology.Roots.Count != 3 ||
+        if (marker.SchemaVersion != 1 || marker.PollPrefixInterruption || marker.Routes is not { Count: 3 } || topology.Roots.Count != 3 ||
             topology.Instances.Count != 2 || topology.Installations.Count != 1)
             throw new InvalidDataException("Transfer fixture authentication requires its exact temporary directory and complete three-route marker.");
         var installed = topology.Installations[0];
@@ -97,6 +99,12 @@ public static partial class CliTransferFixtureLayout
             !name.StartsWith(DirectoryPrefix, StringComparison.Ordinal) || !Guid.TryParseExact(name[DirectoryPrefix.Length..], "N", out _))
             throw new InvalidDataException("Transfer fixture authentication requires its exact temporary GUID directory.");
         return root;
+    }
+
+    private static void AddPollPrefixFiles(CliTransferFixtureMarker marker, RootRegistration left, Dictionary<string, bool> allowed)
+    {
+        if (!marker.PollPrefixInterruption) return;
+        foreach (string name in PollPrefixFiles) allowed.Add(left.DirectoryName + "/" + name, false);
     }
 
     private static bool SafeName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 128 &&

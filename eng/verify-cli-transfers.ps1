@@ -420,6 +420,7 @@ try {
     })
     $operations = @([guid]::NewGuid().ToString('D'), [guid]::NewGuid().ToString('D'))
     $marker = [ordered]@{schemaVersion=$schemaVersion;routes=$script:transferRoutes;transferOperationIds=$operations}
+    if ($VerifyRemoteSyncRecovery) { $marker.pollPrefixInterruption = $true }
     if ($legacySource) { $marker.legacySourceConfiguration=$true }
     if ($crossPackage) { $marker.webDavEndpoint = $endpoint.AbsoluteUri }
     if ($VerifyDirectoryTransfer) { $marker.directoryTransferOperationId = $directoryOperation }
