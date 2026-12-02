@@ -461,6 +461,7 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate"
     ],
     "remoteSync": [
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRuntimeProtectsAnEmptyAdapterInventoryAndRecoversItsActualAnchorAcrossOwners",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRuntimePublishesSourceBirthsThroughTheCurrentLibraryAndAuditsRepeatedPages",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeOriginalRemoteMetadataUpdatesRetainResidentBytesAcrossOwners",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseRemoteEchoIntegrationTests.NativeRemoteMetadataApplicationDoesNotEnterLocalUploadJournal",
@@ -471,6 +472,7 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeOriginalRemoteDeleteConflictRetainsChildAndDurableConflictAcrossOwners",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeOriginalRemoteTreeDeletePreservesDirtyDescendantAndOriginalConflict",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteFileMovementSettlesTheOriginalBatchAcrossStoreOwnersWithoutRedispatch",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteFileConflictRejectionReleasesOnlyItsOriginalAdmissionAcrossStoreOwners",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeExplicitRemoteTreeDeleteRecoversItsSdkResultBeforeFollowingWorkAndCursor"
     ],
     "fileTransferRecovery": [

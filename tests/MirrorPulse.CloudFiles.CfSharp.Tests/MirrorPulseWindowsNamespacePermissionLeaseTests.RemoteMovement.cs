@@ -45,7 +45,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
     public Task NativeRemoteFileConflictRejectionReleasesOnlyItsOriginalAdmissionAcrossStoreOwners() =>
-        RunOriginalRemoteMovementAsync(directoryMove: false, retainPending: true, settleRejected: true);
+        RunOriginalRemoteMovementAsync(directoryMove: false, retainPending: true, settleRejected: true, dirtyContent: true);
 
     [TestMethod]
     [DoNotParallelize]
@@ -85,7 +85,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
 
     private async Task RunOriginalRemoteMovementAsync(bool directoryMove, bool caseOnly = false, bool retainPending = false,
         bool settleRejected = false, bool managedBatch = false, bool staleExpectedRevision = false, bool stopBeforeSdk = false,
-        bool failProgressCommit = false, bool legacyProtocolStart = false)
+        bool failProgressCommit = false, bool legacyProtocolStart = false, bool dirtyContent = false)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
@@ -97,7 +97,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         var router = new MirrorPulseRootRouter(paths.SyncRootPath, [registration]);
         var registry = new CfSharpMirrorPulseCloudRootRegistry(); using WindowsIdentity caller = WindowsIdentity.GetCurrent();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(65));
-        var provider = new RemoteMovementContentGuard();
+        byte[] originalBytes = [11, 23, 37, 41];
+        byte[] dirtyBytes = [41, 37, 23, 11];
+        var provider = new RemoteMovementContentGuard(dirtyContent ? originalBytes : null);
+        int readsBeforeMove = 0;
         MirrorPulseNamespaceMemberMoveIntent intent = null!; MirrorPulseNamespaceMemberRegistration firstMember = null!;
         MirrorPulseNamespaceMemberMoveObservation firstNative = null!; MirrorPulseNamespaceMemberMoveProjection firstProjection = null!;
         MirrorPulseNamespaceDirectoryMoveSnapshot? firstTree = null;
@@ -136,6 +139,14 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         .WithInSyncState(true).WithInitialAvailability(CloudAvailabilityTarget.OnlineOnly).Build()], cancellationToken: deadline.Token)).ThrowIfAnyFailed();
                 foreach (var item in new CloudItem[] { setup.Root, setup.GetDirectory("Docs"), setup.GetDirectory("Docs/left"), setup.GetDirectory("Docs/right"), setup.GetFile(coldSource) })
                     SetProtectedFixtureUserOwner(item, caller.User!);
+                if (dirtyContent)
+                {
+                    // Prepare the resident baseline before starting the change feed. The
+                    // only content observation required by this case comes from the later edit.
+                    CollectionAssert.AreEqual(originalBytes, await File.ReadAllBytesAsync(setup.GetFile(coldSource).FullPath, deadline.Token));
+                    readsBeforeMove = provider.Reads;
+                    Assert.IsGreaterThan(0, readsBeforeMove);
+                }
             }
             await using var execution = new MirrorPulseNamespaceExecutionSession();
             for (int owner = 0; owner < 2; owner++)
@@ -147,13 +158,13 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 await using var feed = fileSystem.CreateLocalChangeFeed();
                 // Separate the clean remote-move boundary from the live watcher's conservative
                 // content notifications during ACL initialization. Both paths are mandatory.
-                if (directoryMove || retainPending || owner != 0) await feed.StartAsync(deadline.Token);
+                if (directoryMove || (retainPending && !dirtyContent) || owner != 0) await feed.StartAsync(deadline.Token);
                 await using var actor = new MirrorPulseNamespaceActor(); await using var scheduler = new MirrorPulseInstanceScheduler();
                 await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths, deadline.Token);
                 await using var permissions = new MirrorPulseNamespacePermissionCoordinator(catalog);
                 await using var initialized = owner == 0 ? await new MirrorPulseNamespaceInitializationCoordinator(fileSystem,
                     catalog, router, execution, actor, scheduler, permissions).InitializeAsync(Guid.NewGuid(), deadline.Token) : null;
-                if (!directoryMove && !retainPending && owner == 0) await feed.StartAsync(deadline.Token);
+                if (!directoryMove && (!retainPending || dirtyContent) && owner == 0) await feed.StartAsync(deadline.Token);
                 await using var guard = await MirrorPulseWindowsNamespacePermissionLease.OpenAsync(fileSystem.Root, router, deadline.Token);
                 var coordinator = new MirrorPulseNamespaceMemberMoveCoordinator(fileSystem, state, catalog, router, execution, actor);
                 if (owner == 0)
@@ -161,13 +172,28 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     var members = await catalog.ReadNamespaceMemberTreeAsync(initialized!.Completion.AnchorMemberId, deadline.Token);
                     if (retainPending)
                     {
-                        // A metadata-only change is deliberately observed by the real watcher.
-                        // CfSharp conservatively classifies file notifications as content intent.
-                        await execution.RunNamespaceOperationAsync(() =>
+                        if (dirtyContent)
                         {
-                            File.SetLastWriteTimeUtc(fileSystem.GetFile(sourcePath).FullPath, DateTime.UtcNow.AddSeconds(-3));
-                            return Task.CompletedTask;
-                        });
+                            await execution.RunNormalUserOperationAsync(async () =>
+                            {
+                                string file = fileSystem.GetFile(sourcePath).FullPath;
+                                await using var writer = new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.Read);
+                                Assert.AreEqual((long)dirtyBytes.Length, writer.Length);
+                                await writer.WriteAsync(dirtyBytes, deadline.Token);
+                                await writer.FlushAsync(deadline.Token);
+                            });
+                            Assert.AreEqual(CloudSynchronizationState.NotInSync,
+                                (await fileSystem.GetFile(sourcePath).InspectAsync(deadline.Token)).SynchronizationState);
+                        }
+                        else
+                        {
+                            // The cold-file case retains a real ambiguous timestamp observation.
+                            await execution.RunNamespaceOperationAsync(() =>
+                            {
+                                File.SetLastWriteTimeUtc(fileSystem.GetFile(sourcePath).FullPath, DateTime.UtcNow.AddSeconds(-3));
+                                return Task.CompletedTask;
+                            });
+                        }
                         _ = await feed.ReadBatchAsync(deadline.Token);
                         // Wait for the exact public journal row, not an earlier directory
                         // notification or an arbitrary delay after FileSystemWatcher delivery.
@@ -304,7 +330,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         Assert.AreEqual(sourcePath, (await catalog.ReadNamespaceMemberLocationAsync(memberId, deadline.Token)).RelativePath);
                         var unchanged = await fileSystem.GetFile(sourcePath).InspectAsync(deadline.Token);
                         Assert.IsTrue(unchanged.Exists); Assert.AreEqual(firstMember.LocalObject.LocalFileId, unchanged.LocalBinding!.LocalFileId);
-                        Assert.AreEqual(CloudContentAvailability.OnlineOnly, unchanged.ContentAvailability);
+                        await RequireRetainedMoveSourceAsync(unchanged, fileSystem.GetFile(sourcePath).FullPath);
                         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => coordinator.SettleRemoteAsync(operation,
                             registration.InstanceId, batch, 0, deadline.Token).AsTask());
                         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => coordinator.BeginRemoteAsync(operation,
@@ -313,11 +339,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         Assert.IsTrue((await retained.Operations.ListByItemIdAsync(sourceIdentity.ItemId, 16, deadline.Token))
                             .Any(entry => entry.Kind == CloudStateOperationKind.ContentUpdate));
                         await retained.RollbackAsync(deadline.Token);
-                        Assert.AreEqual(0, provider.Reads);
                         Assert.IsNull(await new MirrorPulseRemoteBatchCoordinator(fileSystem, state).ReadCursorAsync(registration.InstanceId, deadline.Token));
                         TestContext.WriteLine($"OriginalRemoteMoveConflict: caseOnly={caseOnly}; liveFeedDuringProtection=True; defaultSdkOptions=True; " +
                             "originalObjectAndJournalRetained=True; noNativeMove=True; noFalseSettlement=True; redispatchRefused=True; " +
-                            "pendingFenceRetained=True; adapterCursorPublished=False; hydration=False; defaultHostIntegrated=False.");
+                            $"pendingFenceRetained=True; adapterCursorPublished=False; dirtyBytesPreserved={dirtyContent}; extraSourceReads=0; defaultHostIntegrated=False.");
                         if (!settleRejected) return;
                         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => coordinator.RejectRemoteAsync(operation,
                             registration.InstanceId, batch, 0, Guid.NewGuid(), deadline.Token).AsTask());
@@ -453,12 +478,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     }
                     var unchanged = await fileSystem.GetFile(sourcePath).InspectAsync(deadline.Token);
                     Assert.AreEqual(firstMember.LocalObject.LocalFileId, unchanged.LocalBinding!.LocalFileId);
-                    Assert.AreEqual(CloudContentAvailability.OnlineOnly, unchanged.ContentAvailability);
-                    Assert.AreEqual(0, provider.Reads);
+                    await RequireRetainedMoveSourceAsync(unchanged, fileSystem.GetFile(sourcePath).FullPath);
                     Assert.IsNull(await new MirrorPulseRemoteBatchCoordinator(fileSystem, state).ReadCursorAsync(registration.InstanceId, deadline.Token));
                     TestContext.WriteLine($"OriginalRemoteRejection: caseOnly={caseOnly}; twoSdkOwners=True; originalIntentAndStart=True; " +
                         "originalJournalRetained=True; noNativeMove=True; noFalseCompletion=True; peerAdmissionRetained=True; " +
-                        "sdkConflictUnresolved=True; adapterCursorPublished=False; hydration=False; defaultHostIntegrated=False.");
+                        $"sdkConflictUnresolved=True; adapterCursorPublished=False; dirtyBytesPreserved={dirtyContent}; extraSourceReads=0; defaultHostIntegrated=False.");
                     continue;
                 }
                 else
@@ -510,15 +534,30 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             finally { registry.Unregister(paths.SyncRootPath); }
             DeleteFixture(directory);
         }
+
+        async Task RequireRetainedMoveSourceAsync(CloudItemSnapshot snapshot, string path)
+        {
+            Assert.AreEqual(dirtyContent ? CloudContentAvailability.FullyAvailable : CloudContentAvailability.OnlineOnly, snapshot.ContentAvailability);
+            if (dirtyContent)
+            {
+                Assert.AreEqual(CloudSynchronizationState.NotInSync, snapshot.SynchronizationState);
+                CollectionAssert.AreEqual(dirtyBytes, await File.ReadAllBytesAsync(path, deadline.Token));
+            }
+            Assert.AreEqual(readsBeforeMove, provider.Reads);
+        }
     }
 
-    private sealed class RemoteMovementContentGuard : ICloudDemandProvider
+    private sealed class RemoteMovementContentGuard(byte[]? hydrationBytes = null) : ICloudDemandProvider
     {
         private int _reads;
         public int Reads => Volatile.Read(ref _reads);
         public ValueTask<Stream> OpenReadAsync(CloudFileFetchRequest request, CancellationToken token)
         {
-            Interlocked.Increment(ref _reads); return ValueTask.FromException<Stream>(new AssertFailedException("Remote movement must not hydrate cold content."));
+            Interlocked.Increment(ref _reads);
+            if (hydrationBytes is null)
+                return ValueTask.FromException<Stream>(new AssertFailedException("Remote movement must not hydrate cold content."));
+            return ValueTask.FromResult<Stream>(new MemoryStream(hydrationBytes.AsSpan(checked((int)request.Offset),
+                checked((int)request.Length)).ToArray(), writable: false));
         }
     }
 }
