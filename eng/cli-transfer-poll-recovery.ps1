@@ -113,8 +113,7 @@ function Invoke-TransferPollDisable {
     try {
         Invoke-TransferCli @('--json', '--no-start', 'instance', 'disable', '--instance-id', $Left.instanceId) | Out-Null
         $disabled = $true
-        Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null; Wait-TransferHostStopped
-        Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+        Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
         $workers = @(Wait-TransferWorkersConnected -DisabledInstanceId $Left.instanceId)
         [IO.File]::WriteAllText($LeftRemote, 'A later independent edit made while polling was disabled.')
         [IO.File]::WriteAllText($RightRemote, 'The enabled deployment advanced during the disabled deployment edit.')
@@ -135,8 +134,7 @@ function Invoke-TransferPollDisable {
 
         Invoke-TransferCli @('--json', '--no-start', 'instance', 'enable', '--instance-id', $Left.instanceId) | Out-Null
         $disabled = $false
-        Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null; Wait-TransferHostStopped
-        Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+        Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
         Wait-TransferWorkersConnected
         Assert-TransferRootsReady
         Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null

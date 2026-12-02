@@ -223,8 +223,7 @@ function Invoke-PreparedTransferWhileDisabled {
         [string]$SourceSha256, [string]$Side)
     $observationName = 'prepared-disabled-' + $Side.ToLowerInvariant()
     Invoke-TransferCli @('--json', '--no-start', 'instance', 'disable', '--instance-id', $Route.instanceId) | Out-Null
-    Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null; Wait-TransferHostStopped
-    Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+    Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
     $states = @(Wait-TransferWorkersConnected -DisabledInstanceId $Route.instanceId)
     $workers = @(Get-TransferWorkerBindings -Installations $Installations -ExpectedCount 1)
     $hostProcess = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
@@ -263,8 +262,8 @@ function Invoke-PreparedTransferWithLegacySource {
     }
     Invoke-TransferCli @('--json','--no-start','instance','select-version','--instance-id',$Route.instanceId,'--install-id',$legacyId)|Out-Null
     Invoke-TransferCli @('--json','--no-start','instance','enable','--instance-id',$Route.instanceId)|Out-Null
-    Invoke-TransferCli @('--json','host','restart')|Out-Null; Wait-TransferHostStopped
-    Invoke-TransferCli @('--json','host','start')|Out-Null; Wait-TransferWorkersConnected
+    Invoke-TransferCli @('--json','host','restart')|Out-Null
+    Wait-TransferWorkersConnected
     $selected=(Invoke-TransferCli @('--json','--no-start','adapter','list')).data
     $legacy=@($selected.installations|Where-Object installId -CEQ $legacyId)
     if ($legacy.Count -ne 1 -or !$legacy[0].isSigned -or $legacy[0].version -cne '0.1.3' -or $legacy[0].packageSha256 -ine $legacyDigest -or
@@ -302,8 +301,8 @@ function Restore-ModernTransferSource {
     $restore=$script:legacyRestore
     Invoke-TransferCli @('--json','--no-start','instance','select-version','--instance-id',$restore.instanceId,'--install-id',$restore.modernId)|Out-Null
     Invoke-TransferCli @('--json','--no-start','instance','enable','--instance-id',$restore.instanceId)|Out-Null
-    Invoke-TransferCli @('--json','host','restart')|Out-Null; Wait-TransferHostStopped
-    Invoke-TransferCli @('--json','host','start')|Out-Null; Wait-TransferWorkersConnected
+    Invoke-TransferCli @('--json','host','restart')|Out-Null
+    Wait-TransferWorkersConnected
     if ($null -ne $restore.legacyInstallation) {
         Get-TransferWorkerBindings -Installations @($restore.legacyInstallation) -ExpectedCount 0 -FrameworkDependentInstallId $restore.legacyId|Out-Null
     }
@@ -444,8 +443,7 @@ try {
     if ($crossPackage) { $marker.webDavEndpoint = $endpoint.AbsoluteUri }
     if ($VerifyDirectoryTransfer) { $marker.directoryTransferOperationId = $directoryOperation }
     Save-TransferFixtureMarker
-    Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null; Wait-TransferHostStopped
-    Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+    Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
     Wait-TransferWorkersConnected
     Assert-TransferRootsReady
     $fixtureInstallations = @($topology.installations)
@@ -505,8 +503,7 @@ try {
             }
             $phase = 'TransferCommands.Forward.RestartBeforeFirstCopy'
             if ($legacySource) { Restore-ModernTransferSource } else {
-                Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null; Wait-TransferHostStopped
-                Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
+                Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
                 Wait-TransferWorkersConnected
             }
             $preparedRestart.resumedBy = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
@@ -591,9 +588,7 @@ try {
         Write-TransferOriginal -Name 'directory-move' -Value $directoryCase
     }
     $phase = 'RestartAndHistoricalReplay'
-    Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null; Wait-TransferHostStopped
-    Invoke-TransferCli @('--json', 'host', 'start') | Out-Null
-    $afterRestart = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
+    $afterRestart = (Invoke-TransferCli @('--json', 'host', 'restart')).data.processId
     Assert-TransferRootsReady
     foreach ($case in $cases) {
         $case.freshRootsBeforeReplay = $true

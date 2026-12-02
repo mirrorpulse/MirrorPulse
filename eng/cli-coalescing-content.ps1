@@ -204,7 +204,6 @@ function Invoke-CliCoalescingContentConflict {
     }
     Invoke-CoalescingCli 'disable' @('--json','--developer-mode','instance','disable','--instance-id',$InstanceId)|Out-Null
     Invoke-CoalescingCli 'disabled-restart' @('--json','--developer-mode','host','restart')|Out-Null
-    & $WaitHostStopped
     $disabled=Invoke-CoalescingCli 'disabled-status' @('--json','--developer-mode','status')
     $entry=@($disabled.instances|Where-Object instanceId -CEQ $InstanceId)
     if($entry.Count -ne 1 -or $entry[0].enabled -ne $false){throw 'The real instance must be disabled before edits.'}
@@ -302,7 +301,6 @@ function Invoke-CliCoalescingContentConflict {
     [IO.File]::WriteAllBytes($source,$remote)
     Invoke-CoalescingCli 'enable' @('--json','--developer-mode','instance','enable','--instance-id',$InstanceId)|Out-Null
     Invoke-CoalescingCli 'enabled-restart' @('--json','--developer-mode','host','restart')|Out-Null
-    & $WaitHostStopped
     $deadline=[DateTimeOffset]::UtcNow.AddSeconds(30);$conflict=$null
     do {
         $listed=& $InvokeCli @('--json','--developer-mode','conflict','list')

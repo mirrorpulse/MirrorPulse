@@ -5,8 +5,9 @@ run `mp --help`. Use the package that matches your system architecture. See
 [Windows support](windows-support.md) and [capabilities and limits](cli-capabilities.md).
 
 Most commands start the current user's MirrorPulse Host if needed. Pass
-`--no-start` to require a running Host. `mp host restart` stops the current
-Host. The next ordinary command starts it with the updated configuration.
+`--no-start` to require a running Host. `mp host restart` waits for the current
+Host to exit, starts its replacement, and returns the new process ID when it
+is ready to handle commands.
 During startup, `mp --json --no-start host status` can report `Starting` with
 an optional startup phase. Requests that need the storage session may return
 `mp.control.hostBusy` until startup finishes.

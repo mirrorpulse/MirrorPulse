@@ -334,10 +334,13 @@ try {
         rootKey=$createdRoots[0].uniquenessKey;directoryName=$createdRoots[0].directoryName} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runRoot '.mp-cli-fixture.json') -Encoding utf8
 
-    # A new instance is admitted when the Host is composed on the next start.
+    # Check readiness from the restart reply before sending an ordinary command.
+    $priorHost = (Invoke-MirrorPulseCli @('--json', '--no-start', 'host', 'status')).data
     $restart = Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart")
-    if ($restart.kind -ne "result") { throw "The CLI Host restart response is invalid." }
-    Wait-MirrorPulseHostStopped
+    if ($restart.kind -cne 'result' -or $restart.data.state -cnotin @('Running','Degraded') -or
+        $restart.data.processId -eq $priorHost.processId -or (Get-Process -Id $priorHost.processId -ErrorAction SilentlyContinue)) {
+        throw 'Host restart did not return a ready replacement after the original process exited.'
+    }
 
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     do {
@@ -503,7 +506,6 @@ try {
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "instance", "disable",
             "--instance-id", $instanceId) | Out-Null
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart") | Out-Null
-        Wait-MirrorPulseHostStopped
         try {
             $offlineStatus = Invoke-MirrorPulseCli @("--json", "--developer-mode", "status")
         }
@@ -544,7 +546,6 @@ try {
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "instance", "enable",
             "--instance-id", $instanceId) | Out-Null
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart") | Out-Null
-        Wait-MirrorPulseHostStopped
         $sourceUpload = Join-Path $sourceRoot "queued-upload.txt"
         $deadline = [DateTime]::UtcNow.AddSeconds(90)
         while (-not (Test-Path -LiteralPath $sourceUpload) -and [DateTime]::UtcNow -lt $deadline) {
@@ -674,18 +675,21 @@ try {
         throw 'The original Host process is required before the final restart.'
     }
     $restart = Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart")
-    if ($restart.kind -ne "result") { throw "The CLI Host restart response is invalid." }
-    Wait-MirrorPulseHostStopped
+    $afterFinalRestart = Invoke-MirrorPulseCli @('--json', '--no-start', 'host', 'status')
+    if ($restart.kind -cne 'result' -or $restart.data.state -cnotin @('Running','Degraded') -or
+        $restart.data.processId -eq $beforeFinalRestart.data.processId -or
+        $afterFinalRestart.data.processId -ne $restart.data.processId -or
+        (Get-Process -Id $beforeFinalRestart.data.processId -ErrorAction SilentlyContinue)) {
+        throw 'Host restart must return the same ready replacement observed by the next read-only command.'
+    }
     if ($startupOriginals) {
         $beforeFinalRestart | ConvertTo-Json -Depth 12 |
             Set-Content -LiteralPath (Join-Path $startupOriginals 'final-restart-before.json') -Encoding utf8
         $restart | ConvertTo-Json -Depth 12 |
-            Set-Content -LiteralPath (Join-Path $startupOriginals 'final-restart-stop.json') -Encoding utf8
+            Set-Content -LiteralPath (Join-Path $startupOriginals 'final-restart-result.json') -Encoding utf8
+        $afterFinalRestart | ConvertTo-Json -Depth 12 |
+            Set-Content -LiteralPath (Join-Path $startupOriginals 'final-restart-after.json') -Encoding utf8
     }
-    Wait-CliRootLabelHostStart -InvokeCli {
-        param($arguments, $expectedExitCode = @(0))
-        Invoke-MirrorPulseCli -Arguments $arguments -ExpectedExitCode $expectedExitCode
-    } -Phase 'final-restart' -PreviousProcessId $beforeFinalRestart.data.processId -OriginalsDirectory $startupOriginals | Out-Null
     $listed = Invoke-MirrorPulseCli @("--json", "--developer-mode", "instance", "list")
     if (-not (@($listed.data.instances) | Where-Object { $_.instanceId -eq $instanceId })) {
         throw "The instance was not retained across a CLI Host restart."

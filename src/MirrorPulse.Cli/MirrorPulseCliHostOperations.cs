@@ -88,12 +88,10 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 "start" => await StartAsync(cancellationToken).ConfigureAwait(false),
                 "stop" => await _client.StopHostAsync(cancellationToken: cancellationToken)
                     .ConfigureAwait(false),
-                "restart" => await _client.RestartHostAsync(cancellationToken: cancellationToken)
-                    .ConfigureAwait(false),
+                "restart" => await RestartAsync(cancellationToken).ConfigureAwait(false),
                 _ => throw new InvalidOperationException($"Unknown Host action '{action}'.")
             };
-            if (action.Equals("stop", StringComparison.OrdinalIgnoreCase) ||
-                action.Equals("restart", StringComparison.OrdinalIgnoreCase))
+            if (action.Equals("stop", StringComparison.OrdinalIgnoreCase))
             {
                 await WaitForHostExitAsync(status.ProcessId, cancellationToken).ConfigureAwait(false);
             }
@@ -127,6 +125,22 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 cancellationToken).ConfigureAwait(false);
             return MirrorPulseControlExitCodes.Cancelled;
         }
+    }
+
+    private async Task<MirrorPulseHostStatus> RestartAsync(CancellationToken cancellationToken)
+    {
+        var previous = await _client.RestartHostAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        await WaitForHostExitAsync(previous.ProcessId, cancellationToken).ConfigureAwait(false);
+        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
+        var current = await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        if (current.ProcessId == previous.ProcessId || !current.CanRestart)
+        {
+            throw new MirrorPulseControlException(new ControlError(
+                MirrorPulseControlErrorCodes.HostStartFailed,
+                "Restart did not return a different Host process ready to handle commands.",
+                MirrorPulse.Core.Contracts.ErrorCategory.Native, retryable: true));
+        }
+        return current;
     }
 
     private static async Task WaitForHostExitAsync(int processId, CancellationToken cancellationToken)

@@ -357,14 +357,13 @@ $directProfile
     $firstCustomHost = $custom.HostId
     $evidence.phase = 'Custom restart'
     $workerStart = [DateTimeOffset]::UtcNow
-    $restarting = Invoke-EditionCli $custom @('host', 'restart')
-    if ($restarting.processId -ne $firstCustomHost -or (Get-Process -Id $firstCustomHost -ErrorAction SilentlyContinue)) {
-        throw 'The restart request did not drain the original custom Host.'
+    $restarted = Invoke-EditionCli $custom @('host', 'restart')
+    if ($restarted.processId -le 0 -or $restarted.processId -eq $firstCustomHost -or
+        $restarted.state -cnotin @('Running','Degraded') -or (Get-Process -Id $firstCustomHost -ErrorAction SilentlyContinue)) {
+        throw 'The restart did not drain the original custom Host and return a ready replacement.'
     }
-    # A normal command starts the next Host after the old one drains.
-    $null = Invoke-EditionCli $custom @('status')
     $custom.HostId = Get-EditionHost $custom
-    if ($custom.HostId -eq $firstCustomHost -or (Get-EditionHost $standard) -ne $standard.HostId -or
+    if ($custom.HostId -ne $restarted.processId -or (Get-EditionHost $standard) -ne $standard.HostId -or
         (Invoke-EditionCli $custom @('config')).locale -cne $updated -or (Invoke-ShellCheck $custom) -cne 'Present') {
         throw 'Restart did not preserve the custom configuration independently of the standard Host.'
     }
