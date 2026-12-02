@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.Control.Client;
 
@@ -66,6 +69,20 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            string pipeIdentity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(PipeName.ToUpperInvariant())));
+            using var owner = CurrentUserOwnerLock.Create("host-startup-" + pipeIdentity);
+            var lockWait = Stopwatch.StartNew();
+            while (!owner.TryAcquire(TimeSpan.Zero))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (lockWait.Elapsed >= _options.StartTimeout)
+                    throw new MirrorPulseControlException(new ControlError(
+                        MirrorPulseControlErrorCodes.HostStartTimeout,
+                        "Another client did not complete Host startup before the startup timeout.",
+                        MirrorPulse.Core.Contracts.ErrorCategory.Network, retryable: true));
+                await Task.Delay(_options.PollInterval, cancellationToken).ConfigureAwait(false);
+            }
+
             if (await _locator.IsRunningAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
             {
                 return;
@@ -98,6 +115,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                         retryable: true));
             }
 
+            _startedProcess?.Dispose();
             _startedProcess = process;
             try
             {

@@ -91,6 +91,47 @@ function Invoke-EditionCli($Edition, [string[]]$Arguments) {
     $response.data
 }
 
+function Start-EditionHostsConcurrently($Editions) {
+    $clients = [Collections.Generic.List[object]]::new()
+    try {
+        foreach ($edition in $Editions) {
+            foreach ($attempt in 1..3) {
+                $start = [Diagnostics.ProcessStartInfo]::new($edition.AliasPath)
+                $start.UseShellExecute = $false
+                $start.CreateNoWindow = $true
+                $start.RedirectStandardOutput = $true
+                $start.RedirectStandardError = $true
+                foreach ($argument in @('--json', 'host', 'start')) { $start.ArgumentList.Add($argument) }
+                $process = [Diagnostics.Process]::Start($start)
+                $clients.Add(@{edition=$edition.Name;process=$process;output=$process.StandardOutput.ReadToEndAsync()
+                    errors=$process.StandardError.ReadToEndAsync()})
+            }
+        }
+        $deadline = [DateTimeOffset]::UtcNow.AddSeconds(60)
+        $reports = foreach ($client in $clients) {
+            $remaining = [Math]::Max(0, ($deadline - [DateTimeOffset]::UtcNow).TotalMilliseconds)
+            if (-not $client.process.WaitForExit([int]$remaining)) {
+                throw "A simultaneous cold-start client timed out for $($client.edition)."
+            }
+            if ($client.process.ExitCode -ne 0) {
+                $failure = $client.errors.GetAwaiter().GetResult() | ConvertFrom-Json -ErrorAction SilentlyContinue
+                throw "A simultaneous cold-start client failed for $($client.edition) with exit $($client.process.ExitCode) and code $($failure.code)."
+            }
+            $response = $client.output.GetAwaiter().GetResult() | ConvertFrom-Json
+            if ($response.kind -cne 'result' -or $response.data.state -cne 'Running' -or $response.data.processId -le 0) {
+                throw 'A simultaneous cold-start client did not return a ready Host.'
+            }
+            [pscustomobject]@{edition=$client.edition;processId=$response.data.processId;pipe=$response.data.controlPipeName}
+        }
+        return $reports
+    } finally {
+        foreach ($client in $clients) {
+            try { if (-not $client.process.HasExited) { $client.process.Kill() } }
+            finally { $client.process.Dispose() }
+        }
+    }
+}
+
 function Get-EditionDataRoots($Edition) {
     $packageData = Join-Path (Join-Path $local 'Packages') $Edition.Installed.PackageFamilyName
     (Join-Path $local $Edition.Prefix)
@@ -295,16 +336,21 @@ $directProfile
         }
     }
 
+    $evidence.phase = 'Concurrent cold starts of both installed editions'
+    $hostAttempt = [DateTimeOffset]::UtcNow
+    $evidence.coldStart = @(Start-EditionHostsConcurrently $editions)
     foreach ($edition in $editions) {
         $evidence.phase = 'Host startup ' + $edition.Name
-        $hostAttempt = [DateTimeOffset]::UtcNow
-        $null = Invoke-EditionCli $edition @('status')
         $edition.HostId = Get-EditionHost $edition
-        $hostAttempt = $null
+        $calls = @($evidence.coldStart | Where-Object edition -CEQ $edition.Name)
+        if ($calls.Count -ne 3 -or @($calls | Where-Object {
+                $_.processId -ne $edition.HostId -or $_.pipe -cne "$($edition.Prefix)-control-v1-$sid"
+            }).Count) { throw 'Simultaneous startup clients did not converge on their own edition Host.' }
         $evidence.phase = 'Shell registration ' + $edition.Name
         if ((Invoke-ShellCheck $edition) -cne 'Present') { throw 'A running edition has no Shell root.' }
         $evidence.hosts += @{ identity=$edition.PackageName; packageBound=$true; shellRegistered=$true }
     }
+    $hostAttempt = $null
     if ($standard.HostId -eq $custom.HostId) { throw 'Both CLI aliases route to the same Host.' }
     if ($directPackage) {
         $evidence.phase = 'Configure the signed direct Local bundle'
@@ -503,6 +549,13 @@ $directProfile
         try {
             $installed = if ($edition.InstallAttempted) { Get-AppxPackage -Name $edition.PackageName -PackageTypeFilter Main }
             if ($installed) {
+                if (-not $edition.HostId -and $hostAttempt) {
+                    try {
+                        $owner = Invoke-EditionCli $edition @('--no-start', 'host', 'status')
+                        Assert-EditionProcess $edition $owner.processId 'host\MirrorPulse.Host.exe'
+                        $edition.HostId = $owner.processId
+                    } catch { Write-Warning "Could not observe a running Host for $($edition.Name) after startup failure." }
+                }
                 if ($edition.HostId -and (Get-Process -Id $edition.HostId -ErrorAction SilentlyContinue)) {
                     $null = Invoke-EditionCli $edition @('--no-start', 'host', 'stop')
                 }

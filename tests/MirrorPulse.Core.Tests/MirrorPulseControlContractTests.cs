@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Compatibility;
@@ -486,5 +488,27 @@ public sealed class MirrorPulseControlContractTests
             await coordinator.EnsureStartedAsync());
 
         Assert.AreEqual(MirrorPulseControlErrorCodes.HostExecutableNotFound, exception.Error.Code);
+    }
+
+    [TestMethod]
+    public async Task ColdStartWaitsForTheSameEndpointOwnerWithoutBlockingADifferentEndpoint()
+    {
+        string pipe = $"MirrorPulse-startup-owner-{Guid.NewGuid():N}";
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pipe.ToUpperInvariant())));
+        using var previous = CurrentUserOwnerLock.Create("host-startup-" + key);
+        Assert.IsTrue(previous.TryAcquire(TimeSpan.Zero));
+        var options = new MirrorPulseHostStartupOptions
+        {
+            InstalledHostPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "Host.exe"),
+            StartTimeout = TimeSpan.FromMilliseconds(120),
+            PollInterval = TimeSpan.FromMilliseconds(20)
+        };
+        await using var same = new MirrorPulseHostStartupCoordinator(new(pipe), options);
+        await using var separate = new MirrorPulseHostStartupCoordinator(new(pipe + "-other"), options);
+
+        var sameEndpoint = await Assert.ThrowsExactlyAsync<MirrorPulseControlException>(() => same.EnsureStartedAsync());
+        Assert.AreEqual(MirrorPulseControlErrorCodes.HostStartTimeout, sameEndpoint.Error.Code);
+        var differentEndpoint = await Assert.ThrowsExactlyAsync<MirrorPulseControlException>(() => separate.EnsureStartedAsync());
+        Assert.AreEqual(MirrorPulseControlErrorCodes.HostExecutableNotFound, differentEndpoint.Error.Code);
     }
 }
