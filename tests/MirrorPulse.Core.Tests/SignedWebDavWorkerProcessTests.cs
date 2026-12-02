@@ -149,6 +149,41 @@ public sealed class SignedWebDavWorkerProcessTests
             var resumed = applied.Single().Changes.Single();
             Assert.AreEqual("\"v3\"", resumed.PreviousRemoteRevision);
             Assert.AreEqual("\"v4\"", resumed.RemoteRevision);
+
+            // Cancel after the actual server commits and before the Worker can receive any reply.
+            // A new session must observe that remote version before considering the original operation.
+            byte[] cancelledBytes = Encoding.UTF8.GetBytes("durable bytes written before cancellation");
+            Guid cancelledOperation = Guid.NewGuid();
+            int putsBeforeCancel = server.SuccessfulPuts;
+            using var callerCancellation = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+            var heldReply = server.HoldNextPutReply();
+            try
+            {
+                await using var uploadBytes = new MemoryStream(cancelledBytes, writable: false);
+                Task<string> upload = supervisor.UploadAsync(new(instance.InstanceId, "note.txt", "\"v4\"",
+                    uploadBytes, cancelledBytes.LongLength, cancelledOperation, RootKey: rootKey), callerCancellation.Token).AsTask();
+                await heldReply.Committed.Task.WaitAsync(timeout.Token);
+                callerCancellation.Cancel();
+                await Assert.ThrowsAsync<OperationCanceledException>(async () => await upload);
+                while (supervisor.IsConnected(instance.InstanceId)) await Task.Delay(50, timeout.Token);
+            }
+            finally
+            {
+                heldReply.Release.TrySetResult();
+            }
+            Assert.AreEqual(putsBeforeCancel + 1, server.SuccessfulPuts);
+            CollectionAssert.AreEqual(cancelledBytes, server.Content);
+
+            await using var reconnected = new AdapterInstanceProcessSupervisor(catalog, new WindowsCredentialManagerStore());
+            await reconnected.StartAsync(topology);
+            while (!reconnected.IsConnected(instance.InstanceId)) await Task.Delay(50, timeout.Token);
+            Assert.AreEqual("\"v5\"", await reconnected.StatAsync(new(instance.InstanceId, "note.txt", rootKey), timeout.Token));
+            await using var retryBytes = new MemoryStream(cancelledBytes, writable: false);
+            await Assert.ThrowsExactlyAsync<MirrorPulseWorkerMutationConflictException>(async () => await reconnected.UploadAsync(
+                new(instance.InstanceId, "note.txt", "\"v4\"", retryBytes, cancelledBytes.LongLength, cancelledOperation, RootKey: rootKey),
+                timeout.Token));
+            Assert.AreEqual(putsBeforeCancel + 1, server.SuccessfulPuts);
+            CollectionAssert.AreEqual(cancelledBytes, server.Content);
         }
         finally
         {
@@ -165,6 +200,7 @@ public sealed class SignedWebDavWorkerProcessTests
         private readonly Task _loop;
         private byte[] _content = Encoding.UTF8.GetBytes("original content");
         private int _revision = 1;
+        private HeldPutReply? _nextHeldPut;
 
         public WebDavFixture()
         {
@@ -187,6 +223,21 @@ public sealed class SignedWebDavWorkerProcessTests
         public bool UseInconclusivePutReply { get; set; }
 
         public bool ListingUnavailable { get; set; }
+
+        public HeldPutReply HoldNextPutReply()
+        {
+            var reply = new HeldPutReply();
+            if (Interlocked.CompareExchange(ref _nextHeldPut, reply, null) is not null)
+                throw new InvalidOperationException("Only one fixture PUT can hold its reply.");
+            return reply;
+        }
+
+        public sealed class HeldPutReply
+        {
+            public TaskCompletionSource Committed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
 
         public void ChangeContents(byte[] bytes)
         {
@@ -291,7 +342,13 @@ public sealed class SignedWebDavWorkerProcessTests
                         _content = content.ToArray();
                         _revision++;
                         SuccessfulPuts++;
-                        response.StatusCode = UseInconclusivePutReply ? 207 : 204;
+                        if (Interlocked.Exchange(ref _nextHeldPut, null) is { } held)
+                        {
+                            held.Committed.TrySetResult();
+                            await held.Release.Task.ConfigureAwait(false);
+                            response.Abort();
+                        }
+                        else response.StatusCode = UseInconclusivePutReply ? 207 : 204;
                     }
                 }
                 else
