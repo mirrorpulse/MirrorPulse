@@ -407,6 +407,15 @@ $directProfile
             }
             Start-Sleep -Milliseconds 250
         } while ($true)
+        $observedRuntime = $deployment[0].deployment
+        $standardDeployments = (Invoke-EditionCli $standard @('--no-start', 'status')).instances
+        if ($observedRuntime.desiredState -cne 'Enabled' -or $observedRuntime.effectiveState -cne 'Connected' -or
+            $observedRuntime.desiredInstallId -cne $directInstallId -or $observedRuntime.effectiveInstallId -cne $directInstallId -or
+            $observedRuntime.desiredVersion -cne $directManifest.version -or $observedRuntime.effectiveVersion -cne $directManifest.version -or
+            -not $observedRuntime.workerSessionId -or @($standardDeployments | Where-Object instanceId -CEQ $directInstanceId).Count) {
+            throw 'The installed editions did not report isolated deployment runtime and the actual signed Worker version.'
+        }
+        $evidence.directLocal.deploymentRuntime = $observedRuntime
         $update = Invoke-EditionCli $custom @('--no-start', 'instance', 'check-update', '--instance-id', $directInstanceId)
         # The CLI JSON contract serializes AdapterUpdateAvailability as an integer.
         $availability = switch ($update.availability) { 0 { 'Unsupported' } 2 { 'Current' } }

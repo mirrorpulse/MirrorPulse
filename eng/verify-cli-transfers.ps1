@@ -145,7 +145,26 @@ function Wait-TransferWorkersConnected {
             $_.enabled -ne $enabled -or $_.workerConnected -ne $enabled
         })
         if ($states.Count -eq 2 -and $unexpected.Count -eq 0) {
-            if ($DisabledInstanceId) { return $states | Select-Object instanceId, enabled, workerConnected }
+            if ($VerifyRemoteSyncRecovery) {
+                foreach ($state in $states) {
+                    $deployment = $state.deployment
+                    if ($state.enabled) {
+                        if ($deployment.desiredState -cne 'Enabled' -or $deployment.effectiveState -cne 'Connected' -or
+                            -not $deployment.workerSessionId -or $deployment.effectiveVersion -cne $deployment.desiredVersion -or
+                            $deployment.effectiveInstallId -cne $deployment.desiredInstallId) {
+                            throw 'The live signed Worker is missing its actual deployment identity or version.'
+                        }
+                    } elseif ($deployment.desiredState -cne 'Disabled' -or $deployment.effectiveState -cne 'Stopped' -or
+                        $deployment.workerSessionId -or $deployment.effectiveVersion -or $deployment.reason -cne 'Disabled') {
+                        throw 'The stopped deployment reported an effective Worker.'
+                    }
+                }
+                $connectedSessions = @($states | Where-Object enabled | ForEach-Object { $_.deployment.workerSessionId })
+                if (@($connectedSessions | Select-Object -Unique).Count -ne $connectedSessions.Count) {
+                    throw 'The two deployments reported the same Worker session.'
+                }
+            }
+            if ($DisabledInstanceId) { return $states | Select-Object instanceId, enabled, workerConnected, deployment }
             return
         }
         Start-Sleep -Milliseconds 100

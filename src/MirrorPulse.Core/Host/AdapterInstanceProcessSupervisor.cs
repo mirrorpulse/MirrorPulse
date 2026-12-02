@@ -27,7 +27,7 @@ public sealed class AdapterInstanceProcessSupervisor :
     private readonly LocalRollingLogWriter? _log;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly ConcurrentDictionary<InstanceId, AdapterWorkerReadRangeClient> _connected = new();
-    private readonly ConcurrentDictionary<InstanceId, AdapterWorkerReadRangeClient> _ready = new();
+    private readonly ConcurrentDictionary<InstanceId, ReadyWorker> _ready = new();
     private readonly ConcurrentDictionary<InstanceId, AdapterWorkerUploadClient> _uploads = new();
     private readonly ConcurrentDictionary<InstanceId, AdapterWorkerStatClient> _stats = new();
     private readonly ConcurrentDictionary<InstanceId, AdapterWorkerUpdateClient> _updateChecks = new();
@@ -85,7 +85,10 @@ public sealed class AdapterInstanceProcessSupervisor :
             throw new AdapterWorkerOperationException("Offline");
 
     /// <summary>Observes the live negotiated Worker after its Connected frame, independently of journal/progress status.</summary>
-    public bool IsConnected(InstanceId instanceId) => !_shutdown.IsCancellationRequested && _ready.ContainsKey(instanceId);
+    public bool IsConnected(InstanceId instanceId) => ReadConnection(instanceId) is not null;
+
+    public MirrorPulseWorkerConnection? ReadConnection(InstanceId instanceId) =>
+        !_shutdown.IsCancellationRequested && _ready.TryGetValue(instanceId, out var ready) ? ready.Connection : null;
 
     internal async Task<JsonElement> CheckUpdateAsync(AdapterInstance instance, CancellationToken cancellationToken)
     {
@@ -263,10 +266,10 @@ public sealed class AdapterInstanceProcessSupervisor :
         _mutations.TryGetValue(instanceId, out var client) && client.SupportsDurableDirectoryMove;
 
     public bool SupportsDurableDirectoryCopy(InstanceId instanceId, string rootKey) => !_shutdown.IsCancellationRequested &&
-        _ready.TryGetValue(instanceId, out var channel) && channel.Protocol?.SupportsDurableDirectoryCopy(rootKey) == true;
+        _ready.TryGetValue(instanceId, out var ready) && ready.Channel.Protocol?.SupportsDurableDirectoryCopy(rootKey) == true;
 
     public bool SupportsDurableDirectoryCopyPreparation(InstanceId instanceId, string rootKey) => !_shutdown.IsCancellationRequested &&
-        _ready.TryGetValue(instanceId, out var channel) && channel.Protocol?.SupportsDurableDirectoryCopyPreparation(rootKey) == true;
+        _ready.TryGetValue(instanceId, out var ready) && ready.Channel.Protocol?.SupportsDurableDirectoryCopyPreparation(rootKey) == true;
 
     private async ValueTask<Stream> ReadRangeCoreAsync(
         MirrorPulseWorkerReadRangeRequest request,
@@ -673,7 +676,8 @@ public sealed class AdapterInstanceProcessSupervisor :
                     case "Connected":
                         protocol.RecordConnectedCapabilities(frame.Payload);
                         await SetPhaseAsync(instance.InstanceId, "Connected", cancellationToken).ConfigureAwait(false);
-                        _ready[instance.InstanceId] = channel;
+                        _ready[instance.InstanceId] = new(channel, new(installation.InstallId, installation.Version,
+                            instance.ConfigurationRevision, sessionId));
                         _workerConnected?.Invoke(instance.InstanceId);
                         break;
                     case AdapterDeploymentHealth.ReportMessage when protocol.Capabilities.Contains(
@@ -790,6 +794,8 @@ public sealed class AdapterInstanceProcessSupervisor :
         _shutdown.Dispose();
         _log?.Dispose();
     }
+
+    private sealed record ReadyWorker(AdapterWorkerReadRangeClient Channel, MirrorPulseWorkerConnection Connection);
 
     private sealed record DeploymentHealthSnapshot(InstallId InstallId, Guid? ConfigurationRevision,
         IReadOnlyList<AdapterHealthIssue> Issues);

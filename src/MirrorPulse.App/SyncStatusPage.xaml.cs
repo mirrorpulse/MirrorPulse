@@ -60,7 +60,11 @@ public sealed partial class SyncStatusPage : Page
                 string polling = string.Concat((instance.RemotePolling ?? []).Select(poll =>
                     $"  ·  Remote scan: {poll.Phase}" + (poll.Reason is null ? string.Empty : $" ({poll.Reason})") +
                     (poll.NextAttemptAt is { } retry ? $"  ·  Next attempt: {retry.ToLocalTime():g}" : string.Empty)));
-                return $"{instance.DisplayName}  ·  {instance.Phase}  ·  {checkpoint}{progress}{error}{health}{polling}";
+                string deployment = instance.Deployment is { } state
+                    ? $"Requested {state.DesiredState} ({state.DesiredVersion})  ·  {state.EffectiveState}"
+                        + (state.EffectiveVersion is { } version ? $" ({version})" : string.Empty) + DescribeReason(state.Reason)
+                    : instance.Phase;
+                return $"{instance.DisplayName}  ·  {deployment}  ·  {checkpoint}{progress}{error}{health}{polling}";
             }).ToArray();
             StatusMessageText.Text = status.Instances.Count == 0
                 ? "No Adapter instances are configured."
@@ -71,4 +75,14 @@ public sealed partial class SyncStatusPage : Page
             StatusMessageText.Text = $"Could not read sync status: {exception.Message}";
         }
     }
+
+    private static string DescribeReason(MirrorPulseDeploymentStateReason? reason) => reason switch
+    {
+        MirrorPulseDeploymentStateReason.ConfigurationRequired => "  ·  Needs configuration",
+        MirrorPulseDeploymentStateReason.PackageChangePending => "  ·  Package change pending",
+        MirrorPulseDeploymentStateReason.ConfigurationChangePending => "  ·  Configuration change pending",
+        MirrorPulseDeploymentStateReason.WorkerNotConnected => "  ·  Waiting for the Worker",
+        MirrorPulseDeploymentStateReason.WorkerFailed => "  ·  Worker failed",
+        _ => string.Empty
+    };
 }

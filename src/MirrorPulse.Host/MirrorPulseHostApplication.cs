@@ -370,14 +370,19 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 instance.InstanceId, cancellationToken).ConfigureAwait(false);
             MirrorPulseInstanceCursorStatus? cursor = cloud.Cursors.SingleOrDefault(item =>
                 item.InstanceId == instance.InstanceId);
+            var installation = installations[instance.InstallId];
+            var health = ReadAdapterHealth(installation, instance);
+            var connection = _workers.ReadConnection(instance.InstanceId);
             entries.Add(new MirrorPulseAppInstanceStatus(instance.InstanceId.ToString(),
                 instance.DisplayName, instance.Enabled,
                 instance.Enabled ? runtime?.Phase ?? "Not running" : "Offline",
                 cursor?.CursorFingerprint, cursor?.UpdatedAt, runtime?.LastSuccessfulSync,
                 runtime?.LastErrorCode, runtime?.TransferProgress)
             {
-                WorkerConnected = instance.Enabled && _workers.IsConnected(instance.InstanceId),
-                HealthIssues = ReadAdapterHealth(installations[instance.InstallId], instance),
+                WorkerConnected = instance.Enabled && connection is not null,
+                Deployment = MirrorPulseDeploymentRuntime.Observe(instance, installation.Version, connection, runtime?.Phase,
+                    health?.Any(issue => issue.RequiresConfiguration) == true),
+                HealthIssues = health,
                 RemotePolling = current.Roots.Where(root => root.InstanceId == instance.InstanceId)
                     .Select(_remotePoller.ReadRootStatus).ToArray(),
             });
@@ -416,6 +421,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 .ConfigureAwait(false);
         IReadOnlyList<RootId> deferredRescans = await _catalog.ReadDeferredRescanRootsAsync(cancellationToken).ConfigureAwait(false);
         var installations = topology.Installations.ToDictionary(installation => installation.InstallId);
+        var runtimeByInstance = runtime.ToDictionary(state => state.InstanceId);
         return new MirrorPulseControlTopology(
             topology.Installations.Select(installation => new MirrorPulseControlInstallation(
                 installation.AdapterId.ToString(),
@@ -441,25 +447,24 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                     LogoPath = installation.Manifest.Presentation?.LogoPath,
                 },
             }).ToArray(),
-            topology.Instances.Select(instance => new MirrorPulseControlInstance(
-                instance.AdapterId.ToString(),
-                instance.InstallId.ToString(),
-                instance.InstanceId.ToString(),
-                instance.DisplayName,
-                instance.Configuration,
-                instance.CredentialReferences,
-                instance.FileCacheDirectory,
-                instance.TransferCacheDirectory,
-                instance.Enabled,
-                instance.LifecycleState.ToString(),
-                instance.WorkerSessionId?.ToString(),
-                instance.CreatedAt)
+            topology.Instances.Select(instance =>
             {
-                ConfigurationRevision = installations[instance.InstallId].Manifest.Presentation is not null
-                    ? instance.ConfigurationRevision ?? Guid.Empty : null,
-                ConfiguredPasswordFields = installations[instance.InstallId].Manifest.Presentation is not null
-                    ? instance.CredentialBindings?.Keys.Order(StringComparer.Ordinal).ToArray() ?? [] : null,
-                HealthIssues = ReadAdapterHealth(installations[instance.InstallId], instance),
+                var installation = installations[instance.InstallId];
+                var health = ReadAdapterHealth(installation, instance);
+                return new MirrorPulseControlInstance(instance.AdapterId.ToString(), instance.InstallId.ToString(),
+                    instance.InstanceId.ToString(), instance.DisplayName, instance.Configuration, instance.CredentialReferences,
+                    instance.FileCacheDirectory, instance.TransferCacheDirectory, instance.Enabled, instance.LifecycleState.ToString(),
+                    instance.WorkerSessionId?.ToString(), instance.CreatedAt)
+                {
+                    Deployment = MirrorPulseDeploymentRuntime.Observe(instance, installation.Version,
+                        _workers.ReadConnection(instance.InstanceId), runtimeByInstance.GetValueOrDefault(instance.InstanceId)?.Phase,
+                        health?.Any(issue => issue.RequiresConfiguration) == true),
+                    ConfigurationRevision = installation.Manifest.Presentation is not null
+                        ? instance.ConfigurationRevision ?? Guid.Empty : null,
+                    ConfiguredPasswordFields = installation.Manifest.Presentation is not null
+                        ? instance.CredentialBindings?.Keys.Order(StringComparer.Ordinal).ToArray() ?? [] : null,
+                    HealthIssues = health,
+                };
             }).ToArray(),
             topology.Roots.Select(root => new MirrorPulseControlRoot(
                 root.AdapterId.ToString(),

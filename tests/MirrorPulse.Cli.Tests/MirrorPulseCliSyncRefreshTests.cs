@@ -19,6 +19,9 @@ public sealed class MirrorPulseCliSyncRefreshTests
         var instance = new MirrorPulseAppInstanceStatus(Guid.NewGuid().ToString("D"), "Documents", true, "Connected", null, null, null)
         {
             RemotePolling = [new(Guid.NewGuid().ToString("D"), "Retrying", "RootOffline", DateTimeOffset.UtcNow.AddSeconds(30), null)],
+            Deployment = new(MirrorPulseDeploymentDesiredState.Enabled, Guid.NewGuid().ToString("D"), "2.0.0", null,
+                MirrorPulseDeploymentEffectiveState.Connected, Guid.NewGuid().ToString("D"), "1.9.0", null,
+                Guid.NewGuid().ToString("D"), MirrorPulseDeploymentStateReason.PackageChangePending),
         };
         var observed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var dispatcher = new MirrorPulseControlDispatcher();
@@ -43,6 +46,7 @@ public sealed class MirrorPulseCliSyncRefreshTests
             Assert.AreEqual(force, await observed.Task.WaitAsync(shutdown.Token));
             StringAssert.Contains(output.ToString(), "Remote scan: Retrying (RootOffline)");
             StringAssert.Contains(output.ToString(), "Next attempt:");
+            StringAssert.Contains(output.ToString(), "Requested Enabled (2.0.0) · Connected (1.9.0) · PackageChangePending");
         }
         finally { await shutdown.CancelAsync(); await serving; }
     }

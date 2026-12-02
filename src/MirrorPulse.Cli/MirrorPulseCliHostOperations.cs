@@ -827,7 +827,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private static string FormatStatus(MirrorPulse.Core.Host.MirrorPulseAppStatusResponse status) =>
         $"Pending uploads: {status.PendingUploads}; remote conflicts: {status.PendingRemoteConflicts}; " +
-        $"instances: {status.Instances.Count}" + FormatHealth(status.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues))) +
+        $"instances: {status.Instances.Count}" + FormatDeployments(status.Instances.Select(item => (item.DisplayName, item.Deployment))) +
+        FormatHealth(status.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues))) +
         string.Concat(status.Instances.SelectMany(instance => (instance.RemotePolling ?? []).Select(poll =>
             Environment.NewLine + $"{instance.DisplayName} ({poll.RootId}) · Remote scan: {poll.Phase}" +
             (poll.Reason is null ? string.Empty : $" ({poll.Reason})") +
@@ -835,7 +836,19 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private static string FormatTopology(MirrorPulseControlTopology topology) =>
         $"Installations: {topology.Installations.Count}; instances: {topology.Instances.Count}; " +
-        $"roots: {topology.Roots.Count}" + FormatHealth(topology.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues)));
+        $"roots: {topology.Roots.Count}" + FormatDeployments(topology.Instances.Select(item => (item.DisplayName, item.Deployment))) +
+        FormatHealth(topology.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues)));
+
+    private static string FormatDeployments(IEnumerable<(string Name, MirrorPulseDeploymentRuntime? State)> deployments)
+    {
+        return string.Concat(deployments.Where(item => item.State is not null).Select(item =>
+        {
+            var state = item.State!;
+            string running = state.EffectiveVersion is { } version ? $" ({version})" : string.Empty;
+            string reason = state.Reason is { } pending ? $" · {pending}" : string.Empty;
+            return Environment.NewLine + $"{item.Name} · Requested {state.DesiredState} ({state.DesiredVersion}) · {state.EffectiveState}{running}{reason}";
+        }));
+    }
 
     private static string FormatHealth(IEnumerable<(string Name, string Id, IReadOnlyList<MirrorPulseAdapterHealthIssue>? Issues)> deployments)
     {
