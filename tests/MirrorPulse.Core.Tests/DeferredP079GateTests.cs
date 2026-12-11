@@ -111,6 +111,12 @@ public sealed class DeferredP079GateTests
                @($catalog.required.deferredP079|Where-Object {$_ -ceq $metadataWrite}).Count -ne 0){throw 'The P082 attribute control belongs only to the required native gate.'}
             $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cne $metadataWrite})
             $keepRemotePrefix='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.'
+            # The isolated retired generation case has its own directory journal budget.
+            $retiredGeneration='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseFullRescanPolicyTests.NativeFullRescanPreservesARetiredPathAndItsSuccessor'
+            if(@($catalog.required.native|Where-Object {$_ -ceq $retiredGeneration}).Count -ne 1 -or
+               @($catalog.required.namespace|Where-Object {$_ -ceq $retiredGeneration}).Count -ne 0 -or
+               @($catalog.required.deferredP079|Where-Object {$_ -ceq $retiredGeneration}).Count -ne 0){throw 'The isolated retired generation case must retain its native scope.'}
+            $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cne $retiredGeneration})
             # S07 metadata recovery belongs to native and remoteSync, outside the historical S06 budget.
             $metadataRecovery=$keepRemotePrefix+'NativeOriginalRemoteMetadataUpdatesRetainResidentBytesAcrossOwners'
             foreach($suite in @('native','remoteSync')){
