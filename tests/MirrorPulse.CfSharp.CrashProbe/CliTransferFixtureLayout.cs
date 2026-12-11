@@ -14,6 +14,7 @@ public sealed record CliTransferFixtureMarker(int SchemaVersion, IReadOnlyList<C
     public Guid? DirectoryTransferOperationId { get; init; }
     public string? WebDavEndpoint { get; init; }
     public bool PollPrefixInterruption { get; init; }
+    public bool ResidentRemoteSync { get; init; }
     public bool LegacySourceConfiguration { get; init; }
     public Guid? LegacySourceInstallId { get; init; }
     public string? LegacySourcePackageSha256 { get; init; }
@@ -40,7 +41,8 @@ public static partial class CliTransferFixtureLayout
         if (marker.DirectoryTransferOperationId is not null)
             throw new InvalidDataException("This transfer fixture does not own an additional directory operation.");
         if (marker.SchemaVersion == 3) return AuthenticateCrossPackageInstances(root, marker, topology);
-        if (marker.SchemaVersion != 1 || marker.PollPrefixInterruption || marker.Routes is not { Count: 3 } || topology.Roots.Count != 3 ||
+        if (marker.SchemaVersion != 1 || marker.PollPrefixInterruption || marker.ResidentRemoteSync ||
+            marker.Routes is not { Count: 3 } || topology.Roots.Count != 3 ||
             topology.Instances.Count != 2 || topology.Installations.Count != 1)
             throw new InvalidDataException("Transfer fixture authentication requires its exact temporary directory and complete three-route marker.");
         var installed = topology.Installations[0];
@@ -103,10 +105,11 @@ public static partial class CliTransferFixtureLayout
 
     private static void AddPollRecoveryFiles(CliTransferFixtureMarker marker, RootRegistration left, Dictionary<string, bool> allowed)
     {
-        if (!marker.PollPrefixInterruption) return;
-        foreach (string name in PollPrefixFiles) allowed.Add(left.DirectoryName + "/" + name, false);
-        foreach (string name in new[] { "resident-update.bin", "resident-move.bin", "resident-moved.bin", "resident-delete.bin" })
-            allowed.Add(left.DirectoryName + "/" + name, false);
+        if (marker.PollPrefixInterruption)
+            foreach (string name in PollPrefixFiles) allowed.Add(left.DirectoryName + "/" + name, false);
+        if (marker.ResidentRemoteSync)
+            foreach (string name in new[] { "resident-update.bin", "resident-move.bin", "resident-moved.bin", "resident-delete.bin" })
+                allowed.Add(left.DirectoryName + "/" + name, false);
     }
 
     private static bool SafeName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 128 &&

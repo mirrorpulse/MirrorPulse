@@ -157,8 +157,6 @@ function Invoke-TransferResidentPoll {
     param([object]$Left, [string]$LeftSnapshot, [string]$RightSnapshot)
     $sourceDirectory = Join-Path $fixture 'source/left'
     $localDirectory = Join-Path $sync $Left.directoryName
-    # Both interruption probes require their original exact input. Add the
-    # resident files after those probes have completed within this fixture.
     foreach ($action in 'update', 'move', 'delete') {
         [IO.File]::WriteAllText((Join-Path $sourceDirectory "resident-$action.bin"), "Original clean resident file for $action.")
     }
@@ -167,6 +165,9 @@ function Invoke-TransferResidentPoll {
     $hostId = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
     $leftCursor = (Read-TransferPollSnapshot $LeftSnapshot).cursor
     $rightCursor = (Read-TransferPollSnapshot $RightSnapshot).cursor
+    if (!$leftCursor -or !$rightCursor -or $before.pendingRemoteConflicts -ne 0 -or $before.pendingUploadConflicts -ne 0) {
+        throw 'The resident fixture requires two clean, published baselines.'
+    }
     $originalHashes = [ordered]@{}
     foreach ($action in 'update', 'move', 'delete') {
         $name = "resident-$action.bin"
@@ -310,8 +311,7 @@ function Invoke-TransferPollRecovery {
     Wait-TransferHash $leftLocal (Read-TransferHash $leftRemote)
     $phase = 'RemoteSyncRecovery.RightProjection'
     Wait-TransferHash $rightLocal (Read-TransferHash $rightRemote)
-    $resident = Invoke-TransferResidentPoll -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot
     return [ordered]@{interruptedHostProcessId=$hostId;recoveringHostProcessId=$replacement
-        retained=$stopped;replayed=$replayed;disabledRefresh=$disabledRefresh;partialApply=$partialApply;resident=$resident;leftProjectionSha256=(Read-TransferHash $leftLocal)
+        retained=$stopped;replayed=$replayed;disabledRefresh=$disabledRefresh;partialApply=$partialApply;leftProjectionSha256=(Read-TransferHash $leftLocal)
         rightProjectionSha256=(Read-TransferHash $rightLocal)}
 }

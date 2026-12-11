@@ -7,6 +7,7 @@ param(
     [switch]$VerifyDirectoryTransfer,
     [switch]$VerifyPreparedTransferReenable,
     [switch]$VerifyRemoteSyncRecovery,
+    [switch]$VerifyResidentRemoteSync,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
     [Parameter(Mandatory)][string]$EvidencePath
 )
@@ -27,9 +28,14 @@ $crossPackage = -not [string]::IsNullOrWhiteSpace($WebDavPackagePath)
 $legacySource = -not [string]::IsNullOrWhiteSpace($LegacySourcePackagePath)
 if ($VerifyDirectoryTransfer -and $crossPackage) { throw 'The CLI directory command fixture requires two Local instances.' }
 if ($VerifyPreparedTransferReenable -and $crossPackage) { throw 'The prepared file reenable fixture requires two Local instances.' }
+if ($VerifyResidentRemoteSync -and ($VerifyRemoteSyncRecovery -or $VerifyDirectoryTransfer -or $VerifyPreparedTransferReenable -or $legacySource)) {
+    throw 'The resident remote sync fixture runs independently of transfer and restart scenarios.'
+}
 if ($legacySource -and ($crossPackage -or $VerifyPreparedTransferReenable)) { throw 'Select the signed Local protocol-switch fixture independently.' }
 $schemaVersion = if ($crossPackage) { 3 } else { 2 }
-$originals = Join-Path ([IO.Path]::GetDirectoryName($evidenceFile)) $(if ($crossPackage) { 'cli-cross-package.originals' } else { 'cli-transfers.originals' })
+$originalsName = if ($VerifyResidentRemoteSync) { 'cli-resident-remote-sync.originals' }
+    elseif ($crossPackage) { 'cli-cross-package.originals' } else { 'cli-transfers.originals' }
+$originals = Join-Path ([IO.Path]::GetDirectoryName($evidenceFile)) $originalsName
 New-Item -ItemType Directory -Path $originals -Force | Out-Null
 $savedEnvironment = @{}
 foreach ($name in @('MIRRORPULSE_DATA_ROOT', 'MIRRORPULSE_SYNC_ROOT', 'MIRRORPULSE_HOST_PATH', 'MIRRORPULSE_DEVELOPER_MODE')) {
@@ -439,6 +445,7 @@ try {
     $operations = @([guid]::NewGuid().ToString('D'), [guid]::NewGuid().ToString('D'))
     $marker = [ordered]@{schemaVersion=$schemaVersion;routes=$script:transferRoutes;transferOperationIds=$operations}
     if ($VerifyRemoteSyncRecovery) { $marker.pollPrefixInterruption = $true }
+    if ($VerifyResidentRemoteSync) { $marker.residentRemoteSync = $true }
     if ($legacySource) { $marker.legacySourceConfiguration=$true }
     if ($crossPackage) { $marker.webDavEndpoint = $endpoint.AbsoluteUri }
     if ($VerifyDirectoryTransfer) { $marker.directoryTransferOperationId = $directoryOperation }
@@ -451,6 +458,18 @@ try {
     $beforeRestart = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
     $phase = 'InitialRemoteRefresh'
     Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh') | Out-Null
+    if ($VerifyResidentRemoteSync) {
+        $phase = 'ResidentRemoteSync'
+        $left = $script:transferRoutes | Where-Object fixtureSide -ceq 'left'
+        $right = $script:transferRoutes | Where-Object fixtureSide -ceq 'right'
+        $leftSnapshot = Join-Path $data "remote-poll/$($left.instanceId)/$($left.rootId).json"
+        $rightSnapshot = Join-Path $data "remote-poll/$($right.instanceId)/$($right.rootId).json"
+        $resident = Invoke-TransferResidentPoll -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot
+        $report = [ordered]@{schemaVersion=$schemaVersion;sourceSha=$sourceSha;runId=$env:GITHUB_RUN_ID;runtime=$Runtime
+            signedInstallation=$true;packageSha256=$installed[0].packageSha256;workerBindings=$workerBindings
+            roots=$script:transferRoutes;resident=$resident}
+        return
+    }
     if ($VerifyRemoteSyncRecovery) {
         $phase = 'RemoteSyncRecovery'
         $remoteSync = Invoke-TransferPollRecovery
@@ -714,7 +733,13 @@ try {
                     $cleanup.cloudRootUnregistered -ne $true) { throw 'The authenticated transfer fixture cleanup did not finish.' }
                 Remove-Item -LiteralPath $resolved -Recurse -Force
                 if (Test-Path -LiteralPath $resolved) { throw 'The authenticated transfer fixture was not removed.' }
-                if ($null -ne $report) { $report.cleanup = $cleanup; $report.fixtureRemoved = $true }
+                if ($null -ne $report) {
+                    $report.cleanup = $cleanup
+                    $report.fixtureRemoved = $true
+                    if ($VerifyResidentRemoteSync) {
+                        $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $evidenceFile -Encoding utf8
+                    }
+                }
             }
         }
     } finally {
