@@ -215,6 +215,15 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                         state.OpenStore, command, "Docs/reenabled.txt", cancellationToken: deadline.Token));
                     if (owner == 0) continue;
 
+                    // Include durable unbound observations for the same disabled path. The
+                    // original bound entries above remain required across both owners.
+                    var beforeEnable = pending.CompleteWindow!.Where(value => value.InstanceId == instance &&
+                        value.RootKey == root.UniquenessKey && value.RelativePath == "reenabled.txt" &&
+                        value.Kind == MirrorPulseWorkerChangeKind.ContentUpdate && !value.IsDirectory &&
+                        (value.ItemId is null || value.ItemId == acceptedItem)).ToArray();
+                    TestContext.WriteLine($"ReenabledRootBeforeEnable: originals={originals.Length}; " +
+                        $"bound={beforeEnable.Count(observation => observation.ItemId is not null)}; " +
+                        $"unbound={beforeEnable.Count(observation => observation.ItemId is null)}.");
                     router.ReplaceRegistrations([root]);
                     Assert.AreEqual(root.RootId, router.Registrations.Single().RootId);
                     long? settledSince = null;
@@ -251,7 +260,13 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                         var conflicts = await catalog.ReadUploadConflictsAsync(cancellationToken: deadline.Token);
                         Assert.IsTrue(conflicts.All(conflict => conflict.LocalRevision == seedRevision &&
                             conflict.RemoteRevision == remote.RevisionAtOriginalPath));
-                        Assert.Contains(conflicts[0].ChangeId, originals.Select(id => id.ToString("D")).ToArray());
+                        foreach (var conflict in conflicts)
+                        {
+                            Assert.AreEqual("Docs/reenabled.txt", conflict.RelativePath.Replace(Path.DirectorySeparatorChar, '/'));
+                            Assert.Contains(conflict.ChangeId,
+                                beforeEnable.Select(observation => observation.OperationId.ToString("D")).ToArray(),
+                                "An upload conflict must retain an exact observation seen while the root was still disabled.");
+                        }
                     }
                     else
                     {
