@@ -186,14 +186,25 @@ function Invoke-TransferResidentPoll {
     $remoteUpdate = Join-Path $sourceDirectory 'resident-update.bin'
     $remoteMoved = Join-Path $sourceDirectory 'resident-moved.bin'
     [IO.File]::WriteAllText($remoteUpdate, 'Remote replacement of a clean hydrated file with a new length.')
+    $expectedUpdatedHash = Read-TransferHash $remoteUpdate
     Move-Item -LiteralPath (Join-Path $sourceDirectory 'resident-move.bin') -Destination $remoteMoved
     Remove-Item -LiteralPath (Join-Path $sourceDirectory 'resident-delete.bin')
     Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
 
     $localUpdated = Join-Path $localDirectory 'resident-update.bin'
     $localMoved = Join-Path $localDirectory 'resident-moved.bin'
-    Wait-TransferHash $localUpdated (Read-TransferHash $remoteUpdate)
+    Write-TransferOriginal -Name 'poll-resident-projection-after-refresh' -Value ([ordered]@{
+        updateSourceMatches=(Read-TransferHash $remoteUpdate) -ceq $expectedUpdatedHash
+        updateExists=(Test-Path -LiteralPath $localUpdated -PathType Leaf)
+        moveExists=(Test-Path -LiteralPath $localMoved -PathType Leaf)
+        originalMovePathExists=(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-move.bin'))
+        deletePathExists=(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-delete.bin'))
+    })
+    $script:phase = 'ResidentRemoteSync.UpdateReadback'
+    Wait-TransferHash $localUpdated $expectedUpdatedHash
+    $script:phase = 'ResidentRemoteSync.MoveReadback'
     Wait-TransferHash $localMoved $originalHashes.move
+    $script:phase = 'ResidentRemoteSync.Completion'
     $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     $rightAfter = Read-TransferPollSnapshot $RightSnapshot
     $peerBefore = @($rightBaseline.entries.Values | Where-Object relativePath -ceq 'reverse.bin')

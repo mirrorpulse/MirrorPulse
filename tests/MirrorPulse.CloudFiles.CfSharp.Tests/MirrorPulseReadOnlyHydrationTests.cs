@@ -80,6 +80,81 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         }
     }
 
+    [TestMethod]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
+    public async Task RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning()
+    {
+        if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
+            Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
+        MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
+
+        string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
+        var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
+        var registry = new CfSharpMirrorPulseCloudRootRegistry();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        var token = deadline.Token;
+        const string name = "readback.bin";
+        const string remoteId = "remote-resident-update";
+        Guid itemId = Guid.NewGuid();
+        var initial = Enumerable.Repeat((byte)0x42, 65_537).ToArray();
+        var replacement = Enumerable.Repeat((byte)0x39, 91_017).ToArray();
+        var provider = new FixtureContent(initial);
+        DateTimeOffset originalTime = new(2026, 11, 25, 1, 0, 0, TimeSpan.Zero);
+        try
+        {
+            registry.Register(new(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
+            var state = new MirrorPulseCfSharpStateSession(paths);
+            await using var fileSystem = new MirrorPulseCloudFileSystemBuilder(paths)
+                .WithStateStore(state).WithContentProvider(provider).Build();
+            await fileSystem.StartAsync(token);
+            await using var feed = fileSystem.CreateLocalChangeFeed();
+            await feed.StartAsync(token);
+
+            var birth = new CloudRemoteChange("birth", CloudRemoteChangeKind.FileUpsert, remoteId, "v1",
+                CloudItemKind.File, name, itemId, length: initial.Length,
+                metadata: CloudPlaceholderMetadata.CreateFileBuilder().WithLastWriteTime(originalTime).Build());
+            var born = await fileSystem.ApplyRemoteChangesAsync(
+                new("resident-birth", ReadOnlyMemory<byte>.Empty, [birth], new byte[] { 1 }), cancellationToken: token);
+            Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, born.Entries.Single().Status);
+
+            var file = fileSystem.GetFile(name);
+            var beforeRead = await file.InspectAsync(token);
+            CollectionAssert.AreEqual(initial, await File.ReadAllBytesAsync(file.FullPath, token));
+            Assert.IsGreaterThan(0, provider.Reads, "The first ordinary read must hydrate the placeholder.");
+            await Task.Delay(TimeSpan.FromSeconds(3), token);
+            var afterRead = await file.InspectAsync(token);
+            IReadOnlyList<CloudStateOperationKind> operations;
+            await using (var transaction = await state.OpenStore.BeginTransactionAsync(token))
+            {
+                var originalRows = await transaction.Operations.ListByItemIdAsync(itemId, 64, token);
+                operations = originalRows.Select(row => row.Kind).ToArray();
+                await transaction.RollbackAsync(token);
+            }
+
+            provider.ReplaceContent(replacement);
+            var update = new CloudRemoteChange("update", CloudRemoteChangeKind.FileUpsert, remoteId, "v2",
+                CloudItemKind.File, name, itemId, previousRemoteRevision: "v1", length: replacement.Length,
+                metadata: CloudPlaceholderMetadata.CreateFileBuilder().WithLastWriteTime(originalTime.AddHours(1)).Build());
+            var applied = await fileSystem.ApplyRemoteChangesAsync(
+                new("resident-update", new byte[] { 1 }, [update], new byte[] { 2 }), cancellationToken: token);
+            var entry = applied.Entries.Single();
+            TestContext.WriteLine($"ResidentRemoteUpdate: beforeRead={beforeRead.SynchronizationState} / {beforeRead.ContentAvailability}; " +
+                $"afterRead={afterRead.SynchronizationState} / {afterRead.ContentAvailability}; " +
+                $"operations={string.Join(", ", operations)}; outcome={entry.Status}; " +
+                $"error={entry.Error?.GetType().Name}; hresult={entry.Error?.HResult:X8}; conflicts={applied.ConflictIds.Count}.");
+            Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, entry.Status);
+            Assert.HasCount(0, applied.ConflictIds);
+            Assert.AreEqual("v2", (await file.InspectAsync(token)).RemoteRevision);
+            CollectionAssert.AreEqual(replacement, await File.ReadAllBytesAsync(file.FullPath, token));
+        }
+        finally
+        {
+            registry.Unregister(paths.SyncRootPath);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static async Task<CloudOperationJournalEntry[]> ReadContentJournalAsync(MirrorPulseCfSharpStateSession state, CancellationToken token)
     {
         await using var read = await state.OpenStore.BeginTransactionAsync(token);
@@ -91,13 +166,15 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     private sealed class FixtureContent(byte[] content) : ICloudFileContentProvider
     {
         private int _reads;
+        private byte[] _content = content;
         internal int Reads => Volatile.Read(ref _reads);
+        internal void ReplaceContent(byte[] replacement) => Volatile.Write(ref _content, replacement);
 
         public ValueTask<Stream> OpenReadAsync(CloudFileFetchRequest request, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _reads);
-            return ValueTask.FromResult<Stream>(new MemoryStream(content.AsSpan(checked((int)request.Offset),
+            return ValueTask.FromResult<Stream>(new MemoryStream(Volatile.Read(ref _content).AsSpan(checked((int)request.Offset),
                 checked((int)request.Length)).ToArray(), writable: false));
         }
     }
