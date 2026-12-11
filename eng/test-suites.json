@@ -494,6 +494,7 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeOriginalRemoteTreeDeletePreservesDirtyDescendantAndOriginalConflict",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteFileMovementSettlesTheOriginalBatchAcrossStoreOwnersWithoutRedispatch",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteFileConflictRejectionReleasesOnlyItsOriginalAdmissionAcrossStoreOwners",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeExplicitRemoteFileDeleteReconcilesLostReturnUnderANewRole",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeExplicitRemoteTreeDeleteRecoversItsSdkResultBeforeFollowingWorkAndCursor"
     ],
     "fileTransferRecovery": [
