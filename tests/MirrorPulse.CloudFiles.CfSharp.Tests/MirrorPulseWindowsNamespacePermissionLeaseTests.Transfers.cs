@@ -458,9 +458,29 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     var originalContentIds = await WaitForTransferOriginalContentJournalAsync(journal, nativeBefore.ItemId!.Value,
                         deadline.Token, ReconcileCurrentJournalAsync);
                     NoteTransferStage("OriginalJournalObserved");
-                    var prepared = await PrepareTransferAfterReconciliationAsync(
-                        stop => runtime.PrepareNamespaceTransferAsync(operation, member.MemberId, target.MemberId, "moved.bin", stop),
-                        ReconcileCurrentJournalAsync, deadline.Token);
+                    MirrorPulseNamespaceTransferCopy prepared;
+                    try
+                    {
+                        prepared = await PrepareTransferAfterReconciliationAsync(
+                            stop => runtime.PrepareNamespaceTransferAsync(operation, member.MemberId, target.MemberId, "moved.bin", stop),
+                            ReconcileCurrentJournalAsync, deadline.Token);
+                    }
+                    catch (InvalidOperationException error) when
+                        (error.Message == "An affected original source observation requires separate proved journal ownership.")
+                    {
+                        var scan = await journal.BeginScanAsync(deadline.Token);
+                        var page = await journal.ReadAfterMetadataValidationAsync(scan, 0, 64, deadline.Token);
+                        var path = member.RelativePath.Replace(Path.DirectorySeparatorChar, '/');
+                        var recorded = page.Changes.Where(change =>
+                            string.Equals(change.RelativePath.Replace(Path.DirectorySeparatorChar, '/'), path, StringComparison.OrdinalIgnoreCase) ||
+                            change.ItemId == nativeBefore.ItemId);
+                        foreach (var observation in recorded)
+                            TestContext.WriteLine($"TransferSourceObservation kind={observation.Kind}; sequence={observation.Sequence}; " +
+                                $"itemPresent={observation.ItemId is not null}; originalItem={observation.ItemId == nativeBefore.ItemId}; " +
+                                $"exactPath={observation.RelativePath.Replace(Path.DirectorySeparatorChar, '/') == path}; " +
+                                $"directory={observation.IsDirectory}; previousPathPresent={observation.PreviousRelativePath is not null}.");
+                        throw;
+                    }
                     NoteTransferStage("CommandPrepared");
                     Assert.AreEqual(2, prepared.Plan.Version); Assert.IsNotNull(prepared.Plan.CommandOrigin);
                     Assert.AreEqual(operation, prepared.Plan.CommandOrigin.CommandId);
