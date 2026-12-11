@@ -16,8 +16,12 @@ public sealed class MirrorPulseRemoteConflictActionCatalogTests
     public async Task TheObservedReturnAndCommandTerminalCommitInOneActualTransaction(string boundary)
     {
         using var fixture = new Fixture(); var intent = Intent(); var receipt = Receipt(intent);
+        var unrelated = Intent().Conflict;
         await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
         {
+            await catalog.SaveRemoteConflictProjectionAsync(intent.Conflict);
+            await catalog.SaveRemoteConflictProjectionAsync(unrelated);
+            await catalog.SaveUserCommandAsync(new(Guid.NewGuid(), "keepremote", unrelated.ConflictId.ToString("D"), "resolved"));
             Assert.IsNull(await catalog.PrepareRemoteConflictActionAsync(intent));
             await fixture.ExecuteAsync(boundary == "command"
                 ? "CREATE TRIGGER reject_result BEFORE UPDATE OF state ON user_commands WHEN NEW.state='resolved' BEGIN SELECT RAISE(FAIL,'Synthetic terminal write loss'); END;"
@@ -26,13 +30,18 @@ public sealed class MirrorPulseRemoteConflictActionCatalogTests
             Assert.IsNull(await catalog.ReadRemoteConflictActionReceiptAsync(intent.CommandId));
             Assert.AreEqual("pending", (await catalog.ReadUserCommandAsync(intent.CommandId))!.State);
             Assert.AreEqual(1L, await fixture.ScalarAsync("SELECT count(*) FROM remote_conflict_actions WHERE outcome_payload IS NULL AND outcome_fingerprint IS NULL;"));
+            CollectionAssert.AreEquivalent(new[] { intent.Conflict.ConflictId, unrelated.ConflictId },
+                (await catalog.ReadPendingConflictPageAsync()).Items.Select(item => item.ConflictId).ToArray());
             await fixture.ExecuteAsync("DROP TRIGGER reject_result;");
             await catalog.RecordRemoteConflictActionReceiptAsync(receipt);
+            Assert.AreEqual(unrelated.ConflictId, (await catalog.ReadPendingConflictPageAsync(1)).Items.Single().ConflictId);
         }
         await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
         {
             Assert.AreEqual(receipt, await catalog.ReadRemoteConflictActionReceiptAsync(intent.CommandId));
             Assert.AreEqual(receipt, await catalog.PrepareRemoteConflictActionAsync(intent));
+            Assert.AreEqual(unrelated.ConflictId, (await catalog.ReadPendingConflictPageAsync()).Items.Single().ConflictId);
+            Assert.IsTrue((await catalog.ReadRemoteConflictProjectionsAsync()).Any(item => item.ConflictId == intent.Conflict.ConflictId));
             Assert.AreEqual("resolved", (await catalog.ReadUserCommandAsync(intent.CommandId))!.State);
             Assert.IsFalse(File.Exists(fixture.Paths.CfSharpStateDatabasePath));
         }

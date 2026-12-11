@@ -41,6 +41,17 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    // Historical projections remain available for replay. A resolved command and
+    // its matching durable SDK result leave the pending view together.
+    private const string PendingRemoteConflict = """
+        NOT EXISTS (
+            SELECT 1 FROM user_commands AS command
+            JOIN remote_conflict_actions AS action ON action.command_id=command.command_id
+            WHERE command.target_id=remote_conflict_projections.conflict_id AND command.state='resolved'
+              AND action.outcome_payload IS NOT NULL AND action.outcome_fingerprint IS NOT NULL
+        ) AND
+        """;
+
     private readonly record struct ConflictPageKey(long Order, int Source, Guid Id);
 
     private static ConflictPageKey ParseConflictPageCursor(string cursor)
@@ -61,7 +72,7 @@ public sealed partial class MirrorPulseProductCatalog
         int source, int limit, ConflictPageKey? after, SqliteTransaction transaction, CancellationToken token)
     {
         string table = source == 0 ? "remote_conflict_projections" : "upload_conflicts";
-        string pending = source == 0 ? string.Empty : "status=0 AND ";
+        string pending = source == 0 ? PendingRemoteConflict + " " : "status=0 AND ";
         await using (var invalid = _connection.CreateCommand())
         {
             invalid.Transaction = transaction;
@@ -90,7 +101,7 @@ public sealed partial class MirrorPulseProductCatalog
         int source, int limit, ConflictPageKey? after, string boundary, SqliteTransaction transaction, CancellationToken token, bool sameTime = false)
     {
         string table = source == 0 ? "remote_conflict_projections" : "upload_conflicts";
-        string pending = source == 0 ? string.Empty : "status=0 AND ";
+        string pending = source == 0 ? PendingRemoteConflict + " " : "status=0 AND ";
         string ordering = sameTime ? "conflict_id COLLATE BINARY" : ConflictDetectedOrderExpression + ",conflict_id COLLATE BINARY";
         await using var query = _connection.CreateCommand(); query.Transaction = transaction;
         query.CommandText = $"""
@@ -125,6 +136,7 @@ public sealed partial class MirrorPulseProductCatalog
         indexes.CommandText = $"""
             CREATE INDEX IF NOT EXISTS ix_remote_conflicts_page ON remote_conflict_projections({ConflictDetectedOrderExpression},conflict_id COLLATE BINARY);
             CREATE INDEX IF NOT EXISTS ix_upload_conflicts_page ON upload_conflicts(status,{ConflictDetectedOrderExpression},conflict_id COLLATE BINARY);
+            CREATE INDEX IF NOT EXISTS ix_user_commands_resolved_target ON user_commands(target_id,command_id) WHERE state='resolved';
             """;
         await indexes.ExecuteNonQueryAsync(token).ConfigureAwait(false);
     }
