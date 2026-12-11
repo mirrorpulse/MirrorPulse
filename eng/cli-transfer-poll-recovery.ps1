@@ -239,10 +239,18 @@ function Invoke-TransferResidentPoll {
             throw 'KeepRemote must return its exact conflict and command identity.'
         }
         $deadline = [DateTimeOffset]::UtcNow.AddSeconds(20)
+        $removedSince = $null
+        $observedAfterSettlement = $false
         do {
             $afterChoice = (Invoke-TransferCli @('--json', '--no-start', 'conflict', 'list')).data.items
             $remaining = @($afterChoice | Where-Object { $_.conflictId -ceq $conflictId -and $_.status -ceq 'Pending' })
-            if ($remaining.Count -eq 0 -and !(Test-Path -LiteralPath $localDelete)) { break }
+            if ($remaining.Count -eq 0 -and !(Test-Path -LiteralPath $localDelete)) {
+                if ($null -eq $removedSince) { $removedSince = [Diagnostics.Stopwatch]::GetTimestamp() }
+                if ([Diagnostics.Stopwatch]::GetElapsedTime($removedSince) -ge [TimeSpan]::FromSeconds(2)) {
+                    $observedAfterSettlement = $true
+                    break
+                }
+            } else { $removedSince = $null }
             Start-Sleep -Milliseconds 150
         } while ([DateTimeOffset]::UtcNow -lt $deadline)
         $command = (Invoke-TransferCli @('--json', '--no-start', 'operation', 'get', '--operation-id', $choice.commandId)).data
@@ -258,6 +266,7 @@ function Invoke-TransferResidentPoll {
             })
         $resolvedDelete = [ordered]@{conflictId=$conflictId;commandId=$choice.commandId;residentBytesBeforeChoice=$true
             initialCommandState=$choice.state;finalCommandState=$command.state;uploadObservations=$uploadObservations
+            observedAfterSettlement=$observedAfterSettlement
             pendingAfterChoice=$remaining.Count -gt 0;localPathRemoved=!(Test-Path -LiteralPath $localDelete)}
     }
     $script:phase = 'ResidentRemoteSync.Completion'
@@ -302,7 +311,7 @@ function Invoke-TransferResidentPoll {
         ($Operation -ceq 'move' -and (!$after.renamedSourceExists -or $after.movedSha256 -cne $originalHash -or $after.oldMovePathRemoved -or
             (Read-TransferHash $localFile) -cne $originalHash)) -or
         ($Operation -ceq 'delete' -and (!$after.deletedPathRemoved -or $resolvedDelete.pendingAfterChoice -or
-            $resolvedDelete.finalCommandState -cne 'resolved')) -or
+            !$resolvedDelete.observedAfterSettlement -or $resolvedDelete.finalCommandState -cne 'resolved')) -or
         $after.remoteConflicts -ne $after.renameDeleteConflictCount -or $after.renameDeleteConflictCount -gt 1 -or
         $after.uploadConflicts -ne 0) {
         throw 'The signed Host did not converge clean resident changes in the same live deployment.'
