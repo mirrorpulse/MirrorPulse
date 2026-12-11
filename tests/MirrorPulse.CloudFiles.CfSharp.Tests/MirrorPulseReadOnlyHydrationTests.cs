@@ -83,7 +83,9 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     [TestMethod]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
-    public async Task RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning(bool hydrate)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
@@ -119,18 +121,17 @@ public sealed class MirrorPulseReadOnlyHydrationTests
             Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, born.Entries.Single().Status);
 
             var file = fileSystem.GetFile(name);
+            await Task.Delay(TimeSpan.FromSeconds(2), token);
             var beforeRead = await file.InspectAsync(token);
-            CollectionAssert.AreEqual(initial, await File.ReadAllBytesAsync(file.FullPath, token));
-            Assert.IsGreaterThan(0, provider.Reads, "The first ordinary read must hydrate the placeholder.");
+            var afterBirth = await ReadItemJournalKindsAsync(state, itemId, token);
+            if (hydrate)
+            {
+                CollectionAssert.AreEqual(initial, await File.ReadAllBytesAsync(file.FullPath, token));
+                Assert.IsGreaterThan(0, provider.Reads, "The first ordinary read must hydrate the placeholder.");
+            }
             await Task.Delay(TimeSpan.FromSeconds(3), token);
             var afterRead = await file.InspectAsync(token);
-            IReadOnlyList<CloudStateOperationKind> operations;
-            await using (var transaction = await state.OpenStore.BeginTransactionAsync(token))
-            {
-                var originalRows = await transaction.Operations.ListByItemIdAsync(itemId, 64, token);
-                operations = originalRows.Select(row => row.Kind).ToArray();
-                await transaction.RollbackAsync(token);
-            }
+            var beforeUpdate = await ReadItemJournalKindsAsync(state, itemId, token);
 
             provider.ReplaceContent(replacement);
             var update = new CloudRemoteChange("update", CloudRemoteChangeKind.FileUpsert, remoteId, "v2",
@@ -139,9 +140,9 @@ public sealed class MirrorPulseReadOnlyHydrationTests
             var applied = await fileSystem.ApplyRemoteChangesAsync(
                 new("resident-update", new byte[] { 1 }, [update], new byte[] { 2 }), cancellationToken: token);
             var entry = applied.Entries.Single();
-            TestContext.WriteLine($"ResidentRemoteUpdate: beforeRead={beforeRead.SynchronizationState} / {beforeRead.ContentAvailability}; " +
-                $"afterRead={afterRead.SynchronizationState} / {afterRead.ContentAvailability}; " +
-                $"operations={string.Join(", ", operations)}; outcome={entry.Status}; " +
+            TestContext.WriteLine($"ResidentRemoteUpdate: hydrate={hydrate}; beforeRead={beforeRead.SynchronizationState} / {beforeRead.ContentAvailability}; " +
+                $"afterRead={afterRead.SynchronizationState} / {afterRead.ContentAvailability}; operationsAfterBirth={string.Join(", ", afterBirth)}; " +
+                $"operationsBeforeUpdate={string.Join(", ", beforeUpdate)}; outcome={entry.Status}; " +
                 $"error={entry.Error?.GetType().Name}; hresult={entry.Error?.HResult:X8}; conflicts={applied.ConflictIds.Count}.");
             Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, entry.Status);
             Assert.HasCount(0, applied.ConflictIds);
@@ -153,6 +154,15 @@ public sealed class MirrorPulseReadOnlyHydrationTests
             registry.Unregister(paths.SyncRootPath);
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static async Task<CloudStateOperationKind[]> ReadItemJournalKindsAsync(MirrorPulseCfSharpStateSession state,
+        Guid itemId, CancellationToken token)
+    {
+        await using var read = await state.OpenStore.BeginTransactionAsync(token);
+        var records = await read.Operations.ListByItemIdAsync(itemId, 64, token);
+        await read.RollbackAsync(token);
+        return records.Select(row => row.Kind).ToArray();
     }
 
     private static async Task<CloudOperationJournalEntry[]> ReadContentJournalAsync(MirrorPulseCfSharpStateSession state, CancellationToken token)
