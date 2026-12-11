@@ -5,6 +5,10 @@
       "RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning (False)",
       "RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning (True)"
     ],
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning": [
+      "RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning (False)",
+      "RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning (True)"
+    ],
     "MirrorPulse.Core.Tests.SignedThirdPartyPackageTests.ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage": [
       "ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage (\"1.0.0\",1,True,\"1.0.0\")",
       "ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage (\"999.0.0\",1,False,\"1.0.0\")",
@@ -255,6 +259,7 @@
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseJournalUploadSourceTests.NativeUnacknowledgedJournalSurvivesRestartAndDisabledInstance",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseLocalBatchMapperTests.NativeJournalBatchRetainsOperationIdentityWithoutContentPayload",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate",
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseRemoteBatchCoordinatorTests.NativeBatchCursorSurvivesCrashGapAndRejectsFingerprintReuse",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseRemoteEchoIntegrationTests.NativeRemoteMetadataApplicationDoesNotEnterLocalUploadJournal",
@@ -465,6 +470,7 @@
   "required": {
     "readOnlyHydration": [
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.RemoteMoveRetainsCleanResidentBytesAtTheNewName"
     ],

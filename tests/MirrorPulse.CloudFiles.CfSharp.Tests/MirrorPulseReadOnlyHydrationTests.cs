@@ -85,7 +85,18 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     [TestCategory("NativeCloudFiles")]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning(bool hydrate)
+    public Task RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning(bool hydrate) =>
+        RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind.FileUpsert, hydrate);
+
+    [TestMethod]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning(bool hydrate) =>
+        RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind.Move, hydrate);
+
+    private async Task RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind kind, bool hydrate)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
@@ -97,7 +108,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
         var token = deadline.Token;
         const string name = "readback.bin";
-        const string remoteId = "remote-resident-update";
+        const string remoteId = "remote-resident-file";
         Guid itemId = Guid.NewGuid();
         var initial = Enumerable.Repeat((byte)0x42, 65_537).ToArray();
         var replacement = Enumerable.Repeat((byte)0x39, 91_017).ToArray();
@@ -131,23 +142,36 @@ public sealed class MirrorPulseReadOnlyHydrationTests
             }
             await Task.Delay(TimeSpan.FromSeconds(3), token);
             var afterRead = await file.InspectAsync(token);
-            var beforeUpdate = await ReadItemJournalKindsAsync(state, itemId, token);
+            var beforeChange = await ReadItemJournalKindsAsync(state, itemId, token);
 
-            provider.ReplaceContent(replacement);
-            var update = new CloudRemoteChange("update", CloudRemoteChangeKind.FileUpsert, remoteId, "v2",
-                CloudItemKind.File, name, itemId, previousRemoteRevision: "v1", length: replacement.Length,
-                metadata: CloudPlaceholderMetadata.CreateFileBuilder().WithLastWriteTime(originalTime.AddHours(1)).Build());
+            bool move = kind == CloudRemoteChangeKind.Move;
+            string target = move ? "moved.bin" : name;
+            if (!move) provider.ReplaceContent(replacement);
+            var change = new CloudRemoteChange("change", kind, remoteId, "v2", CloudItemKind.File, target, itemId,
+                previousRemoteRevision: "v1", previousRelativePath: move ? name : null, length: move ? null : replacement.Length,
+                metadata: move ? null : CloudPlaceholderMetadata.CreateFileBuilder().WithLastWriteTime(originalTime.AddHours(1)).Build());
             var applied = await fileSystem.ApplyRemoteChangesAsync(
-                new("resident-update", new byte[] { 1 }, [update], new byte[] { 2 }), cancellationToken: token);
+                new("resident-change", new byte[] { 1 }, [change], new byte[] { 2 }), cancellationToken: token);
             var entry = applied.Entries.Single();
-            TestContext.WriteLine($"ResidentRemoteUpdate: hydrate={hydrate}; beforeRead={beforeRead.SynchronizationState} / {beforeRead.ContentAvailability}; " +
+            var conflict = applied.ConflictIds.Count == 1
+                ? await fileSystem.GetRemoteConflictAsync(applied.ConflictIds[0], token)
+                : null;
+            TestContext.WriteLine($"ResidentRemoteChange: kind={kind}; hydrate={hydrate}; beforeRead={beforeRead.SynchronizationState} / {beforeRead.ContentAvailability}; " +
                 $"afterRead={afterRead.SynchronizationState} / {afterRead.ContentAvailability}; operationsAfterBirth={string.Join(", ", afterBirth)}; " +
-                $"operationsBeforeUpdate={string.Join(", ", beforeUpdate)}; outcome={entry.Status}; " +
-                $"error={entry.Error?.GetType().Name}; hresult={entry.Error?.HResult:X8}; conflicts={applied.ConflictIds.Count}.");
+                $"operationsBeforeChange={string.Join(", ", beforeChange)}; outcome={entry.Status}; " +
+                $"error={entry.Error?.GetType().Name}; hresult={entry.Error?.HResult:X8}; conflicts={applied.ConflictIds.Count}; reason={conflict?.Conflict.Reason}.");
             Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, entry.Status);
             Assert.HasCount(0, applied.ConflictIds);
-            Assert.AreEqual("v2", (await file.InspectAsync(token)).RemoteRevision);
-            CollectionAssert.AreEqual(replacement, await File.ReadAllBytesAsync(file.FullPath, token));
+            var movedOrUpdated = fileSystem.GetFile(target);
+            var final = await movedOrUpdated.InspectAsync(token);
+            Assert.AreEqual("v2", final.RemoteRevision);
+            Assert.AreEqual(itemId, final.ItemId);
+            if (move)
+            {
+                Assert.IsFalse((await file.InspectAsync(token)).Exists);
+                Assert.AreEqual(afterRead.LocalBinding, final.LocalBinding);
+            }
+            CollectionAssert.AreEqual(move ? initial : replacement, await File.ReadAllBytesAsync(movedOrUpdated.FullPath, token));
         }
         finally
         {
