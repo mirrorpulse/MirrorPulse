@@ -20,6 +20,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
     [TestMethod]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
+    public Task RemoteMoveRetainsCleanResidentBytesAtTheNewName() =>
+        RunOriginalRemoteMovementAsync(directoryMove: false, residentContent: true);
+
+    [TestMethod]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
     public Task NativeRemoteDirectoryMovementSettlesTheOriginalSubtreeAcrossStoreOwnersWithoutRedispatch() =>
         RunOriginalRemoteMovementAsync(directoryMove: true);
 
@@ -85,7 +91,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
 
     private async Task RunOriginalRemoteMovementAsync(bool directoryMove, bool caseOnly = false, bool retainPending = false,
         bool settleRejected = false, bool managedBatch = false, bool staleExpectedRevision = false, bool stopBeforeSdk = false,
-        bool failProgressCommit = false, bool legacyProtocolStart = false, bool dirtyContent = false)
+        bool failProgressCommit = false, bool legacyProtocolStart = false, bool dirtyContent = false, bool residentContent = false)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
@@ -99,7 +105,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(65));
         byte[] originalBytes = [11, 23, 37, 41];
         byte[] dirtyBytes = [41, 37, 23, 11];
-        var provider = new RemoteMovementContentGuard(dirtyContent ? originalBytes : null);
+        var provider = new RemoteMovementContentGuard(dirtyContent || residentContent ? originalBytes : null);
         int readsBeforeMove = 0;
         MirrorPulseNamespaceMemberMoveIntent intent = null!; MirrorPulseNamespaceMemberRegistration firstMember = null!;
         MirrorPulseNamespaceMemberMoveObservation firstNative = null!; MirrorPulseNamespaceMemberMoveProjection firstProjection = null!;
@@ -220,6 +226,34 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     Guid memberId = members.Single(member => member.RelativePath == sourcePath).MemberId;
                     Guid targetParent = members.Single(member => member.RelativePath == (caseOnly ? "Docs" : "Docs/right")).MemberId;
                     firstMember = (await catalog.ReadNamespaceMemberAsync(memberId, deadline.Token))!;
+                    if (residentContent)
+                    {
+                        var source = fileSystem.GetFile(sourcePath);
+                        CollectionAssert.AreEqual(originalBytes, await File.ReadAllBytesAsync(source.FullPath, deadline.Token));
+                        Assert.IsGreaterThan(0, provider.Reads);
+                        await Task.Delay(TimeSpan.FromSeconds(3), deadline.Token);
+                        var before = await source.InspectAsync(deadline.Token);
+                        Assert.AreEqual(CloudSynchronizationState.InSync, before.SynchronizationState);
+                        Assert.AreEqual(CloudContentAvailability.FullyAvailable, before.ContentAvailability);
+                        int hydratedReads = provider.Reads;
+
+                        var driver = new MirrorPulseRemoteNamespaceBatchDriver(fileSystem, state, catalog, router, execution, actor);
+                        var engine = new MirrorPulseRemoteBatchCoordinator(fileSystem, state, null, driver);
+                        var appliedMove = await engine.ApplyAsync(registration.InstanceId, batch, cancellationToken: deadline.Token);
+                        var moved = fileSystem.GetFile(targetPath);
+                        var after = await moved.InspectAsync(deadline.Token);
+                        TestContext.WriteLine($"ResidentStableMove: status={appliedMove.Status}; conflicts={appliedMove.ConflictIds.Count}; " +
+                            $"originalExists={(await source.InspectAsync(deadline.Token)).Exists}; targetExists={after.Exists}.");
+                        Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, appliedMove.Entries.Single().Status);
+                        Assert.IsEmpty(appliedMove.ConflictIds);
+                        Assert.IsFalse((await source.InspectAsync(deadline.Token)).Exists);
+                        Assert.AreEqual(before.LocalBinding, after.LocalBinding);
+                        Assert.AreEqual(sourceIdentity.ItemId, after.ItemId);
+                        CollectionAssert.AreEqual(originalBytes, await File.ReadAllBytesAsync(moved.FullPath, deadline.Token));
+                        Assert.AreEqual(hydratedReads, provider.Reads);
+                        CollectionAssert.AreEqual(new byte[] { 1 }, (await engine.ReadCursorAsync(registration.InstanceId, deadline.Token))!.Value.ToArray());
+                        return;
+                    }
                     if (managedBatch)
                     {
                         var driver = new MirrorPulseRemoteNamespaceBatchDriver(fileSystem, state, catalog, router, execution, actor,

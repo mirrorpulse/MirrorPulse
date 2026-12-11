@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
   "requiredCases": {
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning": [
+      "RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning (False)",
+      "RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning (True)"
+    ],
     "MirrorPulse.Core.Tests.SignedThirdPartyPackageTests.ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage": [
       "ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage (\"1.0.0\",1,True,\"1.0.0\")",
       "ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage (\"999.0.0\",1,False,\"1.0.0\")",
@@ -379,6 +383,7 @@
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRegisteredBornProtectionUsesMovedParentAndRotatedRoleAcrossRestart",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeControlledDirectoryMovementSettlesEveryMemberAndRecoversAcrossOwners",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteFileMovementSettlesTheOriginalBatchAcrossStoreOwnersWithoutRedispatch",
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.RemoteMoveRetainsCleanResidentBytesAtTheNewName",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteDirectoryMovementSettlesTheOriginalSubtreeAcrossStoreOwnersWithoutRedispatch",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteCaseOnlyFileMovementRequiresItsActualTargetSpellingAcrossStoreOwners",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRemoteFileMovementRetainsTheOriginalWhenPermissionNotificationsArePending",
@@ -460,7 +465,8 @@
   "required": {
     "readOnlyHydration": [
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate",
-      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning"
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.RemoteMoveRetainsCleanResidentBytesAtTheNewName"
     ],
     "remoteSync": [
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRuntimeProtectsAnEmptyAdapterInventoryAndRecoversItsActualAnchorAcrossOwners",
