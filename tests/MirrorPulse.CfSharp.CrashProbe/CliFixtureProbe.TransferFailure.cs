@@ -19,6 +19,8 @@ public sealed record CliTransferConflictFailure(Guid ConflictId, Guid OperationI
     public bool SeparateRemoteObservationPresent { get; init; }
     public string? ResidentDeleteJournalKind { get; init; }
     public bool? ResidentDeleteJournalItemTombstone { get; init; }
+    public string? ResidentDeleteMutationOrigin { get; init; }
+    public string? ResidentDeleteMutationKind { get; init; }
     public bool? SelectedExpectedMatchesOriginalExecution { get; init; }
     public bool? SelectedActualMatchesOriginalExecution { get; init; }
     public bool? ErrorExpectedMatchesOriginalExecution { get; init; }
@@ -49,7 +51,9 @@ public static partial class CliFixtureProbe
                     conflict.RelativePath.StartsWith(root.DirectoryName + "/", StringComparison.Ordinal));
                 if (route is null || !fixture.Inventory.AllowedEntries.TryGetValue(conflict.RelativePath, out bool directoryEntry) || directoryEntry)
                     throw new InvalidDataException("Failure observation cannot disclose a foreign conflict or path.");
-                var journal = inspectResidentDelete && conflict.RelativePath == route.DirectoryName + "/resident-delete.bin"
+                bool residentDeleteTarget = inspectResidentDelete && conflict.RelativePath == route.DirectoryName + "/resident-delete.bin";
+                var residentMutation = residentDeleteTarget ? await fixture.Catalog.ReadMutationAsync(operationId) : null;
+                var journal = residentDeleteTarget
                     ? await ReadResidentDeleteJournalAsync(fixture, operationId)
                     : default;
                 var plan = await fixture.Catalog.ReadJournalCoalescingOwnerAsync(operationId);
@@ -76,6 +80,8 @@ public static partial class CliFixtureProbe
                     SeparateRemoteObservationPresent = observed is not null,
                     ResidentDeleteJournalKind = journal.Kind,
                     ResidentDeleteJournalItemTombstone = journal.ItemTombstone,
+                    ResidentDeleteMutationOrigin = residentMutation?.Intent.Origin.ToString(),
+                    ResidentDeleteMutationKind = residentMutation?.Intent.Kind.ToString(),
                     SelectedExpectedMatchesOriginalExecution = execution is null || string.IsNullOrEmpty(conflict.LocalRevision) ? null
                         : string.Equals(conflict.LocalRevision, execution.ExpectedRevision, StringComparison.Ordinal),
                     SelectedActualMatchesOriginalExecution = execution is null || string.IsNullOrEmpty(conflict.RemoteRevision) ? null
