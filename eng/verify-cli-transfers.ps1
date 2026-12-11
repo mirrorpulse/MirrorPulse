@@ -8,7 +8,7 @@ param(
     [switch]$VerifyPreparedTransferReenable,
     [switch]$VerifyRemoteSyncRecovery,
     [switch]$VerifyResidentRemoteSync,
-    [ValidateSet('all', 'move', 'delete')][string]$ResidentOperation = 'all',
+    [ValidateSet('update', 'move', 'delete')][string]$ResidentOperation = 'update',
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
     [Parameter(Mandatory)][string]$EvidencePath
 )
@@ -51,10 +51,10 @@ $directoryCase = $null
 $directoryOperation = if ($VerifyDirectoryTransfer) { [guid]::NewGuid().ToString('D') } else { $null }
 
 function Invoke-TransferCli {
-    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$Arguments)
+    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$Arguments, [switch]$AllowPending)
     $invocation = @('--developer-mode') + $Arguments
     $output = (& $script:transferCli @invocation 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($output)) {
+    if (($LASTEXITCODE -ne 0 -and !($AllowPending -and $LASTEXITCODE -eq 11)) -or [string]::IsNullOrWhiteSpace($output)) {
         throw "The synthetic transfer CLI failed: $($Arguments -join ' '): $output"
     }
     $result = $output | ConvertFrom-Json

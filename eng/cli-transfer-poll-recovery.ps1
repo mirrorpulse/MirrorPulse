@@ -157,10 +157,8 @@ function Invoke-TransferResidentPoll {
     param([object]$Left, [string]$LeftSnapshot, [string]$RightSnapshot, [string]$Operation)
     $sourceDirectory = Join-Path $fixture 'source/left'
     $localDirectory = Join-Path $sync $Left.directoryName
-    $actions = if ($Operation -ceq 'all') { @('update', 'move', 'delete') } else { @($Operation) }
-    foreach ($action in $actions) {
-        [IO.File]::WriteAllText((Join-Path $sourceDirectory "resident-$action.bin"), "Original clean resident file for $action.")
-    }
+    $originalName = "resident-$Operation.bin"
+    [IO.File]::WriteAllText((Join-Path $sourceDirectory $originalName), "Original clean resident file for $Operation.")
     Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
     $before = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     $hostId = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
@@ -171,28 +169,24 @@ function Invoke-TransferResidentPoll {
     if (!$leftBaseline.sha256 -or !$rightBaseline.sha256 -or $before.pendingRemoteConflicts -ne 0 -or $before.pendingUploadConflicts -ne 0) {
         throw 'The resident fixture requires two clean, durable snapshots.'
     }
-    $originalHashes = [ordered]@{}
-    foreach ($action in $actions) {
-        $name = "resident-$action.bin"
-        $sourceHash = Read-TransferHash (Join-Path $sourceDirectory $name)
-        $localFile = Join-Path $localDirectory $name
-        Wait-TransferHash $localFile $sourceHash
-        $originalHashes[$action] = Read-TransferHash $localFile
-    }
+    $sourceHash = Read-TransferHash (Join-Path $sourceDirectory $originalName)
+    $localFile = Join-Path $localDirectory $originalName
+    Wait-TransferHash $localFile $sourceHash
+    $originalHash = Read-TransferHash $localFile
     Write-TransferOriginal -Name 'poll-resident-hydration' -Value ([ordered]@{
         hostProcessId=$hostId; rootId=$Left.rootId; cursor=$leftBaseline.cursor; peerCursor=$rightBaseline.cursor
-        peerSnapshotSha256=$rightBaseline.sha256; hydratedSha256=$originalHashes
+        peerSnapshotSha256=$rightBaseline.sha256; hydratedSha256=$originalHash
     })
 
     $remoteUpdate = Join-Path $sourceDirectory 'resident-update.bin'
     $remoteMoved = Join-Path $sourceDirectory 'resident-moved.bin'
     $expectedUpdatedHash = $null
-    if ('update' -cin $actions) {
+    if ($Operation -ceq 'update') {
         [IO.File]::WriteAllText($remoteUpdate, 'Remote replacement of a clean hydrated file with a new length.')
         $expectedUpdatedHash = Read-TransferHash $remoteUpdate
     }
-    if ('move' -cin $actions) { Move-Item -LiteralPath (Join-Path $sourceDirectory 'resident-move.bin') -Destination $remoteMoved }
-    if ('delete' -cin $actions) { Remove-Item -LiteralPath (Join-Path $sourceDirectory 'resident-delete.bin') }
+    if ($Operation -ceq 'move') { Move-Item -LiteralPath (Join-Path $sourceDirectory $originalName) -Destination $remoteMoved }
+    if ($Operation -ceq 'delete') { Remove-Item -LiteralPath (Join-Path $sourceDirectory $originalName) }
     Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
 
     $localUpdated = Join-Path $localDirectory 'resident-update.bin'
@@ -209,7 +203,7 @@ function Invoke-TransferResidentPoll {
     $updatedHash = $null
     $movedHash = $null
     $readbackBudget = [TimeSpan]::FromSeconds(15)
-    if ('update' -cin $actions) {
+    if ($Operation -ceq 'update') {
         try {
             Wait-TransferHash $localUpdated $expectedUpdatedHash -MaximumWait $readbackBudget
             $updatedHash = Read-TransferHash $localUpdated
@@ -218,19 +212,55 @@ function Invoke-TransferResidentPoll {
         }
     }
     $script:phase = 'ResidentRemoteSync.MoveReadback'
-    if ('move' -cin $actions) {
+    if ($Operation -ceq 'move') {
         try {
-            Wait-TransferHash $localMoved $originalHashes.move -MaximumWait $readbackBudget
+            Wait-TransferHash $localMoved $originalHash -MaximumWait $readbackBudget
             $movedHash = Read-TransferHash $localMoved
         } catch [System.Management.Automation.RuntimeException] {
             Write-Host 'The moved resident file did not return its original hash.'
         }
+    }
+    $resolvedDelete = $null
+    if ($Operation -ceq 'delete') {
+        $deletePath = $Left.directoryName + '/resident-delete.bin'
+        $localDelete = Join-Path $sync $deletePath
+        $conflicts = (Invoke-TransferCli @('--json', '--no-start', 'conflict', 'list')).data
+        $deleteConflict = @($conflicts.items | Where-Object {
+            $_.instanceId -ceq $Left.instanceId -and $_.relativePath.Replace('\', '/') -ceq $deletePath -and
+            $_.reason -ceq 'Delete' -and $_.source -ceq 'CfSharpRemote' -and $_.status -ceq 'Pending'
+        })
+        if ($deleteConflict.Count -ne 1 -or !(Test-Path -LiteralPath $localDelete -PathType Leaf) -or
+            (Read-TransferHash $localDelete) -cne $originalHash) {
+            throw 'Conservative remote Delete must retain the resident file and its conflict before approval.'
+        }
+        $conflictId = $deleteConflict[0].conflictId
+        $choice = (Invoke-TransferCli @('--json', '--no-start', 'conflict', 'resolve', '--conflict-id', $conflictId, '--action', 'KeepRemote') -AllowPending).data.conflictCommand
+        if ($choice.conflictId -cne $conflictId -or !$choice.commandId -or $choice.state -cnotin @('pending', 'resolved')) {
+            throw 'KeepRemote must return its exact conflict and command identity.'
+        }
+        $deadline = [DateTimeOffset]::UtcNow.AddSeconds(20)
+        do {
+            $remaining = @((Invoke-TransferCli @('--json', '--no-start', 'conflict', 'list')).data.items |
+                Where-Object { $_.conflictId -ceq $conflictId -and $_.status -ceq 'Pending' })
+            if ($remaining.Count -eq 0 -and !(Test-Path -LiteralPath $localDelete)) { break }
+            Start-Sleep -Milliseconds 150
+        } while ([DateTimeOffset]::UtcNow -lt $deadline)
+        $resolvedDelete = [ordered]@{conflictId=$conflictId;commandId=$choice.commandId;residentBytesBeforeChoice=$true
+            pendingAfterChoice=$remaining.Count -gt 0;localPathRemoved=!(Test-Path -LiteralPath $localDelete)}
     }
     $script:phase = 'ResidentRemoteSync.Completion'
     $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     $rightAfter = Read-TransferPollSnapshot $RightSnapshot
     $peerBefore = @($rightBaseline.entries.Values | Where-Object relativePath -ceq 'reverse.bin')
     $peerAfter = @($rightAfter.entries.Values | Where-Object relativePath -ceq 'reverse.bin')
+    $renameDeleteConflicts = @()
+    if ($Operation -ceq 'move' -and $status.pendingRemoteConflicts -gt 0) {
+        $oldPath = $Left.directoryName + '/' + $originalName
+        $renameDeleteConflicts = @((Invoke-TransferCli @('--json', '--no-start', 'conflict', 'list')).data.items | Where-Object {
+            $_.instanceId -ceq $Left.instanceId -and $_.relativePath.Replace('\', '/') -ceq $oldPath -and
+            $_.reason -ceq 'Delete' -and $_.source -ceq 'CfSharpRemote' -and $_.status -ceq 'Pending'
+        })
+    }
     $after = [ordered]@{
         operation=$Operation
         hostProcessId=(Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
@@ -239,8 +269,12 @@ function Invoke-TransferResidentPoll {
         rightSnapshotSha256=$rightAfter.sha256
         updatedSha256=$updatedHash
         movedSha256=$movedHash
-        oldMovePathRemoved=if ('move' -cin $actions) { !(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-move.bin')) }
-        deletedPathRemoved=if ('delete' -cin $actions) { !(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-delete.bin')) }
+        deleteResolution=$resolvedDelete
+        renameDeleteConflictCount=$renameDeleteConflicts.Count
+        renamedSourceExists=if ($Operation -ceq 'move') { (Test-Path -LiteralPath $remoteMoved -PathType Leaf) -and
+                !(Test-Path -LiteralPath (Join-Path $sourceDirectory $originalName)) }
+        oldMovePathRemoved=if ($Operation -ceq 'move') { !(Test-Path -LiteralPath $localFile) }
+        deletedPathRemoved=if ($Operation -ceq 'delete') { !(Test-Path -LiteralPath $localFile) }
         remoteConflicts=$status.pendingRemoteConflicts
         uploadConflicts=$status.pendingUploadConflicts
     }
@@ -248,13 +282,16 @@ function Invoke-TransferResidentPoll {
     $beforeSessions = @($before.instances | Sort-Object instanceId | ForEach-Object { $_.deployment.workerSessionId })
     $afterSessions = @($status.instances | Sort-Object instanceId | ForEach-Object { $_.deployment.workerSessionId })
     if ($after.hostProcessId -ne $hostId -or $beforeSessions.Count -ne 2 -or $afterSessions.Count -ne 2 -or
-        ($beforeSessions -join ',') -cne ($afterSessions -join ',') -or !$after.leftCursor -or $after.leftCursor -ceq $leftBaseline.cursor -or
+        ($beforeSessions -join ',') -cne ($afterSessions -join ',') -or !$after.leftCursor -or
+        ($Operation -cne 'move' -and $after.leftCursor -ceq $leftBaseline.cursor) -or
         $after.rightCursor -cne $rightBaseline.cursor -or $peerBefore.Count -ne 1 -or $peerAfter.Count -ne 1 -or
         $peerAfter[0].remoteRevision -cne $peerBefore[0].remoteRevision -or
-        ('update' -cin $actions -and $after.updatedSha256 -cne $expectedUpdatedHash) -or
-        ('move' -cin $actions -and (!$after.oldMovePathRemoved -or $after.movedSha256 -cne $originalHashes.move)) -or
-        ('delete' -cin $actions -and !$after.deletedPathRemoved) -or
-        $after.remoteConflicts -ne 0 -or $after.uploadConflicts -ne 0) {
+        ($Operation -ceq 'update' -and $after.updatedSha256 -cne $expectedUpdatedHash) -or
+        ($Operation -ceq 'move' -and (!$after.renamedSourceExists -or $after.movedSha256 -cne $originalHash -or $after.oldMovePathRemoved -or
+            (Read-TransferHash $localFile) -cne $originalHash)) -or
+        ($Operation -ceq 'delete' -and (!$after.deletedPathRemoved -or $resolvedDelete.pendingAfterChoice)) -or
+        $after.remoteConflicts -ne $after.renameDeleteConflictCount -or $after.renameDeleteConflictCount -gt 1 -or
+        $after.uploadConflicts -ne 0) {
         throw 'The signed Host did not converge clean resident changes in the same live deployment.'
     }
     return $after
