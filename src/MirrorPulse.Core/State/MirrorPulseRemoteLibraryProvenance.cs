@@ -3,12 +3,13 @@ namespace MirrorPulse.Core.State;
 /// <summary>Identifies the SDK publications supported by retained product protocol evidence.</summary>
 public static class MirrorPulseRemoteLibraryProvenance
 {
-    public const string CurrentPackageVersion = "0.1.0-preview.17";
-    public const string CurrentSourceCommit = "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a";
+    public const string CurrentPackageVersion = "0.1.0-preview.18";
+    public const string CurrentSourceCommit = "e1548c2537a0c847f0fdb93695226428d5429759";
 
     /// <summary>Publications with the durable public original-entry tombstone rejection API.</summary>
     public static bool SupportsDeleteReconciliation(string packageVersion, string sourceCommit) =>
         (packageVersion, sourceCommit) is (CurrentPackageVersion, CurrentSourceCommit) or
+            ("0.1.0-preview.17", "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a") or
             ("0.1.0-preview.16", "e0d5d32a7c24b2812d16315897524afd4b54e050") or
             ("0.1.0-preview.15", "6d34178a84949d2eae2f1d5dafa85b3620619589") or
             ("0.1.0-preview.14", "663c3dd0bbc8e6785fb2a9817f5ae0738499cf3f") or
@@ -18,6 +19,7 @@ public static class MirrorPulseRemoteLibraryProvenance
     /// <summary>Publications qualified to return a non-mutating conflict for a preserving missing-item Delete.</summary>
     public static bool SupportsPreservingDeleteRejection(string packageVersion, string sourceCommit) =>
         (packageVersion, sourceCommit) is (CurrentPackageVersion, CurrentSourceCommit) or
+            ("0.1.0-preview.17", "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a") or
             ("0.1.0-preview.16", "e0d5d32a7c24b2812d16315897524afd4b54e050") or
             ("0.1.0-preview.15", "6d34178a84949d2eae2f1d5dafa85b3620619589") or
             ("0.1.0-preview.14", "663c3dd0bbc8e6785fb2a9817f5ae0738499cf3f") or
@@ -29,6 +31,7 @@ public static class MirrorPulseRemoteLibraryProvenance
     public static bool IsSupported(string packageVersion, string sourceCommit) =>
         (packageVersion, sourceCommit) is
             (CurrentPackageVersion, CurrentSourceCommit) or
+            ("0.1.0-preview.17", "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a") or
             ("0.1.0-preview.16", "e0d5d32a7c24b2812d16315897524afd4b54e050") or
             ("0.1.0-preview.15", "6d34178a84949d2eae2f1d5dafa85b3620619589") or
             ("0.1.0-preview.14", "663c3dd0bbc8e6785fb2a9817f5ae0738499cf3f") or

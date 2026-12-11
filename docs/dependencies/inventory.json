@@ -4,48 +4,48 @@
   "packages": [
     {
       "id": "CfSharp.Native",
-      "version": "0.1.0-preview.17",
+      "version": "0.1.0-preview.18",
       "kind": "restored",
-      "sha512": "zKj7fGhFb+7ZuevSv71/qwgtBalLjdMFf7Zxn8zVIFxMFZyS6nda3Wgr/0Bsfy6XA84mSij7aJVbNj3PZf1PUg==",
-      "nugetContentHash": "eAMKOARZfdYob51cBhSKRrvlbS2dwPePtVrklq27xejJWXzqiwyb6cQvL4xO9pMEM3AbsKAC9Lu4jeneMQTPiw==",
+      "sha512": "f2DtX64hERzXlzf6/JVgcLy65mIbYNIaSx31OY7sxfmex+RxHH/H6ujQECk4kKUOGNAdRd9vzfUuE1OjWM73Tw==",
+      "nugetContentHash": "wMjZcp0biBUxY3foSnfmuy2WYqwo1HZxHxmbIItkL6fqDPLkg5erEghk5lLrTygKH4NhOjL2+o51rdjVSe3erg==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/3e50b1a8f82a3cde5c2846e767c251afd19d3a9a/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/e1548c2537a0c847f0fdb93695226428d5429759/LICENSE",
       "noticeFiles": [
-        "CfSharp.Native.0.1.0-preview.17.LICENSE.txt",
-        "CfSharp.Native.0.1.0-preview.17.NOTICE"
+        "CfSharp.Native.0.1.0-preview.18.LICENSE.txt",
+        "CfSharp.Native.0.1.0-preview.18.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp.Native/0.1.0-preview.17"
+      "source": "https://www.nuget.org/packages/CfSharp.Native/0.1.0-preview.18"
     },
     {
       "id": "CfSharp.Storage.Sqlite",
-      "version": "0.1.0-preview.17",
+      "version": "0.1.0-preview.18",
       "kind": "restored",
-      "sha512": "qC1VmmhA6w1QjgxTNW79G/cHJo95nj9bVI9pGPvFnMLGL0EphVqLVnHKQufZdth1KlZCkgb/nPUnU2QVAxPaSQ==",
-      "nugetContentHash": "bF9Nu4d0Zj3t2cRyR2kWA8lyeoQuyux+aTnJdt4lT+kI20OFdu19kd89DMCQszy3pKQ5VK6VFse1pRiij1AbBg==",
+      "sha512": "ge1bJ4qG8kZgyXqhwUR6lAkAfvGTz3ur4x2F8j4lRV0bs8YoWZt8D/bYeDHAOxKqIEFyh3/k95TS/io6cYsU/g==",
+      "nugetContentHash": "ohzPUEGXnif/FdG/ybX0DCM1J/oNogFYgIW8sxme8gDpVz8ngmG+ttMwzMyYa1dGMlAvFCffIaHJxQYuixGmTw==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/3e50b1a8f82a3cde5c2846e767c251afd19d3a9a/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/e1548c2537a0c847f0fdb93695226428d5429759/LICENSE",
       "noticeFiles": [
-        "CfSharp.Storage.Sqlite.0.1.0-preview.17.LICENSE.txt",
-        "CfSharp.Storage.Sqlite.0.1.0-preview.17.NOTICE"
+        "CfSharp.Storage.Sqlite.0.1.0-preview.18.LICENSE.txt",
+        "CfSharp.Storage.Sqlite.0.1.0-preview.18.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp.Storage.Sqlite/0.1.0-preview.17"
+      "source": "https://www.nuget.org/packages/CfSharp.Storage.Sqlite/0.1.0-preview.18"
     },
     {
       "id": "CfSharp",
-      "version": "0.1.0-preview.17",
+      "version": "0.1.0-preview.18",
       "kind": "restored",
-      "sha512": "n4z7M/xdBXsoKR813H4YMmlA34/j6K6ic2xVpbcKe7VOVLKYgoEVNIXPeaYGCgNtXu8V2SLbrvAurm0+bROoVA==",
-      "nugetContentHash": "NeTPmegmjRr3x9oai0ZLE8RN0MvhSyAGZZXV4d4MloGqIPrGYvj7zlZNtqOP4t9wD/qddPNM8xE40tVFoOyYNQ==",
+      "sha512": "rYz5Wf83i1pIUmJAFJxU1SdlpY5kSlzBPm+AcwQ5FhQhVQYwllpMStg6cXqi+MnzT8X1Uf2z5UsfdZRUByiVog==",
+      "nugetContentHash": "ukxL8MYhm0Hm+Resxt0dHxwSZXbUYCzAS99T77CNr0vpnVD2SQmymoKSnhMlxyQNtWkeUk1dXqlX3WFcAU0Yeg==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/3e50b1a8f82a3cde5c2846e767c251afd19d3a9a/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/e1548c2537a0c847f0fdb93695226428d5429759/LICENSE",
       "noticeFiles": [
-        "CfSharp.0.1.0-preview.17.LICENSE.txt",
-        "CfSharp.0.1.0-preview.17.NOTICE"
+        "CfSharp.0.1.0-preview.18.LICENSE.txt",
+        "CfSharp.0.1.0-preview.18.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp/0.1.0-preview.17"
+      "source": "https://www.nuget.org/packages/CfSharp/0.1.0-preview.18"
     },
     {
       "id": "Microsoft.AspNetCore.App.Runtime.win-arm64",

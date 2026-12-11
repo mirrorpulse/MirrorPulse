@@ -23,8 +23,8 @@
       },
       "CfSharp.Native": {
         "type": "Transitive",
-        "resolved": "0.1.0-preview.17",
-        "contentHash": "eAMKOARZfdYob51cBhSKRrvlbS2dwPePtVrklq27xejJWXzqiwyb6cQvL4xO9pMEM3AbsKAC9Lu4jeneMQTPiw=="
+        "resolved": "0.1.0-preview.18",
+        "contentHash": "wMjZcp0biBUxY3foSnfmuy2WYqwo1HZxHxmbIItkL6fqDPLkg5erEghk5lLrTygKH4NhOjL2+o51rdjVSe3erg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -201,8 +201,8 @@
       "mirrorpulse.cloudfiles.cfsharp": {
         "type": "Project",
         "dependencies": {
-          "CfSharp": "[0.1.0-preview.17, )",
-          "CfSharp.Storage.Sqlite": "[0.1.0-preview.17, )",
+          "CfSharp": "[0.1.0-preview.18, )",
+          "CfSharp.Storage.Sqlite": "[0.1.0-preview.18, )",
           "MirrorPulse.Adapter.Sdk": "[1.0.0, 1.0.0]",
           "MirrorPulse.Core": "[1.0.0, )"
         }
@@ -228,20 +228,20 @@
       },
       "CfSharp": {
         "type": "CentralTransitive",
-        "requested": "[0.1.0-preview.17, )",
-        "resolved": "0.1.0-preview.17",
-        "contentHash": "NeTPmegmjRr3x9oai0ZLE8RN0MvhSyAGZZXV4d4MloGqIPrGYvj7zlZNtqOP4t9wD/qddPNM8xE40tVFoOyYNQ==",
+        "requested": "[0.1.0-preview.18, )",
+        "resolved": "0.1.0-preview.18",
+        "contentHash": "ukxL8MYhm0Hm+Resxt0dHxwSZXbUYCzAS99T77CNr0vpnVD2SQmymoKSnhMlxyQNtWkeUk1dXqlX3WFcAU0Yeg==",
         "dependencies": {
-          "CfSharp.Native": "0.1.0-preview.17"
+          "CfSharp.Native": "0.1.0-preview.18"
         }
       },
       "CfSharp.Storage.Sqlite": {
         "type": "CentralTransitive",
-        "requested": "[0.1.0-preview.17, )",
-        "resolved": "0.1.0-preview.17",
-        "contentHash": "bF9Nu4d0Zj3t2cRyR2kWA8lyeoQuyux+aTnJdt4lT+kI20OFdu19kd89DMCQszy3pKQ5VK6VFse1pRiij1AbBg==",
+        "requested": "[0.1.0-preview.18, )",
+        "resolved": "0.1.0-preview.18",
+        "contentHash": "ohzPUEGXnif/FdG/ybX0DCM1J/oNogFYgIW8sxme8gDpVz8ngmG+ttMwzMyYa1dGMlAvFCffIaHJxQYuixGmTw==",
         "dependencies": {
-          "CfSharp": "0.1.0-preview.17",
+          "CfSharp": "0.1.0-preview.18",
           "Microsoft.Data.Sqlite": "8.0.31"
         }
       },
