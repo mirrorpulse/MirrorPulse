@@ -8,6 +8,7 @@ param(
     [switch]$VerifyPreparedTransferReenable,
     [switch]$VerifyRemoteSyncRecovery,
     [switch]$VerifyResidentRemoteSync,
+    [ValidateSet('all', 'move', 'delete')][string]$ResidentOperation = 'all',
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
     [Parameter(Mandatory)][string]$EvidencePath
 )
@@ -33,7 +34,7 @@ if ($VerifyResidentRemoteSync -and ($VerifyRemoteSyncRecovery -or $VerifyDirecto
 }
 if ($legacySource -and ($crossPackage -or $VerifyPreparedTransferReenable)) { throw 'Select the signed Local protocol-switch fixture independently.' }
 $schemaVersion = if ($crossPackage) { 3 } else { 2 }
-$originalsName = if ($VerifyResidentRemoteSync) { 'cli-resident-remote-sync.originals' }
+$originalsName = if ($VerifyResidentRemoteSync) { [IO.Path]::GetFileNameWithoutExtension($evidenceFile) + '.originals' }
     elseif ($crossPackage) { 'cli-cross-package.originals' } else { 'cli-transfers.originals' }
 $originals = Join-Path ([IO.Path]::GetDirectoryName($evidenceFile)) $originalsName
 New-Item -ItemType Directory -Path $originals -Force | Out-Null
@@ -464,7 +465,7 @@ try {
         $right = $script:transferRoutes | Where-Object fixtureSide -ceq 'right'
         $leftSnapshot = Join-Path $data "remote-poll/$($left.instanceId)/$($left.rootId).json"
         $rightSnapshot = Join-Path $data "remote-poll/$($right.instanceId)/$($right.rootId).json"
-        $resident = Invoke-TransferResidentPoll -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot
+        $resident = Invoke-TransferResidentPoll -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot -Operation $ResidentOperation
         $report = [ordered]@{schemaVersion=$schemaVersion;sourceSha=$sourceSha;runId=$env:GITHUB_RUN_ID;runtime=$Runtime
             signedInstallation=$true;packageSha256=$installed[0].packageSha256;workerBindings=$workerBindings
             roots=$script:transferRoutes;resident=$resident}
