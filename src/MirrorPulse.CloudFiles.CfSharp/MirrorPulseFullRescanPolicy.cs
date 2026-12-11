@@ -275,6 +275,11 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             CloudItem reference = item.Kind == CloudItemKind.File ? fileSystem.GetFile(path) : fileSystem.GetDirectory(path);
             if ((await reference.InspectAsync(cancellationToken).ConfigureAwait(false)).Exists)
                 throw new IOException("A missing-path candidate changed during discovery.");
+            // The explicit inbound decision already settled this generation. It is
+            // distinct from a local deletion that still needs a conditional Worker call.
+            if (item.IsTombstone && await catalog.HasCompletedRemoteDeleteAsync(
+                router.GetRegistration(route.InstanceId, route.RootKey), item.ItemId, item.RemoteId, path,
+                item.Kind == CloudItemKind.Directory, item.RemoteRevision, cancellationToken).ConfigureAwait(false)) continue;
             if (item.Kind == CloudItemKind.Directory || mutations is null)
             {
                 await BlockAsync(route, path, MirrorPulseLocalOperationBlockReason.UnsupportedRescanDirectoryDeletion, cancellationToken).ConfigureAwait(false);

@@ -218,6 +218,18 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                             execution, actor, scheduler, permissions).RecoverRootAsync(Guid.NewGuid(), root.RootId, deadline.Token);
                         Assert.AreEqual(MirrorPulseNamespaceInitializationInventoryKind.CurrentInventory, recovered.Completion.InventoryKind);
                     }
+                    if (!directoryItem)
+                    {
+                        await using var feed = fileSystem.CreateLocalChangeFeed();
+                        await feed.StartAsync(deadline.Token);
+                        var worker = new MirrorPulseDirectoryJournalTests.DirectoryTransport(Path.Combine(directory, "remote-rescan"));
+                        var rescan = new MirrorPulseFullRescanPolicy(fileSystem, feed, state, router, catalog, worker, worker,
+                            _ => true, worker, directories: worker);
+                        Assert.AreEqual(0, await rescan.ReconcileAsync(deadline.Token));
+                        Assert.AreEqual(0, worker.UnexpectedCalls);
+                        Assert.HasCount(0, await catalog.ReadUploadConflictsAsync(cancellationToken: deadline.Token));
+                        Assert.AreEqual(originalPlan.Decision, (await catalog.ReadRemoteConflictActionReceiptAsync(command, deadline.Token))!.Intent);
+                    }
                     Assert.AreEqual(0, provider.Reads);
                 }
                 Assert.AreEqual(originalPollEvidence, await PollEvidenceAsync());

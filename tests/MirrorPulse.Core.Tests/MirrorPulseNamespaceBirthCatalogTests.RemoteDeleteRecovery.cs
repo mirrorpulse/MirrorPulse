@@ -43,11 +43,19 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
         using var fixture = new Fixture(); MirrorPulseRemoteDeleteResolutionPlan plan;
         await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
         {
-            plan = await PrepareDeleteDecisionFixtureAsync(catalog, 0);
+            plan = (await PrepareDeleteDecisionFixtureAsync(catalog, 0)) with { Version = 2, RootKey = "docs" };
             _ = await catalog.PrepareRemoteDeleteResolutionAsync(plan);
         }
         await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
-        var root = plan.Entries[0].Original.Context.Member.RootId!.Value;
+        var original = plan.Entries[0].Original;
+        var root = original.Context.Member.RootId!.Value;
+        var route = new RootRegistration(AdapterId.Parse("example.retirement"), plan.Decision.Conflict.InstanceId,
+            root, "docs", "Docs", "Docs", false, RootRegistrationState.Active, plan.PreparedAt);
+        Guid itemId = original.Identity.ItemId!.Value;
+        string remoteId = original.Identity.RemoteId!;
+        string path = original.Context.Location.RelativePath;
+        bool isDirectory = original.Context.Member.IsDirectory;
+        string? revision = plan.Decision.Conflict.RemoteRevision;
         Assert.AreEqual(plan.Decision, (await reopened.ReadRemoteDeleteResolutionForConflictAsync(plan.Decision.Conflict.ConflictId))!.Plan.Decision);
         Assert.AreEqual(plan.Decision, (await reopened.ReadPendingRemoteDeleteResolutionsAsync(root, limit: 1)).Single().Plan.Decision);
         Assert.HasCount(0, await reopened.ReadPendingRemoteDeleteResolutionsAsync(root, plan.Decision.CommandId));
@@ -59,8 +67,13 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
         _ = await reopened.CompleteRemoteDeleteResolutionAsync(plan.Decision.CommandId, DecisionParent(plan, 10), plan.PreparedAt.AddSeconds(11));
         var withoutReceipt = (await reopened.ReadPendingRemoteDeleteResolutionsAsync(root)).Single();
         Assert.IsNotNull(withoutReceipt.CompletedAt); Assert.IsNull(await reopened.ReadRemoteConflictActionReceiptAsync(plan.Decision.CommandId));
+        Assert.IsFalse(await reopened.HasCompletedRemoteDeleteAsync(route, itemId, remoteId, path, isDirectory, revision, default));
         await reopened.RecordRemoteConflictActionReceiptAsync(new(plan.Decision, MirrorPulseRemoteConflictObservedStatus.Applied, null, plan.PreparedAt.AddSeconds(12)));
         Assert.HasCount(0, await reopened.ReadPendingRemoteDeleteResolutionsAsync(root));
+        Assert.IsTrue(await reopened.HasCompletedRemoteDeleteAsync(route, itemId, remoteId, path, isDirectory, revision, default));
+        Assert.IsFalse(await reopened.HasCompletedRemoteDeleteAsync(route, itemId, remoteId, path, isDirectory, "different-revision", default));
+        Assert.IsFalse(await reopened.HasCompletedRemoteDeleteAsync(route, itemId, remoteId, path + "-successor", isDirectory, revision, default));
+        Assert.IsFalse(await reopened.HasCompletedRemoteDeleteAsync(route, Guid.NewGuid(), remoteId, path, isDirectory, revision, default));
         Assert.AreEqual(plan.Decision, (await reopened.ReadRemoteDeleteResolutionForConflictAsync(plan.Decision.Conflict.ConflictId))!.Plan.Decision);
     }
 

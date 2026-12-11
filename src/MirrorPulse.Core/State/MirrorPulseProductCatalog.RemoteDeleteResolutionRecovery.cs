@@ -22,6 +22,38 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    /// <summary>Matches an official tombstone to its original, settled KeepRemote decision.</summary>
+    internal async Task<bool> HasCompletedRemoteDeleteAsync(RootRegistration root, Guid itemId, string remoteId,
+        string relativePath, bool isDirectory, string? revision, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed(); using var transaction = _connection.BeginTransaction(deferred: true);
+            var owners = await ReadControlledRetirementGenerationsCoreAsync(itemId, transaction, token).ConfigureAwait(false);
+            if (owners.Count != 1) return false;
+            var member = owners[0];
+            if (member.Phase != MirrorPulseNamespaceRetirementPhase.Completed || member.ExplicitSourceNameEpoch is null ||
+                member.Intent.BatchOperationId is not { } commandId ||
+                member.Intent.RootId != root.RootId || member.Intent.RelativePath != relativePath || member.Intent.IsDirectory != isDirectory)
+                return false;
+            var decision = await RequireRemoteDeleteResolutionAsync(commandId, transaction, token).ConfigureAwait(false);
+            if (decision.CompletedAt is not { } completedAt || decision.Plan is not { Version: 2 } plan ||
+                plan.RootKey != root.UniquenessKey || plan.Decision.Conflict.InstanceId != root.InstanceId)
+                return false;
+            var entry = plan.Entries.Single(value => value.Original.Context.Member.MemberId == member.Intent.MemberId);
+            if (entry.Original.Identity.ItemId != itemId || entry.Original.Identity.RemoteId != remoteId ||
+                revision != (entry.Ordinal == 0 ? plan.Decision.Conflict.RemoteRevision : entry.OfficialRemoteRevision))
+                return false;
+            var command = await ReadRemoteConflictActionCoreAsync(commandId, transaction, token).ConfigureAwait(false);
+            bool match = command?.Receipt is { } receipt && receipt.Intent == plan.Decision && receipt.ObservedAt >= completedAt &&
+                receipt.Status is MirrorPulseRemoteConflictObservedStatus.Applied or MirrorPulseRemoteConflictObservedStatus.AlreadyApplied;
+            transaction.Commit();
+            return match;
+        }
+        finally { _gate.Release(); }
+    }
+
     /// <summary>Finds a bounded page of owned decisions still requiring settlement or a terminal command receipt.</summary>
     public async Task<IReadOnlyList<MirrorPulseRemoteDeleteResolution>> ReadPendingRemoteDeleteResolutionsAsync(
         RootId rootId, Guid? afterCommandId = null, int limit = 64, CancellationToken token = default)
