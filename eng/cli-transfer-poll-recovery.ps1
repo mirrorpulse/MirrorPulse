@@ -240,12 +240,24 @@ function Invoke-TransferResidentPoll {
         }
         $deadline = [DateTimeOffset]::UtcNow.AddSeconds(20)
         do {
-            $remaining = @((Invoke-TransferCli @('--json', '--no-start', 'conflict', 'list')).data.items |
-                Where-Object { $_.conflictId -ceq $conflictId -and $_.status -ceq 'Pending' })
+            $afterChoice = (Invoke-TransferCli @('--json', '--no-start', 'conflict', 'list')).data.items
+            $remaining = @($afterChoice | Where-Object { $_.conflictId -ceq $conflictId -and $_.status -ceq 'Pending' })
             if ($remaining.Count -eq 0 -and !(Test-Path -LiteralPath $localDelete)) { break }
             Start-Sleep -Milliseconds 150
         } while ([DateTimeOffset]::UtcNow -lt $deadline)
+        $command = (Invoke-TransferCli @('--json', '--no-start', 'operation', 'get', '--operation-id', $choice.commandId)).data
+        if ($command.operationId -cne $choice.commandId -or $command.targetId -cne $conflictId -or $command.action -cne 'keepremote') {
+            throw 'KeepRemote status must belong to the exact accepted command and conflict.'
+        }
+        $beforeUploads = @($conflicts.items | Where-Object { $_.instanceId -ceq $Left.instanceId -and $_.source -ceq 'Upload' } |
+            ForEach-Object conflictId)
+        $uploadObservations = @($afterChoice | Where-Object { $_.instanceId -ceq $Left.instanceId -and $_.source -ceq 'Upload' } |
+            Select-Object -First 8 | ForEach-Object {
+                [ordered]@{conflictId=$_.conflictId;reason=$_.reason;visibleBeforeChoice=$_.conflictId -cin $beforeUploads
+                    matchesDeleteTarget=$_.relativePath.Replace('\', '/') -ceq $deletePath}
+            })
         $resolvedDelete = [ordered]@{conflictId=$conflictId;commandId=$choice.commandId;residentBytesBeforeChoice=$true
+            initialCommandState=$choice.state;finalCommandState=$command.state;uploadObservations=$uploadObservations
             pendingAfterChoice=$remaining.Count -gt 0;localPathRemoved=!(Test-Path -LiteralPath $localDelete)}
     }
     $script:phase = 'ResidentRemoteSync.Completion'
@@ -289,7 +301,8 @@ function Invoke-TransferResidentPoll {
         ($Operation -ceq 'update' -and $after.updatedSha256 -cne $expectedUpdatedHash) -or
         ($Operation -ceq 'move' -and (!$after.renamedSourceExists -or $after.movedSha256 -cne $originalHash -or $after.oldMovePathRemoved -or
             (Read-TransferHash $localFile) -cne $originalHash)) -or
-        ($Operation -ceq 'delete' -and (!$after.deletedPathRemoved -or $resolvedDelete.pendingAfterChoice)) -or
+        ($Operation -ceq 'delete' -and (!$after.deletedPathRemoved -or $resolvedDelete.pendingAfterChoice -or
+            $resolvedDelete.finalCommandState -cne 'resolved')) -or
         $after.remoteConflicts -ne $after.renameDeleteConflictCount -or $after.renameDeleteConflictCount -gt 1 -or
         $after.uploadConflicts -ne 0) {
         throw 'The signed Host did not converge clean resident changes in the same live deployment.'

@@ -77,7 +77,9 @@ function Invoke-TransferProbe {
     $start = [Diagnostics.ProcessStartInfo]::new('dotnet')
     $start.UseShellExecute = $false; $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
-    $probeArgument = if ($Mode -ceq 'failure-observation') { '--observe-cli-transfer-failure' } else { "--$Mode-cli-transfer-fixture" }
+    $probeArgument = if ($Mode -ceq 'failure-observation' -and $VerifyResidentRemoteSync -and $ResidentOperation -ceq 'delete') {
+        '--observe-cli-transfer-resident-delete'
+    } elseif ($Mode -ceq 'failure-observation') { '--observe-cli-transfer-failure' } else { "--$Mode-cli-transfer-fixture" }
     foreach ($argument in @($script:transferProbe, $probeArgument, $fixture)) { $start.ArgumentList.Add($argument) }
     $process = [Diagnostics.Process]::Start($start)
     try {

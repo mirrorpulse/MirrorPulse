@@ -1,4 +1,6 @@
 using System.Text.Json;
+using CfSharp;
+using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.State;
 
@@ -15,6 +17,8 @@ public sealed record CliTransferConflictFailure(Guid ConflictId, Guid OperationI
     bool ExpectedRevisionPresent, bool ActualRevisionPresent, Guid? PlanId)
 {
     public bool SeparateRemoteObservationPresent { get; init; }
+    public string? ResidentDeleteJournalKind { get; init; }
+    public bool? ResidentDeleteJournalItemTombstone { get; init; }
     public bool? SelectedExpectedMatchesOriginalExecution { get; init; }
     public bool? SelectedActualMatchesOriginalExecution { get; init; }
     public bool? ErrorExpectedMatchesOriginalExecution { get; init; }
@@ -26,8 +30,8 @@ public sealed record CliTransferFailureObservation(int SchemaVersion, bool Exclu
 public static partial class CliFixtureProbe
 {
     /// <summary>Observes bounded retained upload intent only under the authenticated stopped fixture's catalog lease.</summary>
-    /// <remarks>No SDK store, native registration, source operation, conflict resolution or acknowledgement is opened.</remarks>
-    public static async Task<int> RunTransferFailureObservationAsync(string directory)
+    /// <remarks>The resident Delete case correlates only its exact upload operation through the public SDK journal.</remarks>
+    public static async Task<int> RunTransferFailureObservationAsync(string directory, bool inspectResidentDelete = false)
     {
         string stage = "FixtureAuthentication";
         try
@@ -45,6 +49,9 @@ public static partial class CliFixtureProbe
                     conflict.RelativePath.StartsWith(root.DirectoryName + "/", StringComparison.Ordinal));
                 if (route is null || !fixture.Inventory.AllowedEntries.TryGetValue(conflict.RelativePath, out bool directoryEntry) || directoryEntry)
                     throw new InvalidDataException("Failure observation cannot disclose a foreign conflict or path.");
+                var journal = inspectResidentDelete && conflict.RelativePath == route.DirectoryName + "/resident-delete.bin"
+                    ? await ReadResidentDeleteJournalAsync(fixture, operationId)
+                    : default;
                 var plan = await fixture.Catalog.ReadJournalCoalescingOwnerAsync(operationId);
                 var execution = plan is null ? null : await fixture.Catalog.ReadJournalCoalescingExecutionAsync(plan.PlanId);
                 MirrorPulseCoalescedConflictRemoteObservation? observed = null;
@@ -67,6 +74,8 @@ public static partial class CliFixtureProbe
                     !string.IsNullOrEmpty(conflict.LocalRevision), !string.IsNullOrEmpty(conflict.RemoteRevision), plan?.PlanId)
                 {
                     SeparateRemoteObservationPresent = observed is not null,
+                    ResidentDeleteJournalKind = journal.Kind,
+                    ResidentDeleteJournalItemTombstone = journal.ItemTombstone,
                     SelectedExpectedMatchesOriginalExecution = execution is null || string.IsNullOrEmpty(conflict.LocalRevision) ? null
                         : string.Equals(conflict.LocalRevision, execution.ExpectedRevision, StringComparison.Ordinal),
                     SelectedActualMatchesOriginalExecution = execution is null || string.IsNullOrEmpty(conflict.RemoteRevision) ? null
@@ -105,5 +114,22 @@ public static partial class CliFixtureProbe
             return 0;
         }
         catch (Exception failure) { failure.Data["CliFixtureCleanupStage"] = stage; throw; }
+    }
+
+    private static async Task<(string? Kind, bool? ItemTombstone)> ReadResidentDeleteJournalAsync(
+        TransferFixtureCatalog fixture, Guid operationId)
+    {
+        string database = fixture.Paths.CfSharpStateDatabasePath;
+        foreach (string path in new[] { Path.GetDirectoryName(database)!, database })
+            if (!Path.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("The authenticated fixture's official journal is missing or redirected.");
+
+        await using var store = await MirrorPulseCfSharpStateStoreFactory.Create(fixture.Paths)
+            .OpenAsync(new(fixture.Paths.SyncRootPath));
+        await using var read = await store.BeginTransactionAsync();
+        var operation = await read.Operations.GetAsync(operationId);
+        CloudItemState? item = operation?.ItemId is { } itemId ? await read.Items.GetByItemIdAsync(itemId) : null;
+        await read.RollbackAsync();
+        return (operation?.Kind.ToString(), item?.IsTombstone);
     }
 }
