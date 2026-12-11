@@ -163,10 +163,12 @@ function Invoke-TransferResidentPoll {
     Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
     $before = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     $hostId = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
-    $leftCursor = (Read-TransferPollSnapshot $LeftSnapshot).cursor
-    $rightCursor = (Read-TransferPollSnapshot $RightSnapshot).cursor
-    if (!$leftCursor -or !$rightCursor -or $before.pendingRemoteConflicts -ne 0 -or $before.pendingUploadConflicts -ne 0) {
-        throw 'The resident fixture requires two clean, published baselines.'
+    $leftBaseline = Read-TransferPollSnapshot $LeftSnapshot
+    $rightBaseline = Read-TransferPollSnapshot $RightSnapshot
+    # The unchanged peer can have a durable first snapshot with an empty
+    # cursor because it has never published a change batch.
+    if (!$leftBaseline.sha256 -or !$rightBaseline.sha256 -or $before.pendingRemoteConflicts -ne 0 -or $before.pendingUploadConflicts -ne 0) {
+        throw 'The resident fixture requires two clean, durable snapshots.'
     }
     $originalHashes = [ordered]@{}
     foreach ($action in 'update', 'move', 'delete') {
@@ -177,7 +179,8 @@ function Invoke-TransferResidentPoll {
         $originalHashes[$action] = Read-TransferHash $localFile
     }
     Write-TransferOriginal -Name 'poll-resident-hydration' -Value ([ordered]@{
-        hostProcessId=$hostId; rootId=$Left.rootId; cursor=$leftCursor; hydratedSha256=$originalHashes
+        hostProcessId=$hostId; rootId=$Left.rootId; cursor=$leftBaseline.cursor; peerCursor=$rightBaseline.cursor
+        peerSnapshotSha256=$rightBaseline.sha256; hydratedSha256=$originalHashes
     })
 
     $remoteUpdate = Join-Path $sourceDirectory 'resident-update.bin'
@@ -192,10 +195,14 @@ function Invoke-TransferResidentPoll {
     Wait-TransferHash $localUpdated (Read-TransferHash $remoteUpdate)
     Wait-TransferHash $localMoved $originalHashes.move
     $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
+    $rightAfter = Read-TransferPollSnapshot $RightSnapshot
+    $peerBefore = @($rightBaseline.entries.Values | Where-Object relativePath -ceq 'reverse.bin')
+    $peerAfter = @($rightAfter.entries.Values | Where-Object relativePath -ceq 'reverse.bin')
     $after = [ordered]@{
         hostProcessId=(Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
         leftCursor=(Read-TransferPollSnapshot $LeftSnapshot).cursor
-        rightCursor=(Read-TransferPollSnapshot $RightSnapshot).cursor
+        rightCursor=$rightAfter.cursor
+        rightSnapshotSha256=$rightAfter.sha256
         updatedSha256=(Read-TransferHash $localUpdated)
         movedSha256=(Read-TransferHash $localMoved)
         oldMovePathRemoved=!(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-move.bin'))
@@ -207,8 +214,10 @@ function Invoke-TransferResidentPoll {
     $beforeSessions = @($before.instances | Sort-Object instanceId | ForEach-Object { $_.deployment.workerSessionId })
     $afterSessions = @($status.instances | Sort-Object instanceId | ForEach-Object { $_.deployment.workerSessionId })
     if ($after.hostProcessId -ne $hostId -or $beforeSessions.Count -ne 2 -or $afterSessions.Count -ne 2 -or
-        ($beforeSessions -join ',') -cne ($afterSessions -join ',') -or !$after.leftCursor -or $after.leftCursor -ceq $leftCursor -or
-        $after.rightCursor -cne $rightCursor -or $after.updatedSha256 -ceq $originalHashes.update -or
+        ($beforeSessions -join ',') -cne ($afterSessions -join ',') -or !$after.leftCursor -or $after.leftCursor -ceq $leftBaseline.cursor -or
+        $after.rightCursor -cne $rightBaseline.cursor -or $peerBefore.Count -ne 1 -or $peerAfter.Count -ne 1 -or
+        $peerAfter[0].remoteRevision -cne $peerBefore[0].remoteRevision -or
+        $after.updatedSha256 -ceq $originalHashes.update -or
         !$after.oldMovePathRemoved -or !$after.deletedPathRemoved -or $after.remoteConflicts -ne 0 -or $after.uploadConflicts -ne 0) {
         throw 'The signed Host did not converge clean resident changes in the same live deployment.'
     }
