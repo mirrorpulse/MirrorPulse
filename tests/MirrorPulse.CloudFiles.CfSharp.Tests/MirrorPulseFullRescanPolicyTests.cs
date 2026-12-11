@@ -79,55 +79,10 @@ public sealed class MirrorPulseFullRescanPolicyTests
                 if (!signal.RequiresFullRescan) await feed.AcknowledgeAsync(signal.Changes.Select(change => change.OperationId), timeout.Token);
             } while (!signal.RequiresFullRescan);
             await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths, timeout.Token);
-            async Task RetryRetainedConfirmationAsync(Func<Task> operation, MirrorPulseProductCatalog? currentCatalog = null)
-            {
-                for (int attempt = 1; ; attempt++)
-                {
-                    try { await operation(); return; }
-                    catch (MirrorPulseMutationAmbiguousException) when (attempt < 4)
-                    {
-                        MirrorPulseProductCatalog currentOwner = currentCatalog ?? catalog;
-                        MirrorPulseMutationRecord[] retained = (await currentOwner.ReadIncompleteMutationsAsync(timeout.Token))
-                            .Where(record => record.State == MirrorPulseMutationState.RemoteAccepted).ToArray();
-                        if (retained.Length == 0) throw;
-                        foreach (MirrorPulseMutationRecord record in retained)
-                        {
-                            Assert.IsNotNull(await currentOwner.ReadContentAcceptanceProofAsync(record.Intent.OperationId, timeout.Token));
-                            MirrorPulseContentConfirmationReceipt? receipt = await currentOwner.ReadContentConfirmationReceiptAsync(record.Intent.OperationId, timeout.Token);
-                            if (receipt is null) throw;
-                            ReportConfirmation(receipt, attempt);
-                            if (receipt.Outcome is not (MirrorPulseContentConfirmationOutcome.Busy or
-                                MirrorPulseContentConfirmationOutcome.ProtectionLost or MirrorPulseContentConfirmationOutcome.NativeAppliedProjectionPending)) throw;
-                            Assert.IsFalse(receipt.MayAcknowledge);
-                        }
-                        await Task.Delay(50, timeout.Token);
-                    }
-                    catch (Exception exception)
-                    {
-                        // Only disposable fixture paths and data exist in this native test.
-                        TestContext.WriteLine($"Rescan acceptance failure: {exception}");
-                        MirrorPulseProductCatalog currentOwner = currentCatalog ?? catalog;
-                        foreach (var record in await currentOwner.ReadIncompleteMutationsAsync(timeout.Token))
-                        {
-                            if (record.State != MirrorPulseMutationState.RemoteAccepted) continue;
-                            if (await currentOwner.ReadContentConfirmationReceiptAsync(record.Intent.OperationId, timeout.Token) is { } receipt)
-                                ReportConfirmation(receipt, attempt);
-                        }
-                        throw;
-                    }
-                }
-            }
-            void ReportConfirmation(MirrorPulseContentConfirmationReceipt receipt, int attempt) =>
-                TestContext.WriteLine($"Rescan confirmation recovery: attempt={attempt}, outcome={receipt.Outcome}, " +
-                    $"stage={receipt.Stage}, nativeStage={receipt.NativeStage}, prepared={receipt.NativeIdentityPrepared}, " +
-                    $"nativeApplied={receipt.NativeApplied}, verified={receipt.NativeConfirmationVerified}, projected={receipt.DurableProjectionCommitted}, " +
-                    $"prepareHResult={receipt.PreparationHResult:X8}, markHResult={receipt.NativeMarkHResult:X8}, " +
-                    $"nativeError={receipt.NativeErrorHResult:X8}, projectionError={receipt.ProjectionErrorHResult:X8}, " +
-                    $"bytesVerified={receipt.BytesVerified}, segmentsRead={receipt.SegmentsRead}, observedInSync={receipt.ObservedInSync}.");
             var router = new MirrorPulseRootRouter(paths.SyncRootPath, [first, second]);
             var policy = new MirrorPulseFullRescanPolicy(fileSystem, feed, state, router, catalog, transport, transport,
                 instance => instance == active, transport, transport, transport);
-            try { await RetryRetainedConfirmationAsync(() => new MirrorPulseCfSharpFullRescanAdapter(feed, policy.ReconcileAsync).HandleAsync(signal, timeout.Token).AsTask()); }
+            try { await RetryRetainedConfirmationAsync(() => new MirrorPulseCfSharpFullRescanAdapter(feed, policy.ReconcileAsync).HandleAsync(signal, timeout.Token).AsTask(), catalog, timeout.Token); }
             catch (CloudFilesException exception)
             {
                 Assert.Fail($"CfSharp {LoadedCfSharpVersion}: {exception.Operation}, HRESULT 0x{exception.HResult:X8}, Win32 {exception.Win32ErrorCode}; {exception}");
@@ -166,7 +121,7 @@ public sealed class MirrorPulseFullRescanPolicyTests
                 _ => true, transport, transport, transport);
             var ackGap = new MirrorPulseFullRescanRecovery(catalog, policy.ReconcileAsync, feed.AcknowledgeFullRescanAsync,
                 (_, _) => throw new IOException("Projection failed after native rescan acknowledgement."));
-            await Assert.ThrowsExactlyAsync<IOException>(() => RetryRetainedConfirmationAsync(() => ackGap.RunAsync(new(false), timeout.Token).AsTask()));
+            await Assert.ThrowsExactlyAsync<IOException>(() => RetryRetainedConfirmationAsync(() => ackGap.RunAsync(new(false), timeout.Token).AsTask(), catalog, timeout.Token));
             Assert.AreEqual(MirrorPulseFullRescanPhase.Acknowledging, (await catalog.ReadFullRescanAsync(timeout.Token))!.Phase);
             Assert.AreEqual(1, transport.Uploads[active]);
             Assert.AreEqual(1, transport.Uploads[offline]);
@@ -217,7 +172,7 @@ public sealed class MirrorPulseFullRescanPolicyTests
             var admittedPolicy = new MirrorPulseFullRescanPolicy(restarted, restartedFeed, restartedState,
                 new(paths.SyncRootPath, [first, enabledSecond]), reopenedCatalog, transport, transport,
                 _ => true, transport, transport, transport, namespaceWork: admission);
-            await RetryRetainedConfirmationAsync(() => admittedPolicy.ReconcileAsync(timeout.Token).AsTask(), reopenedCatalog);
+            await RetryRetainedConfirmationAsync(() => admittedPolicy.ReconcileAsync(timeout.Token).AsTask(), reopenedCatalog, timeout.Token);
             Assert.AreEqual(1, transport.Uploads[active]); Assert.AreEqual(2, transport.Uploads[offline]);
             Assert.IsFalse(File.Exists(transport.PathFor(active, "gated.txt")));
             Assert.AreEqual("admitted root bytes", await File.ReadAllTextAsync(transport.PathFor(offline, "continued.txt"), timeout.Token));
@@ -225,11 +180,6 @@ public sealed class MirrorPulseFullRescanPolicyTests
             CollectionAssert.AreEqual(new[] { first.RootId }, (await reopenedCatalog.ReadDeferredRescanRootsAsync(timeout.Token)).ToArray());
             Assert.IsFalse(admission.IsAdmitted(first.RootId));
             TestContext.WriteLine("RescanWorkAdmission: currentNativeBindings=True; closedRootDeferred=True; closedRootBytesPreserved=True; otherRootActuallyUploaded=True; stableRootIds=True; completeOriginalAclAndRestartAssertionsRetained=True; strictHostReady=False.");
-            await VerifyRetiredPathSuccessorAsync(restarted, restartedFeed, restartedState, reopenedCatalog, paths, transport,
-                RetryRetainedConfirmationAsync, timeout.Token);
-            TestContext.WriteLine("RescanRetiredGenerations: actualSourceDelete=True; actualOriginalSdkAck=True; " +
-                "duplicateDeletePrevented=True; laterBackendBytesPreserved=True; originalSdkTombstoneUnchanged=True; " +
-                "newPhysicalObjectAcceptedWithoutHistoricalBaseline=True; originalGenuineDeleteAndDeadlineRetained=True.");
         }
         finally
         {
@@ -238,9 +188,88 @@ public sealed class MirrorPulseFullRescanPolicyTests
         }
     }
 
-    private static async Task VerifyRetiredPathSuccessorAsync(CloudFileSystem fileSystem, CloudLocalChangeFeed feed,
+    [TestMethod]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
+    public async Task NativeFullRescanPreservesARetiredPathAndItsSuccessor()
+    {
+        if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
+            Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
+        string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
+        var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
+        var registry = new CfSharpMirrorPulseCloudRootRegistry();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var token = timeout.Token;
+        try
+        {
+            registry.Register(new(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
+            var state = new MirrorPulseCfSharpStateSession(paths);
+            await using var fileSystem = new MirrorPulseCloudFileSystemBuilder(paths).WithStateStore(state)
+                .WithContentProvider(MirrorPulseDemandProvider.CreateWithoutAdapters(paths.SyncRootPath)).Build();
+            await fileSystem.StartAsync(token);
+            await using var feed = fileSystem.CreateLocalChangeFeed();
+            await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths, token);
+            var transport = new DiskWorker(Path.Combine(directory, "remote"));
+            await VerifyRetiredPathSuccessorAsync(fileSystem, feed, state, catalog, paths, transport, token);
+            TestContext.WriteLine("RescanRetiredGenerations: actualSourceDelete=True; actualOriginalSdkAck=True; " +
+                "duplicateDeletePrevented=True; laterBackendBytesPreserved=True; originalSdkTombstoneUnchanged=True; " +
+                "newPhysicalObjectAcceptedWithoutHistoricalBaseline=True.");
+        }
+        finally
+        {
+            registry.Unregister(paths.SyncRootPath);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    private async Task RetryRetainedConfirmationAsync(Func<Task> operation, MirrorPulseProductCatalog catalog, CancellationToken token)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { await operation(); return; }
+            catch (MirrorPulseMutationAmbiguousException) when (attempt < 4)
+            {
+                MirrorPulseMutationRecord[] retained = (await catalog.ReadIncompleteMutationsAsync(token))
+                    .Where(record => record.State == MirrorPulseMutationState.RemoteAccepted).ToArray();
+                if (retained.Length == 0) throw;
+                foreach (MirrorPulseMutationRecord record in retained)
+                {
+                    Assert.IsNotNull(await catalog.ReadContentAcceptanceProofAsync(record.Intent.OperationId, token));
+                    MirrorPulseContentConfirmationReceipt? receipt = await catalog.ReadContentConfirmationReceiptAsync(record.Intent.OperationId, token);
+                    if (receipt is null) throw;
+                    ReportConfirmation(receipt, attempt);
+                    if (receipt.Outcome is not (MirrorPulseContentConfirmationOutcome.Busy or
+                        MirrorPulseContentConfirmationOutcome.ProtectionLost or MirrorPulseContentConfirmationOutcome.NativeAppliedProjectionPending)) throw;
+                    Assert.IsFalse(receipt.MayAcknowledge);
+                }
+                await Task.Delay(50, token);
+            }
+            catch (Exception exception)
+            {
+                // Only disposable fixture paths and data exist in this native test.
+                TestContext.WriteLine($"Rescan acceptance failure: {exception}");
+                foreach (var record in await catalog.ReadIncompleteMutationsAsync(token))
+                {
+                    if (record.State != MirrorPulseMutationState.RemoteAccepted) continue;
+                    if (await catalog.ReadContentConfirmationReceiptAsync(record.Intent.OperationId, token) is { } receipt)
+                        ReportConfirmation(receipt, attempt);
+                }
+                throw;
+            }
+        }
+    }
+
+    private void ReportConfirmation(MirrorPulseContentConfirmationReceipt receipt, int attempt) =>
+        TestContext.WriteLine($"Rescan confirmation recovery: attempt={attempt}, outcome={receipt.Outcome}, " +
+            $"stage={receipt.Stage}, nativeStage={receipt.NativeStage}, prepared={receipt.NativeIdentityPrepared}, " +
+            $"nativeApplied={receipt.NativeApplied}, verified={receipt.NativeConfirmationVerified}, projected={receipt.DurableProjectionCommitted}, " +
+            $"prepareHResult={receipt.PreparationHResult:X8}, markHResult={receipt.NativeMarkHResult:X8}, " +
+            $"nativeError={receipt.NativeErrorHResult:X8}, projectionError={receipt.ProjectionErrorHResult:X8}, " +
+            $"bytesVerified={receipt.BytesVerified}, segmentsRead={receipt.SegmentsRead}, observedInSync={receipt.ObservedInSync}.");
+
+    private async Task VerifyRetiredPathSuccessorAsync(CloudFileSystem fileSystem, CloudLocalChangeFeed feed,
         MirrorPulseCfSharpStateSession state, MirrorPulseProductCatalog catalog, MirrorPulseStoragePaths paths,
-        DiskWorker transport, Func<Func<Task>, MirrorPulseProductCatalog?, Task> retry, CancellationToken token)
+        DiskWorker transport, CancellationToken token)
     {
         InstanceId instance = InstanceId.New();
         RootRegistration root = AdapterRootRegistrationMapper.Map(AdapterId.Parse("example.rescan"), instance,
@@ -255,17 +284,19 @@ public sealed class MirrorPulseFullRescanPolicyTests
         var acknowledged = new CloudPlaceholderIdentity(Guid.NewGuid(), "acknowledged-generation", revision);
         await fileSystem.GetDirectory("Generations").CreatePlaceholdersAsync([
             CloudFilePlaceholderSpec.CreateBuilder("retired.txt", acknowledged, 0).WithInSyncState(true).Build()], cancellationToken: token);
+        await feed.StartAsync(token);
+        long after = (await feed.BeginScanAsync(token)).ThroughSequence;
         File.Delete(Path.Combine(paths.SyncRootPath, "Generations", "retired.txt"));
         MirrorPulseWorkerChangeCommand? deletion = null;
         int attempts = 0;
         while (deletion is null)
         {
             var scan = await feed.BeginScanAsync(token);
-            long after = 0;
             var observed = new List<string>();
             while (true)
             {
                 var page = await feed.ReadPageAsync(scan, after, 256, token);
+                Assert.IsFalse(page.RequiresFullRescan, "The isolated Delete journal fixture requires a complete public scan.");
                 foreach (var change in page.Changes.Where(change => change.RelativePath.Replace('\\', '/') == "Generations/retired.txt"))
                 {
                     observed.Add($"{change.Kind}/{change.ItemId}");
@@ -273,8 +304,8 @@ public sealed class MirrorPulseFullRescanPolicyTests
                         deletion = new(change.OperationId, change.Sequence, instance, root.UniquenessKey, MirrorPulseWorkerChangeKind.Delete,
                             "retired.txt", null, null, false, change.ItemId, change.ObservedAt);
                 }
-                if (!page.HasMore) break;
                 after = page.LastScannedSequence;
+                if (!page.HasMore) break;
             }
             if (++attempts > 200)
                 Assert.Fail($"The public feed has no real original Delete: fullRescan={scan.RequiresFullRescan}, observed={string.Join(',', observed)}.");
@@ -298,10 +329,10 @@ public sealed class MirrorPulseFullRescanPolicyTests
         int completedDeletes = transport.Deletes;
         var policy = new MirrorPulseFullRescanPolicy(fileSystem, feed, state, router, catalog,
             transport, transport, _ => true, transport, transport, transport);
-        await retry(() => policy.ReconcileAsync(token).AsTask(), catalog);
+        await RetryRetainedConfirmationAsync(() => policy.ReconcileAsync(token).AsTask(), catalog, token);
         Assert.AreEqual(completedDeletes, transport.Deletes, "An exact source-accepted and SDK-acknowledged deletion must not run twice.");
         await File.WriteAllTextAsync(oldRemote, "later independent bytes", token);
-        await retry(() => policy.ReconcileAsync(token).AsTask(), catalog);
+        await RetryRetainedConfirmationAsync(() => policy.ReconcileAsync(token).AsTask(), catalog, token);
         Assert.AreEqual("later independent bytes", await File.ReadAllTextAsync(oldRemote, token));
         Assert.AreEqual(completedDeletes, transport.Deletes);
         await using (var transaction = await state.OpenStore.BeginTransactionAsync(token))
@@ -322,7 +353,7 @@ public sealed class MirrorPulseFullRescanPolicyTests
         Assert.IsTrue(successor.Exists); Assert.IsFalse(successor.IsPlaceholder);
         Assert.AreNotEqual(original.LocalBinding, successor.LocalBinding);
         int originalDeletes = transport.Deletes;
-        await retry(() => policy.ReconcileAsync(token).AsTask(), catalog);
+        await RetryRetainedConfirmationAsync(() => policy.ReconcileAsync(token).AsTask(), catalog, token);
         Assert.AreEqual(1, transport.Uploads.GetValueOrDefault(instance), "A new generation cannot borrow a retired source revision.");
         Assert.AreEqual(originalDeletes, transport.Deletes);
         Assert.AreEqual("new generation bytes", await File.ReadAllTextAsync(transport.PathFor(instance, "same.txt"), token));
