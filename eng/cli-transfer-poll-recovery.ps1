@@ -304,6 +304,20 @@ function Invoke-TransferPollRecovery {
         -LeftRemote $leftRemote -RightRemote $rightRemote
     $partialApply = Invoke-TransferPollPrefix -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot -RightRemote $rightRemote
     $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
+    $knownFiles = @(
+        @{ route=$left; snapshot=$leftSnapshot; name='forward.bin'; local=$leftLocal; source=$leftRemote }
+        @{ route=$right; snapshot=$rightSnapshot; name='reverse.bin'; local=$rightLocal; source=$rightRemote }
+    )
+    $projections = foreach ($file in $knownFiles) {
+        $snapshot = Read-TransferPollSnapshot $file.snapshot
+        $entry = @($snapshot.entries.Values | Where-Object relativePath -ceq $file.name)
+        [ordered]@{side=$file.route.fixtureSide;rootId=$file.route.rootId;cursor=$snapshot.cursor
+            matchingSnapshotEntries=$entry.Count;sourceExists=(Test-Path -LiteralPath $file.source -PathType Leaf)
+            projectionExists=(Test-Path -LiteralPath $file.local -PathType Leaf)}
+    }
+    Write-TransferOriginal -Name 'poll-post-replay-projections' -Value ([ordered]@{
+        projections=@($projections);remoteConflicts=$status.pendingRemoteConflicts;uploadConflicts=$status.pendingUploadConflicts
+    })
     if ($status.pendingRemoteConflicts -ne 0 -or $status.pendingUploadConflicts -ne 0) {
         throw 'The clean online-only updates created unexpected local or remote content conflicts.'
     }
