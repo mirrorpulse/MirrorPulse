@@ -157,6 +157,12 @@ function Invoke-TransferResidentPoll {
     param([object]$Left, [string]$LeftSnapshot, [string]$RightSnapshot)
     $sourceDirectory = Join-Path $fixture 'source/left'
     $localDirectory = Join-Path $sync $Left.directoryName
+    # Both interruption probes require their original exact input. Add the
+    # resident files after those probes have completed within this fixture.
+    foreach ($action in 'update', 'move', 'delete') {
+        [IO.File]::WriteAllText((Join-Path $sourceDirectory "resident-$action.bin"), "Original clean resident file for $action.")
+    }
+    Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
     $before = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     $hostId = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
     $leftCursor = (Read-TransferPollSnapshot $LeftSnapshot).cursor

@@ -101,10 +101,12 @@ public static partial class CliTransferFixtureLayout
         return root;
     }
 
-    private static void AddPollPrefixFiles(CliTransferFixtureMarker marker, RootRegistration left, Dictionary<string, bool> allowed)
+    private static void AddPollRecoveryFiles(CliTransferFixtureMarker marker, RootRegistration left, Dictionary<string, bool> allowed)
     {
         if (!marker.PollPrefixInterruption) return;
         foreach (string name in PollPrefixFiles) allowed.Add(left.DirectoryName + "/" + name, false);
+        foreach (string name in new[] { "resident-update.bin", "resident-move.bin", "resident-moved.bin", "resident-delete.bin" })
+            allowed.Add(left.DirectoryName + "/" + name, false);
     }
 
     private static bool SafeName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 128 &&
