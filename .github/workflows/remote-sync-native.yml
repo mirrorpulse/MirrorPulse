@@ -12,6 +12,8 @@ on:
       - develop
     paths:
       - .github/workflows/remote-sync-native.yml
+      - Directory.Packages.props
+      - src/MirrorPulse.CloudFiles.CfSharp/packages.lock.json
       - eng/verify-native.ps1
       - eng/test-suites.json
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseActiveRemotePoller*.cs

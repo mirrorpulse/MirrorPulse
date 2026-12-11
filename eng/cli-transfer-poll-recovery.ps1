@@ -153,6 +153,61 @@ function Invoke-TransferPollDisable {
     }
 }
 
+function Invoke-TransferResidentPoll {
+    param([object]$Left, [string]$LeftSnapshot, [string]$RightSnapshot)
+    $sourceDirectory = Join-Path $fixture 'source/left'
+    $localDirectory = Join-Path $sync $Left.directoryName
+    $before = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
+    $hostId = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
+    $leftCursor = (Read-TransferPollSnapshot $LeftSnapshot).cursor
+    $rightCursor = (Read-TransferPollSnapshot $RightSnapshot).cursor
+    $originalHashes = [ordered]@{}
+    foreach ($action in 'update', 'move', 'delete') {
+        $name = "resident-$action.bin"
+        $sourceHash = Read-TransferHash (Join-Path $sourceDirectory $name)
+        $localFile = Join-Path $localDirectory $name
+        Wait-TransferHash $localFile $sourceHash
+        $originalHashes[$action] = Read-TransferHash $localFile
+    }
+    Write-TransferOriginal -Name 'poll-resident-hydration' -Value ([ordered]@{
+        hostProcessId=$hostId; rootId=$Left.rootId; cursor=$leftCursor; hydratedSha256=$originalHashes
+    })
+
+    $remoteUpdate = Join-Path $sourceDirectory 'resident-update.bin'
+    $remoteMoved = Join-Path $sourceDirectory 'resident-moved.bin'
+    [IO.File]::WriteAllText($remoteUpdate, 'Remote replacement of a clean hydrated file with a new length.')
+    Move-Item -LiteralPath (Join-Path $sourceDirectory 'resident-move.bin') -Destination $remoteMoved
+    Remove-Item -LiteralPath (Join-Path $sourceDirectory 'resident-delete.bin')
+    Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
+
+    $localUpdated = Join-Path $localDirectory 'resident-update.bin'
+    $localMoved = Join-Path $localDirectory 'resident-moved.bin'
+    Wait-TransferHash $localUpdated (Read-TransferHash $remoteUpdate)
+    Wait-TransferHash $localMoved $originalHashes.move
+    $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
+    $after = [ordered]@{
+        hostProcessId=(Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
+        leftCursor=(Read-TransferPollSnapshot $LeftSnapshot).cursor
+        rightCursor=(Read-TransferPollSnapshot $RightSnapshot).cursor
+        updatedSha256=(Read-TransferHash $localUpdated)
+        movedSha256=(Read-TransferHash $localMoved)
+        oldMovePathRemoved=!(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-move.bin'))
+        deletedPathRemoved=!(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-delete.bin'))
+        remoteConflicts=$status.pendingRemoteConflicts
+        uploadConflicts=$status.pendingUploadConflicts
+    }
+    Write-TransferOriginal -Name 'poll-resident-effects' -Value $after
+    $beforeSessions = @($before.instances | Sort-Object instanceId | ForEach-Object { $_.deployment.workerSessionId })
+    $afterSessions = @($status.instances | Sort-Object instanceId | ForEach-Object { $_.deployment.workerSessionId })
+    if ($after.hostProcessId -ne $hostId -or $beforeSessions.Count -ne 2 -or $afterSessions.Count -ne 2 -or
+        ($beforeSessions -join ',') -cne ($afterSessions -join ',') -or !$after.leftCursor -or $after.leftCursor -ceq $leftCursor -or
+        $after.rightCursor -cne $rightCursor -or $after.updatedSha256 -ceq $originalHashes.update -or
+        !$after.oldMovePathRemoved -or !$after.deletedPathRemoved -or $after.remoteConflicts -ne 0 -or $after.uploadConflicts -ne 0) {
+        throw 'The signed Host did not converge clean resident changes in the same live deployment.'
+    }
+    return $after
+}
+
 function Invoke-TransferPollRecovery {
     $left = $script:transferRoutes | Where-Object fixtureSide -ceq 'left'
     $right = $script:transferRoutes | Where-Object fixtureSide -ceq 'right'
@@ -249,7 +304,8 @@ function Invoke-TransferPollRecovery {
     Wait-TransferHash $leftLocal (Read-TransferHash $leftRemote)
     $phase = 'RemoteSyncRecovery.RightProjection'
     Wait-TransferHash $rightLocal (Read-TransferHash $rightRemote)
+    $resident = Invoke-TransferResidentPoll -Left $left -LeftSnapshot $leftSnapshot -RightSnapshot $rightSnapshot
     return [ordered]@{interruptedHostProcessId=$hostId;recoveringHostProcessId=$replacement
-        retained=$stopped;replayed=$replayed;disabledRefresh=$disabledRefresh;partialApply=$partialApply;leftProjectionSha256=(Read-TransferHash $leftLocal)
+        retained=$stopped;replayed=$replayed;disabledRefresh=$disabledRefresh;partialApply=$partialApply;resident=$resident;leftProjectionSha256=(Read-TransferHash $leftLocal)
         rightProjectionSha256=(Read-TransferHash $rightLocal)}
 }

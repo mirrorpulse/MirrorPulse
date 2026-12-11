@@ -368,6 +368,11 @@ try {
         $payloads[$entry.name] = $bytes
         [IO.File]::WriteAllBytes((Join-Path $fixture ('source/' + $entry.side + '/' + $entry.name)), $bytes)
     }
+    if ($VerifyRemoteSyncRecovery) {
+        foreach ($file in 'update', 'move', 'delete') {
+            [IO.File]::WriteAllText((Join-Path $fixture "source/left/resident-$file.bin"), "Original clean resident file for $file.")
+        }
+    }
     if ($VerifyDirectoryTransfer) {
         $sourceDirectory = Join-Path $fixture 'source/left/transfer-tree/nested'
         New-Item -ItemType Directory -Path $sourceDirectory | Out-Null
