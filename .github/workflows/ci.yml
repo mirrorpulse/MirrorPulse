@@ -20,6 +20,10 @@ on:
         description: Include interrupted remote polling in the signed ARM64 CLI transfer fixtures
         type: boolean
         default: false
+      verify_resident_remote_sync_only:
+        description: Run only the clean resident remote sync fixture in the signed file transfer job
+        type: boolean
+        default: false
       s06_recovery_only:
         description: Run only the signed ARM64 S06 recovery scenarios
         type: boolean
@@ -134,7 +138,7 @@ jobs:
           ./eng/prepare-native-ci-volume.ps1
           ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -AdapterIds com.mirrorpulse.adapter.local -OutputDirectory artifacts/official-local
       - name: Verify remote updates to resident files in a fresh signed ARM64 Host
-        if: inputs.verify_remote_sync_restart
+        if: inputs.verify_remote_sync_restart || inputs.verify_resident_remote_sync_only
         shell: pwsh
         timeout-minutes: 8
         run: |
@@ -143,7 +147,7 @@ jobs:
           pwsh -NoProfile -File ./eng/verify-cli-transfers.ps1 -Runtime win-arm64 -PackagePath $packages[0].FullName -VerifyResidentRemoteSync -EvidencePath artifacts/evidence/cli-resident-remote-sync.json
           if ($LASTEXITCODE -ne 0) { throw 'The signed clean resident fixture failed.' }
       - name: Verify signed Local transfers and poll recovery across actual Host restarts
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && !inputs.verify_resident_remote_sync_only }}
         shell: pwsh
         timeout-minutes: 10
         env:
@@ -156,7 +160,7 @@ jobs:
           pwsh -NoProfile -File ./eng/verify-cli-transfers.ps1 -Runtime win-arm64 -PackagePath $packages[0].FullName @poll -EvidencePath artifacts/evidence/cli-transfers.json
           if ($LASTEXITCODE -ne 0) { throw 'The signed Local file transfer fixture failed.' }
       - name: Verify signed Local and WebDAV transfers and poll recovery across actual Host restarts
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && !inputs.verify_resident_remote_sync_only }}
         shell: pwsh
         timeout-minutes: 10
         env:

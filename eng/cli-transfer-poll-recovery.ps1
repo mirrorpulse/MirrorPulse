@@ -201,9 +201,22 @@ function Invoke-TransferResidentPoll {
         deletePathExists=(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-delete.bin'))
     })
     $script:phase = 'ResidentRemoteSync.UpdateReadback'
-    Wait-TransferHash $localUpdated $expectedUpdatedHash
+    $updatedHash = $null
+    $movedHash = $null
+    $readbackBudget = [TimeSpan]::FromSeconds(15)
+    try {
+        Wait-TransferHash $localUpdated $expectedUpdatedHash -MaximumWait $readbackBudget
+        $updatedHash = Read-TransferHash $localUpdated
+    } catch [System.Management.Automation.RuntimeException] {
+        Write-Host 'The updated resident file did not return the replacement hash.'
+    }
     $script:phase = 'ResidentRemoteSync.MoveReadback'
-    Wait-TransferHash $localMoved $originalHashes.move
+    try {
+        Wait-TransferHash $localMoved $originalHashes.move -MaximumWait $readbackBudget
+        $movedHash = Read-TransferHash $localMoved
+    } catch [System.Management.Automation.RuntimeException] {
+        Write-Host 'The moved resident file did not return its original hash.'
+    }
     $script:phase = 'ResidentRemoteSync.Completion'
     $status = (Invoke-TransferCli @('--json', '--no-start', 'status')).data
     $rightAfter = Read-TransferPollSnapshot $RightSnapshot
@@ -214,8 +227,8 @@ function Invoke-TransferResidentPoll {
         leftCursor=(Read-TransferPollSnapshot $LeftSnapshot).cursor
         rightCursor=$rightAfter.cursor
         rightSnapshotSha256=$rightAfter.sha256
-        updatedSha256=(Read-TransferHash $localUpdated)
-        movedSha256=(Read-TransferHash $localMoved)
+        updatedSha256=$updatedHash
+        movedSha256=$movedHash
         oldMovePathRemoved=!(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-move.bin'))
         deletedPathRemoved=!(Test-Path -LiteralPath (Join-Path $localDirectory 'resident-delete.bin'))
         remoteConflicts=$status.pendingRemoteConflicts
@@ -228,7 +241,7 @@ function Invoke-TransferResidentPoll {
         ($beforeSessions -join ',') -cne ($afterSessions -join ',') -or !$after.leftCursor -or $after.leftCursor -ceq $leftBaseline.cursor -or
         $after.rightCursor -cne $rightBaseline.cursor -or $peerBefore.Count -ne 1 -or $peerAfter.Count -ne 1 -or
         $peerAfter[0].remoteRevision -cne $peerBefore[0].remoteRevision -or
-        $after.updatedSha256 -ceq $originalHashes.update -or
+        $after.updatedSha256 -cne $expectedUpdatedHash -or $after.movedSha256 -cne $originalHashes.move -or
         !$after.oldMovePathRemoved -or !$after.deletedPathRemoved -or $after.remoteConflicts -ne 0 -or $after.uploadConflicts -ne 0) {
         throw 'The signed Host did not converge clean resident changes in the same live deployment.'
     }
