@@ -41,11 +41,21 @@ public sealed class MirrorPulseNamespaceBornMemberRecoveryCoordinator(CloudFileS
         }
         var member = await catalog.ReadNamespaceMemberAsync(memberId, cancellationToken).ConfigureAwait(false)
             ?? throw new FileNotFoundException("The born recovery member is not registered.");
-        if (member.Origin != MirrorPulseNamespaceMemberOrigin.ProtectedBirth) throw new ArgumentException("Born recovery requires birth provenance.", nameof(memberId));
+        return await RecoverSelectedAsync(initializationOperationId, actionId, member, retained?.RootLabelRecoveryOwner,
+            moveIdentity, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The current-tree coordinator has already selected its action and member.
+    // Revalidate both inside the actor before using them for native recovery.
+    internal ValueTask<MirrorPulseNamespaceBornMemberRecoveryResult> RecoverSelectedAsync(Guid initializationOperationId,
+        Guid actionId, MirrorPulseNamespaceMemberRegistration member, MirrorPulseNamespaceBornRootLabelRecoveryOwner? owner,
+        MirrorPulseDirectoryMovePermissionIdentity? moveIdentity, CancellationToken cancellationToken)
+    {
+        if (member.Origin != MirrorPulseNamespaceMemberOrigin.ProtectedBirth) throw new ArgumentException("Born recovery requires birth provenance.", nameof(member));
         var registration = router.Registrations.Single(root => root.RootId == member.RootId);
-        return await scheduler.RunAsync(registration.InstanceId, token => actor.RunAsync(stop =>
-            RecoverAdmittedAsync(initializationOperationId, actionId, memberId, member, registration,
-                retained?.RootLabelRecoveryOwner, moveIdentity, stop), token), cancellationToken).ConfigureAwait(false);
+        return scheduler.RunAsync(registration.InstanceId, token => actor.RunAsync(stop =>
+            RecoverAdmittedAsync(initializationOperationId, actionId, member.MemberId, member, registration,
+                owner, moveIdentity, stop), token), cancellationToken);
     }
 
     // The caller already owns root drain, instance/library admission and this actor.

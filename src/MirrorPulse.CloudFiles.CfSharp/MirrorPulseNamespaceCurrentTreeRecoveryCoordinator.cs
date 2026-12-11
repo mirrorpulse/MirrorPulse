@@ -225,8 +225,9 @@ public sealed class MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(CloudFile
                         }
                         bool resume = latest is not null && latest.InitializationOperationId == operationId && latest.Child == child && latest.Parent == parent &&
                             selection.LatestCompletion is null;
-                        var restored = await born.RecoverAsync(operationId, resume ? latest!.ActionId : Guid.NewGuid(), member.MemberId,
-                            moveIdentity, cancellationToken).ConfigureAwait(false);
+                        var selected = resume ? latest : null;
+                        var restored = await born.RecoverSelectedAsync(operationId, selected?.ActionId ?? Guid.NewGuid(), member,
+                            selected?.RootLabelRecoveryOwner, moveIdentity, cancellationToken).ConfigureAwait(false);
                         if (restored.Completion is null) throw new IOException("A registered born object requires pending native recovery before the current graph can complete.");
                         Progress?.Invoke("NamespaceBornMemberCompleted");
                     }
