@@ -96,6 +96,14 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     public Task RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning(bool hydrate) =>
         RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind.Move, hydrate);
 
+    [TestMethod]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task ApprovedRemoteDeleteSettlesWithTheFeedRunning(bool hydrate) =>
+        RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind.Delete, hydrate);
+
     private async Task RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind kind, bool hydrate)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
@@ -144,6 +152,11 @@ public sealed class MirrorPulseReadOnlyHydrationTests
             var afterRead = await file.InspectAsync(token);
             var beforeChange = await ReadItemJournalKindsAsync(state, itemId, token);
 
+            if (kind == CloudRemoteChangeKind.Delete)
+            {
+                await VerifyApprovedDeleteAsync(fileSystem, state, file, itemId, remoteId, hydrate, beforeChange, token);
+                return;
+            }
             bool move = kind == CloudRemoteChangeKind.Move;
             string target = move ? "moved.bin" : name;
             if (!move) provider.ReplaceContent(replacement);
@@ -180,6 +193,39 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         }
     }
 
+    private async Task VerifyApprovedDeleteAsync(CloudFileSystem fileSystem, MirrorPulseCfSharpStateSession state, CloudFile file,
+        Guid itemId, string remoteId, bool hydrated, CloudStateOperationKind[] beforeChange, CancellationToken token)
+    {
+        var delete = new CloudRemoteChange("delete", CloudRemoteChangeKind.Delete, remoteId, "v2",
+            CloudItemKind.File, file.RelativePath, itemId, previousRemoteRevision: "v1");
+        var applied = await fileSystem.ApplyRemoteChangesAsync(
+            new("resident-delete", new byte[] { 1 }, [delete], new byte[] { 2 }), cancellationToken: token);
+        var proposed = applied.Entries.Single();
+        Assert.AreEqual(CloudRemoteApplyEntryStatus.Conflict, proposed.Status);
+        Assert.AreEqual(CloudRemoteConflictReason.Delete, proposed.Conflict?.Reason);
+        Assert.IsTrue((await file.InspectAsync(token)).Exists, "The conservative apply must retain the file before approval.");
+        Guid conflictId = applied.ConflictIds.Single();
+        var beforeApproval = await ReadJournalAsync(state, token);
+        var approved = await fileSystem.ResolveRemoteConflictAsync(conflictId, new(CloudRemoteConflictDecision.KeepRemote), token);
+        await Task.Delay(TimeSpan.FromSeconds(3), token);
+        var remaining = await fileSystem.GetRemoteConflictAsync(conflictId, token);
+        var final = await file.InspectAsync(token);
+        var originalIds = beforeApproval.Select(row => row.OperationId).ToHashSet();
+        var additional = (await ReadJournalAsync(state, token)).Where(row => !originalIds.Contains(row.OperationId)).ToArray();
+        TestContext.WriteLine($"ResidentApprovedDelete: hydrate={hydrated}; operationsBeforeChange={string.Join(", ", beforeChange)}; " +
+            $"status={approved.Status}; exists={final.Exists}; tombstone={final.IsTombstone}; conflictPending={remaining is not null}; " +
+            $"newJournalKinds={string.Join(", ", additional.Select(row => row.Kind))}; " +
+            $"error={approved.Error?.GetType().Name}; hresult={approved.Error?.HResult:X8}.");
+        Assert.AreEqual(CloudRemoteApplyEntryStatus.Applied, approved.Status);
+        Assert.IsFalse(final.Exists);
+        Assert.IsTrue(final.IsTombstone);
+        Assert.AreEqual(itemId, final.ItemId);
+        Assert.AreEqual("v2", final.RemoteRevision);
+        Assert.IsNull(remaining);
+        Assert.IsFalse(additional.Any(row => row.Kind == CloudStateOperationKind.Delete),
+            "The approved remote deletion must not enter the local upload journal.");
+    }
+
     private static async Task<CloudStateOperationKind[]> ReadItemJournalKindsAsync(MirrorPulseCfSharpStateSession state,
         Guid itemId, CancellationToken token)
     {
@@ -190,11 +236,14 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     }
 
     private static async Task<CloudOperationJournalEntry[]> ReadContentJournalAsync(MirrorPulseCfSharpStateSession state, CancellationToken token)
+        => (await ReadJournalAsync(state, token)).Where(row => row.Kind == CloudStateOperationKind.ContentUpdate).ToArray();
+
+    private static async Task<IReadOnlyList<CloudOperationJournalEntry>> ReadJournalAsync(MirrorPulseCfSharpStateSession state, CancellationToken token)
     {
         await using var read = await state.OpenStore.BeginTransactionAsync(token);
         var records = await read.Operations.ListAsync(64, token);
         await read.RollbackAsync(token);
-        return records.Where(row => row.Kind == CloudStateOperationKind.ContentUpdate).ToArray();
+        return records;
     }
 
     private sealed class FixtureContent(byte[] content) : ICloudFileContentProvider
