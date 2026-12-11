@@ -1476,8 +1476,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         // The transfer-only fixture deliberately has no ordinary upload pump. Defer both
         // roots through the normal durable rescan path so the transfer retains its originals.
         var policy = new MirrorPulseFullRescanPolicy(fileSystem, feed, state, router, catalog, uploads, stats, _ => false);
-        var recovery = new MirrorPulseFullRescanRecovery(catalog, policy.ReconcileAsync, feed.AcknowledgeFullRescanAsync,
-            (_, _) => ValueTask.CompletedTask);
+        CloudLocalChangeRescan? boundary = null;
+        var recovery = new MirrorPulseFullRescanRecovery(catalog, stop =>
+        {
+            boundary = feed.BeginFullRescan();
+            return policy.ReconcileAsync(stop);
+        }, stop => feed.AcknowledgeFullRescanAsync(boundary!, stop), (_, _) => ValueTask.CompletedTask);
         while (true)
         {
             try
@@ -1487,8 +1491,9 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.AreEqual(0, result.ReconciledEntryCount);
                 break;
             }
-            catch (InvalidOperationException error) when
-                (error.Message == "A new loss signal must be persisted and reconciled before acknowledging the rescan.")
+            catch (InvalidOperationException error) when (error.Message is
+                "A new loss signal must be persisted and reconciled before acknowledging the rescan." or
+                "Metadata reconciliation changed after the rescan boundary. Repeat reconciliation from a new boundary.")
             {
                 await Task.Delay(25, token);
             }
