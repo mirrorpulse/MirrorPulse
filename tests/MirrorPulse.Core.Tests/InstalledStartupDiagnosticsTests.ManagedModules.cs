@@ -70,11 +70,25 @@ public sealed partial class InstalledStartupDiagnosticsTests
                         }
                         'wrong-role' {$parameters.Role='Host'}
                     }
+                    if($Scenario -cin @('running','hash','length','identity')) {
+                        # Observe an independent, owned PowerShell process. Keeping the
+                        # observer outside the target lets a slow native module read
+                        # leave the original deadline and fixture cleanup intact.
+                        $start=[Diagnostics.ProcessStartInfo]::new($image)
+                        $start.UseShellExecute=$false;$start.CreateNoWindow=$true
+                        $start.RedirectStandardInput=$true;$start.RedirectStandardOutput=$true
+                        $start.ArgumentList.Add('-NoProfile');$start.ArgumentList.Add('-Command')
+                        $start.ArgumentList.Add('[void][Management.Automation.PowerShell].Assembly.Location;[Console]::WriteLine("ready");[void][Console]::ReadLine()')
+                        $child=[Diagnostics.Process]::Start($start)
+                        $ready=$child.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult()
+                        if($ready -cne 'ready'){throw 'The owned module fixture did not load PowerShell.'}
+                        $parameters.Process=$child
+                    }
                     $failure=$null;$proof=$null
                     try{$proof=Get-InstalledManagedModuleBinding @parameters}catch{$failure=$_.Exception.Message}
                     if($Scenario -ceq 'running'){
                         if($null -ne $failure){throw $failure}
-                        if($proof.role -cne 'Fixture' -or $proof.processId -ne $PID -or $proof.mappedModules.Count -ne 1 -or
+                        if($proof.role -cne 'Fixture' -or $proof.processId -ne $child.Id -or $proof.mappedModules.Count -ne 1 -or
                            $proof.mappedModules[0].relativePath -cne $moduleName -or $proof.mappedModules[0].sha256 -cne $input.sha256 -or
                            $proof.actualManagedModuleLoadPathsEstablished -ne $true -or $proof.clrLoadContextSemanticsClaimed -ne $false){throw 'Actual known managed module mapping was lost or promoted to CLR execution proof.'}
                         $json=$proof|ConvertTo-Json -Depth 6 -Compress
