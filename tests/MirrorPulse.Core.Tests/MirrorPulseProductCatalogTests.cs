@@ -17,6 +17,32 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseProductCatalogTests
 {
     [TestMethod]
+    public async Task WorkerQuarantineSurvivesProgressAndReopenUntilExplicitlyCleared()
+    {
+        var root = Directory.CreateTempSubdirectory("MirrorPulse-crash-");
+        var paths = new MirrorPulseStoragePaths(Path.Combine(root.FullName, "sync"), Path.Combine(root.FullName, "data"));
+        var id = InstanceId.New();
+        try
+        {
+            await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(paths))
+            {
+                await catalog.WorkerQuarantineAsync(id, true, default);
+                await catalog.SaveInstanceRuntimeStateAsync(new(id, "Reconciling", true, null));
+            }
+            await using (var reopened = await MirrorPulseProductCatalog.OpenAsync(paths))
+            {
+                Assert.IsTrue(await reopened.WorkerQuarantineAsync(id, null, default));
+                Assert.IsFalse(await reopened.WorkerQuarantineAsync(InstanceId.New(), null, default));
+                await reopened.WorkerQuarantineAsync(id, false, default);
+            }
+            await using var final = await MirrorPulseProductCatalog.OpenAsync(paths);
+            Assert.IsFalse(await final.WorkerQuarantineAsync(id, null, default));
+            Assert.IsTrue((await final.ReadInstanceRuntimeStateAsync(id))!.RequiresFullRescan);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
     public async Task CatalogRejectsSecondInstallationWhenFirstPackageRequiresUniqueness()
     {
         string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));

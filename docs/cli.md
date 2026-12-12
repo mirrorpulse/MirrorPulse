@@ -56,6 +56,7 @@ The CLI accepts `--timeout SEC`. Host requests use their built-in deadline.
 | `mp instance enable\|disable --instance-id ID` | Turn synchronization for an instance on or off. |
 | `mp instance check-update --instance-id ID` | Ask a running Adapter whether a new package is available. |
 | `mp instance install-update OFFER_ID` | Confirm and install the signed update alongside existing versions. |
+| `mp instance retry --instance-id ID` | Restart a failed Worker or clear its crash quarantine. The deployment must be enabled. |
 | `mp instance select-version --instance-id ID --install-id ID` | Select an installed package version. |
 | `mp conflict list\|show\|snooze\|resolve` | Inspect, defer, or submit a decision. Use `--conflict-id ID` and, for resolve, `--action ACTION` and optional `--preserved-path PATH`. |
 | `mp operation get\|watch\|cancel --operation-id ID` | Read operation state or request cancellation. Watch reads one snapshot. Cancellation records the request without stopping work in progress. |

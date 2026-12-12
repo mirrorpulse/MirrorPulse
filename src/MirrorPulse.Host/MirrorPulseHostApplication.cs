@@ -96,7 +96,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     public bool ShutdownRequested => _shutdown.IsCancellationRequested;
 
     public MirrorPulseHostStatus GetHostStatus() => new(
-        (_state == MirrorPulseLifecycleState.Running && (_session.JournalHealth is { Healthy: false } ||
+        (_state == MirrorPulseLifecycleState.Running && (_workers.HasFailures || _session.JournalHealth is { Healthy: false } ||
             _topology.Roots.Any(root => !_namespaceWork.IsAdmitted(root.RootId) &&
                 (root.State == RootRegistrationState.Active || root.State == RootRegistrationState.Disabled &&
                     _session.NamespaceStartupResults.Any(result => result.RootId == root.RootId && result.RecoveryCode is not null))))
@@ -373,14 +373,15 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             var installation = installations[instance.InstallId];
             var health = ReadAdapterHealth(installation, instance);
             var connection = _workers.ReadConnection(instance.InstanceId);
+            string? phase = _workers.IsQuarantined(instance.InstanceId) ? "Quarantined" : runtime?.Phase;
             entries.Add(new MirrorPulseAppInstanceStatus(instance.InstanceId.ToString(),
                 instance.DisplayName, instance.Enabled,
-                instance.Enabled ? runtime?.Phase ?? "Not running" : "Offline",
+                instance.Enabled ? phase ?? "Not running" : "Offline",
                 cursor?.CursorFingerprint, cursor?.UpdatedAt, runtime?.LastSuccessfulSync,
                 runtime?.LastErrorCode, runtime?.TransferProgress)
             {
                 WorkerConnected = instance.Enabled && connection is not null,
-                Deployment = MirrorPulseDeploymentRuntime.Observe(instance, installation.Version, connection, runtime?.Phase,
+                Deployment = MirrorPulseDeploymentRuntime.Observe(instance, installation.Version, connection, phase,
                     health?.Any(issue => issue.RequiresConfiguration) == true),
                 HealthIssues = health,
                 RemotePolling = current.Roots.Where(root => root.InstanceId == instance.InstanceId)
@@ -457,7 +458,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                     instance.WorkerSessionId?.ToString(), instance.CreatedAt)
                 {
                     Deployment = MirrorPulseDeploymentRuntime.Observe(instance, installation.Version,
-                        _workers.ReadConnection(instance.InstanceId), runtimeByInstance.GetValueOrDefault(instance.InstanceId)?.Phase,
+                        _workers.ReadConnection(instance.InstanceId), _workers.IsQuarantined(instance.InstanceId) ? "Quarantined" : runtimeByInstance.GetValueOrDefault(instance.InstanceId)?.Phase,
                         health?.Any(issue => issue.RequiresConfiguration) == true),
                     ConfigurationRevision = installation.Manifest.Presentation is not null
                         ? instance.ConfigurationRevision ?? Guid.Empty : null,
@@ -565,6 +566,12 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             ExecuteNamespaceBirthRecoveryAsync)
             .Register(dispatcher);
         MirrorPulseAdapterAuthorizationCommands.Register(dispatcher, authorization);
+        dispatcher.Register<InstanceIdArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRetry,
+            async (arguments, token) =>
+            {
+                await _workers.StartInstanceAsync(InstanceId.Parse(arguments.InstanceId), retry: true, token).ConfigureAwait(false);
+                return await ReadStatusAsync(token).ConfigureAwait(false);
+            });
         var updates = new AdapterUpdateCoordinator(_catalog, _workers, _paths.DataRootPath, GetAdapterRuntimeIdentifier());
         dispatcher.Register<InstanceIdArguments, AdapterUpdateCheck>(MirrorPulseControlCommands.InstanceCheckUpdate,
             (arguments, token) => new(updates.CheckAsync(InstanceId.Parse(arguments.InstanceId), token)));

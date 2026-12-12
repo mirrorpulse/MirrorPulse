@@ -85,6 +85,7 @@ public sealed partial class InstalledAdaptersPage : Page
     private void ApplyInstanceSelection()
     {
         int index = InstanceSelector.SelectedIndex;
+        RetryWorkerButton.Visibility = Visibility.Collapsed;
         CheckUpdateButton.IsEnabled = !_checkingUpdate && index >= 0 && index < _instances.Length;
         if (index < 0 || index >= _instances.Length)
         {
@@ -98,6 +99,8 @@ public sealed partial class InstalledAdaptersPage : Page
         }
 
         MirrorPulseControlInstance instance = _instances[index];
+        if (instance.Deployment?.EffectiveState is MirrorPulseDeploymentEffectiveState.Quarantined or MirrorPulseDeploymentEffectiveState.Failed)
+            RetryWorkerButton.Visibility = Visibility.Visible;
         ConfigureInstanceButton.IsEnabled = instance.ConfigurationRevision is not null;
         AdapterHealthNotice.Title = instance.HealthIssues?.Any(issue => issue.RequiresConfiguration) == true
             ? "Configuration needs attention" : "Adapter health";
@@ -211,6 +214,21 @@ public sealed partial class InstalledAdaptersPage : Page
         {
             ActionStatusText.Text = $"Could not select the Adapter version: {exception.Message}";
         }
+    }
+
+    private async void RetryWorkerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (InstanceSelector.SelectedIndex < 0 || InstanceSelector.SelectedIndex >= _instances.Length) return;
+        string id = _instances[InstanceSelector.SelectedIndex].InstanceId;
+        RetryWorkerButton.IsEnabled = false;
+        try
+        {
+            await AppControl.Client.RetryInstanceAsync(id);
+            ActionStatusText.Text = "Worker retry requested.";
+            await RefreshAsync(id);
+        }
+        catch (Exception error) { ActionStatusText.Text = error.Message; }
+        finally { RetryWorkerButton.IsEnabled = true; }
     }
 
     private async void AdapterEnableToggle_Toggled(object sender, RoutedEventArgs e)

@@ -40,7 +40,7 @@ public static class MirrorPulseCliCommandLine
             ["adapter"] = NewSet("list", "install", "remove", "update", "uninstall"),
             ["conflict"] = NewSet("list", "show", "snooze", "resolve", "refresh-version"),
             ["host"] = NewSet("status", "start", "stop", "restart"),
-            ["instance"] = NewSet("list", "create", "configure", "enable", "disable", "select-version",
+            ["instance"] = NewSet("list", "create", "configure", "enable", "disable", "retry", "select-version",
                 "auth-start", "auth-poll", "auth-cancel", "check-update", "install-update"),
             ["operation"] = NewSet("get", "watch", "cancel"),
             ["root"] = NewSet("list", "prepare-rename", "execute-rename", "cancel-rename", "recover"),
@@ -222,7 +222,7 @@ public static class MirrorPulseCliHelp
           sync refresh [--force]          Request a synchronization pass or retry now.
           adapter list|install|update|remove|uninstall
                                          Manage installed Adapters.
-          instance list|create|configure|enable|disable|select-version
+          instance list|create|configure|enable|disable|retry|select-version
                                          Manage Adapter instances.
           instance create --install-id ID --name NAME [--config KEY=VALUE] [--root KEY=LABEL]
                          [--secret-field KEY=VALUE] [--authorization ID]

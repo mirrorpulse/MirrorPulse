@@ -526,6 +526,10 @@ public sealed class MirrorPulseControlClient
         SendAsync<InstanceCreateArguments, MirrorPulseAppStatusResponse>(
             MirrorPulseControlCommands.InstanceCreate, arguments, cancellationToken);
 
+    public Task<MirrorPulseAppStatusResponse> RetryInstanceAsync(string instanceId, CancellationToken cancellationToken = default) =>
+        SendAsync<InstanceIdArguments, MirrorPulseAppStatusResponse>(
+            MirrorPulseControlCommands.InstanceRetry, new(instanceId), cancellationToken);
+
     public Task<MirrorPulseAppStatusResponse> SetInstanceEnabledAsync(
         string instanceId,
         bool enabled,

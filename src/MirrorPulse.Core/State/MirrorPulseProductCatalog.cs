@@ -42,7 +42,7 @@ public sealed record MirrorPulseInstanceRuntimeState(
 /// </summary>
 public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
 {
-    public const long CurrentSchemaVersion = 121;
+    public const long CurrentSchemaVersion = 122;
     private readonly FileStream _owner;
     private readonly SqliteConnection _connection;
     private readonly MirrorPulseEdition _edition;
@@ -566,6 +566,19 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 replacementRecoveryVersion.CommandText = "PRAGMA user_version=121;";
                 await replacementRecoveryVersion.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
+            if (currentVersion < 122)
+            {
+                using var migration = connection.BeginTransaction();
+                await using var quarantine = connection.CreateCommand();
+                quarantine.Transaction = migration;
+                quarantine.CommandText = """
+                    CREATE TABLE IF NOT EXISTS worker_quarantine (
+                        instance_id TEXT PRIMARY KEY, quarantined_utc TEXT NOT NULL);
+                    PRAGMA user_version=122;
+                    """;
+                await quarantine.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                migration.Commit();
+            }
             openObservation.Mark(MirrorPulseCatalogOpenPhase.RecoverySchemaPrepared);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.Completed);
             return catalog;
@@ -814,6 +827,29 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
         {
             _gate.Release();
         }
+    }
+
+    // Progress and journal reports can overwrite instance_runtime. A crash hold must
+    // survive those writes, a Host restart, and disabling then enabling the deployment.
+    internal async Task<bool> WorkerQuarantineAsync(InstanceId id, bool? set, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var command = _connection.CreateCommand();
+            command.CommandText = set switch
+            {
+                true => "INSERT OR IGNORE INTO worker_quarantine VALUES ($id, CURRENT_TIMESTAMP);",
+                false => "DELETE FROM worker_quarantine WHERE instance_id = $id;",
+                null => "SELECT 1 FROM worker_quarantine WHERE instance_id = $id;",
+            };
+            command.Parameters.AddWithValue("$id", id.ToString());
+            if (set is null) return await command.ExecuteScalarAsync(token).ConfigureAwait(false) is not null;
+            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            return set.Value;
+        }
+        finally { _gate.Release(); }
     }
 
     public async Task SaveInstanceRuntimeStateAsync(

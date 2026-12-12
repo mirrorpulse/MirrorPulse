@@ -1,5 +1,3 @@
-using MirrorPulse.Core.Contracts;
-
 namespace MirrorPulse.Core.Host;
 
 public sealed record WorkerRestartPolicy
@@ -22,58 +20,40 @@ public sealed record WorkerRestartPolicy
     public TimeSpan Backoff { get; }
 }
 
-public interface IWorkerRestartStarter
-{
-    ValueTask StartAsync(InstallId installId, CancellationToken cancellationToken = default);
-}
-
-public sealed record WorkerRestartResult(bool Started, int Attempt, DateTimeOffset? RetryAfter);
+public sealed record WorkerRestartResult(bool Allowed, int Attempt, DateTimeOffset? RetryAfter);
 
 /// <summary>
-/// Applies per-installation rolling-window limits to crash restarts.
+/// Applies rolling-window limits to one deployment's sequential crash restarts.
 /// </summary>
 public sealed class WorkerRestartCoordinator
 {
-    private readonly IWorkerRestartStarter _starter;
     private readonly WorkerRestartPolicy _policy;
-    private readonly Dictionary<InstallId, Queue<DateTimeOffset>> _attempts = new();
+    private readonly Queue<DateTimeOffset> _attempts = new();
 
-    public WorkerRestartCoordinator(IWorkerRestartStarter starter, WorkerRestartPolicy policy)
-    {
-        ArgumentNullException.ThrowIfNull(starter);
-        ArgumentNullException.ThrowIfNull(policy);
-        _starter = starter;
-        _policy = policy;
-    }
+    public WorkerRestartCoordinator(WorkerRestartPolicy policy) =>
+        _policy = policy ?? throw new ArgumentNullException(nameof(policy));
 
-    public async Task<WorkerRestartResult> TryRestartAsync(
-        InstallId installId,
+    public async ValueTask<WorkerRestartResult> WaitForRestartAsync(
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        if (!_attempts.TryGetValue(installId, out var attempts))
+        cancellationToken.ThrowIfCancellationRequested();
+        while (_attempts.Count > 0 && now - _attempts.Peek() >= _policy.RollingWindow)
         {
-            attempts = new Queue<DateTimeOffset>();
-            _attempts[installId] = attempts;
+            _attempts.Dequeue();
         }
 
-        while (attempts.Count > 0 && now - attempts.Peek() >= _policy.RollingWindow)
+        if (_attempts.Count >= _policy.MaxAttempts)
         {
-            attempts.Dequeue();
+            return new WorkerRestartResult(false, _attempts.Count, _attempts.Peek().Add(_policy.RollingWindow));
         }
 
-        if (attempts.Count >= _policy.MaxAttempts)
-        {
-            return new WorkerRestartResult(false, attempts.Count, attempts.Peek().Add(_policy.RollingWindow));
-        }
-
-        if (attempts.Count > 0 && _policy.Backoff > TimeSpan.Zero)
+        if (_policy.Backoff > TimeSpan.Zero)
         {
             await Task.Delay(_policy.Backoff, cancellationToken).ConfigureAwait(false);
         }
 
-        attempts.Enqueue(now);
-        await _starter.StartAsync(installId, cancellationToken).ConfigureAwait(false);
-        return new WorkerRestartResult(true, attempts.Count, null);
+        _attempts.Enqueue(now);
+        return new WorkerRestartResult(true, _attempts.Count, null);
     }
 }

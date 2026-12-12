@@ -658,6 +658,11 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         _ => MirrorPulseControlExitCodes.Success,
                     };
                     break;
+                case ("instance", "retry"):
+                    instanceId = GetRequiredOption(command.Arguments, "instance-id");
+                    result = await _client.RetryInstanceAsync(instanceId, cancellationToken).ConfigureAwait(false);
+                    human = $"Worker retry requested for {instanceId}";
+                    break;
                 case ("instance", "enable"):
                 case ("instance", "disable"):
                     instanceId = GetRequiredOption(command.Arguments, "instance-id");

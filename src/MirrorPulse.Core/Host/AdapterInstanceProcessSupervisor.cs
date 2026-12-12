@@ -20,6 +20,7 @@ public sealed class AdapterInstanceProcessSupervisor :
     IMirrorPulseAtomicDirectoryDeletionTransport, IMirrorPulseDirectoryTransferDeletionTransport,
     IAsyncDisposable
 {
+    private static readonly WorkerRestartPolicy RestartPolicy = new(3, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1));
     private readonly MirrorPulseProductCatalog _catalog;
     private readonly ISecureCredentialStore _credentials;
     private readonly Func<InstanceId, JsonElement, CancellationToken, ValueTask>? _remoteBatch;
@@ -35,7 +36,10 @@ public sealed class AdapterInstanceProcessSupervisor :
     private readonly ConcurrentDictionary<InstanceId, AdapterWorkerMutationClient> _mutations = new();
     private readonly ConcurrentDictionary<InstanceId, SemaphoreSlim> _instanceOperations = new();
     private readonly ConcurrentDictionary<InstanceId, DeploymentHealthSnapshot> _reportedHealth = new();
-    private Task[] _workers = [];
+    private sealed record Run(CancellationTokenSource Stop, Task Completion);
+    private readonly ConcurrentDictionary<InstanceId, Run> _workers = new();
+    private readonly ConcurrentDictionary<InstanceId, byte> _quarantined = new();
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private bool _started;
 
     public AdapterInstanceProcessSupervisor(
@@ -67,8 +71,75 @@ public sealed class AdapterInstanceProcessSupervisor :
             await SetPhaseAsync(instance.InstanceId, "Offline", _shutdown.Token).ConfigureAwait(false);
         }
 
-        _workers = topology.Instances.Where(item => item.Enabled)
-            .Select(instance => RunInstanceAsync(topology, instance, _shutdown.Token)).ToArray();
+        foreach (var instance in topology.Instances.Where(item => item.Enabled))
+            await LaunchAsync(topology, instance).ConfigureAwait(false);
+    }
+
+    public bool IsQuarantined(InstanceId id) => _quarantined.ContainsKey(id);
+
+    public bool HasFailures => !_quarantined.IsEmpty || _workers.Values.Any(run =>
+        run.Completion.IsCompleted && !run.Stop.IsCancellationRequested);
+
+    private async Task LaunchAsync(MirrorPulseAdapterTopology topology, AdapterInstance instance)
+    {
+        var id = instance.InstanceId;
+        if (await _catalog.WorkerQuarantineAsync(id, null, _shutdown.Token).ConfigureAwait(false))
+        {
+            _quarantined[id] = 0;
+            await SetPhaseAsync(id, "Quarantined", _shutdown.Token, "WorkerRestartLimitReached").ConfigureAwait(false);
+            return;
+        }
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _workers[id] = new(stop, SuperviseInstanceAsync(topology, instance, stop.Token));
+    }
+
+    private async Task DrainAsync(InstanceId id)
+    {
+        if (!_workers.TryGetValue(id, out var run)) return;
+        await run.Stop.CancelAsync().ConfigureAwait(false);
+        await run.Completion.ConfigureAwait(false);
+        _workers.TryRemove(id, out _);
+        run.Stop.Dispose();
+    }
+
+    public async Task StopInstanceAsync(InstanceId id, CancellationToken token)
+    {
+        await _lifecycle.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            await DrainAsync(id).ConfigureAwait(false);
+            _quarantined.TryRemove(id, out _); // Persistent hold is checked again on enable.
+            _reportedHealth.TryRemove(id, out _);
+            await SetPhaseAsync(id, "Offline", _shutdown.Token).ConfigureAwait(false);
+        }
+        finally { _lifecycle.Release(); }
+    }
+
+    public async Task StartInstanceAsync(InstanceId id, bool retry, CancellationToken token)
+    {
+        await _lifecycle.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            _shutdown.Token.ThrowIfCancellationRequested();
+            var topology = await _catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
+            var instance = topology.Instances.SingleOrDefault(item => item.InstanceId == id)
+                ?? throw new FileNotFoundException("The deployment does not exist.");
+            if (!instance.Enabled) throw new InvalidOperationException("Enable the deployment before starting its Worker.");
+            WorkerPersistentStateDirectory.RequireSeparateCaches(_catalog.WorkerStateRootPath, topology.Instances);
+            if (_workers.TryGetValue(id, out var existing) && !existing.Completion.IsCompleted)
+            {
+                if (retry) throw new InvalidOperationException("The Worker is already running or restarting.");
+                return;
+            }
+            await DrainAsync(id).ConfigureAwait(false);
+            if (retry)
+            {
+                await _catalog.WorkerQuarantineAsync(id, false, token).ConfigureAwait(false);
+                _quarantined.TryRemove(id, out _);
+            }
+            await LaunchAsync(topology, instance).ConfigureAwait(false);
+        }
+        finally { _lifecycle.Release(); }
     }
 
     public ValueTask<Stream> ReadRangeAsync(
@@ -397,7 +468,42 @@ public sealed class AdapterInstanceProcessSupervisor :
         }
     }
 
-    private async Task RunInstanceAsync(
+    private async Task SuperviseInstanceAsync(
+        MirrorPulseAdapterTopology topology,
+        AdapterInstance instance,
+        CancellationToken cancellationToken)
+    {
+        var restart = new WorkerRestartCoordinator(RestartPolicy);
+        try
+        {
+            while (await RunInstanceAsync(topology, instance, cancellationToken).ConfigureAwait(false))
+            {
+                await SetPhaseAsync(instance.InstanceId, "Restarting", cancellationToken, "WorkerDisconnected")
+                    .ConfigureAwait(false);
+                var decision = await restart.WaitForRestartAsync(DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false);
+                if (!decision.Allowed)
+                {
+                    await _catalog.WorkerQuarantineAsync(instance.InstanceId, true, CancellationToken.None).ConfigureAwait(false);
+                    _quarantined[instance.InstanceId] = 0;
+                    await SetPhaseAsync(instance.InstanceId, "Quarantined", cancellationToken, "WorkerRestartLimitReached")
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                topology = await _catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
+                // A disconnected session may belong to a deployment whose requested
+                // state changed while its previous process was shutting down.
+                if (!topology.Instances.Any(current => current.InstanceId == instance.InstanceId && current.Enabled &&
+                    current.InstallId == instance.InstallId && current.ConfigurationRevision == instance.ConfigurationRevision))
+                    return;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task<bool> RunInstanceAsync(
         MirrorPulseAdapterTopology topology,
         AdapterInstance instance,
         CancellationToken cancellationToken)
@@ -405,6 +511,7 @@ public sealed class AdapterInstanceProcessSupervisor :
         var observation = new WorkerSessionFailureObservation();
         WorkerSessionId sessionId = WorkerSessionId.New();
         LogField[]? failureObservation = null;
+        bool connected = false;
         try
         {
             _reportedHealth.TryRemove(instance.InstanceId, out _);
@@ -464,8 +571,8 @@ public sealed class AdapterInstanceProcessSupervisor :
                     throw new UnauthorizedAccessException("The launched Worker exited before its pipe handshake.");
                 }
                 NamedPipePeerIdentity.ValidateClient(pipe, worker.ProcessId, worker.Process.SessionId);
-                await ServeWorkerAsync(pipe, topology, instance, sessionId, version => selectedVersion = version,
-                    observation, () => observation.Capture(sessionId, worker.Process, pipe),
+                await ServeWorkerAsync(pipe, topology, instance, sessionId, worker.ProcessId, version => selectedVersion = version,
+                    () => connected = true, observation, () => observation.Capture(sessionId, worker.Process, pipe),
                     cancellationToken).ConfigureAwait(false);
             }
             catch
@@ -524,9 +631,14 @@ public sealed class AdapterInstanceProcessSupervisor :
         {
             await LogSessionFailureAsync(instance.InstanceId, exception,
                 failureObservation ?? observation.Capture(sessionId)).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested) return false;
             await SetPhaseAsync(instance.InstanceId, "Worker failed", CancellationToken.None,
                 exception.GetType().Name).ConfigureAwait(false);
+            // Launch and protocol errors require intervention. An established pipe
+            // that closes unexpectedly can reconnect after the old process has exited.
+            return connected && exception is WorkerPipeDisconnectedException;
         }
+        return false;
     }
 
     private async Task LogSessionFailureAsync(InstanceId instanceId, Exception exception, LogField[] observation)
@@ -553,7 +665,9 @@ public sealed class AdapterInstanceProcessSupervisor :
         MirrorPulseAdapterTopology topology,
         AdapterInstance instance,
         WorkerSessionId sessionId,
+        int processId,
         Action<int> selectProtocol,
+        Action connected,
         WorkerSessionFailureObservation observation,
         Func<LogField[]> captureObservation,
         CancellationToken cancellationToken)
@@ -623,7 +737,15 @@ public sealed class AdapterInstanceProcessSupervisor :
             observation.Advance(WorkerSessionStage.ReceiveFrames);
             while (true)
             {
-                ControlFrameEnvelope frame = await WorkerControlFrames.ReadAsync(pipe, cancellationToken).ConfigureAwait(false);
+                ControlFrameEnvelope frame;
+                try
+                {
+                    frame = await WorkerControlFrames.ReadAsync(pipe, cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException error) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new WorkerPipeDisconnectedException(error);
+                }
                 if (frame.ProtocolVersion != protocol.ProtocolVersion)
                     throw new InvalidDataException("The Worker changed its selected protocol version.");
                 if (frame.IsResponse)
@@ -676,8 +798,13 @@ public sealed class AdapterInstanceProcessSupervisor :
                     case "Connected":
                         protocol.RecordConnectedCapabilities(frame.Payload);
                         await SetPhaseAsync(instance.InstanceId, "Connected", cancellationToken).ConfigureAwait(false);
-                        _ready[instance.InstanceId] = new(channel, new(installation.InstallId, installation.Version,
-                            instance.ConfigurationRevision, sessionId));
+                        var connection = new MirrorPulseWorkerConnection(installation.InstallId, installation.Version,
+                            instance.ConfigurationRevision, sessionId)
+                        {
+                            ProcessId = processId,
+                        };
+                        _ready[instance.InstanceId] = new(channel, connection);
+                        connected();
                         _workerConnected?.Invoke(instance.InstanceId);
                         break;
                     case AdapterDeploymentHealth.ReportMessage when protocol.Capabilities.Contains(
@@ -789,13 +916,25 @@ public sealed class AdapterInstanceProcessSupervisor :
 
     public async ValueTask DisposeAsync()
     {
-        _shutdown.Cancel();
-        await Task.WhenAll(_workers).ConfigureAwait(false);
-        _shutdown.Dispose();
-        _log?.Dispose();
+        await _shutdown.CancelAsync().ConfigureAwait(false);
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(_workers.Values.Select(run => run.Completion)).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var run in _workers.Values) run.Stop.Dispose();
+            _workers.Clear();
+            _shutdown.Dispose();
+            _log?.Dispose();
+            _lifecycle.Release();
+        }
     }
 
     private sealed record ReadyWorker(AdapterWorkerReadRangeClient Channel, MirrorPulseWorkerConnection Connection);
+
+    private sealed class WorkerPipeDisconnectedException(IOException cause) : IOException("The Worker pipe disconnected.", cause);
 
     private sealed record DeploymentHealthSnapshot(InstallId InstallId, Guid? ConfigurationRevision,
         IReadOnlyList<AdapterHealthIssue> Issues);

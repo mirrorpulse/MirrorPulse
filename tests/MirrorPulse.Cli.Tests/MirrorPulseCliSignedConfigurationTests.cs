@@ -11,6 +11,40 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliSignedConfigurationTests
 {
     [TestMethod]
+    public async Task RetryTargetsOnlyTheRequestedDeployment()
+    {
+        string id = Guid.NewGuid().ToString("D");
+        string pipe = "MirrorPulse-cli-retry-" + Guid.NewGuid().ToString("N");
+        var dispatcher = new MirrorPulseControlDispatcher();
+        int attempts = 0;
+        dispatcher.Register<InstanceIdArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRetry, (request, _) =>
+        {
+            Assert.AreEqual(id, request.InstanceId);
+            Interlocked.Increment(ref attempts);
+            return ValueTask.FromResult(new MirrorPulseAppStatusResponse(0, 0, [], []));
+        });
+        using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var server = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe);
+        Task serving = server.ServeAsync(shutdown.Token);
+        var client = new MirrorPulseControlClient(new() { PipeName = pipe, ExpectedHostProcessId = Environment.ProcessId });
+        await using var operations = new MirrorPulseCliHostOperations(new MirrorPulseHostStartupOptions(), client);
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(["--no-start", "instance", "retry",
+                "--instance-id", id], output, error, hostOperations: operations, isPlatformSupported: () => true));
+            StringAssert.Contains(output.ToString(), id);
+            Assert.AreEqual(1, Volatile.Read(ref attempts));
+        }
+        finally
+        {
+            await shutdown.CancelAsync();
+            await serving;
+        }
+    }
+
+    [TestMethod]
     public async Task CheckingAndInstallingAnUpdateAreSeparateControlCommands()
     {
         Guid offerId = Guid.NewGuid();

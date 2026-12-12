@@ -7,6 +7,8 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseDeploymentRuntimeTests
 {
     [TestMethod]
+    [DataRow(true, "Quarantined", false, MirrorPulseDeploymentEffectiveState.Quarantined, MirrorPulseDeploymentStateReason.WorkerRestartLimitReached)]
+    [DataRow(true, "Restarting", false, MirrorPulseDeploymentEffectiveState.Starting, MirrorPulseDeploymentStateReason.WorkerNotConnected)]
     [DataRow(false, "Connected", false, MirrorPulseDeploymentEffectiveState.Stopped, MirrorPulseDeploymentStateReason.Disabled)]
     [DataRow(true, "Connected", false, MirrorPulseDeploymentEffectiveState.Stopped, MirrorPulseDeploymentStateReason.WorkerNotConnected)]
     [DataRow(true, "Starting", false, MirrorPulseDeploymentEffectiveState.Starting, MirrorPulseDeploymentStateReason.WorkerNotConnected)]

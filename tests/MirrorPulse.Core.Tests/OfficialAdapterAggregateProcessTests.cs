@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using CfSharp;
@@ -99,8 +101,9 @@ public sealed class OfficialAdapterAggregateProcessTests
             byte[] secondContent = Encoding.UTF8.GetBytes("independent-local-instance");
             await File.WriteAllBytesAsync(Path.Combine(secondSourceDirectory, "second.txt"), secondContent);
             await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
+            string runtime = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
             InstalledAdapter installation = await catalog.InstallSignedAdapterAsync(packagePath,
-                signaturePath, Path.Combine(root, "installed"), "win-x64");
+                signaturePath, Path.Combine(root, "installed"), runtime);
             AdapterInstance instance = await catalog.CreateInstanceAsync(installation.InstallId,
                 "Local source", new Dictionary<string, string> { ["sourceDirectory"] = sourceDirectory },
                 [], Path.Combine(root, "cache", "files"), Path.Combine(root, "cache", "transfers"));
@@ -233,6 +236,59 @@ public sealed class OfficialAdapterAggregateProcessTests
             var deletion = applied.Single().Changes.Single(change => change.Kind == CloudRemoteChangeKind.Delete);
             Assert.AreEqual(registration.DirectoryName + "\\paged\\file-000.txt", deletion.RelativePath);
             Assert.IsTrue(File.Exists(Path.Combine(pageDirectory, "file-032.txt")));
+
+            using var reconnectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            var original = supervisor.ReadConnection(instance.InstanceId);
+            var peer = supervisor.ReadConnection(secondInstance.InstanceId);
+            Assert.IsNotNull(original);
+            Assert.IsNotNull(peer);
+            Assert.AreNotEqual(peer.ProcessId, original.ProcessId);
+            using var stoppedWorker = Process.GetProcessById(original.ProcessId);
+            stoppedWorker.Kill();
+            await stoppedWorker.WaitForExitAsync(reconnectTimeout.Token);
+            MirrorPulseWorkerConnection? replacement;
+            do
+            {
+                replacement = supervisor.ReadConnection(instance.InstanceId);
+                if (replacement is not null && replacement.SessionId != original.SessionId) break;
+                await Task.Delay(50, reconnectTimeout.Token);
+            } while (true);
+
+            Assert.AreNotEqual(original.ProcessId, replacement.ProcessId);
+            Assert.AreEqual(original.InstallId, replacement.InstallId);
+            Assert.AreEqual(peer, supervisor.ReadConnection(secondInstance.InstanceId));
+            Assert.IsNotNull(await supervisor.StatAsync(new(instance.InstanceId, "note.txt", registration.UniquenessKey), reconnectTimeout.Token));
+            Assert.IsNotNull(await supervisor.StatAsync(new(secondInstance.InstanceId, "second.txt", secondRegistration.UniquenessKey), reconnectTimeout.Token));
+
+            // Exhaust the same deployment's budget. A sibling sharing this package must
+            // keep serving requests throughout the hold and explicit recovery.
+            for (int crash = 2; crash <= 4; crash++)
+            {
+                var before = supervisor.ReadConnection(instance.InstanceId);
+                Assert.IsNotNull(before);
+                using var process = Process.GetProcessById(before.ProcessId);
+                process.Kill();
+                await process.WaitForExitAsync(reconnectTimeout.Token);
+                while (!supervisor.IsQuarantined(instance.InstanceId) &&
+                    (supervisor.ReadConnection(instance.InstanceId) is not { } next || next.SessionId == before.SessionId))
+                    await Task.Delay(50, reconnectTimeout.Token);
+                Assert.AreEqual(crash == 4, supervisor.IsQuarantined(instance.InstanceId));
+                Assert.AreEqual(peer, supervisor.ReadConnection(secondInstance.InstanceId));
+            }
+            Assert.IsNull(supervisor.ReadConnection(instance.InstanceId));
+            await supervisor.StopInstanceAsync(instance.InstanceId, reconnectTimeout.Token);
+            await catalog.SetInstanceEnabledAsync(instance.InstanceId, false);
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                supervisor.StartInstanceAsync(instance.InstanceId, true, reconnectTimeout.Token));
+            await catalog.SetInstanceEnabledAsync(instance.InstanceId, true);
+            await supervisor.StartInstanceAsync(instance.InstanceId, false, reconnectTimeout.Token);
+            Assert.IsTrue(supervisor.IsQuarantined(instance.InstanceId));
+            Assert.IsNull(supervisor.ReadConnection(instance.InstanceId));
+            await supervisor.StartInstanceAsync(instance.InstanceId, true, reconnectTimeout.Token);
+            while (!supervisor.IsConnected(instance.InstanceId)) await Task.Delay(50, reconnectTimeout.Token);
+            Assert.IsFalse(supervisor.IsQuarantined(instance.InstanceId));
+            Assert.AreEqual(peer, supervisor.ReadConnection(secondInstance.InstanceId));
+            Assert.IsNotNull(await supervisor.StatAsync(new(instance.InstanceId, "note.txt", registration.UniquenessKey), reconnectTimeout.Token));
         }
         finally
         {

@@ -22,6 +22,7 @@ public static class MirrorPulseControlCommands
     public const string InstanceAuthorizationCancel = "instance.authorization.cancel";
     public const string InstanceCheckUpdate = "instance.update.check";
     public const string InstanceInstallUpdate = "instance.update.install";
+    public const string InstanceRetry = "instance.retry";
     public const string InstanceEnable = "instance.enable";
     public const string InstanceSelectVersion = "instance.selectVersion";
     public const string RootList = "root.list";
@@ -98,6 +99,7 @@ public static class MirrorPulseControlCommands
         new(InstanceAuthorizationCancel, "instance", true, false),
         new(InstanceCheckUpdate, "instance", false, false),
         new(InstanceInstallUpdate, "instance", true, false),
+        new(InstanceRetry, "instance", true, false),
         new(InstanceEnable, "instance", true, false),
         new(InstanceSelectVersion, "instance", true, false),
         new(RootList, "root", false, false),

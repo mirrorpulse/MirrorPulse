@@ -17,7 +17,8 @@ public enum MirrorPulseDeploymentEffectiveState
     Starting,
     Connected,
     Stopping,
-    Failed
+    Failed,
+    Quarantined
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<MirrorPulseDeploymentStateReason>))]
@@ -28,12 +29,16 @@ public enum MirrorPulseDeploymentStateReason
     ConfigurationChangePending,
     Disabled,
     WorkerNotConnected,
-    WorkerFailed
+    WorkerFailed,
+    WorkerRestartLimitReached
 }
 
 /// <summary>The exact package and configuration used by a Worker after its Connected handshake.</summary>
 public sealed record MirrorPulseWorkerConnection(InstallId InstallId, string Version,
-    Guid? ConfigurationRevision, WorkerSessionId SessionId);
+    Guid? ConfigurationRevision, WorkerSessionId SessionId)
+{
+    internal int ProcessId { get; init; }
+}
 
 /// <summary>The requested configuration and the live state observed by the owning Host.</summary>
 public sealed record MirrorPulseDeploymentRuntime(
@@ -51,7 +56,8 @@ public sealed record MirrorPulseDeploymentRuntime(
             (false, null, _) => MirrorPulseDeploymentEffectiveState.Stopped,
             (false, not null, _) => MirrorPulseDeploymentEffectiveState.Stopping,
             (true, not null, _) => MirrorPulseDeploymentEffectiveState.Connected,
-            (true, null, "Starting") => MirrorPulseDeploymentEffectiveState.Starting,
+            (true, null, "Starting" or "Restarting") => MirrorPulseDeploymentEffectiveState.Starting,
+            (true, null, "Quarantined") => MirrorPulseDeploymentEffectiveState.Quarantined,
             (true, null, "Worker failed" or "Worker error") => MirrorPulseDeploymentEffectiveState.Failed,
             _ => MirrorPulseDeploymentEffectiveState.Stopped
         };
@@ -60,6 +66,7 @@ public sealed record MirrorPulseDeploymentRuntime(
             _ when !instance.Enabled => MirrorPulseDeploymentStateReason.Disabled,
             (_, { } ready) when ready.InstallId != instance.InstallId => MirrorPulseDeploymentStateReason.PackageChangePending,
             (_, { } ready) when ready.ConfigurationRevision != instance.ConfigurationRevision => MirrorPulseDeploymentStateReason.ConfigurationChangePending,
+            (MirrorPulseDeploymentEffectiveState.Quarantined, _) => MirrorPulseDeploymentStateReason.WorkerRestartLimitReached,
             _ when configurationRequired => MirrorPulseDeploymentStateReason.ConfigurationRequired,
             (MirrorPulseDeploymentEffectiveState.Failed, _) => MirrorPulseDeploymentStateReason.WorkerFailed,
             (_, null) => MirrorPulseDeploymentStateReason.WorkerNotConnected,
