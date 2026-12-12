@@ -100,7 +100,15 @@ public sealed class MirrorPulseControlClient
         {
             while (true)
             {
-                var status = await GetHostStatusAsync(stop.Token).ConfigureAwait(false);
+                MirrorPulseHostStatus status;
+                try { status = await GetHostStatusAsync(stop.Token).ConfigureAwait(false); }
+                catch (MirrorPulseControlException error) when (error.Error is { Code: MirrorPulseControlErrorCodes.HostBusy, Retryable: true })
+                {
+                    // Concurrent cold starts can occupy every reserved status slot.
+                    // Retry only this observation, within the original readiness deadline.
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), stop.Token).ConfigureAwait(false);
+                    continue;
+                }
                 if (status.State is "Running" or "Degraded") return status;
                 if (status.State is not ("Created" or "Starting"))
                     throw new MirrorPulseControlException(new ControlError(MirrorPulseControlErrorCodes.HostStartFailed,

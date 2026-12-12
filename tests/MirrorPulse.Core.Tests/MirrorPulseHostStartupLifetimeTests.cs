@@ -142,6 +142,47 @@ public sealed class MirrorPulseHostStartupLifetimeTests
     }
 
     [TestMethod]
+    public async Task ThirdColdStartWaitsForReservedStatusCapacityWithoutResendingAStartupCommand()
+    {
+        string pipe = "MirrorPulse-ready-" + Guid.NewGuid().ToString("N");
+        var occupied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var dispatcher = new MirrorPulseControlDispatcher();
+        int calls = 0;
+        dispatcher.Register<ControlEmptyArguments, MirrorPulseHostStatus>(MirrorPulseControlCommands.HostStatus, async (_, token) =>
+        {
+            if (Interlocked.Increment(ref calls) == 2) occupied.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return Status(MirrorPulseLifecycleState.Running, pipe);
+        });
+        var server = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe);
+        Task serving = server.ServeAsync(shutdown.Token);
+        var client = new MirrorPulseControlClient(new() { PipeName = pipe, ExpectedHostProcessId = Environment.ProcessId });
+        try
+        {
+            var first = client.WaitForHostReadyAsync(shutdown.Token);
+            var second = client.WaitForHostReadyAsync(shutdown.Token);
+            await occupied.Task.WaitAsync(shutdown.Token);
+            var busy = await Assert.ThrowsExactlyAsync<MirrorPulseControlException>(() => client.GetHostStatusAsync(shutdown.Token));
+            Assert.AreEqual(MirrorPulseControlErrorCodes.HostBusy, busy.Error.Code);
+            var third = client.WaitForHostReadyAsync(shutdown.Token);
+            await Task.Delay(250, shutdown.Token);
+            Assert.IsFalse(third.IsCompleted);
+            release.TrySetResult();
+            var results = await Task.WhenAll(first, second, third);
+            Assert.IsTrue(results.All(status => status.ProcessId == Environment.ProcessId && status.State == "Running"));
+            Assert.AreEqual(3, Volatile.Read(ref calls));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await shutdown.CancelAsync();
+            await serving;
+        }
+    }
+
+    [TestMethod]
     [DoNotParallelize] // Preserve the original 250ms request budget without unrelated parallel fixture startup.
     public async Task ReadinessTimeoutLeavesTheActualControlListenerQueryableAndAbleToComplete()
     {
