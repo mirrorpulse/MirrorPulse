@@ -58,13 +58,13 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     private readonly MirrorPulseHostStartupCoordinator _startup;
     private readonly MirrorPulseControlClient _client;
 
-    public MirrorPulseCliHostOperations(MirrorPulseHostStartupOptions options, MirrorPulseControlClient? client = null)
+    public MirrorPulseCliHostOperations(MirrorPulseHostStartupOptions options, MirrorPulseControlClient? client = null,
+        TimeSpan? requestTimeout = null)
     {
         _startup = new MirrorPulseHostStartupCoordinator(options: options);
-        _client = client ?? new MirrorPulseControlClient(new()
-        {
-            GetExpectedHostExecutablePath = _startup.ResolveExecutablePath,
-        });
+        var settings = new MirrorPulseControlClientOptions { GetExpectedHostExecutablePath = _startup.ResolveExecutablePath };
+        _client = client ?? new MirrorPulseControlClient(requestTimeout is { } timeout
+            ? settings with { RequestTimeout = timeout } : settings);
     }
 
     public async Task EnsureStartedAsync(CancellationToken cancellationToken)

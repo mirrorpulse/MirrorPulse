@@ -83,7 +83,7 @@ public sealed class MirrorPulseCliApplication
         bool isHostCommand = parsed.Command!.Path.Count >= 2 &&
             parsed.Command.Path[0].Equals("host", StringComparison.OrdinalIgnoreCase);
         hostOperations ??= new MirrorPulseCliHostOperations(
-            MirrorPulseCliHostPathResolver.CreateDefault(parsed.Options.DeveloperMode));
+            MirrorPulseCliHostPathResolver.CreateDefault(parsed.Options.DeveloperMode), requestTimeout: parsed.Options.Timeout);
         if (isHostCommand)
         {
             return await hostOperations.RunHostCommandAsync(

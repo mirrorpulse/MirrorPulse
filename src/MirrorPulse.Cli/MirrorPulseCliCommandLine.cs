@@ -101,9 +101,9 @@ public static class MirrorPulseCliCommandLine
 
                 if (!double.TryParse(arguments[index], System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out double seconds) ||
-                    seconds <= 0 || double.IsInfinity(seconds) || double.IsNaN(seconds))
+                    !double.IsFinite(seconds) || seconds is < 0.001 or > 4294967.294)
                 {
-                    return Failure("Option --timeout requires a positive number of seconds.", options);
+                    return Failure("Option --timeout requires a duration from 0.001 to 4294967.294 seconds.", options);
                 }
 
                 options = options with { Timeout = TimeSpan.FromSeconds(seconds) };

@@ -674,7 +674,8 @@ try {
     if ($beforeFinalRestart.kind -cne 'result' -or $beforeFinalRestart.data.processId -le 0) {
         throw 'The original Host process is required before the final restart.'
     }
-    $restart = Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart")
+    # The final restart audits the complete replacement history and offline conflict tree.
+    $restart = Invoke-MirrorPulseCli @("--json", "--developer-mode", "--timeout", "90", "host", "restart")
     $afterFinalRestart = Invoke-MirrorPulseCli @('--json', '--no-start', 'host', 'status')
     if ($restart.kind -cne 'result' -or $restart.data.state -cnotin @('Running','Degraded') -or
         $restart.data.processId -eq $beforeFinalRestart.data.processId -or

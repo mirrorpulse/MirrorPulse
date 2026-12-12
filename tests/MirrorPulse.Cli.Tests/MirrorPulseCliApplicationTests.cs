@@ -7,6 +7,17 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliApplicationTests
 {
     [TestMethod]
+    public void RestartDeadlineMustFitTheControlTimer()
+    {
+        foreach (string invalid in new[] { "0.00001", "1e100", "NaN", "4294968" })
+            Assert.IsFalse(MirrorPulseCliCommandLine.Parse(["--timeout", invalid, "host", "restart"]).Succeeded);
+        var parsed = MirrorPulseCliCommandLine.Parse(["--timeout", "90", "host", "restart"]);
+        Assert.IsTrue(parsed.Succeeded);
+        Assert.AreEqual(TimeSpan.FromSeconds(90), parsed.Options.Timeout);
+        Assert.IsNull(MirrorPulseCliCommandLine.Parse(["host", "restart"]).Options.Timeout);
+    }
+
+    [TestMethod]
     public async Task VersionCommandPrintsVersionAndSucceeds()
     {
         using var output = new StringWriter();
