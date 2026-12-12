@@ -289,6 +289,27 @@ public sealed class OfficialAdapterAggregateProcessTests
             Assert.IsFalse(supervisor.IsQuarantined(instance.InstanceId));
             Assert.AreEqual(peer, supervisor.ReadConnection(secondInstance.InstanceId));
             Assert.IsNotNull(await supervisor.StatAsync(new(instance.InstanceId, "note.txt", registration.UniquenessKey), reconnectTimeout.Token));
+
+            await using var stalled = new InterruptedUpload(upload);
+            Guid uploadId = Guid.NewGuid();
+            var pending = new MirrorPulseWorkerUploadRequest(instance.InstanceId, "resumed.txt", null,
+                stalled, upload.Length, OperationId: uploadId, RootKey: registration.UniquenessKey);
+            var running = supervisor.UploadAsync(pending, reconnectTimeout.Token).AsTask();
+            await stalled.Started.Task.WaitAsync(reconnectTimeout.Token);
+            await catalog.SetInstanceEnabledAsync(instance.InstanceId, false);
+            await supervisor.StopInstanceAsync(instance.InstanceId, reconnectTimeout.Token);
+            await Assert.ThrowsExactlyAsync<AdapterWorkerOperationException>(() => running);
+            Assert.IsFalse(File.Exists(Path.Combine(sourceDirectory, "resumed.txt")));
+            Assert.IsNull(supervisor.ReadConnection(instance.InstanceId));
+            await Assert.ThrowsExactlyAsync<AdapterWorkerOperationException>(() =>
+                supervisor.UploadAsync(pending, reconnectTimeout.Token).AsTask());
+            await catalog.SetInstanceEnabledAsync(instance.InstanceId, true);
+            await supervisor.StartInstanceAsync(instance.InstanceId, false, reconnectTimeout.Token);
+            while (!supervisor.IsConnected(instance.InstanceId)) await Task.Delay(50, reconnectTimeout.Token);
+            await using var retryContent = new MemoryStream(upload, writable: false);
+            await supervisor.UploadAsync(pending with { Content = retryContent }, reconnectTimeout.Token);
+            CollectionAssert.AreEqual(upload, await File.ReadAllBytesAsync(Path.Combine(sourceDirectory, "resumed.txt")));
+            Assert.AreEqual(peer, supervisor.ReadConnection(secondInstance.InstanceId));
         }
         finally
         {
@@ -296,6 +317,17 @@ public sealed class OfficialAdapterAggregateProcessTests
             {
                 Directory.Delete(root, recursive: true);
             }
+        }
+    }
+
+    private sealed class InterruptedUpload(byte[] bytes) : MemoryStream(bytes, writable: false)
+    {
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
         }
     }
 

@@ -20,7 +20,9 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
 {
     private readonly IMirrorPulseDirectoryPageSource _source;
-    private readonly IReadOnlyList<InstanceId> _instances;
+    private readonly ConcurrentDictionary<InstanceId, byte> _enabled = new();
+    private readonly object _lifecycle = new();
+    private readonly Dictionary<InstanceId, Task> _loops = new();
     private readonly Dictionary<InstanceId, IReadOnlyList<RootRegistration>> _roots;
     private readonly Func<IReadOnlyList<RootRegistration>>? _currentRoots;
     private readonly Func<InstanceId, CloudRemoteChangeBatch, CancellationToken, ValueTask<MirrorPulseRemotePollApplyOutcome>> _apply;
@@ -39,7 +41,7 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
     private readonly MirrorPulseNamespaceWorkAdmission? _namespaceWork;
     private readonly Func<RootRegistration, CloudRemoteChangeBatch, CancellationToken, ValueTask<bool>>? _mayReplay;
     private readonly CancellationTokenSource _shutdown = new();
-    private Task? _loop;
+    private CancellationTokenSource? _lifetime;
     private readonly LocalRollingLogWriter? _failureLog;
     private readonly MirrorPulseRemoteIdentityResolver? _identityResolver;
     private readonly Func<RootRegistration, CancellationToken, ValueTask<ReadOnlyMemory<byte>?>>? _readPublishedCursor;
@@ -78,9 +80,11 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumPages, 1);
         if (interval is { } value && value <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(interval));
 
-        _instances = instances.Where(instance => instance.Enabled)
-            .Select(instance => instance.InstanceId).Distinct().ToArray();
-        _wakeSignals = _instances.ToDictionary(instance => instance, _ => new PollWakeSignal());
+        foreach (var instance in instances.Where(instance => instance.Enabled))
+        {
+            _enabled.TryAdd(instance.InstanceId, 0);
+            _wakeSignals.TryAdd(instance.InstanceId, new());
+        }
         _roots = roots.GroupBy(root => root.InstanceId)
             .ToDictionary(group => group.Key,
                 group => (IReadOnlyList<RootRegistration>)group
@@ -111,8 +115,12 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        if (_loop is not null) throw new InvalidOperationException("The remote poller has already started.");
-        _loop = RunAsync(cancellationToken);
+        lock (_lifecycle)
+        {
+            if (_lifetime is not null) throw new InvalidOperationException("The remote poller has already started.");
+            _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+            foreach (var id in _enabled.Keys) StartLoop(id);
+        }
         await Task.Yield();
     }
 
@@ -162,7 +170,7 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
     private async ValueTask<bool> PollCoreAsync(InstanceId instanceId, PollTrigger trigger,
         Action<MirrorPulseRemotePollStage> reportStage, CancellationToken cancellationToken)
     {
-        if (!_instances.Contains(instanceId)) return false;
+        if (!_enabled.ContainsKey(instanceId)) return false;
         IReadOnlyList<RootRegistration>? configured = _currentRoots is null
             ? _roots.GetValueOrDefault(instanceId)
             : _currentRoots().Where(root => root.InstanceId == instanceId).ToArray();
@@ -408,10 +416,29 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
         IReadOnlyDictionary<string, MirrorPulseRemoteSnapshotEntry> snapshot) => snapshot.ToDictionary(
             item => item.Key, item => FromSnapshotEntry(item.Value), StringComparer.Ordinal);
 
-    private async Task RunAsync(CancellationToken cancellationToken)
+    // A dormant loop retains its original schedule and cursor. Only the target
+    // deployment is woken and its next turn rechecks eligibility under the scheduler.
+    public void SetEnabled(InstanceId id, bool enabled)
     {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
-        await Task.WhenAll(_instances.Select(instance => RunInstanceAsync(instance, linked.Token))).ConfigureAwait(false);
+        lock (_lifecycle)
+        {
+            ObjectDisposedException.ThrowIf(_shutdown.IsCancellationRequested, this);
+            if (!enabled)
+            {
+                _enabled.TryRemove(id, out _);
+                return;
+            }
+            if (!_enabled.TryAdd(id, 0)) return;
+            var wake = _wakeSignals.GetOrAdd(id, _ => new());
+            if (_loops.ContainsKey(id)) wake.Notify(reconnected: true);
+            else if (_lifetime is not null) StartLoop(id);
+        }
+    }
+
+    private void StartLoop(InstanceId id)
+    {
+        var token = _lifetime!.Token;
+        _loops.Add(id, Task.Run(() => RunInstanceAsync(id, token), CancellationToken.None));
     }
 
     internal static CloudRemoteChangeBatch RestoreOriginalBatch(InstanceId instance, RootRegistration root, MirrorPulsePendingRemotePoll pending)
@@ -581,12 +608,15 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _shutdown.Cancel();
-        if (_loop is not null)
+        Task[] loops;
+        lock (_lifecycle) loops = _loops.Values.ToArray();
+        if (loops.Length != 0)
         {
-            try { await _loop.ConfigureAwait(false); }
+            try { await Task.WhenAll(loops).ConfigureAwait(false); }
             catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
         }
 
+        _lifetime?.Dispose();
         _shutdown.Dispose();
         if (_ownsScheduler) await _scheduler.DisposeAsync().ConfigureAwait(false);
         _failureLog?.Dispose();

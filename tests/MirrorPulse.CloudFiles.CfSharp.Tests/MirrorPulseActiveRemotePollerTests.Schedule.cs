@@ -8,6 +8,31 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseActiveRemotePollerTests
 {
     [TestMethod]
+    public async Task HotActivationAddsOneScheduleAndDisableBlocksEvenForcedRefresh()
+    {
+        var blocked = AdmissionRoot("Existing");
+        var added = AdmissionRoot("New");
+        var source = new BackgroundPollSource(blocked.InstanceId);
+        source.AllowRemoteRead.TrySetResult();
+        await using var poller = new MirrorPulseActiveRemotePoller(source, [AdmissionAdapter(blocked)],
+            [blocked], (_, _, _) => throw new InvalidOperationException("An empty source has no changes."),
+            interval: TimeSpan.FromMinutes(1), currentRoots: () => [blocked, added]);
+        await poller.StartAsync();
+        await source.BlockedRead.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsFalse(await poller.RefreshAsync(added.InstanceId, true));
+        poller.SetEnabled(added.InstanceId, true);
+        poller.SetEnabled(added.InstanceId, true);
+        await source.ReconnectedRead.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        poller.SetEnabled(added.InstanceId, false);
+        Assert.IsFalse(await poller.RefreshAsync(added.InstanceId, true));
+        Assert.AreEqual(1, source.OfflineReads);
+        poller.SetEnabled(added.InstanceId, true);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (source.OfflineReads < 2) await Task.Delay(10, timeout.Token);
+        Assert.AreEqual(2, source.OfflineReads);
+    }
+
+    [TestMethod]
     public async Task DisconnectedDeploymentWaitsAndReconnectsWhileAnotherDeploymentIsStillBlocked()
     {
         var blocked = AdmissionRoot("Slow");

@@ -107,14 +107,21 @@ function Invoke-TransferPollPrefix {
 function Invoke-TransferPollDisable {
     param([object]$Left, [object]$Right, [string]$LeftSnapshot, [string]$RightSnapshot,
         [string]$LeftRemote, [string]$RightRemote)
+    $owner = (Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId
+    $live = (Invoke-TransferCli @('--json', '--no-start', 'status')).data.instances
+    $peer = ($live | Where-Object instanceId -ceq $Right.instanceId).deployment.workerSessionId
+    $prior = ($live | Where-Object instanceId -ceq $Left.instanceId).deployment.workerSessionId
+    if (-not $owner -or -not $peer -or -not $prior) { throw 'The hot lifecycle requires two live deployments.' }
     $beforeLeft = Read-TransferPollSnapshot $LeftSnapshot
     $beforeRight = Read-TransferPollSnapshot $RightSnapshot
     $disabled = $false
     try {
         Invoke-TransferCli @('--json', '--no-start', 'instance', 'disable', '--instance-id', $Left.instanceId) | Out-Null
         $disabled = $true
-        Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
         $workers = @(Wait-TransferWorkersConnected -DisabledInstanceId $Left.instanceId)
+        if (($workers | Where-Object instanceId -ceq $Right.instanceId).deployment.workerSessionId -cne $peer) {
+            throw 'Disabling a deployment replaced its sibling Worker.'
+        }
         [IO.File]::WriteAllText($LeftRemote, 'A later independent edit made while polling was disabled.')
         [IO.File]::WriteAllText($RightRemote, 'The enabled deployment advanced during the disabled deployment edit.')
         $status = (Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force')).data
@@ -134,9 +141,14 @@ function Invoke-TransferPollDisable {
 
         Invoke-TransferCli @('--json', '--no-start', 'instance', 'enable', '--instance-id', $Left.instanceId) | Out-Null
         $disabled = $false
-        Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
         Wait-TransferWorkersConnected
         Assert-TransferRootsReady
+        $after = (Invoke-TransferCli @('--json', '--no-start', 'status')).data.instances
+        $replacement = ($after | Where-Object instanceId -ceq $Left.instanceId).deployment.workerSessionId
+        if ((Invoke-TransferCli @('--json', '--no-start', 'host', 'status')).data.processId -ne $owner -or
+            ($after | Where-Object instanceId -ceq $Right.instanceId).deployment.workerSessionId -cne $peer -or
+            -not $replacement -or $replacement -ceq $prior) { throw 'The hot restart did not isolate the selected deployment.' }
+        $activity.hotLifecycle = [ordered]@{hostProcessId=$owner;peerSession=$peer;oldSession=$prior;newSession=$replacement}
         Invoke-TransferCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
         $activeLeft = Read-TransferPollSnapshot $LeftSnapshot
         $activeRight = Read-TransferPollSnapshot $RightSnapshot

@@ -40,7 +40,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     private readonly MirrorPulseCloudHostSession _session;
     private readonly MirrorPulseActiveRemotePoller _remotePoller;
     private readonly MirrorPulseInstanceScheduler _remoteScheduler;
-    private readonly MirrorPulseAdapterTopology _topology;
+    private volatile MirrorPulseAdapterTopology _topology;
+    private readonly SemaphoreSlim _deploymentChanges = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private MirrorPulseAppStatusPipe? _statusPipe;
     private MirrorPulseControlPipeServer? _controlPipe;
@@ -220,8 +221,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             var provider = new MirrorPulseDemandProvider(rootRouter, source, directorySource, namespaceWork, catalog);
             session = MirrorPulseCloudHostSession.CreateDefault(
                 paths, topology.Instances, topology.Roots, provider, source, source,
-                rootRouter, catalog, instanceId => topology.Instances.Any(instance =>
-                    instance.InstanceId == instanceId && instance.Enabled),
+                rootRouter, catalog, instanceId => !workers.IsQuarantined(instanceId) && rootRouter.Registrations.Any(root =>
+                    root.InstanceId == instanceId && root.State == RootRegistrationState.Active),
                 conflictCenter, conflictNotifications, source, remoteScheduler, namespaceExecution, namespaceActor,
                 namespaceWork, initializeNamespaceOnStart: true,
                 transfers: new(source, source, source, source, workers.GetConnectedProtocolVersion, source));
@@ -569,7 +570,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         dispatcher.Register<InstanceIdArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRetry,
             async (arguments, token) =>
             {
-                await _workers.StartInstanceAsync(InstanceId.Parse(arguments.InstanceId), retry: true, token).ConfigureAwait(false);
+                await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
+                try { await _workers.StartInstanceAsync(InstanceId.Parse(arguments.InstanceId), retry: true, token).ConfigureAwait(false); }
+                finally { _deploymentChanges.Release(); }
                 return await ReadStatusAsync(token).ConfigureAwait(false);
             });
         var updates = new AdapterUpdateCoordinator(_catalog, _workers, _paths.DataRootPath, GetAdapterRuntimeIdentifier());
@@ -1178,8 +1181,15 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         MirrorPulseCreateInstanceRequest request,
         CancellationToken cancellationToken)
     {
-        AdapterInstance instance = await authorization.CreateAsync(request, request.AuthorizationIds, cancellationToken)
-            .ConfigureAwait(false);
+        AdapterInstance instance;
+        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            instance = await authorization.CreateAsync(request, request.AuthorizationIds, cancellationToken).ConfigureAwait(false);
+            _topology = await _catalog.ReadAdapterTopologyAsync(_shutdown.Token).ConfigureAwait(false);
+            await ApplyDeploymentLifecycleAsync(instance.InstanceId, instance.Enabled).ConfigureAwait(false);
+        }
+        finally { _deploymentChanges.Release(); }
         return (await ReadStatusAsync(cancellationToken).ConfigureAwait(false)) with
         {
             CreatedInstanceId = instance.InstanceId.ToString(),
@@ -1290,9 +1300,34 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         bool enabled,
         CancellationToken cancellationToken)
     {
-        await _catalog.SetInstanceEnabledAsync(instanceId, enabled, cancellationToken)
-            .ConfigureAwait(false);
+        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var current = await _catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
+            var existing = current.Instances.SingleOrDefault(item => item.InstanceId == instanceId)
+                ?? throw new FileNotFoundException("The deployment does not exist.");
+            if (existing.Enabled != enabled)
+            {
+                _topology = await _catalog.SetInstanceEnabledAsync(instanceId, enabled, cancellationToken).ConfigureAwait(false);
+                // Finish a committed change even when the requesting client disconnects.
+                await ApplyDeploymentLifecycleAsync(instanceId, enabled).ConfigureAwait(false);
+            }
+        }
+        finally { _deploymentChanges.Release(); }
         return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task ApplyDeploymentLifecycleAsync(InstanceId instanceId, bool enabled)
+    {
+        var token = _shutdown.Token;
+        _remotePoller.SetEnabled(instanceId, false);
+        if (!enabled) await _workers.StopInstanceAsync(instanceId, token).ConfigureAwait(false);
+        foreach (var root in _topology.Roots.Where(item => item.InstanceId == instanceId &&
+            item.State is RootRegistrationState.Active or RootRegistrationState.Disabled))
+            await _session.RefreshDeploymentRootAsync(root, token).ConfigureAwait(false);
+        if (!enabled) return;
+        await _workers.StartInstanceAsync(instanceId, retry: false, token).ConfigureAwait(false);
+        _remotePoller.SetEnabled(instanceId, true);
     }
 
     private async Task<MirrorPulseAppStatusResponse> SelectInstallationAsync(

@@ -53,6 +53,10 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         ValueTask.FromException<MirrorPulseNamespaceTransferCopy>(new NotSupportedException("This runtime does not read original file transfers."));
 
     IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => [];
+
+    [SupportedOSPlatform("windows10.0.26100")]
+    ValueTask RefreshDeploymentRootAsync(RootRegistration root, CancellationToken token) =>
+        ValueTask.FromException(new NotSupportedException("This runtime cannot activate deployment roots."));
     [SupportedOSPlatform("windows10.0.26100")]
     ValueTask<MirrorPulseNamespaceInitializationCompletion> RecoverNamespaceRootAsync(Guid operationId, RootId rootId,
         CancellationToken cancellationToken) => ValueTask.FromException<MirrorPulseNamespaceInitializationCompletion>(
@@ -1024,6 +1028,48 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 }
             }
             finally { if (!transferred) await current.DisposeAsync().ConfigureAwait(false); }
+        }
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        public async ValueTask RefreshDeploymentRootAsync(RootRegistration root, CancellationToken token)
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || namespaceWork is null || router is null ||
+                catalog is null || _namespaceExecution is null || _namespaceActor is null || _permissions is null)
+                throw new NotSupportedException("A live deployment requires protected namespace admission.");
+            namespaceWork.Register(root.RootId);
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token, _admissionShutdown.Token);
+            await using var drained = await namespaceWork.WaitForRecoveryAsync([root.RootId], lifetime.Token).ConfigureAwait(false);
+            await WithAdmittedInstanceLibraryAsync(root.InstanceId, async (instances, current) =>
+            {
+                var anchor = RequireCurrentStartupAnchor();
+                var topology = await catalog.ReadAdapterTopologyAsync(current).ConfigureAwait(false);
+                if (topology.Roots.SingleOrDefault(item => item.RootId == root.RootId) != root)
+                    throw new InvalidOperationException("The requested deployment root has changed.");
+                bool added = router.FindRegistration(root.RootId) is null;
+                if (added)
+                {
+                    router.ReplaceRegistrations(router.Registrations.Append(root),
+                        await catalog.ReadManagedRootNamesAsync(current).ConfigureAwait(false));
+                }
+                else router.RefreshLocalCommandLifecycleRegistration(root);
+
+                MirrorPulseNamespaceStartupRoot result;
+                if (!added && root.State == RootRegistrationState.Disabled)
+                {
+                    // Stop ordinary work without adopting, deleting or changing any resident item.
+                    result = NamespaceStartupResults.FirstOrDefault(item => item.RootId == root.RootId) is { } previous
+                        ? previous with { Admitted = false } : new(root.RootId, null, false, null);
+                }
+                else
+                {
+                    var member = await catalog.ReadNamespaceMemberByBindingAsync(anchor.Original.LocalObject, current).ConfigureAwait(false)
+                        ?? throw new InvalidDataException("The deployment lost its live sync-root anchor.");
+                    result = await new MirrorPulseNamespaceStartupCoordinator(fileSystem, catalog, router, _namespaceExecution,
+                        _namespaceActor, instances, _permissions, namespaceWork).ActivateAsync(root, member, drained, current).ConfigureAwait(false);
+                }
+                NamespaceStartupResults = [.. NamespaceStartupResults.Where(item => item.RootId != root.RootId), result];
+                return true;
+            }, lifetime.Token).ConfigureAwait(false);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
@@ -2726,6 +2772,13 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
 
     public MirrorPulseShellRegistrationProfile ShellProfile => _profile;
     public IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => _runtime?.NamespaceStartupResults ?? [];
+
+    [SupportedOSPlatform("windows10.0.26100")]
+    public ValueTask RefreshDeploymentRootAsync(RootRegistration root, CancellationToken token)
+    {
+        if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files session has not started.");
+        return _runtime.RefreshDeploymentRootAsync(root, token);
+    }
 
     public static MirrorPulseCloudHostSession CreateDefault(MirrorPulseStoragePaths paths, string displayName)
     {

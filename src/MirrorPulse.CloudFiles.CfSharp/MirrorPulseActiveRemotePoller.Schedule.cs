@@ -13,7 +13,7 @@ public sealed partial class MirrorPulseActiveRemotePoller
     private sealed record RetrySchedule(MirrorPulseRootPollingStatus Status, int Failures, DateTimeOffset DueAt);
 
     private readonly ConcurrentDictionary<RootId, RetrySchedule> _pollSchedules = new();
-    private readonly Dictionary<InstanceId, PollWakeSignal> _wakeSignals;
+    private readonly ConcurrentDictionary<InstanceId, PollWakeSignal> _wakeSignals = new();
 
     private sealed class PollWakeSignal
     {
@@ -99,6 +99,12 @@ public sealed partial class MirrorPulseActiveRemotePoller
         var trigger = PollTrigger.Scheduled;
         while (!token.IsCancellationRequested)
         {
+            if (!_enabled.ContainsKey(instance))
+            {
+                await signal.WaitAsync(token).ConfigureAwait(false);
+                signal.TryRead(out trigger);
+                continue;
+            }
             bool loopFault = false;
             try { await RunTurnAsync(instance, trigger, token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }

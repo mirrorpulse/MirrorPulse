@@ -242,16 +242,16 @@ public sealed partial class InstalledAdaptersPage : Page
         string instanceId = _instances[index].InstanceId;
         try
         {
-            await AppControl.Client.SetInstanceEnabledAsync(instanceId, AdapterEnableToggle.IsOn);
-            ActionStatusText.Text = "The startup selection was saved. Restart MirrorPulse to apply it.";
+            AdapterEnableToggle.IsEnabled = false;
+            bool enabled = AdapterEnableToggle.IsOn;
+            await AppControl.Client.SetInstanceEnabledAsync(instanceId, enabled);
+            ActionStatusText.Text = enabled ? "Synchronization enabled." : "Synchronization paused. Local files are retained.";
             await RefreshAsync(instanceId);
         }
         catch (Exception exception)
         {
-            ActionStatusText.Text = $"Could not change the startup selection: {exception.Message}";
-            _loading = true;
-            AdapterEnableToggle.IsOn = _instances[index].Enabled;
-            _loading = false;
+            ActionStatusText.Text = $"Could not change synchronization: {exception.Message}";
+            await RefreshAsync(instanceId);
         }
     }
 

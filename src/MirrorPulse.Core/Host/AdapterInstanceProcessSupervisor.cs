@@ -36,7 +36,10 @@ public sealed class AdapterInstanceProcessSupervisor :
     private readonly ConcurrentDictionary<InstanceId, AdapterWorkerMutationClient> _mutations = new();
     private readonly ConcurrentDictionary<InstanceId, SemaphoreSlim> _instanceOperations = new();
     private readonly ConcurrentDictionary<InstanceId, DeploymentHealthSnapshot> _reportedHealth = new();
-    private sealed record Run(CancellationTokenSource Stop, Task Completion);
+    private sealed record Run(CancellationTokenSource Stop, Task Completion)
+    {
+        public CancellationToken Token { get; } = Stop.Token;
+    }
     private readonly ConcurrentDictionary<InstanceId, Run> _workers = new();
     private readonly ConcurrentDictionary<InstanceId, byte> _quarantined = new();
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
@@ -159,7 +162,8 @@ public sealed class AdapterInstanceProcessSupervisor :
     public bool IsConnected(InstanceId instanceId) => ReadConnection(instanceId) is not null;
 
     public MirrorPulseWorkerConnection? ReadConnection(InstanceId instanceId) =>
-        !_shutdown.IsCancellationRequested && _ready.TryGetValue(instanceId, out var ready) ? ready.Connection : null;
+        !_shutdown.IsCancellationRequested && _workers.TryGetValue(instanceId, out var run) &&
+        !run.Token.IsCancellationRequested && _ready.TryGetValue(instanceId, out var ready) ? ready.Connection : null;
 
     internal async Task<JsonElement> CheckUpdateAsync(AdapterInstance instance, CancellationToken cancellationToken)
     {
@@ -367,20 +371,24 @@ public sealed class AdapterInstanceProcessSupervisor :
         MirrorPulseWorkerUploadRequest request,
         CancellationToken cancellationToken)
     {
-        if (!_uploads.TryGetValue(request.InstanceId, out AdapterWorkerUploadClient? client) ||
+        if (!_workers.TryGetValue(request.InstanceId, out var run) || !IsConnected(request.InstanceId) ||
+            !_uploads.TryGetValue(request.InstanceId, out AdapterWorkerUploadClient? client) ||
             !_instanceOperations.TryGetValue(request.InstanceId, out SemaphoreSlim? operation))
         {
             throw new AdapterWorkerOperationException("Offline");
         }
 
-        await operation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, run.Token);
         try
         {
-            return await client.UploadAsync(request, cancellationToken).ConfigureAwait(false);
+            await operation.WaitAsync(lifetime.Token).ConfigureAwait(false);
+            try { return await client.UploadAsync(request, lifetime.Token).ConfigureAwait(false); }
+            finally { operation.Release(); }
         }
-        finally
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            operation.Release();
+            // A deployment stop is a retryable disconnect, never cancellation of the shared journal pump.
+            throw new AdapterWorkerOperationException("Offline");
         }
     }
 

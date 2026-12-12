@@ -164,67 +164,84 @@ internal sealed class MirrorPulseNamespaceStartupCoordinator(CloudFileSystem fil
             foreach (var root in configured.Values.OrderBy(root => root.RootId.Value))
             {
                 if (outcomes.ContainsKey(root.RootId)) continue;
-                Guid? operationId = null;
-                try
-                {
-                    progress?.Invoke("NamespaceRootBegin");
-                    if (recoverRemoteDeleteRejection is not null)
-                        await recoverRemoteDeleteRejection(root, cancellationToken).ConfigureAwait(false);
-                    if (root.State == RootRegistrationState.Active && recoverRemoteDelete is not null)
-                        await recoverRemoteDelete(root, cancellationToken).ConfigureAwait(false);
-                    var child = await catalog.ReadNamespaceMemberChildAsync(anchor.MemberId, root.DirectoryName, cancellationToken).ConfigureAwait(false);
-                    var pendingOperations = await catalog.ReadNamespacePendingOperationsAsync(root.RootId, cancellationToken).ConfigureAwait(false);
-                    if (child is not null && pendingOperations.Count != 0)
-                    {
-                        // A new initializer would fence the original operation's own executor.
-                        // Keep its retry identity and closed admission until that work settles.
-                        outcomes[root.RootId] = new(root.RootId, pendingOperations[0].OperationId, false,
-                            "PendingNamespaceOperationRecoveryRequired");
-                        continue;
-                    }
-                    if (child is null)
-                    {
-                        // A missing configured name is new only when no original history owns it.
-                        // Never adopt a replacement or replay an unknown native creation by path.
-                        Guid? afterManifest = null;
-                        while (true)
-                        {
-                            var originals = await catalog.ReadNamespacePermissionTreesAsync(root.RootId, afterManifest, cancellationToken: cancellationToken).ConfigureAwait(false);
-                            if (originals.Any(tree => tree.Phase != MirrorPulseNamespacePermissionTreePhase.Cancelled))
-                                throw new InvalidDataException("A configured root lost its original registered object.");
-                            if (originals.Count == 0) break;
-                            afterManifest = originals[^1].Definition.ManifestId;
-                        }
-                        var pending = births[root.RootId].ToArray();
-                        if (pending.Any(birth => birth.RelativePath != root.DirectoryName ||
-                            birth.Origin != MirrorPulseNamespaceBirthOrigin.RemotePopulation) || pending.Length > 1)
-                            throw new InvalidDataException("The new root has unresolved namespace work that cannot be replaced at startup.");
-                        operationId = pending.SingleOrDefault()?.OperationId ?? Guid.NewGuid();
-                        var specification = router.CreateRootPage().Children.Single(spec => spec.Name == root.DirectoryName);
-                        child = await new MirrorPulseNamespaceRemoteCreationCoordinator(fileSystem, catalog, router, execution, actor)
-                            .CreateAsync(operationId.Value, anchor.MemberId, specification, cancellationToken).ConfigureAwait(false);
-                    }
-                    operationId = Guid.NewGuid();
-                    await using var recovery = await work.BeginRecoveryAsync([root.RootId], cancellationToken).ConfigureAwait(false);
-                    var result = await new MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(fileSystem, catalog, router, execution, actor, scheduler, permissions) { Progress = progress }
-                        .RecoverRootAsync(operationId.Value, root.RootId, cancellationToken).ConfigureAwait(false);
-                    await result.DisposeAsync().ConfigureAwait(false);
-                    // Disabled roots still need their native protection and identity audit,
-                    // but a successful audit must not enable ordinary synchronization.
-                    bool admitted = root.State == RootRegistrationState.Active;
-                    if (admitted) recovery.CompleteAfterFreshAudit();
-                    outcomes[root.RootId] = new(root.RootId, operationId, admitted, null);
-                    progress?.Invoke("NamespaceRootCompleted");
-                }
-                catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or Win32Exception)
-                {
-                    outcomes[root.RootId] = new(root.RootId, operationId, false, "NamespaceStartupRecoveryRequired")
-                    { NativeErrorCode = (error as Win32Exception)?.NativeErrorCode };
-                }
+                outcomes[root.RootId] = await StartRootAsync(root, anchor, births, null, cancellationToken).ConfigureAwait(false);
             }
             return (guard, outcomes.Values.OrderBy(result => result.RootId.Value).ToArray());
         }
         catch { if (guard is not null) await guard.DisposeAsync().ConfigureAwait(false); throw; }
+    }
+
+    internal async ValueTask<MirrorPulseNamespaceStartupRoot> ActivateAsync(RootRegistration root,
+        MirrorPulseNamespaceMemberRegistration anchor, MirrorPulseNamespaceWorkAdmission.RecoveryLease drained, CancellationToken token)
+    {
+        var pending = await catalog.ReadPendingNamespaceInitializationsAsync(token).ConfigureAwait(false);
+        if (pending.FirstOrDefault(item => item.Intent.Roots.Any(entry => entry.RootId == root.RootId)) is { } existing)
+            return new(root.RootId, existing.Intent.OperationId, false, "PendingInitializationRecoveryRequired");
+        return await StartRootAsync(root, anchor, await ReadUnregisteredBirthsAsync(token).ConfigureAwait(false),
+            drained, token).ConfigureAwait(false);
+    }
+
+    private async ValueTask<MirrorPulseNamespaceStartupRoot> StartRootAsync(RootRegistration root,
+        MirrorPulseNamespaceMemberRegistration anchor, ILookup<RootId, MirrorPulseNamespaceBirthIntent> births,
+        MirrorPulseNamespaceWorkAdmission.RecoveryLease? drained, CancellationToken cancellationToken)
+    {
+        Guid? operationId = null;
+        try
+        {
+            progress?.Invoke("NamespaceRootBegin");
+            if (recoverRemoteDeleteRejection is not null)
+                await recoverRemoteDeleteRejection(root, cancellationToken).ConfigureAwait(false);
+            if (root.State == RootRegistrationState.Active && recoverRemoteDelete is not null)
+                await recoverRemoteDelete(root, cancellationToken).ConfigureAwait(false);
+            var child = await catalog.ReadNamespaceMemberChildAsync(anchor.MemberId, root.DirectoryName, cancellationToken).ConfigureAwait(false);
+            var pendingOperations = await catalog.ReadNamespacePendingOperationsAsync(root.RootId, cancellationToken).ConfigureAwait(false);
+            if (child is not null && pendingOperations.Count != 0)
+            {
+                // A new initializer would fence the original operation's own executor.
+                // Keep its retry identity and closed admission until that work settles.
+                return new(root.RootId, pendingOperations[0].OperationId, false,
+                    "PendingNamespaceOperationRecoveryRequired");
+            }
+            if (child is null)
+            {
+                // A missing configured name is new only when no original history owns it.
+                // Never adopt a replacement or replay an unknown native creation by path.
+                Guid? afterManifest = null;
+                while (true)
+                {
+                    var originals = await catalog.ReadNamespacePermissionTreesAsync(root.RootId, afterManifest, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    if (originals.Any(tree => tree.Phase != MirrorPulseNamespacePermissionTreePhase.Cancelled))
+                        throw new InvalidDataException("A configured root lost its original registered object.");
+                    if (originals.Count == 0) break;
+                    afterManifest = originals[^1].Definition.ManifestId;
+                }
+                var pending = births[root.RootId].ToArray();
+                if (pending.Any(birth => birth.RelativePath != root.DirectoryName ||
+                    birth.Origin != MirrorPulseNamespaceBirthOrigin.RemotePopulation) || pending.Length > 1)
+                    throw new InvalidDataException("The new root has unresolved namespace work that cannot be replaced at startup.");
+                operationId = pending.SingleOrDefault()?.OperationId ?? Guid.NewGuid();
+                var specification = router.CreateRootPage().Children.Single(spec => spec.Name == root.DirectoryName);
+                child = await new MirrorPulseNamespaceRemoteCreationCoordinator(fileSystem, catalog, router, execution, actor)
+                    .CreateAsync(operationId.Value, anchor.MemberId, specification, cancellationToken).ConfigureAwait(false);
+            }
+            operationId = Guid.NewGuid();
+            await using var owned = drained is null ? await work.BeginRecoveryAsync([root.RootId], cancellationToken).ConfigureAwait(false) : null;
+            var recovery = drained ?? owned!;
+            var result = await new MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(fileSystem, catalog, router, execution, actor, scheduler, permissions) { Progress = progress }
+                .RecoverRootAsync(operationId.Value, root.RootId, cancellationToken).ConfigureAwait(false);
+            await result.DisposeAsync().ConfigureAwait(false);
+            // Disabled roots still need their native protection and identity audit,
+            // but a successful audit must not enable ordinary synchronization.
+            bool admitted = root.State == RootRegistrationState.Active;
+            if (admitted) recovery.CompleteAfterFreshAudit();
+            progress?.Invoke("NamespaceRootCompleted");
+            return new(root.RootId, operationId, admitted, null);
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or Win32Exception)
+        {
+            return new(root.RootId, operationId, false, "NamespaceStartupRecoveryRequired")
+            { NativeErrorCode = (error as Win32Exception)?.NativeErrorCode };
+        }
     }
 
     private async Task<IReadOnlyList<RootRegistration>> ReadExistingRootsAsync(IReadOnlyList<RootRegistration> configured, CancellationToken token)
