@@ -116,6 +116,18 @@ function Invoke-InstalledAuthorization($Edition) {
         $evidence.authorization.phase = 'Remove the paused deployment'
         $null = Invoke-EditionCli $Edition @('status')
         $Edition.HostId = Get-EditionHost $Edition
+        $deadline = [DateTime]::UtcNow.AddSeconds(45)
+        do {
+            $status = Invoke-EditionCli $Edition @('--no-start','status')
+            $live = $status.instances[0]
+            if ($live.workerConnected -and $status.pendingUploads -eq 0 -and $live.remotePolling[0].phase -eq 'Current') { break }
+            if ([DateTime]::UtcNow -ge $deadline) {
+                $evidence.authorization.pendingUploads = $status.pendingUploads
+                $evidence.authorization.poll = $live.remotePolling[0]
+                throw 'The signed authorization deployment did not finish initial synchronization.'
+            }
+            Start-Sleep -Milliseconds 500
+        } while ($true)
         $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$renewed.id)
         $null = Invoke-EditionCli $Edition @('--no-start','instance','remove','--instance-id',$renewed.id,'--confirm')
         $null = Invoke-EditionCli $Edition @('--no-start','host','restart')

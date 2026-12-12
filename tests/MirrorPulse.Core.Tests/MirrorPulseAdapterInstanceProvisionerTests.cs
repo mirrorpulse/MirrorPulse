@@ -113,14 +113,14 @@ public sealed class MirrorPulseAdapterInstanceProvisionerTests
             Assert.HasCount(2, (await catalog.ReadAdapterTopologyAsync()).Instances);
 
             Guid revision = patched.ConfigurationRevision!.Value;
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsExactlyAsync<DeploymentRemovalException>(() =>
                 provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision));
             await catalog.SetInstanceEnabledAsync(first.InstanceId, false);
             await Assert.ThrowsExactlyAsync<AdapterConfigurationRevisionException>(() =>
                 provisioner.RemoveAsync(first.InstanceId, installation.InstallId, Guid.NewGuid()));
             string batch = first.InstanceId + "/pending";
             await catalog.SavePendingRemoteBatchAsync(new(first.InstanceId, batch, [1], [2]));
-            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsExactlyAsync<DeploymentRemovalException>(() =>
                 provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision));
             Assert.AreEqual("password-one", credentials.Read(first.CredentialReferences.Single()));
             await catalog.ClearPendingRemoteBatchAsync(first.InstanceId, batch);

@@ -1040,10 +1040,10 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         public async ValueTask RemoveDeploymentAsync(InstanceId id, Func<CancellationToken, Task> commit, CancellationToken token)
         {
             if (router is null || namespaceWork is null || _transferJournal is not { IsStarted: true } feed)
-                throw new InvalidOperationException("The deployment journal is unavailable.");
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.JournalUnavailable);
             var roots = router.Registrations.Where(root => root.InstanceId == id).ToArray();
             if (roots.Length != 1 || roots[0].State != RootRegistrationState.Disabled || roots[0].IsRetired)
-                throw new InvalidOperationException("Pause this single-root deployment before removing it.");
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.NotPaused);
             await using var drain = await namespaceWork.WaitForRecoveryAsync([roots[0].RootId], token).ConfigureAwait(false);
             await WithAdmittedInstanceLibraryAsync(id, async (_, current) =>
             {
@@ -1053,11 +1053,11 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 long after = 0;
                 while (true)
                 {
-                    if (scan.RequiresFullRescan) throw new InvalidOperationException("Finish reconciliation before removing this deployment.");
+                    if (scan.RequiresFullRescan) throw new DeploymentRemovalException(DeploymentRemovalBlock.Reconciliation);
                     var page = await feed.ReadAfterMetadataValidationAsync(scan, after, 128, current).ConfigureAwait(false);
                     if (page.RequiresFullRescan || page.Changes.Any(change =>
                         BelongsToDeployment(change.RelativePath) || BelongsToDeployment(change.PreviousRelativePath)))
-                        throw new InvalidOperationException("Resume and finish pending synchronization before removing this deployment.");
+                        throw new DeploymentRemovalException(DeploymentRemovalBlock.LocalChanges);
                     if (!page.HasMore) break;
                     if (page.LastScannedSequence <= after || page.LastScannedSequence > scan.ThroughSequence)
                         throw new InvalidDataException("Cannot verify pending deployment changes.");

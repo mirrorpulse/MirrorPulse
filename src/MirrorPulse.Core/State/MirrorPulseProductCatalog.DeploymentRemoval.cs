@@ -16,7 +16,7 @@ public sealed partial class MirrorPulseProductCatalog
         {
             ThrowIfDisposed();
             if (_edition.DirectAdapterId is not null)
-                throw new InvalidOperationException("This edition requires its dedicated deployment.");
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.DedicatedEdition);
             using var transaction = _connection.BeginTransaction();
             await using var command = _connection.CreateCommand();
             command.Transaction = transaction;
@@ -29,21 +29,26 @@ public sealed partial class MirrorPulseProductCatalog
                 throw new AdapterConfigurationRevisionException();
             var roots = current.Roots.Where(item => item.InstanceId == id).ToArray();
             if (instance.Enabled || roots.Any(root => root.State != RootRegistrationState.Disabled))
-                throw new InvalidOperationException("Pause synchronization before deleting a deployment.");
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.NotPaused);
 
             var fences = await ReadNamespaceRootFencesCoreAsync(true, transaction, token).ConfigureAwait(false);
             var renames = await ReadManagedRootRenamesCoreAsync(token, transaction).ConfigureAwait(false);
             command.Parameters.AddWithValue("$id", id.ToString());
-            command.CommandText = $"""
+            command.CommandText = """
                 SELECT EXISTS(SELECT 1 FROM pending_remote_batches WHERE instance_id=$id)
                     OR EXISTS(SELECT 1 FROM retained_remote_batches WHERE instance_id=$id)
                     OR EXISTS(SELECT 1 FROM root_pending_remote_batches WHERE instance_id=$id)
-                    OR EXISTS(SELECT 1 FROM upload_conflicts WHERE instance_id=$id AND status=0)
+                """;
+            if ((long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))! != 0)
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.RemoteBatch);
+            command.CommandText = $"""
+                SELECT EXISTS(SELECT 1 FROM upload_conflicts WHERE instance_id=$id AND status=0)
                     OR EXISTS(SELECT 1 FROM remote_conflict_projections WHERE {PendingRemoteConflict} instance_id=$id);
                 """;
-            if (roots.Any(root => fences.Contains(root.RootId) || renames.Any(r => r.RootId == root.RootId && r.IsPending)) ||
-                (long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))! != 0)
-                throw new InvalidOperationException("Finish pending synchronization, recovery and conflicts before deleting this deployment.");
+            if (roots.Any(root => fences.Contains(root.RootId) || renames.Any(r => r.RootId == root.RootId && r.IsPending)))
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.Recovery);
+            if ((long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))! != 0)
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.Conflict);
 
             var next = current with
             {
