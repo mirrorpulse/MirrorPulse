@@ -97,14 +97,15 @@ public sealed partial class MirrorPulseNamespaceTransferCoordinator(CloudFileSys
                 {
                     // Keep the original source read lease through capture and atomic admission.
                     // An existing journal owner rejects the whole new admission before either fence.
-                    await using var source = OpenSource(file);
-                    var content = await inputs.StageRetainedAsync(contentId, source, stop).ConfigureAwait(false);
-                    var plan = new MirrorPulseNamespaceTransferPlan(2, operationId, sourceRoute, targetRoute,
-                        original, parent, targetParent, targetPath, projection.RemoteRevision, contentId,
-                        content.Length, content.Sha256, Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow)
-                    { CommandOrigin = command };
                     var journal = JournalFeed ?? throw new InvalidOperationException("The Host's running original journal is unavailable.");
-                    var claim = await new MirrorPulseTransferJournalCapture(journal).CaptureAsync(plan, stop).ConfigureAwait(false);
+                    await using var source = OpenSource(file);
+                    var (plan, claim) = await inputs.StageWithJournalAsync(contentId, source,
+                        content => new(2, operationId, sourceRoute, targetRoute, original, parent, targetParent,
+                            targetPath, projection.RemoteRevision, contentId, content.Length, content.Sha256,
+                            Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow)
+                        { CommandOrigin = command },
+                        new MirrorPulseTransferJournalCapture(journal).CaptureAsync, stop).ConfigureAwait(false);
+                    // Once admission starts a lost reply may hide a committed transfer. Keep its input.
                     return await catalog.PrepareNamespaceTransferWithJournalAsync(plan, claim, stop).ConfigureAwait(false);
                 }).ConfigureAwait(false);
             }, stop).ConfigureAwait(false);

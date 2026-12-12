@@ -140,6 +140,47 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RejectedTransferJournalDropsOnlyItsUnsubmittedInputAndAllowsRetry(bool cancel)
+    {
+        using var fixture = new Fixture();
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var plan = WithTransferCommandOrigin((await PrepareTransferFixtureAsync(catalog)).Plan);
+        var inputs = new MirrorPulseLocalTransferContentStore(fixture.Paths);
+        string path = Path.Combine(fixture.Paths.DataRootPath, "source.bin");
+        await File.WriteAllBytesAsync(path, TransferBytes);
+        await using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        source.Position = 17;
+        string staged = TransferInputPath(fixture, plan);
+        using var stop = new CancellationTokenSource();
+        var refusal = new InvalidOperationException("Unresolved source journal ownership.");
+        var rejected = inputs.StageWithJournalAsync(plan.PrivateContentId, source, _ => plan, (candidate, token) =>
+        {
+            Assert.AreEqual(plan, candidate);
+            Assert.IsTrue(File.Exists(staged));
+            if (cancel) stop.Cancel();
+            token.ThrowIfCancellationRequested();
+            throw refusal;
+        }, stop.Token);
+        if (cancel) await Assert.ThrowsAsync<OperationCanceledException>(() => rejected);
+        else Assert.AreSame(refusal, await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => rejected));
+        Assert.AreEqual(17L, source.Position);
+        Assert.IsEmpty(Directory.GetFiles(Path.GetDirectoryName(staged)!));
+        Assert.IsNull(await catalog.ReadNamespaceTransferAsync(plan.OperationId));
+        Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync());
+
+        var (retry, claim) = await inputs.StageWithJournalAsync(plan.PrivateContentId, source, _ => plan,
+            (candidate, _) => Task.FromResult(TransferJournalClaim(candidate)), CancellationToken.None);
+        await catalog.PrepareNamespaceTransferWithJournalAsync(retry, claim);
+        await Assert.ThrowsAsync<IOException>(() => inputs.StageWithJournalAsync(plan.PrivateContentId, source, _ => plan,
+            (_, _) => throw new AssertFailedException("An existing input cannot be claimed again."), CancellationToken.None));
+        CollectionAssert.AreEqual(TransferBytes, await File.ReadAllBytesAsync(staged));
+        Assert.HasCount(2, await catalog.ReadNamespaceDispatchFencedRootsAsync());
+        Assert.AreEqual(claim, (await catalog.ReadNamespaceTransferAsync(plan.OperationId))!.JournalClaim);
+    }
+
+    [TestMethod]
     public async Task RepeatedTransferStagingCannotReplaceOriginalPrivateBytesOrCloseItsSourceHandle()
     {
         using var fixture = new Fixture(); await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);

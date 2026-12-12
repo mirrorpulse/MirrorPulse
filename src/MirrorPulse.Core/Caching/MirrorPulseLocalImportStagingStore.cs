@@ -36,8 +36,12 @@ public sealed class MirrorPulseLocalImportStagingStore
 
     /// <summary>Reuses immutable private staging for a caller-owned, seekable local file handle.</summary>
     /// <remarks>The Host retains the source object and excludes concurrent writers. This method neither opens a source path nor closes the supplied handle.</remarks>
+    internal Task<MirrorPulseNamespaceImportContent> StageRetainedAsync(Guid operationId, FileStream source,
+        CancellationToken cancellationToken = default) =>
+        StageRetainedAsync(operationId, source, requireNew: false, cancellationToken);
+
     internal async Task<MirrorPulseNamespaceImportContent> StageRetainedAsync(Guid operationId, FileStream source,
-        CancellationToken cancellationToken = default)
+        bool requireNew, CancellationToken cancellationToken)
     {
         string target = InputPath(operationId);
         ArgumentNullException.ThrowIfNull(source);
@@ -67,7 +71,7 @@ public sealed class MirrorPulseLocalImportStagingStore
             }
             cancellationToken.ThrowIfCancellationRequested();
             try { File.Move(temporary, target, overwrite: false); }
-            catch (IOException) when (File.Exists(target))
+            catch (IOException) when (!requireNew && File.Exists(target))
             {
                 // Concurrent or repeated preparation may agree, but it cannot overwrite.
                 await using var retained = await OpenVerifiedAsync(operationId, content, cancellationToken).ConfigureAwait(false);
@@ -103,6 +107,9 @@ public sealed class MirrorPulseLocalImportStagingStore
     public async Task<MirrorPulseLocalImportInputLease> OpenLeaseAsync(Guid operationId, MirrorPulseNamespaceImportContent content,
         CancellationToken cancellationToken = default) =>
         new(operationId, content, await OpenVerifiedAsync(operationId, content, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Removes a newly staged input rejected before the first catalog admission attempt.</summary>
+    internal void DiscardUnsubmitted(Guid id) => File.Delete(InputPath(id));
 
     /// <summary>Removes only this operation's private input after the Host has completed the product operation.</summary>
     /// <remarks>Never call for an incomplete native operation; its input is needed for recovery.</remarks>

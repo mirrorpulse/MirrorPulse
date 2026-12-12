@@ -27,6 +27,31 @@ public sealed class MirrorPulseLocalTransferContentStore
         return content;
     }
 
+    /// <summary>Retains new file input only if its original journal can be captured before admission.</summary>
+    internal async Task<(MirrorPulseNamespaceTransferPlan Plan, MirrorPulseNamespaceTransferJournalClaim Claim)>
+        StageWithJournalAsync(Guid contentId, FileStream source,
+            Func<MirrorPulseNamespaceImportContent, MirrorPulseNamespaceTransferPlan> createPlan,
+            Func<MirrorPulseNamespaceTransferPlan, CancellationToken, Task<MirrorPulseNamespaceTransferJournalClaim>> capture,
+            CancellationToken token)
+    {
+        // Exclusive creation must succeed outside the cleanup scope. Even a matching existing
+        // input might belong to an interrupted transfer and must survive a failed attempt.
+        var content = await _storage.StageRetainedAsync(contentId, source, requireNew: true, token).ConfigureAwait(false);
+        try
+        {
+            await using var verified = await _storage.OpenVerifiedAsync(contentId, content, token).ConfigureAwait(false);
+            var plan = createPlan(content);
+            if (plan.PrivateContentId != contentId || plan.Length != content.Length || plan.Sha256 != content.Sha256)
+                throw new InvalidDataException("The transfer plan must retain the exact staged input.");
+            return (plan, await capture(plan, token).ConfigureAwait(false));
+        }
+        catch
+        {
+            _storage.DiscardUnsubmitted(contentId);
+            throw;
+        }
+    }
+
     /// <summary>Reopens the original plan's private bytes and retains a verified read-only handle against writers and deletion.</summary>
     public async Task<MirrorPulseLocalTransferContentLease> OpenLeaseAsync(MirrorPulseNamespaceTransferPlan plan,
         CancellationToken cancellationToken = default)

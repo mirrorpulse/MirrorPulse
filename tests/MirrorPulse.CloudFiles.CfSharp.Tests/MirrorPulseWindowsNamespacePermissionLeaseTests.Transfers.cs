@@ -458,6 +458,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     var originalContentIds = await WaitForTransferOriginalContentJournalAsync(journal, nativeBefore.ItemId!.Value,
                         deadline.Token, ReconcileCurrentJournalAsync);
                     NoteTransferStage("OriginalJournalObserved");
+                    string inputDirectory = Path.Combine(paths.DataRootPath, "state", "transfer-inputs");
                     MirrorPulseNamespaceTransferCopy prepared;
                     try
                     {
@@ -479,9 +480,15 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                                 $"itemPresent={observation.ItemId is not null}; originalItem={observation.ItemId == nativeBefore.ItemId}; " +
                                 $"exactPath={observation.RelativePath.Replace(Path.DirectorySeparatorChar, '/') == path}; " +
                                 $"directory={observation.IsDirectory}; previousPathPresent={observation.PreviousRelativePath is not null}.");
+                        Assert.IsNull(await catalog.ReadNamespaceTransferAsync(operation, deadline.Token));
+                        Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync(deadline.Token));
+                        if (Directory.Exists(inputDirectory)) Assert.IsEmpty(Directory.GetFiles(inputDirectory));
+                        TestContext.WriteLine("TransferJournalRefused: noPrivateInput=True; noAdmission=True; noFences=True.");
                         throw;
                     }
                     NoteTransferStage("CommandPrepared");
+                    CollectionAssert.AreEqual(new[] { prepared.Plan.PrivateContentId.ToString("N") + ".bin" },
+                        Directory.GetFiles(inputDirectory).Select(Path.GetFileName).ToArray());
                     Assert.AreEqual(2, prepared.Plan.Version); Assert.IsNotNull(prepared.Plan.CommandOrigin);
                     Assert.AreEqual(operation, prepared.Plan.CommandOrigin.CommandId);
                     Assert.AreEqual(member.MemberId, prepared.Plan.CommandOrigin.SourceMemberId);
