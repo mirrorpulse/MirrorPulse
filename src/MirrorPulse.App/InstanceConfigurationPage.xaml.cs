@@ -123,6 +123,7 @@ public sealed partial class InstanceConfigurationPage : Page
                 AutomationProperties.SetAutomationId(box, $"AdapterRoot.{definition.Key}");
                 _rootLabels.Add(definition.Key, box);
                 RootLabelsPanel.Children.Add(box);
+                if (currentRoot is not null) AddFolderRename(currentRoot, box);
             }
 
             if (_instance is not null)
@@ -136,6 +137,47 @@ public sealed partial class InstanceConfigurationPage : Page
             ShowError(exception.Message);
             CreateButton.IsEnabled = false;
         }
+    }
+
+    private readonly Dictionary<string, string> _savedLabels = new(StringComparer.Ordinal);
+
+    private void AddFolderRename(MirrorPulseControlRoot root, TextBox box)
+    {
+        _savedLabels[root.UniquenessKey] = root.Label;
+        var apply = new Button { Content = "Rename folder now", IsEnabled = false };
+        AutomationProperties.SetAutomationId(apply, "AdapterRename." + root.UniquenessKey);
+        box.TextChanged += (_, _) => apply.IsEnabled = box.Text.Trim().Length > 0 &&
+            box.Text.Trim() != _savedLabels[root.UniquenessKey];
+        apply.Click += async (_, _) =>
+        {
+            string target = box.Text.Trim();
+            IsEnabled = false;
+            try
+            {
+                var status = (await AppControl.Client.GetRootsAsync()).Single(item => item.Root.RootId == root.RootId);
+                if (status.Root.DirectoryName != _savedLabels[root.UniquenessKey])
+                    throw new InvalidOperationException("The folder changed. Reopen this deployment to review it.");
+                var pending = status.PendingRename;
+                if (pending is not null && pending.TargetName != target)
+                    throw new InvalidOperationException($"Finish or cancel the pending rename to {pending.TargetName} first.");
+                string operation = pending?.OperationId ?? (await AppControl.Client.PrepareRootRenameAsync(
+                    Guid.Parse(root.RootId), target)).OperationId;
+                var result = await AppControl.Client.ExecuteRootRenameAsync(Guid.Parse(operation));
+                if (result.Phase != "Completed" || !result.CurrentTreeAudited || result.RootId != root.RootId ||
+                    result.CurrentDirectoryName != target)
+                    throw new InvalidOperationException("Folder rename requires recovery. Reopen the deployment to check its status.");
+                _savedLabels[root.UniquenessKey] = target;
+                box.Text = target;
+                apply.IsEnabled = false;
+                ConfigurationStatusBar.Severity = InfoBarSeverity.Success;
+                ConfigurationStatusBar.Message = "Folder renamed. Other settings have not been saved.";
+                AutomationProperties.SetName(ConfigurationStatusBar, ConfigurationStatusBar.Message);
+                ConfigurationStatusBar.IsOpen = true;
+            }
+            catch (Exception error) { ShowError(error.Message); }
+            finally { IsEnabled = true; }
+        };
+        RootLabelsPanel.Children.Add(apply);
     }
 
     protected override async void OnNavigatedFrom(NavigationEventArgs e)
@@ -158,6 +200,9 @@ public sealed partial class InstanceConfigurationPage : Page
         CreateButton.IsEnabled = false;
         try
         {
+            if (_savedLabels.Any(label => _rootLabels[label.Key].Text.Trim() != label.Value))
+                throw new InvalidDataException("Apply the folder rename separately or restore the original folder name before saving.");
+
             if (_installation.Form?.Presentation is not null)
             {
                 await SaveSignedFormAsync();

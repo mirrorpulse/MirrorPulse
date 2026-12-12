@@ -16,7 +16,8 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
     private InstanceId? _after;
     private Task? _loop;
     private volatile bool _scanFailed;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<InstanceId, byte> _failed = new();
+    private enum Fault { Retry, Paused }
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<InstanceId, Fault> _failed = new();
     internal bool HasFailures => _scanFailed || !_failed.IsEmpty || (_loop is { IsCompleted: true } && !_shutdown.IsCancellationRequested);
     private Task? _disposal;
 
@@ -39,23 +40,19 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
         try
         {
             var owners = await catalog.ReadRetainedRemoteBatchOwnersAsync(_after, stop.Token).ConfigureAwait(false);
+            ClearCompletedOwners(owners);
             if (owners.Count == 0 && _after is not null)
             {
                 _after = null;
                 owners = await catalog.ReadRetainedRemoteBatchOwnersAsync(null, stop.Token).ConfigureAwait(false);
-            }
-            foreach (var failed in _failed.Keys)
-            {
-                if (mayDispatch?.Invoke(failed) is false ||
-                    await catalog.ReadRetainedRemoteBatchAsync(failed, stop.Token).ConfigureAwait(false) is null)
-                    _failed.TryRemove(failed, out _);
+                ClearCompletedOwners(owners);
             }
             foreach (var instance in owners)
             {
                 stop.Token.ThrowIfCancellationRequested();
                 try
                 {
-                    if (mayDispatch is not null && !mayDispatch(instance)) continue;
+                    if (_failed.GetValueOrDefault(instance) == Fault.Paused || mayDispatch?.Invoke(instance) is false) continue;
                     bool completed = await resume(instance, stop.Token).ConfigureAwait(false);
                     _failed.TryRemove(instance, out _);
                     if (completed) continue;
@@ -63,7 +60,7 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
                 }
                 catch (Exception error) when (error is not OperationCanceledException || !stop.IsCancellationRequested)
                 {
-                    _failed[instance] = 0;
+                    _failed[instance] = error is InvalidDataException ? Fault.Paused : Fault.Retry;
                     // Preserve the envelope and isolate this owner, including a failed status write.
                     // Ordinary diagnostics must not include batch bodies or exception/source text.
                     try { await catalog.MarkRetainedRemoteBatchRecoveryPendingAsync(instance, stop.Token).ConfigureAwait(false); }
@@ -73,6 +70,22 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
             }
         }
         finally { _turn.Release(); }
+    }
+
+    // The catalog orders canonical instance IDs as text. Retire stale faults only
+    // inside the range this page proves complete, without rereading batch payloads.
+    private void ClearCompletedOwners(IReadOnlyList<InstanceId> owners)
+    {
+        if (_failed.IsEmpty) return;
+        string? after = _after?.ToString();
+        string? last = owners.Count == 0 ? null : owners[^1].ToString();
+        foreach (var failed in _failed.Keys)
+        {
+            string key = failed.ToString();
+            if (string.CompareOrdinal(key, after) > 0 && (last is null || string.CompareOrdinal(key, last) <= 0) &&
+                !owners.Contains(failed))
+                _failed.TryRemove(failed, out _);
+        }
     }
 
     private async Task RunAsync()

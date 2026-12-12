@@ -10,6 +10,33 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseRetainedRemoteBatchRecoveryPumpTests
 {
     [TestMethod]
+    public async Task CorruptInputPausesUntilRecoveryWhileTransientPeerRetries()
+    {
+        await using var fixture = await Fixture.CreateAsync(2);
+        int corrupt = 0, transient = 0;
+        await using var pump = new MirrorPulseRetainedRemoteBatchRecoveryPump(fixture.Catalog, null, (id, _) =>
+        {
+            if (id == fixture.Owners[0])
+            {
+                corrupt++;
+                throw new InvalidDataException("Inconsistent retained batch");
+            }
+            if (++transient == 1) throw new IOException("Transient peer failure");
+            return ValueTask.FromResult(true);
+        });
+        await pump.RecoverOnceAsync(CancellationToken.None);
+        await pump.RecoverOnceAsync(CancellationToken.None);
+        Assert.IsTrue(pump.HasFailures);
+        Assert.AreEqual(1, corrupt);
+        Assert.AreEqual(2, transient);
+        var retained = await fixture.Catalog.ReadRetainedRemoteBatchAsync(fixture.Owners[0]);
+        CollectionAssert.AreEqual(Fixture.Payload, retained!.Payload);
+        await fixture.Catalog.CompleteRetainedRemoteBatchAsync(retained);
+        await pump.RecoverOnceAsync(CancellationToken.None);
+        Assert.IsFalse(pump.HasFailures);
+    }
+
+    [TestMethod]
     public async Task RealCatalogPagesRotatePastOfflineFailedAndUnchangedOwnersWithoutReplacingInput()
     {
         await using var fixture = await Fixture.CreateAsync(135);

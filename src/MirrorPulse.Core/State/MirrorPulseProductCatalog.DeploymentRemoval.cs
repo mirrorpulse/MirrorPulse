@@ -36,6 +36,7 @@ public sealed partial class MirrorPulseProductCatalog
             command.Parameters.AddWithValue("$id", id.ToString());
             command.CommandText = $"""
                 SELECT EXISTS(SELECT 1 FROM pending_remote_batches WHERE instance_id=$id)
+                    OR EXISTS(SELECT 1 FROM retained_remote_batches WHERE instance_id=$id)
                     OR EXISTS(SELECT 1 FROM root_pending_remote_batches WHERE instance_id=$id)
                     OR EXISTS(SELECT 1 FROM upload_conflicts WHERE instance_id=$id AND status=0)
                     OR EXISTS(SELECT 1 FROM remote_conflict_projections WHERE {PendingRemoteConflict} instance_id=$id);

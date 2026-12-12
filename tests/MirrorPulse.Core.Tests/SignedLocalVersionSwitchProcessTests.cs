@@ -126,6 +126,11 @@ public sealed class SignedLocalVersionSwitchProcessTests
         var original = supervisor.ReadConnection(id);
         var sibling = supervisor.ReadConnection(peer.InstanceId);
 
+        var pending = new MirrorPulsePendingRemoteBatchRecord(id, id + "/pending", [1, 2, 3], [4, 5]);
+        await catalog.SavePendingRemoteBatchAsync(pending, token);
+        var stale = new MirrorPulseProductCatalog.DeploymentChange(id);
+        await catalog.SelectInstallationCoreAsync(id, latest.InstallId, stale, token);
+
         // An added unsigned file cannot become part of an authenticated Worker.
         string extra = Path.Combine(latest.InstallationDirectory, "extra.txt");
         await File.WriteAllTextAsync(extra, "fixture", token);
@@ -138,6 +143,15 @@ public sealed class SignedLocalVersionSwitchProcessTests
         await supervisor.SelectInstallationAsync(id, previous.InstallId, token);
         Assert.AreEqual(previous.InstallId, supervisor.ReadConnection(id)?.InstallId);
         await supervisor.SelectInstallationAsync(id, latest.InstallId, token);
+
+        await Assert.ThrowsExactlyAsync<AdapterConfigurationRevisionException>(() =>
+            catalog.CommitDeploymentChangeAsync(stale, token));
+        var replay = await catalog.ReadPendingRemoteBatchAsync(id, token);
+        Assert.AreEqual(pending.BatchId, replay!.BatchId);
+        CollectionAssert.AreEqual(pending.Payload, replay.Payload);
+        CollectionAssert.AreEqual(pending.CandidateSnapshot, replay.CandidateSnapshot);
+        Assert.IsNull(await catalog.ReadPendingRemoteBatchAsync(peer.InstanceId, token));
+        await catalog.ClearPendingRemoteBatchAsync(id, pending.BatchId, token);
 
         var provisioner = new MirrorPulseAdapterInstanceProvisioner(catalog, credentials, root, supervisor);
         var revision = supervisor.ReadConnection(id)!.ConfigurationRevision;
