@@ -20,22 +20,22 @@ public sealed partial class MirrorPulseProductCatalog
     internal Task<AdapterInstance> ConfigureInstanceCredentialAsync(
         InstanceId instanceId, string displayName, IReadOnlyDictionary<string, string> configuration,
         IReadOnlyDictionary<string, string> rootLabels, string? expectedReference, string? newReference,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, DeploymentChange? change = null)
         => ConfigureInstanceCoreAsync(instanceId, displayName, configuration, rootLabels,
-            true, expectedReference, newReference, null, cancellationToken);
+            true, expectedReference, newReference, null, cancellationToken, change);
 
     internal Task<AdapterInstance> ConfigureSignedAdapterFormAsync(
         InstanceId instanceId, string displayName, IReadOnlyDictionary<string, string> configuration,
         IReadOnlyDictionary<string, string> rootLabels, SignedFormConfigurationUpdate formUpdate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, DeploymentChange? change = null)
         => ConfigureInstanceCoreAsync(instanceId, displayName, configuration, rootLabels,
-            false, null, null, formUpdate, cancellationToken);
+            false, null, null, formUpdate, cancellationToken, change);
 
-    private async Task<AdapterInstance> ConfigureInstanceCoreAsync(
+    internal async Task<AdapterInstance> ConfigureInstanceCoreAsync(
         InstanceId instanceId, string displayName, IReadOnlyDictionary<string, string> configuration,
         IReadOnlyDictionary<string, string> rootLabels, bool replaceCredential,
         string? expectedReference, string? newReference, SignedFormConfigurationUpdate? formUpdate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, DeploymentChange? change = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -138,6 +138,13 @@ public sealed partial class MirrorPulseProductCatalog
             var next = new MirrorPulseAdapterTopology(current.Installations, instances, roots);
             ValidateTopology(next);
             await ValidateManagedRootNamesAsync(next, cancellationToken, transaction).ConfigureAwait(false);
+            if (change is not null)
+            {
+                if (!current.Roots.SequenceEqual(roots))
+                    throw new AdapterConfigurationValidationException("Rename an existing folder using the protected rename command.");
+                change.Prepare(payload!, next);
+                return updated;
+            }
             await using SqliteCommand update = _connection.CreateCommand();
             update.Transaction = transaction;
             update.CommandText = "UPDATE adapter_topology SET payload = $payload WHERE id = 1;";

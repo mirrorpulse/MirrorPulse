@@ -12,12 +12,14 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
     private readonly MirrorPulseProductCatalog _catalog;
     private readonly ISecureCredentialStore _credentials;
     private readonly string _dataRoot;
+    private readonly AdapterInstanceProcessSupervisor? _workers;
 
     public MirrorPulseAdapterInstanceProvisioner(
         MirrorPulseProductCatalog catalog,
         ISecureCredentialStore credentials,
-        string dataRoot)
+        string dataRoot, AdapterInstanceProcessSupervisor? workers = null)
     {
+        _workers = workers;
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _credentials = credentials ?? throw new ArgumentNullException(nameof(credentials));
         ArgumentException.ThrowIfNullOrWhiteSpace(dataRoot);
@@ -130,6 +132,15 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
             AdapterInstance instance = topology.Instances.SingleOrDefault(item => item.InstanceId == instanceId)
                 ?? throw new FileNotFoundException("The Adapter instance is not installed.");
             InstalledAdapter installation = topology.Installations.Single(item => item.InstallId == instance.InstallId);
+            var change = _workers is null ? null : new MirrorPulseProductCatalog.DeploymentChange(instanceId);
+
+            async Task<AdapterInstance> ApplyAsync(Task<AdapterInstance> preparation, CancellationToken token)
+            {
+                var updated = await preparation.ConfigureAwait(false);
+                if (change is not null) await _workers!.ApplyChangeAsync(change, token).ConfigureAwait(false);
+                return updated;
+            }
+
             if (installation.Manifest.Presentation is { } presentation)
             {
                 if (secret is not null || removeCredential)
@@ -142,8 +153,8 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
                 var changes = secretFields ?? NoSecretChanges;
                 var signedConfiguration = SignedAdapterFormValidator.Apply(presentation, instance, patch, changes);
                 return await SaveSignedFormAsync(installation.AdapterId, instance, changes, (bindings, token) =>
-                    _catalog.ConfigureSignedAdapterFormAsync(instanceId, displayName, signedConfiguration, rootLabels,
-                        new(installation.InstallId, expectedRevision.Value, bindings), token),
+                    ApplyAsync(_catalog.ConfigureSignedAdapterFormAsync(instanceId, displayName, signedConfiguration, rootLabels,
+                        new(installation.InstallId, expectedRevision.Value, bindings), token, change), token),
                     cancellationToken).ConfigureAwait(false);
             }
 
@@ -151,8 +162,8 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
                 throw new InvalidDataException("This Adapter does not declare a signed configuration form.");
             if (secret is null && !removeCredential)
             {
-                return await _catalog.ConfigureInstanceAsync(instanceId, displayName, patch, rootLabels,
-                    cancellationToken).ConfigureAwait(false);
+                return await ApplyAsync(_catalog.ConfigureInstanceCoreAsync(instanceId, displayName, patch, rootLabels,
+                    false, null, null, null, cancellationToken, change), cancellationToken).ConfigureAwait(false);
             }
 
             AdapterConfigurationFieldValidator.ApplyPatch(installation.Manifest, instance, patch);
@@ -172,8 +183,8 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
                     await SaveSecretAsync(candidate, secret!, cancellationToken).ConfigureAwait(false);
                 }
 
-                AdapterInstance updated = await _catalog.ConfigureInstanceCredentialAsync(instanceId, displayName,
-                    patch, rootLabels, previousReference, candidate?.ReferenceId, cancellationToken).ConfigureAwait(false);
+                AdapterInstance updated = await ApplyAsync(_catalog.ConfigureInstanceCredentialAsync(instanceId, displayName,
+                    patch, rootLabels, previousReference, candidate?.ReferenceId, cancellationToken, change), cancellationToken).ConfigureAwait(false);
                 await RecoverCoreAsync(CancellationToken.None).ConfigureAwait(false);
                 return updated;
             }

@@ -12,6 +12,7 @@ public sealed record SignedProcessAdapterInstallation(
     AdapterManifest Manifest,
     Sha256Digest PackageSha256)
 {
+    public Sha256Digest SignedInventory { get; init; }
     public string AdapterId => Manifest.AdapterId.ToString();
     public string Version => Manifest.Version;
 }
@@ -21,6 +22,63 @@ public sealed record SignedProcessAdapterInstallation(
 /// </summary>
 public static class SignedProcessAdapterInstaller
 {
+    // Recheck the installed tree against the inventory authenticated at install.
+    // For older receipts, the original package hash pins the previously verified archive.
+    internal static async Task VerifyInstalledAsync(InstalledAdapter package, CancellationToken token)
+    {
+        if (!package.IsSigned) throw new InvalidDataException("An unsigned Adapter cannot be selected.");
+        Sha256Digest trusted = package.SignedInventory ?? await ReadOriginalInventoryAsync(package, token).ConfigureAwait(false);
+        var files = new List<PackageFileEntry>();
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(package.InstallationDirectory));
+        long bytes = 0;
+        int count = 0;
+        while (pending.TryPop(out var parent))
+        {
+            if ((parent.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("The installed Adapter directory is redirected.");
+            foreach (var child in parent.EnumerateFileSystemInfos())
+            {
+                token.ThrowIfCancellationRequested();
+                if (++count > 16384 || (child.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("The installed Adapter tree is invalid.");
+                if (child is DirectoryInfo directory) { pending.Push(directory); continue; }
+                await using var stream = File.OpenRead(child.FullName);
+                if (stream.Length > MaximumUncompressedBytes - bytes || files.Count == 4096)
+                    throw new InvalidDataException("The installed Adapter exceeds its inventory.");
+                bytes += stream.Length;
+                string relative = Path.GetRelativePath(package.InstallationDirectory, child.FullName).Replace(Path.DirectorySeparatorChar, '/');
+                files.Add(new(relative, stream.Length, new(Convert.ToHexString(await SHA256.HashDataAsync(stream, token).ConfigureAwait(false)))));
+            }
+        }
+        if (PackageManifestHasher.Compute(new(files)) != trusted)
+            throw new InvalidDataException("The installed Adapter files no longer match the signed inventory.");
+    }
+
+    private static async Task<Sha256Digest> ReadOriginalInventoryAsync(InstalledAdapter package, CancellationToken token)
+    {
+        string? source = package.Source switch
+        {
+            AdapterInstallSource.EditionBundle => Path.Combine(AppContext.BaseDirectory, "edition-adapters", $"adapter.{package.AdapterId}.mpadapter"),
+            AdapterInstallSource.LocalFile when package.SourceReference is { } path && Path.IsPathFullyQualified(path) => path,
+            _ => null,
+        };
+        if (source is null || !File.Exists(source))
+            throw new InvalidDataException("This older installation requires the original signed package before switching.");
+        await using var input = File.OpenRead(source);
+        if (Convert.ToHexString(await SHA256.HashDataAsync(input, token).ConfigureAwait(false)) != package.PackageSha256.Hexadecimal)
+            throw new InvalidDataException("The original signed Adapter package has changed.");
+        input.Position = 0;
+        using var archive = new ZipArchive(input, ZipArchiveMode.Read);
+        var files = new List<PackageFileEntry>();
+        foreach (var entry in archive.Entries.Where(item => item.FullName != EmbeddedSignaturePath))
+        {
+            await using var content = entry.Open();
+            files.Add(new(entry.FullName, entry.Length, new(Convert.ToHexString(await SHA256.HashDataAsync(content, token).ConfigureAwait(false)))));
+        }
+        return PackageManifestHasher.Compute(new(files));
+    }
+
     private const long MaximumUncompressedBytes = 2L * 1024 * 1024 * 1024;
     public const string EmbeddedSignaturePath = "META-INF/mirrorpulse/signature.json";
 
@@ -197,7 +255,8 @@ public static class SignedProcessAdapterInstaller
             Directory.Move(stagedDirectory, installedDirectory);
             return new SignedProcessAdapterInstallation(installedDirectory,
                 Path.Combine(installedDirectory, entrypoint.Replace('/', Path.DirectorySeparatorChar)),
-                manifest, packageDigest);
+                manifest, packageDigest)
+            { SignedInventory = PackageManifestHasher.Compute(actualManifest) };
         }
         finally
         {

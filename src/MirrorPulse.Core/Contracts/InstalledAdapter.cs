@@ -60,6 +60,10 @@ public sealed record InstalledAdapter
 
     public bool IsSigned { get; }
 
+    /// <summary>Digest of the exact file inventory authenticated during installation.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    public Sha256Digest? SignedInventory { get; internal init; }
+
     public DateTimeOffset InstalledAt { get; }
 
     public AdapterLifecycleState LifecycleState { get; }

@@ -13,7 +13,7 @@ using MirrorPulse.Core.Workers;
 namespace MirrorPulse.Core.Host;
 
 /// <summary>Owns one isolated process and current-user control pipe per enabled Adapter instance.</summary>
-public sealed class AdapterInstanceProcessSupervisor :
+public sealed partial class AdapterInstanceProcessSupervisor :
     IMirrorPulseWorkerRangeTransport, IMirrorPulseWorkerUploadTransport,
     IMirrorPulseWorkerStatTransport, IMirrorPulseWorkerDirectoryPageSource,
     IMirrorPulseWorkerMutationTransport, IMirrorPulseOriginalDirectoryRetirementTransport,
@@ -92,6 +92,12 @@ public sealed class AdapterInstanceProcessSupervisor :
             await SetPhaseAsync(id, "Quarantined", _shutdown.Token, "WorkerRestartLimitReached").ConfigureAwait(false);
             return;
         }
+        var package = topology.Installations.Single(item => item.InstallId == instance.InstallId);
+        if (AdapterDeploymentHealth.Read(package, instance, [], null).Any(issue => issue.RequiresConfiguration))
+        {
+            await SetPhaseAsync(id, "Needs configuration", _shutdown.Token).ConfigureAwait(false);
+            return;
+        }
         var stop = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         _workers[id] = new(stop, SuperviseInstanceAsync(topology, instance, stop.Token));
     }
@@ -155,7 +161,7 @@ public sealed class AdapterInstanceProcessSupervisor :
 
     /// <summary>Returns the actual connected channel version; a manifest claim cannot substitute for negotiation.</summary>
     public int GetConnectedProtocolVersion(InstanceId instanceId) =>
-        _connected.TryGetValue(instanceId, out var channel) ? channel.ProtocolVersion :
+        IsConnected(instanceId) && _connected.TryGetValue(instanceId, out var channel) ? channel.ProtocolVersion :
             throw new AdapterWorkerOperationException("Offline");
 
     /// <summary>Observes the live negotiated Worker after its Connected frame, independently of journal/progress status.</summary>
@@ -733,7 +739,7 @@ public sealed class AdapterInstanceProcessSupervisor :
         _updateChecks[instance.InstanceId] = update;
         _directories[instance.InstanceId] = directory;
         _mutations[instance.InstanceId] = mutations;
-        _instanceOperations[instance.InstanceId] = instanceOperations;
+        bool published = false;
 
         await using var remoteInbox = new AdapterWorkerRemoteBatchInbox((payload, token) =>
             (_remoteBatch ?? throw new InvalidDataException("The Host has no remote batch ingress configured."))
@@ -804,15 +810,25 @@ public sealed class AdapterInstanceProcessSupervisor :
                             })), cancellationToken).ConfigureAwait(false);
                         break;
                     case "Connected":
+                        if (published) throw new InvalidDataException("The Worker repeated its connection handshake.");
                         protocol.RecordConnectedCapabilities(frame.Payload);
-                        await SetPhaseAsync(instance.InstanceId, "Connected", cancellationToken).ConfigureAwait(false);
+                        _trials.TryGetValue(instance.InstanceId, out var trial);
+                        if (trial is not null)
+                        {
+                            trial.Handshake.TrySetResult();
+                            await trial.Commit.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                        }
                         var connection = new MirrorPulseWorkerConnection(installation.InstallId, installation.Version,
                             instance.ConfigurationRevision, sessionId)
                         {
                             ProcessId = processId,
                         };
+                        _instanceOperations[instance.InstanceId] = instanceOperations;
                         _ready[instance.InstanceId] = new(channel, connection);
+                        published = true;
                         connected();
+                        trial?.Published.TrySetResult();
+                        await SetPhaseAsync(instance.InstanceId, "Connected", cancellationToken).ConfigureAwait(false);
                         _workerConnected?.Invoke(instance.InstanceId);
                         break;
                     case AdapterDeploymentHealth.ReportMessage when protocol.Capabilities.Contains(
@@ -821,10 +837,12 @@ public sealed class AdapterInstanceProcessSupervisor :
                         _reportedHealth[instance.InstanceId] = new(instance.InstallId, instance.ConfigurationRevision, Array.AsReadOnly(issues));
                         break;
                     case "TransferProgress":
+                        if (!published) throw new InvalidDataException("The Worker has not completed startup.");
                         await SaveTransferProgressAsync(instance.InstanceId, frame.Payload, cancellationToken)
                             .ConfigureAwait(false);
                         break;
                     case "RemoteBatch":
+                        if (!published) throw new InvalidDataException("The Worker has not completed startup.");
                         if (_remoteBatch is null)
                         {
                             throw new InvalidDataException("The Host has no remote batch ingress configured.");

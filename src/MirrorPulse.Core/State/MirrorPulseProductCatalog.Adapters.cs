@@ -239,10 +239,12 @@ public sealed partial class MirrorPulseProductCatalog : IInstalledAdapterCatalog
     }
 
     /// <summary>Pins one instance to a different installed version of the same Adapter.</summary>
-    public async Task<MirrorPulseAdapterTopology> SelectInstanceInstallationAsync(
-        InstanceId instanceId,
-        InstallId installId,
-        CancellationToken cancellationToken = default)
+    public Task<MirrorPulseAdapterTopology> SelectInstanceInstallationAsync(
+        InstanceId instanceId, InstallId installId, CancellationToken cancellationToken = default) =>
+        SelectInstallationCoreAsync(instanceId, installId, null, cancellationToken);
+
+    internal async Task<MirrorPulseAdapterTopology> SelectInstallationCoreAsync(
+        InstanceId instanceId, InstallId installId, DeploymentChange? change, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -280,6 +282,11 @@ public sealed partial class MirrorPulseProductCatalog : IInstalledAdapterCatalog
             var next = new MirrorPulseAdapterTopology(current.Installations, instances, current.Roots);
             ValidateTopology(next);
             await ValidateManagedRootNamesAsync(next, cancellationToken).ConfigureAwait(false);
+            if (change is not null)
+            {
+                change.Prepare(payload, next);
+                return next;
+            }
             await using SqliteCommand update = _connection.CreateCommand();
             update.CommandText = "UPDATE adapter_topology SET payload = $payload WHERE id = 1;";
             update.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(next, TopologyJsonOptions));

@@ -44,7 +44,8 @@ public sealed partial class MirrorPulseProductCatalog
                     throw new InvalidDataException("The bundled Adapter does not match the edition profile.");
                 var installation = new InstalledAdapter(payload.Manifest, InstallId.New(), payload.InstallationDirectory,
                     digest, AdapterInstallSource.EditionBundle, _edition.Id, true, DateTimeOffset.UtcNow,
-                    AdapterLifecycleState.Installed);
+                    AdapterLifecycleState.Installed)
+                { SignedInventory = payload.SignedInventory };
                 retained = await AddInstallationAsync(installation, updateBinding: null, cancellationToken,
                     recordEditionReceipt: true).ConfigureAwait(false);
             }

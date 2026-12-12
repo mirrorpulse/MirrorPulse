@@ -23,7 +23,7 @@
                      PlaceholderText="Enter string settings as JSON" TextWrapping="Wrap"
                      AcceptsReturn="True" MinHeight="80" />
             <ToggleSwitch x:Name="StartWithMirrorPulseToggle" Header="Start this instance with MirrorPulse" IsOn="True" />
-            <TextBlock Text="Restart MirrorPulse to apply saved configuration." TextWrapping="Wrap" Opacity="0.75" />
+            <TextBlock Text="Saving updates only this deployment." TextWrapping="Wrap" Opacity="0.75" />
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="CreateButton" Content="Create instance" Click="CreateButton_Click"
                         AutomationProperties.AutomationId="AdapterInstanceSave" />

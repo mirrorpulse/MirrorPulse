@@ -551,7 +551,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     private void InitializeControlPlane(ISecureCredentialStore credentialStore)
     {
         var provisioner = new MirrorPulseAdapterInstanceProvisioner(
-            _catalog, credentialStore, _paths.DataRootPath);
+            _catalog, credentialStore, _paths.DataRootPath, _workers);
         var authorization = new AdapterAuthorizationCoordinator(_catalog, credentialStore, provisioner, _paths.DataRootPath);
         _adapterAuthorization = authorization;
         _statusPipe = new MirrorPulseAppStatusPipe(
@@ -1226,9 +1226,14 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         InstanceConfigureArguments arguments,
         CancellationToken cancellationToken)
     {
-        await authorization.ConfigureAsync(instanceId, arguments.DisplayName,
-            arguments.Configuration, arguments.RootLabels, arguments.Secret, arguments.RemoveCredential,
-            arguments.SecretFields, arguments.ExpectedConfigurationRevision, arguments.AuthorizationIds, cancellationToken).ConfigureAwait(false);
+        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await authorization.ConfigureAsync(instanceId, arguments.DisplayName,
+                arguments.Configuration, arguments.RootLabels, arguments.Secret, arguments.RemoveCredential,
+                arguments.SecretFields, arguments.ExpectedConfigurationRevision, arguments.AuthorizationIds, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _deploymentChanges.Release(); }
         return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -1330,7 +1335,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             var current = await _catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
             var existing = current.Instances.SingleOrDefault(item => item.InstanceId == instanceId)
                 ?? throw new FileNotFoundException("The deployment does not exist.");
-            if (existing.Enabled != enabled)
+            if (existing.Enabled != enabled || (enabled && !_workers.IsConnected(instanceId) &&
+                !_workers.IsQuarantined(instanceId) && current.Roots.Any(root => root.InstanceId == instanceId &&
+                    root.State == RootRegistrationState.Active && !_namespaceWork.IsAdmitted(root.RootId))))
             {
                 _topology = await _catalog.SetInstanceEnabledAsync(instanceId, enabled, cancellationToken).ConfigureAwait(false);
                 // Finish a committed change even when the requesting client disconnects.
@@ -1359,8 +1366,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         InstallId installId,
         CancellationToken cancellationToken)
     {
-        await _catalog.SelectInstanceInstallationAsync(instanceId, installId, cancellationToken)
-            .ConfigureAwait(false);
+        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await _workers.SelectInstallationAsync(instanceId, installId, cancellationToken).ConfigureAwait(false); }
+        finally { _deploymentChanges.Release(); }
         return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
     }
 

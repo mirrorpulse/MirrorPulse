@@ -207,7 +207,7 @@ public sealed partial class InstalledAdaptersPage : Page
         {
             await AppControl.Client.SelectInstallationAsync(instanceId,
                 _versions[versionIndex].InstallId);
-            ActionStatusText.Text = "The instance version selection was saved. Restart MirrorPulse to run this version.";
+            ActionStatusText.Text = "The selected version was applied to this deployment.";
             await RefreshAsync(instanceId);
         }
         catch (Exception exception)

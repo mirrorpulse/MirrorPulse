@@ -94,7 +94,8 @@ public sealed partial class MirrorPulseProductCatalog
             var adapter = new InstalledAdapter(installation.Manifest, InstallId.New(),
                 installation.InstallationDirectory, installation.PackageSha256,
                 update?.Source ?? AdapterInstallSource.LocalFile, update?.SourceReference ?? Path.GetFullPath(packagePath), true,
-                DateTimeOffset.UtcNow, AdapterLifecycleState.Installed);
+                DateTimeOffset.UtcNow, AdapterLifecycleState.Installed)
+            { SignedInventory = installation.SignedInventory };
             await AddInstallationAsync(adapter, update, cancellationToken).ConfigureAwait(false);
             return adapter;
         }

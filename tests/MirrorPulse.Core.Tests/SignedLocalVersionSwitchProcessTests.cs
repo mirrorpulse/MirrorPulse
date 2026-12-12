@@ -70,14 +70,14 @@ public sealed class SignedLocalVersionSwitchProcessTests
                 instanceId = instance.InstanceId;
                 previousObservation = await VerifyConnectedVersionAsync(catalog, instanceId, previous, content);
 
-                await catalog.SelectInstanceInstallationAsync(instanceId, latest.InstallId);
+                await ExerciseLiveChangesAsync(catalog, instanceId, previous, latest, root, source);
                 await catalog.SetInstanceEnabledAsync(instanceId, false);
             }
 
             await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(paths))
             {
                 MirrorPulseAdapterTopology offline = await catalog.ReadAdapterTopologyAsync();
-                Assert.AreEqual(latest.InstallId, offline.Instances.Single().InstallId);
+                Assert.AreEqual(latest.InstallId, offline.Instances.Single(item => item.InstanceId == instanceId).InstallId);
                 await using (var supervisor = new AdapterInstanceProcessSupervisor(catalog,
                     new WindowsCredentialManagerStore()))
                 {
@@ -96,8 +96,8 @@ public sealed class SignedLocalVersionSwitchProcessTests
             {
                 var currentObservation = await VerifyConnectedVersionAsync(catalog, instanceId, latest, content);
                 MirrorPulseAdapterTopology selected = await catalog.ReadAdapterTopologyAsync();
-                Assert.AreEqual(latest.InstallId, selected.Instances.Single().InstallId);
-                Assert.IsTrue(selected.Instances.Single().Enabled);
+                Assert.AreEqual(latest.InstallId, selected.Instances.Single(item => item.InstanceId == instanceId).InstallId);
+                Assert.IsTrue(selected.Instances.Single(item => item.InstanceId == instanceId).Enabled);
                 bool revisionRetained = string.Equals(previousObservation.Revision, currentObservation.Revision, StringComparison.Ordinal);
                 TestContext.WriteLine($"SignedLocalVersionSwitch: previousProtocol={previousObservation.Protocol}; currentProtocol={currentObservation.Protocol}; originalRevisionRetained={revisionRetained}; sourceBytesVerified=True.");
             }
@@ -106,6 +106,61 @@ public sealed class SignedLocalVersionSwitchProcessTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static async Task ExerciseLiveChangesAsync(MirrorPulseProductCatalog catalog, InstanceId id,
+        InstalledAdapter previous, InstalledAdapter latest, string root, string source)
+    {
+        var key = previous.Manifest.RootDefinitions.Single().Key;
+        var peer = await catalog.CreateInstanceAsync(previous.InstallId, "Separate deployment",
+            new Dictionary<string, string> { ["sourceDirectory"] = source }, [],
+            Path.Combine(root, "peer-files"), Path.Combine(root, "peer-transfers"),
+            rootLabels: new Dictionary<string, string> { [key] = "Separate folder" });
+        var before = await catalog.ReadAdapterTopologyAsync();
+        var credentials = new WindowsCredentialManagerStore();
+        await using var supervisor = new AdapterInstanceProcessSupervisor(catalog, credentials);
+        await supervisor.StartAsync(before);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+        var token = deadline.Token;
+        while (!supervisor.IsConnected(id) || !supervisor.IsConnected(peer.InstanceId)) await Task.Delay(50, token);
+        var original = supervisor.ReadConnection(id);
+        var sibling = supervisor.ReadConnection(peer.InstanceId);
+
+        // An added unsigned file cannot become part of an authenticated Worker.
+        string extra = Path.Combine(latest.InstallationDirectory, "extra.txt");
+        await File.WriteAllTextAsync(extra, "fixture", token);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => supervisor.SelectInstallationAsync(id, latest.InstallId, token));
+        Assert.AreEqual(original, supervisor.ReadConnection(id));
+        File.Delete(extra);
+        await supervisor.SelectInstallationAsync(id, latest.InstallId, token);
+        Assert.AreEqual(latest.InstallId, supervisor.ReadConnection(id)?.InstallId);
+        Assert.AreEqual(sibling, supervisor.ReadConnection(peer.InstanceId));
+        await supervisor.SelectInstallationAsync(id, previous.InstallId, token);
+        Assert.AreEqual(previous.InstallId, supervisor.ReadConnection(id)?.InstallId);
+        await supervisor.SelectInstallationAsync(id, latest.InstallId, token);
+
+        var provisioner = new MirrorPulseAdapterInstanceProvisioner(catalog, credentials, root, supervisor);
+        var revision = supervisor.ReadConnection(id)!.ConfigurationRevision;
+        var path = Directory.CreateDirectory(Path.Combine(root, "alternate")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(path, "new.txt"), "alternate", token);
+        var saved = await provisioner.ConfigureAsync(id, "Edited", new Dictionary<string, string> { ["sourceDirectory"] = path },
+            new Dictionary<string, string>(), expectedRevision: revision, cancellationToken: token);
+        Assert.AreNotEqual(revision, saved.ConfigurationRevision);
+        Assert.AreEqual(saved.ConfigurationRevision, supervisor.ReadConnection(id)?.ConfigurationRevision);
+        Assert.IsNotNull(await supervisor.StatAsync(new(id, "new.txt", key), token));
+        await Assert.ThrowsExactlyAsync<AdapterConfigurationValidationException>(() =>
+            provisioner.ConfigureAsync(id, "Rejected", new Dictionary<string, string> { ["sourceDirectory"] = Path.Combine(root, "absent") },
+                new Dictionary<string, string>(), expectedRevision: saved.ConfigurationRevision, cancellationToken: token));
+        while (!supervisor.IsConnected(id)) await Task.Delay(50, token);
+        var retained = (await catalog.ReadAdapterTopologyAsync(token)).Instances.Single(item => item.InstanceId == id);
+        Assert.AreEqual(saved.ConfigurationRevision, retained.ConfigurationRevision);
+        Assert.AreEqual(saved.ConfigurationRevision, supervisor.ReadConnection(id)?.ConfigurationRevision);
+        Assert.IsNotNull(await supervisor.StatAsync(new(id, "new.txt", key), token));
+        await provisioner.ConfigureAsync(id, "Restored", new Dictionary<string, string> { ["sourceDirectory"] = source },
+            new Dictionary<string, string>(), expectedRevision: saved.ConfigurationRevision, cancellationToken: token);
+        Assert.AreEqual(sibling, supervisor.ReadConnection(peer.InstanceId));
+        Assert.IsNotNull(await supervisor.StatAsync(new(peer.InstanceId, "note.txt", key), token));
+        CollectionAssert.AreEqual(before.Roots.ToArray(), (await catalog.ReadAdapterTopologyAsync(token)).Roots.ToArray());
     }
 
     private static async Task<(int Protocol, string Revision)> VerifyConnectedVersionAsync(
