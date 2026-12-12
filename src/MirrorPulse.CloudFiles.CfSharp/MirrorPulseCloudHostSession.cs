@@ -56,6 +56,9 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
     IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => [];
 
     [SupportedOSPlatform("windows10.0.26100")]
+    ValueTask RemoveDeploymentAsync(InstanceId id, Func<CancellationToken, Task> commit, CancellationToken token) =>
+        ValueTask.FromException(new NotSupportedException("This runtime cannot check pending changes."));
+    [SupportedOSPlatform("windows10.0.26100")]
     ValueTask RefreshDeploymentRootAsync(RootRegistration root, CancellationToken token) =>
         ValueTask.FromException(new NotSupportedException("This runtime cannot activate deployment roots."));
     [SupportedOSPlatform("windows10.0.26100")]
@@ -1031,6 +1034,45 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 }
             }
             finally { if (!transferred) await current.DisposeAsync().ConfigureAwait(false); }
+        }
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        public async ValueTask RemoveDeploymentAsync(InstanceId id, Func<CancellationToken, Task> commit, CancellationToken token)
+        {
+            if (router is null || namespaceWork is null || _transferJournal is not { IsStarted: true } feed)
+                throw new InvalidOperationException("The deployment journal is unavailable.");
+            var roots = router.Registrations.Where(root => root.InstanceId == id).ToArray();
+            if (roots.Length != 1 || roots[0].State != RootRegistrationState.Disabled || roots[0].IsRetired)
+                throw new InvalidOperationException("Pause this single-root deployment before removing it.");
+            await using var drain = await namespaceWork.WaitForRecoveryAsync([roots[0].RootId], token).ConfigureAwait(false);
+            await WithAdmittedInstanceLibraryAsync(id, async (_, current) =>
+            {
+                // Inspect the complete public boundary, including both sides of a move.
+                // Never acknowledge an observation on behalf of a departing deployment.
+                var scan = await feed.BeginScanAsync(current).ConfigureAwait(false);
+                long after = 0;
+                while (true)
+                {
+                    if (scan.RequiresFullRescan) throw new InvalidOperationException("Finish reconciliation before removing this deployment.");
+                    var page = await feed.ReadAfterMetadataValidationAsync(scan, after, 128, current).ConfigureAwait(false);
+                    if (page.RequiresFullRescan || page.Changes.Any(change =>
+                        BelongsToDeployment(change.RelativePath) || BelongsToDeployment(change.PreviousRelativePath)))
+                        throw new InvalidOperationException("Resume and finish pending synchronization before removing this deployment.");
+                    if (!page.HasMore) break;
+                    if (page.LastScannedSequence <= after || page.LastScannedSequence > scan.ThroughSequence)
+                        throw new InvalidDataException("Cannot verify pending deployment changes.");
+                    after = page.LastScannedSequence;
+                }
+                await commit(current).ConfigureAwait(false);
+                return true;
+            }, token).ConfigureAwait(false);
+
+            bool BelongsToDeployment(string? path)
+            {
+                if (string.IsNullOrEmpty(path)) return false;
+                try { return router.ResolvePath(path).InstanceId == id; }
+                catch (FileNotFoundException) { return false; }
+            }
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
@@ -2795,6 +2837,13 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
 
     public MirrorPulseShellRegistrationProfile ShellProfile => _profile;
     public IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => _runtime?.NamespaceStartupResults ?? [];
+
+    [SupportedOSPlatform("windows10.0.26100")]
+    public ValueTask RemoveDeploymentAsync(InstanceId id, Func<CancellationToken, Task> commit, CancellationToken token)
+    {
+        if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files session has not started.");
+        return _runtime.RemoveDeploymentAsync(id, commit, token);
+    }
 
     [SupportedOSPlatform("windows10.0.26100")]
     public ValueTask RefreshDeploymentRootAsync(RootRegistration root, CancellationToken token)

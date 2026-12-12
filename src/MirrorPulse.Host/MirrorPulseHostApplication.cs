@@ -492,7 +492,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                     HealthIssues = health,
                 };
             }).ToArray(),
-            topology.Roots.Select(root => new MirrorPulseControlRoot(
+            topology.Roots.Where(root => !root.IsRetired).Select(root => new MirrorPulseControlRoot(
                 root.AdapterId.ToString(),
                 root.InstanceId.ToString(),
                 root.RootId.ToString(),
@@ -591,6 +591,23 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             ExecuteNamespaceBirthRecoveryAsync)
             .Register(dispatcher);
         MirrorPulseAdapterAuthorizationCommands.Register(dispatcher, authorization);
+        dispatcher.Register<InstanceRemoveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRemove,
+            async (arguments, token) =>
+            {
+                if (!arguments.Confirmed) throw new ArgumentException("Confirm removal of the deployment and its credentials.");
+                var id = InstanceId.Parse(arguments.InstanceId);
+                var install = InstallId.Parse(arguments.InstallId);
+                await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
+                try
+                {
+                    await _session.RemoveDeploymentAsync(id, async current =>
+                    {
+                        _topology = await provisioner.RemoveAsync(id, install, arguments.Revision, current).ConfigureAwait(false);
+                    }, token).ConfigureAwait(false);
+                }
+                finally { _deploymentChanges.Release(); }
+                return await ReadStatusAsync(token).ConfigureAwait(false);
+            });
         dispatcher.Register<InstanceIdArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRetry,
             async (arguments, token) =>
             {

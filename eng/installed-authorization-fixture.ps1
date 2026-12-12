@@ -49,6 +49,14 @@ function Invoke-InstalledAuthorization($Edition) {
             revision=$instance.configurationRevision; credential=$instance.credentialReferences[0] }
     }
 
+    function Stop-AuthorizationHost {
+        $process = Get-Process -Id $Edition.HostId -ErrorAction Stop
+        try {
+            $null = Invoke-EditionCli $Edition @('--no-start','host','stop')
+            if (!$process.WaitForExit(30000)) { throw 'The authorization Host did not release its catalog.' }
+        } finally { $process.Dispose() }
+    }
+
     $evidence.authorization.packageSha256 = $receipt.sha256
     $finished = $false
     try {
@@ -84,8 +92,8 @@ function Invoke-InstalledAuthorization($Edition) {
         $evidence.authorization.created = $true
         $evidence.authorization.phase = 'Restart the installed Host'
         $originalHost = $Edition.HostId
-        $null = Invoke-EditionCli $Edition @('--no-start','host','stop')
-        $null = Invoke-EditionCli $Edition @('status')
+        $restarted = Invoke-EditionCli $Edition @('--no-start','host','restart')
+        if ($restarted.processId -eq $originalHost) { throw 'The authorization Host did not restart.' }
         $Edition.HostId = Get-EditionHost $Edition
         $reopened = Read-AuthorizedDeployment
         if ($Edition.HostId -eq $originalHost -or $reopened.id -cne $original.id -or $reopened.rootId -cne $original.rootId -or
@@ -102,16 +110,31 @@ function Invoke-InstalledAuthorization($Edition) {
             throw 'Reauthorization changed the deployment or did not advance its credential revision.'
         }
         $evidence.authorization.phase = 'Verify Windows Credential Manager'
-        $null = Invoke-EditionCli $Edition @('--no-start','host','stop')
+        Stop-AuthorizationHost
         & dotnet $probeAssembly --desktop-authorization-finish $syncRoot $dataRoot $receipt.installId $original.credential | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Could not verify and remove the test credential in Windows Credential Manager.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Could not verify the test credential in Windows Credential Manager.' }
+        $evidence.authorization.phase = 'Remove the paused deployment'
+        $null = Invoke-EditionCli $Edition @('status')
+        $Edition.HostId = Get-EditionHost $Edition
+        $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$renewed.id)
+        $null = Invoke-EditionCli $Edition @('--no-start','instance','remove','--instance-id',$renewed.id,'--confirm')
+        $null = Invoke-EditionCli $Edition @('--no-start','host','restart')
+        $Edition.HostId = Get-EditionHost $Edition
+        $removed = Invoke-EditionCli $Edition @('--no-start','adapter','list')
+        if ($removed.instances.Count -ne 0 -or $removed.roots.Count -ne 0 -or $removed.installations.Count -ne 1) {
+            throw 'The removed deployment was restored after restart or its package was lost.'
+        }
+        Stop-AuthorizationHost
+        & dotnet $probeAssembly --desktop-authorization-finish $syncRoot $dataRoot $receipt.installId ("removed-" + $renewed.credential) | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'The removed deployment retained a credential.' }
+        $evidence.authorization.removed = $true
         $finished = $true
         $evidence.authorization.verified = $true
         $evidence.authorization.phase = 'Complete'
     } finally {
         if (!$finished) {
             if ($Edition.HostId -and (Get-Process -Id $Edition.HostId -ErrorAction SilentlyContinue)) {
-                $null = Invoke-EditionCli $Edition @('--no-start','host','stop')
+                Stop-AuthorizationHost
             }
             & dotnet $probeAssembly --desktop-authorization-finish $syncRoot $dataRoot $receipt.installId cleanup | Out-Host
             if ($LASTEXITCODE -ne 0) { Write-Warning 'The disposable runner could not clean the test authorization.' }

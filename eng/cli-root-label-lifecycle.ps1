@@ -20,9 +20,17 @@ function Invoke-CliRootLabelPreparation {
                 throw 'Root Label preparation did not return a typed result or an original pending remote batch.'
             }
             $pending.Add($response)
-            & $InvokeCli @('--json', '--no-start', 'sync', 'refresh') | Out-Null
+            # This explicit user retry may resume a retained batch that is paused for review.
+            if ($pending.Count -eq 1 -or $pending.Count % 5 -eq 0) {
+                & $InvokeCli @('--json', '--no-start', 'sync', 'refresh', '--force') | Out-Null
+            }
             Start-Sleep -Milliseconds 250
         } while ([DateTime]::UtcNow -lt $deadline)
+        if ($OriginalsDirectory) {
+            $report = & $InvokeCli @('--json', '--no-start', 'status')
+            $report.data.instances | Select-Object instanceId,phase,lastErrorCode,remotePolling |
+                ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $OriginalsDirectory ($Phase + '-poll-status.json'))
+        }
         throw 'The original remote batch did not settle before root Label preparation.'
     } finally {
         if ($OriginalsDirectory -and $pending.Count -gt 0) {

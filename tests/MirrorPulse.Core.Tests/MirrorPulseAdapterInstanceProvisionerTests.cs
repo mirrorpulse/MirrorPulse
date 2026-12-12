@@ -111,6 +111,28 @@ public sealed class MirrorPulseAdapterInstanceProvisionerTests
             });
             Assert.IsEmpty(second.CredentialReferences);
             Assert.HasCount(2, (await catalog.ReadAdapterTopologyAsync()).Instances);
+
+            Guid revision = patched.ConfigurationRevision!.Value;
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision));
+            await catalog.SetInstanceEnabledAsync(first.InstanceId, false);
+            await Assert.ThrowsExactlyAsync<AdapterConfigurationRevisionException>(() =>
+                provisioner.RemoveAsync(first.InstanceId, installation.InstallId, Guid.NewGuid()));
+            string batch = first.InstanceId + "/pending";
+            await catalog.SavePendingRemoteBatchAsync(new(first.InstanceId, batch, [1], [2]));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision));
+            Assert.AreEqual("password-one", credentials.Read(first.CredentialReferences.Single()));
+            await catalog.ClearPendingRemoteBatchAsync(first.InstanceId, batch);
+            await provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision);
+            Assert.AreEqual(0, credentials.Count);
+            var remaining = await MirrorPulseProductCatalog.ReadAdapterTopologySnapshotAsync(paths);
+            Assert.AreEqual(second.InstanceId, remaining.Instances.Single().InstanceId);
+            var retained = remaining.Roots.Single(root => root.IsRetired);
+            Assert.AreEqual("Personal files", retained.DirectoryName);
+            Assert.AreEqual(RootRegistrationState.Disabled, retained.State);
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => provisioner.CreateAsync(firstRequest));
+            await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => catalog.SetInstanceEnabledAsync(first.InstanceId, true));
         }
         finally
         {

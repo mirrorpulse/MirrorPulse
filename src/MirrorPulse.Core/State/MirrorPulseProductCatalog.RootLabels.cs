@@ -81,7 +81,7 @@ public sealed partial class MirrorPulseProductCatalog
         MirrorPulseAdapterTopology current = payload is null ? new([], [], []) : DeserializeTopology(payload);
         RootRegistration original = current.Roots.SingleOrDefault(root => root.RootId == rootId)
             ?? throw new FileNotFoundException("The managed root is not registered.");
-        if (original.State is not (RootRegistrationState.Active or RootRegistrationState.Disabled))
+        if (original.IsRetired || original.State is not (RootRegistrationState.Active or RootRegistrationState.Disabled))
             throw new InvalidOperationException("The managed root cannot be renamed in its current state.");
         string value = label.Trim();
         if (value != original.DirectoryName &&

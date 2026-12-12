@@ -7,26 +7,44 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16" Padding="32">
-            <TextBlock Text="Installed Adapters" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="Manage the adapters that provide your MirrorPulse locations." TextWrapping="Wrap" />
-            <Button Content="Install Adapter package" Click="InstallAdapterButton_Click" HorizontalAlignment="Left" />
-            <Button Content="Sync status" Click="SyncStatusButton_Click" HorizontalAlignment="Left" />
-            <ListView x:Name="InstalledAdaptersList" SelectionMode="Single" AutomationProperties.AutomationId="AdapterInstallations" />
-            <Button Content="Create instance from selected installation" Click="CreateInstanceButton_Click" HorizontalAlignment="Left"
-                    AutomationProperties.AutomationId="AdapterInstanceCreate" />
-            <ComboBox x:Name="InstanceSelector" Header="Adapter instance" MinWidth="320" HorizontalAlignment="Left" SelectionChanged="InstanceSelector_SelectionChanged" />
-            <InfoBar x:Name="AdapterHealthNotice" IsOpen="False" IsClosable="False" Severity="Warning" />
-            <Button x:Name="ConfigureInstanceButton" Content="Configure selected instance" IsEnabled="False" Click="ConfigureInstanceButton_Click"
-                    AutomationProperties.AutomationId="AdapterInstanceConfigure" />
-            <ComboBox x:Name="VersionSelector" Header="Installed version for this instance" MinWidth="320" HorizontalAlignment="Left" SelectionChanged="VersionSelector_SelectionChanged" />
-            <Button x:Name="UseVersionButton" Content="Use selected version" IsEnabled="False" HorizontalAlignment="Left" Click="UseVersionButton_Click" />
-            <Button x:Name="CheckUpdateButton" Content="Check for Adapter updates" IsEnabled="False" Click="CheckUpdateButton_Click" />
-            <Button x:Name="RetryWorkerButton" Content="Retry Worker" Visibility="Collapsed" Click="RetryWorkerButton_Click" />
-            <ToggleSwitch x:Name="AdapterEnableToggle" Header="Enable synchronization" Toggled="AdapterEnableToggle_Toggled" />
-            <TextBlock x:Name="ActionStatusText" TextWrapping="Wrap" />
-            <TextBlock x:Name="EmptyStateText" Text="No Adapters are installed yet." Opacity="0.75" />
-        </StackPanel>
-    </ScrollViewer>
+    <Grid Padding="24" RowSpacing="16" MaxWidth="1056" HorizontalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <TextBlock Text="Adapters" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button Content="Sync status" Click="SyncStatusButton_Click" />
+                <Button Content="Install package" Style="{ThemeResource AccentButtonStyle}" Click="InstallAdapterButton_Click" />
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="Search" PlaceholderText="Search adapters, deployments or folders" TextChanged="SearchChanged"
+                     AutomationProperties.Name="Search adapters" AutomationProperties.AutomationId="AdapterSearch" />
+            <ComboBox x:Name="Sort" Grid.Column="1" SelectedIndex="0" MinWidth="156" SelectionChanged="SortChanged"
+                      AutomationProperties.Name="Sort packages" AutomationProperties.AutomationId="AdapterSort">
+                <ComboBoxItem Content="Name" />
+                <ComboBoxItem Content="Newest version" />
+                <ComboBoxItem Content="Needs attention" />
+            </ComboBox>
+            <Button Grid.Column="2" Click="Refresh_Click" AutomationProperties.Name="Refresh deployments" ToolTipService.ToolTip="Refresh">
+                <SymbolIcon Symbol="Refresh" />
+            </Button>
+        </Grid>
+        <InfoBar Grid.Row="2" x:Name="Notice" IsOpen="False" IsClosable="True" />
+        <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="10">
+                <TextBlock x:Name="EmptyStateText" Text="No Adapters are installed yet." TextWrapping="Wrap" Visibility="Collapsed" />
+                <StackPanel x:Name="InstalledAdaptersList" Spacing="10" AutomationProperties.AutomationId="AdapterInstallations" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>

@@ -81,6 +81,13 @@ internal static class DesktopAuthorizationProbe
         if (installed.InstallId != expected || installed.AdapterId.Value != AdapterId || !installed.IsSigned)
             throw new InvalidDataException("The desktop fixture does not match the signed installation.");
         if (previousReference == "cleanup" && topology.Instances.Count == 0) return;
+        if (previousReference.StartsWith("removed-", StringComparison.Ordinal))
+        {
+            using var retained = await new WindowsCredentialManagerStore().TryGetAsync(Reference(previousReference[8..]));
+            if (retained is not null || topology.Instances.Count != 0 || !topology.Roots.Single().IsRetired)
+                throw new InvalidDataException("Removal did not release the deployment and credential while retaining its offline route.");
+            return;
+        }
 
         AdapterInstance instance = topology.Instances.Single();
         if (instance.InstallId != expected || instance.DisplayName != DeploymentName ||
@@ -100,7 +107,7 @@ internal static class DesktopAuthorizationProbe
         }
         finally
         {
-            await store.DeleteAsync(currentReference);
+            if (previousReference == "cleanup") await store.DeleteAsync(currentReference);
         }
     }
 

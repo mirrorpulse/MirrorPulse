@@ -296,6 +296,8 @@ public sealed record InstanceAuthorizationArguments(Guid AuthorizationId) : IMir
 
 public sealed record InstanceInstallUpdateArguments(Guid OfferId) : IMirrorPulseControlArguments;
 
+public sealed record InstanceRemoveArguments(string InstanceId, string InstallId, Guid Revision, bool Confirmed) : IMirrorPulseControlArguments;
+
 public sealed record InstanceIdArguments(string InstanceId) : IMirrorPulseControlArguments;
 
 public sealed record InstanceEnableArguments(string InstanceId, bool Enabled) : IMirrorPulseControlArguments;

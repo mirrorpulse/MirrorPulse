@@ -1,282 +1,241 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.App;
 
-/// <summary>
-/// Lists installed Adapter packages and their configured instances.
-/// </summary>
 public sealed partial class InstalledAdaptersPage : Page
 {
-    private MirrorPulseControlTopology _topology = new([], [], [], []);
-    private MirrorPulseControlInstance[] _instances = [];
-    private MirrorPulseControlInstallation[] _versions = [];
-    private bool _loading;
-    private bool _checkingUpdate;
+    private MirrorPulseControlTopology? _topology;
+    private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
+    private bool _busy;
 
     public InstalledAdaptersPage()
     {
         InitializeComponent();
-        Loaded += InstalledAdaptersPage_Loaded;
+        Loaded += async (_, _) => await RunAsync();
     }
 
-    private async void InstalledAdaptersPage_Loaded(object sender, RoutedEventArgs e) => await RefreshAsync();
+    private void SearchChanged(object sender, TextChangedEventArgs e) => Render();
+    private void SortChanged(object sender, SelectionChangedEventArgs e) => Render();
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RunAsync();
 
-    private async Task RefreshAsync(string? selectedInstanceId = null)
+    private async Task RunAsync(Func<Task<string?>>? action = null)
     {
+        if (_busy) return;
+        _busy = true;
+        IsEnabled = false;
+        Notice.IsOpen = false;
         try
         {
-            MirrorPulseControlTopology topology = await AppControl.Client.GetAdapterTopologyAsync();
-            _loading = true;
-            _topology = topology;
-            _instances = topology.Instances.ToArray();
-            InstalledAdaptersList.ItemsSource = topology.Installations.Select(installation =>
-            {
-                string instances = string.Join(", ", topology.Instances
-                    .Where(instance => instance.InstallId == installation.InstallId)
-                    .Select(instance => instance.DisplayName));
-                return $"{installation.AdapterId}  ·  {installation.Version}  ·  {installation.InstallId}" +
-                    (instances.Length == 0 ? string.Empty : $"  ·  {instances}");
-            }).ToArray();
-            EmptyStateText.Visibility = topology.Installations.Count == 0
-                ? Visibility.Visible : Visibility.Collapsed;
-            InstanceSelector.ItemsSource = _instances.Select(instance =>
-                $"{instance.DisplayName}  ·  {instance.InstanceId}" +
-                (instance.HealthIssues?.Any(issue => issue.RequiresConfiguration) == true ? "  ·  Needs configuration" : string.Empty)).ToArray();
-            int index = selectedInstanceId is null ? 0 :
-                Array.FindIndex(_instances, instance => instance.InstanceId == selectedInstanceId);
-            InstanceSelector.SelectedIndex = _instances.Length == 0 ? -1 : Math.Max(0, index);
-            UpdateInstanceSelection();
-            _loading = false;
+            if (action is not null && await action() is { } message)
+                ShowNotice(message, InfoBarSeverity.Informational);
+            _topology = await AppControl.Client.GetAdapterTopologyAsync();
         }
-        catch (Exception exception)
+        catch (Exception error)
         {
-            _loading = false;
-            EmptyStateText.Text = $"Could not read installed Adapters: {exception.Message}";
-            EmptyStateText.Visibility = Visibility.Visible;
-        }
-    }
-
-    private void InstanceSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_loading)
-        {
-            UpdateInstanceSelection();
-        }
-    }
-
-    private void UpdateInstanceSelection()
-    {
-        bool wasLoading = _loading;
-        _loading = true;
-        try
-        {
-            ApplyInstanceSelection();
+            ShowNotice(error.Message, InfoBarSeverity.Error);
         }
         finally
         {
-            _loading = wasLoading;
+            _busy = false;
+            IsEnabled = true;
+            Render();
         }
     }
 
-    private void ApplyInstanceSelection()
+    private void ShowNotice(string message, InfoBarSeverity severity)
     {
-        int index = InstanceSelector.SelectedIndex;
-        RetryWorkerButton.Visibility = Visibility.Collapsed;
-        CheckUpdateButton.IsEnabled = !_checkingUpdate && index >= 0 && index < _instances.Length;
-        if (index < 0 || index >= _instances.Length)
-        {
-            _versions = [];
-            VersionSelector.ItemsSource = Array.Empty<string>();
-            UseVersionButton.IsEnabled = false;
-            AdapterEnableToggle.IsEnabled = false;
-            ConfigureInstanceButton.IsEnabled = false;
-            AdapterHealthNotice.IsOpen = false;
-            return;
-        }
-
-        MirrorPulseControlInstance instance = _instances[index];
-        if (instance.Deployment?.EffectiveState is MirrorPulseDeploymentEffectiveState.Quarantined or MirrorPulseDeploymentEffectiveState.Failed)
-            RetryWorkerButton.Visibility = Visibility.Visible;
-        ConfigureInstanceButton.IsEnabled = instance.ConfigurationRevision is not null;
-        AdapterHealthNotice.Title = instance.HealthIssues?.Any(issue => issue.RequiresConfiguration) == true
-            ? "Configuration needs attention" : "Adapter health";
-        AdapterHealthNotice.Message = string.Join(Environment.NewLine, (instance.HealthIssues ?? []).Select(AdapterHealthText.Describe));
-        AdapterHealthNotice.IsOpen = instance.HealthIssues is { Count: > 0 };
-        _versions = _topology.Installations.Where(installation => installation.AdapterId == instance.AdapterId)
-            .OrderBy(installation => installation.Version, StringComparer.Ordinal)
-            .ToArray();
-        VersionSelector.ItemsSource = _versions.Select(installation =>
-            $"{installation.Version}  ·  {installation.InstallId}").ToArray();
-        VersionSelector.SelectedIndex = Array.FindIndex(_versions, installation =>
-            installation.InstallId == instance.InstallId);
-        AdapterEnableToggle.IsEnabled = true;
-        AdapterEnableToggle.IsOn = instance.Enabled;
-        UpdateVersionButton();
+        Notice.Message = message;
+        Notice.Severity = severity;
+        Notice.IsOpen = true;
     }
 
-    private async void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
+    private void Render()
     {
-        int index = InstanceSelector.SelectedIndex;
-        if (_checkingUpdate || index < 0 || index >= _instances.Length) return;
-
-        MirrorPulseControlInstance instance = _instances[index];
-        _checkingUpdate = true;
-        CheckUpdateButton.IsEnabled = false;
-        ActionStatusText.Text = "Checking for an Adapter update…";
-        try
+        if (_topology is null || _busy) return;
+        var groups = AdapterDeploymentGroup.Read(_topology, Search.Text, (AdapterGroupSort)Sort.SelectedIndex);
+        InstalledAdaptersList.Children.Clear();
+        EmptyStateText.Visibility = groups.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStateText.Text = _topology.Installations.Count == 0
+            ? "No Adapters are installed yet." : "No matches. Try another name, version or folder.";
+        foreach (var group in groups)
         {
-            AdapterUpdateCheck check = await AppControl.Client.CheckInstanceUpdateAsync(instance.InstanceId);
-            if (check.OfferId is not { } offerId)
-            {
-                ActionStatusText.Text = check.Availability switch
-                {
-                    AdapterUpdateAvailability.AlreadyInstalled => $"Version {check.AvailableVersion} is already installed. Select it to use it for this instance.",
-                    AdapterUpdateAvailability.Current => $"Version {check.CurrentVersion} is current.",
-                    AdapterUpdateAvailability.Offline => "Start the Adapter instance before checking for updates.",
-                    _ => "This Adapter does not offer update checks.",
-                };
-                return;
-            }
+            var content = new StackPanel { Spacing = 14 };
+            var versions = VersionList(group, 0, "Version for new deployment");
+            var create = ActionButton("New deployment", "AdapterInstanceCreate", () =>
+                Frame.Navigate(typeof(InstanceConfigurationPage), group.Versions[versions.SelectedIndex].InstallId));
+            content.Children.Add(Row(versions, create));
+            foreach (var instance in group.Deployments)
+                content.Children.Add(Deployment(group, instance));
 
-            if (XamlRoot is not { } root || InstanceSelector.SelectedIndex != index ||
-                index >= _instances.Length || _instances[index].InstanceId != instance.InstanceId)
+            var header = new StackPanel { Spacing = 3 };
+            header.Children.Add(Heading(group.Title));
+            int count = group.Deployments.Length;
+            header.Children.Add(Detail($"{group.AdapterId}  |  {group.Versions[0].Version}  |  {count} deployment{(count == 1 ? "" : "s")}" +
+                (group.NeedsAttention ? "  |  Needs attention" : "")));
+            var package = new Expander
             {
-                ActionStatusText.Text = "Select the instance and check for updates again.";
-                return;
-            }
-
-            var dialog = new ContentDialog
-            {
-                XamlRoot = root,
-                Title = $"Install Adapter version {check.AvailableVersion}?",
-                Content = new TextBlock
-                {
-                    Text = $"Source: {check.Source}{Environment.NewLine}After installation, select the version to use it for this instance.",
-                    TextWrapping = TextWrapping.Wrap,
-                },
-                PrimaryButtonText = "Install version",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Close,
+                Header = header,
+                Content = content,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                IsExpanded = groups.Length == 1 || _expanded.Contains(group.AdapterId) || !string.IsNullOrWhiteSpace(Search.Text),
             };
-            ActionStatusText.Text = string.Empty;
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-
-            AdapterUpdateInstallation installed = await AppControl.Client.InstallInstanceUpdateAsync(offerId);
-            await RefreshAsync(instance.InstanceId);
-            ActionStatusText.Text = $"Installed version {installed.Version}. Select it to use it for this instance.";
-        }
-        catch (Exception exception)
-        {
-            ActionStatusText.Text = exception.Message;
-        }
-        finally
-        {
-            _checkingUpdate = false;
-            CheckUpdateButton.IsEnabled = InstanceSelector.SelectedIndex >= 0;
+            AutomationProperties.SetAutomationId(package, "AdapterPackage." + group.AdapterId);
+            package.Expanding += (_, _) => _expanded.Add(group.AdapterId);
+            package.Collapsed += (_, _) => _expanded.Remove(group.AdapterId);
+            InstalledAdaptersList.Children.Add(package);
         }
     }
 
-    private void VersionSelector_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        UpdateVersionButton();
-
-    private void UpdateVersionButton()
+    private StackPanel Deployment(AdapterDeploymentGroup group, MirrorPulseControlInstance item)
     {
-        int instanceIndex = InstanceSelector.SelectedIndex;
-        int versionIndex = VersionSelector.SelectedIndex;
-        UseVersionButton.IsEnabled = instanceIndex >= 0 && instanceIndex < _instances.Length &&
-            versionIndex >= 0 && versionIndex < _versions.Length &&
-            _versions[versionIndex].InstallId != _instances[instanceIndex].InstallId;
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        AutomationProperties.SetAutomationId(panel, "AdapterDeployment." + item.InstanceId);
+        var configure = ActionButton("Configure", "AdapterInstanceConfigure",
+            () => Frame.Navigate(typeof(InstanceConfigurationPage), InstanceId.Parse(item.InstanceId)));
+        configure.IsEnabled = item.ConfigurationRevision is not null;
+        var remove = ActionButton("Delete", "AdapterInstanceRemove", async () => await ConfirmRemovalAsync(item));
+        panel.Children.Add(Row(Heading(item.DisplayName), configure, remove));
+        int current = Array.FindIndex(group.Versions, version => version.InstallId == item.InstallId);
+        var state = item.Deployment;
+        var folder = _topology!.Roots.FirstOrDefault(root => root.InstanceId == item.InstanceId)?.DirectoryName;
+        string running = state?.EffectiveVersion is { } live ? $" ({live})" : "";
+        panel.Children.Add(Detail($"{folder}  |  Selected {group.Versions[current].Version}  |  {state?.EffectiveState}{running}"));
+        if (item.HealthIssues is { Count: > 0 } issues)
+        {
+            panel.Children.Add(new InfoBar
+            {
+                IsOpen = true,
+                IsClosable = false,
+                Severity = InfoBarSeverity.Warning,
+                Title = issues.Any(issue => issue.RequiresConfiguration) ? "Configuration needs attention" : "Adapter health",
+                Message = string.Join(Environment.NewLine, issues.Select(AdapterHealthText.Describe)),
+            });
+        }
+
+        var toggle = new ToggleSwitch { IsOn = item.Enabled, OnContent = "Sync on", OffContent = "Sync off" };
+        AutomationProperties.SetAutomationId(toggle, "AdapterEnableToggle");
+        AutomationProperties.SetName(toggle, "Synchronize " + item.DisplayName);
+        toggle.Toggled += async (_, _) => await RunAsync(async () =>
+        {
+            bool enabled = toggle.IsOn;
+            await AppControl.Client.SetInstanceEnabledAsync(item.InstanceId, enabled);
+            return enabled ? "Synchronization enabled." : "Synchronization paused. Local files are retained.";
+        });
+        var check = ActionButton("Check for updates", "AdapterCheckUpdate", async () =>
+            await RunAsync(() => CheckUpdateAsync(item)));
+        panel.Children.Add(Row(toggle, check));
+        if (state?.EffectiveState is MirrorPulseDeploymentEffectiveState.Quarantined or MirrorPulseDeploymentEffectiveState.Failed)
+            panel.Children.Add(ActionButton("Retry Worker", "AdapterWorkerRetry", async () => await RunAsync(async () =>
+            {
+                await AppControl.Client.RetryInstanceAsync(item.InstanceId);
+                return "Worker retry requested.";
+            })));
+        if (group.Versions.Length > 1)
+        {
+            var choices = VersionList(group, current, "Version for " + item.DisplayName);
+            var apply = ActionButton("Switch version", "AdapterSwitchVersion", async () => await RunAsync(async () =>
+            {
+                await AppControl.Client.SelectInstallationAsync(item.InstanceId, group.Versions[choices.SelectedIndex].InstallId);
+                return "The selected version was applied to this deployment.";
+            }));
+            apply.IsEnabled = false;
+            choices.SelectionChanged += (_, _) => apply.IsEnabled = choices.SelectedIndex >= 0 && choices.SelectedIndex != current;
+            panel.Children.Add(Row(choices, apply));
+        }
+        return panel;
     }
 
-    private async void UseVersionButton_Click(object sender, RoutedEventArgs e)
+    private async Task ConfirmRemovalAsync(MirrorPulseControlInstance item)
     {
-        int instanceIndex = InstanceSelector.SelectedIndex;
-        int versionIndex = VersionSelector.SelectedIndex;
-        if (instanceIndex < 0 || instanceIndex >= _instances.Length ||
-            versionIndex < 0 || versionIndex >= _versions.Length)
+        if (item.Enabled)
         {
+            ShowNotice("Turn off synchronization before deleting this deployment.", InfoBarSeverity.Warning);
             return;
         }
-
-        string instanceId = _instances[instanceIndex].InstanceId;
-        try
+        string? folder = _topology!.Roots.FirstOrDefault(root => root.InstanceId == item.InstanceId)?.DirectoryName;
+        var dialog = new ContentDialog
         {
-            await AppControl.Client.SelectInstallationAsync(instanceId,
-                _versions[versionIndex].InstallId);
-            ActionStatusText.Text = "The selected version was applied to this deployment.";
-            await RefreshAsync(instanceId);
-        }
-        catch (Exception exception)
+            XamlRoot = XamlRoot,
+            Title = $"Delete {item.DisplayName}?",
+            Content = $"Settings and credentials will be removed. The folder {folder} will remain offline and its name stays reserved. Online-only files will be unavailable. Remote data and other deployments are unchanged.",
+            PrimaryButtonText = "Delete deployment",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        await RunAsync(async () =>
         {
-            ActionStatusText.Text = $"Could not select the Adapter version: {exception.Message}";
-        }
+            await AppControl.Client.RemoveInstanceAsync(item, true);
+            return "Deployment removed. Local files were retained offline.";
+        });
     }
 
-    private async void RetryWorkerButton_Click(object sender, RoutedEventArgs e)
+    private async Task<string?> CheckUpdateAsync(MirrorPulseControlInstance instance)
     {
-        if (InstanceSelector.SelectedIndex < 0 || InstanceSelector.SelectedIndex >= _instances.Length) return;
-        string id = _instances[InstanceSelector.SelectedIndex].InstanceId;
-        RetryWorkerButton.IsEnabled = false;
-        try
+        var check = await AppControl.Client.CheckInstanceUpdateAsync(instance.InstanceId);
+        if (check.OfferId is not { } offerId)
+            return check.Availability switch
+            {
+                AdapterUpdateAvailability.AlreadyInstalled => $"Version {check.AvailableVersion} is installed. Select it to switch this deployment.",
+                AdapterUpdateAvailability.Current => $"Version {check.CurrentVersion} is current.",
+                AdapterUpdateAvailability.Offline => "Start synchronization before checking for updates.",
+                _ => "This Adapter does not offer update checks.",
+            };
+        if (!IsLoaded) return null;
+        var dialog = new ContentDialog
         {
-            await AppControl.Client.RetryInstanceAsync(id);
-            ActionStatusText.Text = "Worker retry requested.";
-            await RefreshAsync(id);
-        }
-        catch (Exception error) { ActionStatusText.Text = error.Message; }
-        finally { RetryWorkerButton.IsEnabled = true; }
+            XamlRoot = XamlRoot,
+            Title = $"Install Adapter version {check.AvailableVersion}?",
+            Content = $"Source: {check.Source}{Environment.NewLine}After installation, select the new version to switch this deployment.",
+            PrimaryButtonText = "Install version",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;
+        var installed = await AppControl.Client.InstallInstanceUpdateAsync(offerId);
+        return $"Installed version {installed.Version}. Select it to switch this deployment.";
     }
 
-    private async void AdapterEnableToggle_Toggled(object sender, RoutedEventArgs e)
+    private static TextBlock Heading(string text) => new() { Text = text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Detail(string text) => new() { Text = text, Opacity = 0.76, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+
+    private static ComboBox VersionList(AdapterDeploymentGroup group, int selected, string label)
     {
-        int index = InstanceSelector.SelectedIndex;
-        if (_loading || index < 0 || index >= _instances.Length)
-        {
-            return;
-        }
-
-        string instanceId = _instances[index].InstanceId;
-        try
-        {
-            AdapterEnableToggle.IsEnabled = false;
-            bool enabled = AdapterEnableToggle.IsOn;
-            await AppControl.Client.SetInstanceEnabledAsync(instanceId, enabled);
-            ActionStatusText.Text = enabled ? "Synchronization enabled." : "Synchronization paused. Local files are retained.";
-            await RefreshAsync(instanceId);
-        }
-        catch (Exception exception)
-        {
-            ActionStatusText.Text = $"Could not change synchronization: {exception.Message}";
-            await RefreshAsync(instanceId);
-        }
+        var box = new ComboBox { ItemsSource = group.Versions.Select(item => item.Version).ToArray(), SelectedIndex = selected };
+        AutomationProperties.SetName(box, label);
+        return box;
     }
 
-    private void SyncStatusButton_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(typeof(SyncStatusPage));
-
-    private void InstallAdapterButton_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(typeof(AdapterInstallPage));
-
-    private void ConfigureInstanceButton_Click(object sender, RoutedEventArgs e)
+    private static Button ActionButton(string title, string id, Action action)
     {
-        int index = InstanceSelector.SelectedIndex;
-        if (index >= 0 && index < _instances.Length && _instances[index].ConfigurationRevision is not null)
-            Frame.Navigate(typeof(InstanceConfigurationPage), InstanceId.Parse(_instances[index].InstanceId));
+        var button = new Button { Content = title };
+        AutomationProperties.SetAutomationId(button, id);
+        button.Click += (_, _) => action();
+        return button;
     }
 
-    private void CreateInstanceButton_Click(object sender, RoutedEventArgs e)
+    private static Grid Row(FrameworkElement leading, params Button[] actions)
     {
-        int index = InstalledAdaptersList.SelectedIndex;
-        if (index < 0 || index >= _topology.Installations.Count)
+        var grid = new Grid { ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        leading.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(leading);
+        foreach (var action in actions)
         {
-            ActionStatusText.Text = "Select an installed Adapter first.";
-            return;
+            Grid.SetColumn(action, grid.ColumnDefinitions.Count);
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(action);
         }
-
-        Frame.Navigate(typeof(InstanceConfigurationPage), _topology.Installations[index].InstallId);
+        return grid;
     }
+
+    private void SyncStatusButton_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SyncStatusPage));
+    private void InstallAdapterButton_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(AdapterInstallPage));
 }

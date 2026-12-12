@@ -534,6 +534,12 @@ public sealed class MirrorPulseControlClient
         SendAsync<InstanceCreateArguments, MirrorPulseAppStatusResponse>(
             MirrorPulseControlCommands.InstanceCreate, arguments, cancellationToken);
 
+    public Task<MirrorPulseAppStatusResponse> RemoveInstanceAsync(MirrorPulseControlInstance instance, bool confirmed,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<InstanceRemoveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRemove,
+            new(instance.InstanceId, instance.InstallId, instance.Deployment?.DesiredConfigurationRevision ??
+                instance.ConfigurationRevision ?? Guid.Empty, confirmed), cancellationToken);
+
     public Task<MirrorPulseAppStatusResponse> RetryInstanceAsync(string instanceId, CancellationToken cancellationToken = default) =>
         SendAsync<InstanceIdArguments, MirrorPulseAppStatusResponse>(
             MirrorPulseControlCommands.InstanceRetry, new(instanceId), cancellationToken);

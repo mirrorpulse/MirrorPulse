@@ -203,6 +203,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     break;
                 case ("adapter", "list"):
                     result = await _client.GetAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
+                    result = FilterTopology((MirrorPulseControlTopology)result, command.Arguments);
                     human = FormatTopology((MirrorPulseControlTopology)result);
                     break;
                 case ("adapter", "install"):
@@ -230,6 +231,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 case ("instance", "list"):
                     result = await _client.GetInstancesAsync(cancellationToken: cancellationToken)
                         .ConfigureAwait(false);
+                    result = FilterTopology((MirrorPulseControlTopology)result, command.Arguments);
                     human = FormatTopology((MirrorPulseControlTopology)result);
                     break;
                 case ("root", "list"):
@@ -658,6 +660,16 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         _ => MirrorPulseControlExitCodes.Success,
                     };
                     break;
+                case ("instance", "remove"):
+                    instanceId = GetRequiredOption(command.Arguments, "instance-id");
+                    if (!HasFlag(command.Arguments, "confirm"))
+                        throw new ArgumentException("Use --confirm to remove a paused deployment and its credentials. Local folders stay offline, online-only files become unavailable and remote data is retained.");
+                    var removal = (await _client.GetAdapterTopologyAsync(cancellationToken).ConfigureAwait(false)).Instances
+                        .SingleOrDefault(item => item.InstanceId == instanceId)
+                        ?? throw new ArgumentException("The deployment does not exist.");
+                    result = await _client.RemoveInstanceAsync(removal, true, cancellationToken).ConfigureAwait(false);
+                    human = $"Removed deployment {instanceId}. Local files are retained offline.";
+                    break;
                 case ("instance", "retry"):
                     instanceId = GetRequiredOption(command.Arguments, "instance-id");
                     result = await _client.RetryInstanceAsync(instanceId, cancellationToken).ConfigureAwait(false);
@@ -853,6 +865,26 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             Environment.NewLine + $"{instance.DisplayName} ({poll.RootId}) · Remote scan: {poll.Phase}" +
             (poll.Reason is null ? string.Empty : $" ({poll.Reason})") +
             (poll.NextAttemptAt is { } retry ? $" · Next attempt: {retry:O}" : string.Empty))));
+
+    private static MirrorPulseControlTopology FilterTopology(MirrorPulseControlTopology topology, IReadOnlyList<string> arguments)
+    {
+        string? search = GetOptionalOption(arguments, "search");
+        string? sort = GetOptionalOption(arguments, "sort");
+        if (search is null && sort is null) return topology;
+        var order = sort?.ToLowerInvariant() switch
+        {
+            null or "name" => AdapterGroupSort.Name,
+            "version" => AdapterGroupSort.Version,
+            "maintenance" => AdapterGroupSort.Maintenance,
+            _ => throw new ArgumentException("Choose name, version or maintenance for --sort.")
+        };
+        var packages = AdapterDeploymentGroup.Read(topology, search, order);
+        var instances = packages.SelectMany(group => group.Deployments).ToArray();
+        var selected = instances.Select(instance => instance.InstanceId).ToHashSet();
+        return new(packages.SelectMany(group => group.Versions).ToArray(), instances,
+            topology.Roots.Where(root => selected.Contains(root.InstanceId)).ToArray(),
+            topology.RuntimeStates.Where(state => selected.Contains(state.InstanceId)).ToArray());
+    }
 
     private static string FormatTopology(MirrorPulseControlTopology topology) =>
         $"Installations: {topology.Installations.Count}; instances: {topology.Instances.Count}; " +

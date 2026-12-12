@@ -153,6 +153,13 @@ if (ready.ProtocolVersion == 2)
     foreach (JsonElement root in roots)
     {
         string key = root.GetProperty("rootKey").GetString()!;
+        if (key == "fixture" && roots.Length == 1)
+        {
+            if (File.Exists(Path.Combine(workerState!, ".fixture-authorization-worker-state")))
+                throw new InvalidDataException("Authorization and live Worker state are not isolated.");
+            await File.WriteAllTextAsync(Path.Combine(workerState!, ".fixture-live-worker-state"), "live");
+            continue;
+        }
         if (root.GetProperty("configuration").GetProperty("sourcePath").GetString() != key + "-source")
             throw new InvalidDataException("Root configuration was misrouted.");
     }

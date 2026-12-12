@@ -229,6 +229,26 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
         }
     }
 
+    /// <summary>Retire a paused deployment and release only its unused credential references.</summary>
+    public async Task<MirrorPulseAdapterTopology> RemoveAsync(InstanceId id, InstallId install, Guid revision,
+        CancellationToken token = default)
+    {
+        await _catalog.CredentialGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var topology = await _catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
+            var instance = topology.Instances.SingleOrDefault(item => item.InstanceId == id)
+                ?? throw new FileNotFoundException("The deployment does not exist.");
+            // The durable cleanup queue ignores live references after a crash or a rejected removal.
+            foreach (string reference in instance.CredentialReferences)
+                await _catalog.ScheduleCredentialCleanupAsync(Reference(reference, instance), token).ConfigureAwait(false);
+            var next = await _catalog.RemoveDisabledDeploymentAsync(id, install, revision, token).ConfigureAwait(false);
+            await RecoverCoreAsync(CancellationToken.None).ConfigureAwait(false);
+            return next;
+        }
+        finally { _catalog.CredentialGate.Release(); }
+    }
+
     /// <summary>Retries interrupted cleanup without deleting any currently referenced credential.</summary>
     public async Task<int> RecoverPendingCredentialsAsync(CancellationToken cancellationToken = default)
     {

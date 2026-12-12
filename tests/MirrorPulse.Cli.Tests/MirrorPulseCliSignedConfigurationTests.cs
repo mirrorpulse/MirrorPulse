@@ -11,6 +11,30 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliSignedConfigurationTests
 {
     [TestMethod]
+    public void PackageGroupsOrderSemanticVersionsAndIsolateMatchingDeployments()
+    {
+        static MirrorPulseControlInstallation Package(string id, string version) =>
+            new(id, id + version, version, "publisher", "", "", "", null, true, default, "Installed", "1.0.0");
+        static MirrorPulseControlInstance Deployment(string id, string name) =>
+            new(id, id + "1.0.0", name, name, new Dictionary<string, string>(), [], "", "", true, "Enabled", null, default);
+        var first = Deployment("z", "First");
+        var second = Deployment("z", "Second") with
+        {
+            Deployment = new(MirrorPulseDeploymentDesiredState.Enabled, "z1.0.0", "1.0.0", null,
+                MirrorPulseDeploymentEffectiveState.Quarantined, null, null, null, null, null)
+        };
+        var inventory = new MirrorPulseControlTopology([Package("a", "2.0.0"), Package("z", "1.0.0"), Package("z", "10.0.0")],
+            [first, second], [new("z", second.InstanceId, "root", "key", "Work", "Work", false, "Active", default)], []);
+        var groups = AdapterDeploymentGroup.Read(inventory, null, AdapterGroupSort.Version);
+        Assert.AreEqual("10.0.0", groups[0].Versions[0].Version);
+        Assert.HasCount(2, groups[0].Deployments);
+        Assert.AreEqual("a", AdapterDeploymentGroup.Read(inventory, null, AdapterGroupSort.Name)[0].AdapterId);
+        Assert.AreEqual("z", AdapterDeploymentGroup.Read(inventory, null, AdapterGroupSort.Maintenance)[0].AdapterId);
+        Assert.AreEqual(second, AdapterDeploymentGroup.Read(inventory, "work", AdapterGroupSort.Name).Single().Deployments.Single());
+        Assert.IsEmpty(AdapterDeploymentGroup.Read(inventory, "no-match", AdapterGroupSort.Name));
+    }
+
+    [TestMethod]
     public async Task RetryTargetsOnlyTheRequestedDeployment()
     {
         string id = Guid.NewGuid().ToString("D");

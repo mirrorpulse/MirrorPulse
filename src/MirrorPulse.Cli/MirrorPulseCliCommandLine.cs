@@ -40,7 +40,7 @@ public static class MirrorPulseCliCommandLine
             ["adapter"] = NewSet("list", "install", "remove", "update", "uninstall"),
             ["conflict"] = NewSet("list", "show", "snooze", "resolve", "refresh-version"),
             ["host"] = NewSet("status", "start", "stop", "restart"),
-            ["instance"] = NewSet("list", "create", "configure", "enable", "disable", "retry", "select-version",
+            ["instance"] = NewSet("list", "create", "configure", "enable", "disable", "remove", "retry", "select-version",
                 "auth-start", "auth-poll", "auth-cancel", "check-update", "install-update"),
             ["operation"] = NewSet("get", "watch", "cancel"),
             ["root"] = NewSet("list", "prepare-rename", "execute-rename", "cancel-rename", "recover"),
@@ -224,6 +224,9 @@ public static class MirrorPulseCliHelp
                                          Manage installed Adapters.
           instance list|create|configure|enable|disable|retry|select-version
                                          Manage Adapter instances.
+          instance list [--search TEXT] [--sort name|version|maintenance]
+          instance remove --instance-id ID --confirm
+                                         Remove a paused deployment and its credentials. Local folders stay offline.
           instance create --install-id ID --name NAME [--config KEY=VALUE] [--root KEY=LABEL]
                          [--secret-field KEY=VALUE] [--authorization ID]
           instance configure --instance-id ID --name NAME [--revision GUID] [--config KEY=VALUE]

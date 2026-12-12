@@ -410,8 +410,9 @@ public sealed partial class MirrorPulseProductCatalog : IInstalledAdapterCatalog
         foreach (RootRegistration root in topology.Roots)
         {
             if (!rootIds.Add(root.RootId) ||
-                !instances.TryGetValue(root.InstanceId, out AdapterInstance? instance) ||
-                instance.AdapterId != root.AdapterId)
+                (root.IsRetired
+                    ? root.State != RootRegistrationState.Disabled || instances.ContainsKey(root.InstanceId)
+                    : !instances.TryGetValue(root.InstanceId, out AdapterInstance? instance) || instance.AdapterId != root.AdapterId))
             {
                 throw new InvalidDataException("An Adapter root has no matching instance or repeats an ID.");
             }

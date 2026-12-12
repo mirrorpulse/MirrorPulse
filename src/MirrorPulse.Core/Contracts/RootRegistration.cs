@@ -70,6 +70,10 @@ public sealed record RootRegistration
 
     public RootRegistrationState State { get; }
 
+    // Retain the offline route for resident content and historical journal identities.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsRetired { get; init; }
+
     public DateTimeOffset RegisteredAt { get; }
     public RootIdentityScope IdentityScope { get; }
 

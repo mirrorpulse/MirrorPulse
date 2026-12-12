@@ -54,9 +54,14 @@ try {
     $account = 'Synthetic desktop account'
     if ($Action -ceq 'Create') {
         Invoke-Control 'GetStarted'
-        $list = Find-Control 'AdapterInstallations'
-        $item = Wait-Control ($elementType::ControlTypeProperty) ([System.Windows.Automation.ControlType]::ListItem) $list
-        $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $search = Read-ValuePattern 'AdapterSearch'
+        $search.SetValue('no-such-adapter')
+        Wait-Status 'No matches. Try another name, version or folder.'
+        $search.SetValue('Desktop authorization')
+        $package = Find-Control 'AdapterPackage.example.desktop-authorization'
+        $expander = $package.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $expander.Collapse()
+        $expander.Expand()
         Invoke-Control 'AdapterInstanceCreate'
         (Read-ValuePattern 'AdapterField.account').SetValue($account)
         (Read-ValuePattern 'AdapterInstanceName').SetValue('Authorization desktop fixture')
