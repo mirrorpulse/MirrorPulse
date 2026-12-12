@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Runtime.Versioning;
 using CfSharp;
 using MirrorPulse.CloudFiles.CfSharp;
@@ -103,6 +104,94 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     [DataRow(true)]
     public Task ApprovedRemoteDeleteSettlesWithTheFeedRunning(bool hydrate) =>
         RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind.Delete, hydrate);
+
+    [TestMethod]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SourceWriteKeepsItsBindingAfterReopeningTheFeed(bool confirmLocal)
+    {
+        if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
+            Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
+        MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
+        string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
+        var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
+        var registry = new CfSharpMirrorPulseCloudRootRegistry();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        var token = deadline.Token;
+        const string name = "source.bin";
+        byte[] accepted = Enumerable.Repeat((byte)0x42, 65_537).ToArray();
+        byte[] changed = Enumerable.Repeat((byte)0x34, 74_013).ToArray();
+        var identity = new CloudPlaceholderIdentity(Guid.NewGuid(), "fixture-source", "source-v1");
+        var provider = new FixtureContent(accepted);
+        try
+        {
+            registry.Register(new(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
+            var first = new MirrorPulseCfSharpStateSession(paths);
+            CloudLocalFileBinding original;
+            await using (var setup = new MirrorPulseCloudFileSystemBuilder(paths)
+                .WithStateStore(first).WithContentProvider(provider).Build())
+            {
+                await setup.StartAsync(token);
+                var file = setup.GetFile(name);
+                if (confirmLocal)
+                {
+                    await File.WriteAllBytesAsync(file.FullPath, accepted, token);
+                    var ordinary = await file.InspectAsync(token);
+                    Assert.IsNotNull(ordinary.LocalBinding);
+                    var result = await file.ConfirmUploadedContentAsync(new(ordinary.LocalBinding, identity,
+                        accepted.Length, SHA256.HashData(accepted), CloudContentPreparation.ConvertRegularFile), token);
+                    TestContext.WriteLine($"SourcePreparation: outcome={result.Outcome}; stage={result.Stage}.");
+                }
+                else
+                {
+                    (await setup.Root.CreatePlaceholdersAsync([
+                        CloudFilePlaceholderSpec.CreateBuilder(name, identity, accepted.Length).WithInSyncState(true).Build()],
+                        cancellationToken: token)).ThrowIfAnyFailed();
+                    CollectionAssert.AreEqual(accepted, await File.ReadAllBytesAsync(file.FullPath, token));
+                }
+                var ready = await file.InspectAsync(token);
+                Assert.AreEqual(identity.ItemId, ready.ItemId);
+                Assert.AreEqual(CloudSynchronizationState.InSync, ready.SynchronizationState);
+                Assert.IsNotNull(ready.LocalBinding);
+                original = ready.LocalBinding;
+            }
+
+            var state = new MirrorPulseCfSharpStateSession(paths);
+            await using var reopened = new MirrorPulseCloudFileSystemBuilder(paths)
+                .WithStateStore(state).WithContentProvider(provider).Build();
+            await reopened.StartAsync(token);
+            await using var feed = reopened.CreateLocalChangeFeed();
+            await feed.StartAsync(token);
+            var source = reopened.GetFile(name);
+            var beforeWrite = await source.InspectAsync(token);
+            Assert.AreEqual(original, beforeWrite.LocalBinding);
+            Assert.AreEqual(identity.ItemId, beforeWrite.ItemId);
+            var before = await ReadContentJournalAsync(state, token);
+            var originals = before.Select(row => row.OperationId).ToHashSet();
+
+            // The retiring-source fixture issues a truncate and a larger final write.
+            await File.WriteAllBytesAsync(source.FullPath, [31], token);
+            await File.WriteAllBytesAsync(source.FullPath, changed, token);
+            await Task.Delay(TimeSpan.FromSeconds(4), token);
+            var afterWrite = await source.InspectAsync(token);
+            CollectionAssert.AreEqual(changed, await File.ReadAllBytesAsync(source.FullPath, token));
+            Assert.AreEqual(original, afterWrite.LocalBinding);
+            var rows = (await ReadContentJournalAsync(state, token)).Where(row => !originals.Contains(row.OperationId)).ToArray();
+            int unbound = rows.Count(row => row.ItemId is null);
+            int bound = rows.Count(row => row.ItemId == identity.ItemId);
+            TestContext.WriteLine($"SourceWriteBinding: confirmLocal={confirmLocal}; beforeWrite={before.Length}; " +
+                $"bound={bound}; unbound={unbound}; foreign={rows.Length - bound - unbound}.");
+            Assert.IsGreaterThan(0, bound, "The actual dirty write must retain its current original observation.");
+            Assert.AreEqual(0, unbound, "This SDK-only control keeps a single object and path throughout the real write.");
+        }
+        finally
+        {
+            registry.Unregister(paths.SyncRootPath);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 
     private async Task RunRemoteChangeAfterHydrationAsync(CloudRemoteChangeKind kind, bool hydrate)
     {
