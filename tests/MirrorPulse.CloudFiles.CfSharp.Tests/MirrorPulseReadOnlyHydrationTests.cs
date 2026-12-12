@@ -108,9 +108,13 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     [TestMethod]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task SourceWriteKeepsItsBindingAfterReopeningTheFeed(bool confirmLocal)
+    [DataRow(false, "truncate")]
+    [DataRow(true, "truncate")]
+    [DataRow(false, "same-length")]
+    [DataRow(true, "same-length")]
+    [DataRow(false, "extend")]
+    [DataRow(true, "extend")]
+    public async Task SourceWriteKeepsItsBindingAfterReopeningTheFeed(bool confirmLocal, string write)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
@@ -169,19 +173,32 @@ public sealed class MirrorPulseReadOnlyHydrationTests
             Assert.AreEqual(original, beforeWrite.LocalBinding);
             Assert.AreEqual(identity.ItemId, beforeWrite.ItemId);
             var before = await ReadContentJournalAsync(state, token);
-            var originals = before.Select(row => row.OperationId).ToHashSet();
 
-            // The retiring-source fixture issues a truncate and a larger final write.
-            await File.WriteAllBytesAsync(source.FullPath, [31], token);
-            await File.WriteAllBytesAsync(source.FullPath, changed, token);
+            Assert.IsEmpty(before);
+            if (write == "truncate")
+            {
+                // Match the retiring-source fixture's two ordinary writable opens.
+                await File.WriteAllBytesAsync(source.FullPath, [31], token);
+                await File.WriteAllBytesAsync(source.FullPath, changed, token);
+            }
+            else
+            {
+                changed = write == "same-length" ? accepted.ToArray() : [.. accepted, 0x34];
+                if (write == "same-length") changed[0] = 0x34;
+                await using var writer = new FileStream(source.FullPath, FileMode.Open, FileAccess.Write, FileShare.Read);
+                writer.Position = write == "same-length" ? 0 : accepted.Length;
+                writer.WriteByte(0x34);
+                await writer.FlushAsync(token);
+            }
             await Task.Delay(TimeSpan.FromSeconds(4), token);
             var afterWrite = await source.InspectAsync(token);
             CollectionAssert.AreEqual(changed, await File.ReadAllBytesAsync(source.FullPath, token));
             Assert.AreEqual(original, afterWrite.LocalBinding);
-            var rows = (await ReadContentJournalAsync(state, token)).Where(row => !originals.Contains(row.OperationId)).ToArray();
+            Assert.AreEqual(identity.ItemId, afterWrite.ItemId);
+            var rows = await ReadContentJournalAsync(state, token);
             int unbound = rows.Count(row => row.ItemId is null);
             int bound = rows.Count(row => row.ItemId == identity.ItemId);
-            TestContext.WriteLine($"SourceWriteBinding: confirmLocal={confirmLocal}; beforeWrite={before.Length}; " +
+            TestContext.WriteLine($"SourceWriteBinding: confirmLocal={confirmLocal}; write={write}; beforeWrite={before.Length}; " +
                 $"bound={bound}; unbound={unbound}; foreign={rows.Length - bound - unbound}.");
             Assert.IsGreaterThan(0, bound, "The actual dirty write must retain its current original observation.");
             Assert.AreEqual(0, unbound, "This SDK-only control keeps a single object and path throughout the real write.");

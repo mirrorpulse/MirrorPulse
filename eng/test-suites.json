@@ -2,8 +2,12 @@
   "schemaVersion": 1,
   "requiredCases": {
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.SourceWriteKeepsItsBindingAfterReopeningTheFeed": [
-      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (False)",
-      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (True)"
+      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (False,\"truncate\")",
+      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (True,\"truncate\")",
+      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (False,\"same-length\")",
+      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (True,\"same-length\")",
+      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (False,\"extend\")",
+      "SourceWriteKeepsItsBindingAfterReopeningTheFeed (True,\"extend\")"
     ],
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ApprovedRemoteDeleteSettlesWithTheFeedRunning": [
       "ApprovedRemoteDeleteSettlesWithTheFeedRunning (False)",
