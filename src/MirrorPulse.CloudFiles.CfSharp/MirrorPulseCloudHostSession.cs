@@ -1067,8 +1067,27 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 {
                     var member = await catalog.ReadNamespaceMemberByBindingAsync(anchor.Original.LocalObject, current).ConfigureAwait(false)
                         ?? throw new InvalidDataException("The deployment lost its live sync-root anchor.");
-                    result = await new MirrorPulseNamespaceStartupCoordinator(fileSystem, catalog, router, _namespaceExecution,
-                        _namespaceActor, instances, _permissions, namespaceWork).ActivateAsync(root, member, drained, current).ConfigureAwait(false);
+                    if (!added && NamespaceStartupResults.Any(item => item.RootId == root.RootId && item.RecoveryCode is null) &&
+                        (await catalog.ReadNamespacePendingOperationsAsync(root.RootId, current).ConfigureAwait(false)).Count == 0 &&
+                        !(await catalog.ReadPendingNamespaceInitializationsAsync(current).ConfigureAwait(false))
+                            .Any(item => item.Intent.Roots.Any(entry => entry.RootId == root.RootId)))
+                    {
+                        // The disabled tree still belongs to this Host's role. Reinspect the
+                        // complete live inventory without resealing every permission tree.
+                        var audit = await new MirrorPulseNamespaceCurrentTreeAuditCoordinator(fileSystem, catalog, router,
+                            _namespaceExecution, _namespaceActor, _permissions).AuditRootAsync(member.MemberId, anchor, root.RootId, current)
+                            .ConfigureAwait(false);
+                        if (audit.Inventory.FencedRoots.Count != 0 || _startupProtection != anchor ||
+                            audit.RoleSid != _namespaceExecution.RoleSid.Value || router.FindRegistration(root.RootId) != root)
+                            throw new InvalidOperationException("The deployment requires recovery before ordinary synchronization.");
+                        drained.CompleteAfterFreshAudit();
+                        result = new(root.RootId, null, true, null);
+                    }
+                    else
+                    {
+                        result = await new MirrorPulseNamespaceStartupCoordinator(fileSystem, catalog, router, _namespaceExecution,
+                            _namespaceActor, instances, _permissions, namespaceWork).ActivateAsync(root, member, drained, current).ConfigureAwait(false);
+                    }
                 }
                 NamespaceStartupResults = [.. NamespaceStartupResults.Where(item => item.RootId != root.RootId), result];
                 return true;

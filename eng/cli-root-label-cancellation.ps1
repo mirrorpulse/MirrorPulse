@@ -171,8 +171,7 @@ function Invoke-CliRootLabelCancellationLifecycle {
             cancellation=$cancelled;laterExecution=$later;historicalReplay=$replay;restoredExecution=$restored}
     })
     Invoke-CancellationCli 'enable' @('instance', 'enable', '--instance-id', $InstanceId) | Out-Null
-    # Instance enable saves the next startup selection. Observe a real new Host
-    # before requiring the enabled Worker and a fresh current namespace audit.
+    # Verify that the live selection also survives a fresh Host and native audit.
     $reenabledRestart = Restart-CancellationHost 'restored-restart'
     Read-CancellationState 'restored' $DirectoryName $false $null
     Assert-CancellationTree 'restored' $DirectoryName
