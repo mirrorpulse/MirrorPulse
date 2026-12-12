@@ -6,8 +6,8 @@
     {
       "type": "library",
       "name": "CfSharp.Native",
-      "version": "0.1.0-preview.18",
-      "purl": "pkg:nuget/CfSharp.Native@0.1.0-preview.18",
+      "version": "0.1.0-preview.19",
+      "purl": "pkg:nuget/CfSharp.Native@0.1.0-preview.19",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -15,7 +15,7 @@
       ],
       "hashes": [
         {
-          "content": "7f60ed5fae21111cd79737fafc956070bcbae6621b60d21a4b1df5398eecc5f99ec7e4711c7fc7eae8d010293890a50e18d01d45df6fcdf52e1353a358cef74f",
+          "content": "9347df7ab3f5295b82cd3be4080a8d839de30531c44be0eb9e473e5e1f5073fc8e017167e5be2b185028818201b6fc3a4e573f90889398db642a7bd07721caa8",
           "alg": "SHA-512"
         }
       ]
@@ -23,8 +23,8 @@
     {
       "type": "library",
       "name": "CfSharp.Storage.Sqlite",
-      "version": "0.1.0-preview.18",
-      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@0.1.0-preview.18",
+      "version": "0.1.0-preview.19",
+      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@0.1.0-preview.19",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -32,7 +32,7 @@
       ],
       "hashes": [
         {
-          "content": "81ed5b278a86f24660c97aa1c1447a9409007ef193cf7babe31d85f23e25455d1bb3c628599b7c0ff6d87831c03b12aa204172877fe4f794d2fe2a3a718b14fe",
+          "content": "11fe29d5c2a1c8876b733f353ae7767d5861a89995038fd969a888060ef6d277ed691f477210e76b32d3e4ce3b5269d3ecf1f28387d42a974387f71148e194a0",
           "alg": "SHA-512"
         }
       ]
@@ -40,8 +40,8 @@
     {
       "type": "library",
       "name": "CfSharp",
-      "version": "0.1.0-preview.18",
-      "purl": "pkg:nuget/CfSharp@0.1.0-preview.18",
+      "version": "0.1.0-preview.19",
+      "purl": "pkg:nuget/CfSharp@0.1.0-preview.19",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -49,7 +49,7 @@
       ],
       "hashes": [
         {
-          "content": "ad8cf959ff378b5a48526240149c54d52765a58e644a5cc13e6f80730439161421550630965a4c4ad83a717aa2f8c9f34fc5f551fdb3e54b1f759454072895a2",
+          "content": "6381c20d41e2060fe6704f7a725f34260e34fca64a4521692ac425474c3d9dbbd3a417495189c032e7ca6b2d719ace61cff915a17d96fc157cc4a04ffdb92ab8",
           "alg": "SHA-512"
         }
       ]

@@ -4,8 +4,8 @@
     "net10.0-windows10.0.26100": {
       "CfSharp.Native": {
         "type": "Transitive",
-        "resolved": "0.1.0-preview.18",
-        "contentHash": "wMjZcp0biBUxY3foSnfmuy2WYqwo1HZxHxmbIItkL6fqDPLkg5erEghk5lLrTygKH4NhOjL2+o51rdjVSe3erg=="
+        "resolved": "0.1.0-preview.19",
+        "contentHash": "a18MWBM9bOcnRFi5lJm5eXd4gK2HgWsuAP3pjTzh8rw/AoA71dkyMR3t46X1ihzmNHNZk2yFdN40SKWhOrtNRw=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
@@ -45,8 +45,8 @@
       "mirrorpulse.cloudfiles.cfsharp": {
         "type": "Project",
         "dependencies": {
-          "CfSharp": "[0.1.0-preview.18, )",
-          "CfSharp.Storage.Sqlite": "[0.1.0-preview.18, )",
+          "CfSharp": "[0.1.0-preview.19, )",
+          "CfSharp.Storage.Sqlite": "[0.1.0-preview.19, )",
           "MirrorPulse.Adapter.Sdk": "[1.0.0, 1.0.0]",
           "MirrorPulse.Core": "[1.0.0, )"
         }
@@ -60,20 +60,20 @@
       },
       "CfSharp": {
         "type": "CentralTransitive",
-        "requested": "[0.1.0-preview.18, )",
-        "resolved": "0.1.0-preview.18",
-        "contentHash": "ukxL8MYhm0Hm+Resxt0dHxwSZXbUYCzAS99T77CNr0vpnVD2SQmymoKSnhMlxyQNtWkeUk1dXqlX3WFcAU0Yeg==",
+        "requested": "[0.1.0-preview.19, )",
+        "resolved": "0.1.0-preview.19",
+        "contentHash": "5wrDuTFXPZgongqzEl+oFkSytqPnr6KH6XKVnvsUiwhtk7LD9ajxY3jK7inXc3qa57YWT68xEsM0wBY4TIVzpA==",
         "dependencies": {
-          "CfSharp.Native": "0.1.0-preview.18"
+          "CfSharp.Native": "0.1.0-preview.19"
         }
       },
       "CfSharp.Storage.Sqlite": {
         "type": "CentralTransitive",
-        "requested": "[0.1.0-preview.18, )",
-        "resolved": "0.1.0-preview.18",
-        "contentHash": "ohzPUEGXnif/FdG/ybX0DCM1J/oNogFYgIW8sxme8gDpVz8ngmG+ttMwzMyYa1dGMlAvFCffIaHJxQYuixGmTw==",
+        "requested": "[0.1.0-preview.19, )",
+        "resolved": "0.1.0-preview.19",
+        "contentHash": "haKd83Qz/seS/uSNWGu/+l67Imf93N0SmScXxOvcHdCfXPuxJnaz9+ElqX3VDowPrhjxcmBaoKb9CURl0bGppA==",
         "dependencies": {
-          "CfSharp": "0.1.0-preview.18",
+          "CfSharp": "0.1.0-preview.19",
           "Microsoft.Data.Sqlite": "8.0.31"
         }
       },
