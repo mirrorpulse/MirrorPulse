@@ -6,6 +6,20 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseNetworkStateTriggerTests
 {
     [TestMethod]
+    public async Task MonitorSerializesBurstsAndContinuesAfterOneFailedWake()
+    {
+        int attempts = 0;
+        await using (var monitor = new MirrorPulseNetworkMonitor(true, () =>
+        {
+            if (Interlocked.Increment(ref attempts) == 1) throw new IOException();
+        }))
+        {
+            foreach (bool online in new[] { true, false, false, true, true, false, true }) monitor.Observe(online);
+        }
+        Assert.AreEqual(2, attempts);
+    }
+
+    [TestMethod]
     public async Task TriggerDrainsOnlyOnOfflineToOnlineEdges()
     {
         var drainCount = 0;

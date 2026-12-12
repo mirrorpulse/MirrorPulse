@@ -52,6 +52,7 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
     ValueTask<MirrorPulseNamespaceTransferCopy> ReadNamespaceTransferAsync(Guid operationId, CancellationToken token) =>
         ValueTask.FromException<MirrorPulseNamespaceTransferCopy>(new NotSupportedException("This runtime does not read original file transfers."));
 
+    void NotifyNetworkRestored(InstanceId id) { }
     IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => [];
 
     [SupportedOSPlatform("windows10.0.26100")]
@@ -426,7 +427,9 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         private MirrorPulseRootLabelJournalRecovery? _rootLabelJournalRecovery;
         public IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults { get; private set; } = [];
         public IReadOnlyList<MirrorPulseManagedRootRenameRestoreResult> RootRenameRecoveryResults { get; private set; } = [];
-        public MirrorPulseJournalPumpHealth? JournalHealth => _uploadPump?.Health;
+        public void NotifyNetworkRestored(InstanceId id) => _uploadPump?.NotifyNetworkRestored(id);
+        public MirrorPulseJournalPumpHealth? JournalHealth => _retainedRecovery?.HasFailures is true
+            ? new(false, 1, "RemoteBatchRecoveryFailed") : _uploadPump?.Health;
 
         [SupportedOSPlatform("windows10.0.26100")]
         private MirrorPulseNamespaceTransferCoordinator TransferCoordinator()
@@ -2729,6 +2732,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     private readonly MirrorPulseSyncRootDefinition _definition;
     private readonly MirrorPulseShellRegistrationProfile _profile;
     private IMirrorPulseCloudRuntime? _runtime;
+    public void NotifyNetworkRestored(InstanceId id) => _runtime?.NotifyNetworkRestored(id);
     public MirrorPulseJournalPumpHealth? JournalHealth => _runtime?.JournalHealth;
     private bool _started;
     private bool _disposed;

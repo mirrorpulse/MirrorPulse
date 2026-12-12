@@ -15,6 +15,9 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
     private readonly object _lifetime = new();
     private InstanceId? _after;
     private Task? _loop;
+    private volatile bool _scanFailed;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<InstanceId, byte> _failed = new();
+    internal bool HasFailures => _scanFailed || !_failed.IsEmpty || (_loop is { IsCompleted: true } && !_shutdown.IsCancellationRequested);
     private Task? _disposal;
 
     internal void Start()
@@ -41,17 +44,26 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
                 _after = null;
                 owners = await catalog.ReadRetainedRemoteBatchOwnersAsync(null, stop.Token).ConfigureAwait(false);
             }
+            foreach (var failed in _failed.Keys)
+            {
+                if (mayDispatch?.Invoke(failed) is false ||
+                    await catalog.ReadRetainedRemoteBatchAsync(failed, stop.Token).ConfigureAwait(false) is null)
+                    _failed.TryRemove(failed, out _);
+            }
             foreach (var instance in owners)
             {
                 stop.Token.ThrowIfCancellationRequested();
                 try
                 {
                     if (mayDispatch is not null && !mayDispatch(instance)) continue;
-                    if (await resume(instance, stop.Token).ConfigureAwait(false)) continue;
+                    bool completed = await resume(instance, stop.Token).ConfigureAwait(false);
+                    _failed.TryRemove(instance, out _);
+                    if (completed) continue;
                     await catalog.MarkRetainedRemoteBatchRecoveryPendingAsync(instance, stop.Token).ConfigureAwait(false);
                 }
                 catch (Exception error) when (error is not OperationCanceledException || !stop.IsCancellationRequested)
                 {
+                    _failed[instance] = 0;
                     // Preserve the envelope and isolate this owner, including a failed status write.
                     // Ordinary diagnostics must not include batch bodies or exception/source text.
                     try { await catalog.MarkRetainedRemoteBatchRecoveryPendingAsync(instance, stop.Token).ConfigureAwait(false); }
@@ -71,8 +83,8 @@ internal sealed class MirrorPulseRetainedRemoteBatchRecoveryPump(
             {
                 // Delay after every bounded turn, also after an unchanged retry or scan failure.
                 await Task.Delay(_interval, _shutdown.Token).ConfigureAwait(false);
-                try { await RecoverOnceAsync(_shutdown.Token).ConfigureAwait(false); }
-                catch (Exception error) when (error is not OperationCanceledException || !_shutdown.IsCancellationRequested) { }
+                try { await RecoverOnceAsync(_shutdown.Token).ConfigureAwait(false); _scanFailed = false; }
+                catch (Exception error) when (error is not OperationCanceledException || !_shutdown.IsCancellationRequested) { _scanFailed = true; }
             }
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }

@@ -41,6 +41,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     private readonly MirrorPulseActiveRemotePoller _remotePoller;
     private readonly MirrorPulseInstanceScheduler _remoteScheduler;
     private volatile MirrorPulseAdapterTopology _topology;
+    private MirrorPulseNetworkMonitor? _network;
     private readonly SemaphoreSlim _deploymentChanges = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private MirrorPulseAppStatusPipe? _statusPipe;
@@ -97,7 +98,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     public bool ShutdownRequested => _shutdown.IsCancellationRequested;
 
     public MirrorPulseHostStatus GetHostStatus() => new(
-        (_state == MirrorPulseLifecycleState.Running && (_workers.HasFailures || _session.JournalHealth is { Healthy: false } ||
+        (_state == MirrorPulseLifecycleState.Running && (ReadBackgroundFailures() is not null ||
             _topology.Roots.Any(root => !_namespaceWork.IsAdmitted(root.RootId) &&
                 (root.State == RootRegistrationState.Active || root.State == RootRegistrationState.Disabled &&
                     _session.NamespaceStartupResults.Any(result => result.RootId == root.RootId && result.RecoveryCode is not null))))
@@ -308,6 +309,16 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             await _remotePoller.StartAsync(stop.Token).ConfigureAwait(false);
             stop.Token.ThrowIfCancellationRequested();
             if (_state == MirrorPulseLifecycleState.Stopping) return;
+            _network = new MirrorPulseNetworkMonitor(() =>
+            {
+                foreach (var root in _topology.Roots)
+                {
+                    if (root.State != RootRegistrationState.Active || !_workers.IsConnected(root.InstanceId) ||
+                        _workers.IsQuarantined(root.InstanceId) || !_namespaceWork.IsAdmitted(root.RootId)) continue;
+                    _remotePoller.NotifyNetworkRestored(root);
+                    _session.NotifyNetworkRestored(root.InstanceId);
+                }
+            });
             _startupPhase = null;
             _state = MirrorPulseLifecycleState.Running;
             _startupReady.TrySetResult();
@@ -410,7 +421,20 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         return new MirrorPulseAppStatusResponse(cloud.PendingUploadCount,
             cloud.PendingRemoteConflictCount, entries, notifications,
             PendingUploadConflicts: uploadConflicts.Count,
-            BlockedLocalOperations: await _catalog.ReadBlockedLocalOperationsAsync(cancellationToken).ConfigureAwait(false));
+            BlockedLocalOperations: await _catalog.ReadBlockedLocalOperationsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            BackgroundFailures = ReadBackgroundFailures(),
+        };
+    }
+
+    private List<string>? ReadBackgroundFailures()
+    {
+        var failures = new List<string>();
+        if (_session.JournalHealth is { Healthy: false } health) failures.Add(health.LastErrorCode ?? "JournalFailed");
+        if (_workers.HasFailures) failures.Add("WorkerFailed");
+        if (_remotePoller.HasFailures) failures.Add("RemotePollingFailed");
+        if (_network?.HasFailures is true) failures.Add("NetworkRecoveryFailed");
+        return failures.Count == 0 ? null : failures;
     }
 
     public async Task<MirrorPulseControlTopology> ReadTopologyAsync(

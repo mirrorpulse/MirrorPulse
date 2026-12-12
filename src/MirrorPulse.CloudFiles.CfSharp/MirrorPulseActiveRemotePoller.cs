@@ -198,12 +198,12 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
                 stage = value;
                 reportStage(value);
             }, cancellationToken).ConfigureAwait(false);
-            RememberAttempt(root.RootId, stage, failure: null);
+            RememberAttempt(instanceId, root.RootId, stage, failure: null);
             return applied;
         }
         catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
         {
-            RememberAttempt(root.RootId, stage, PollFailureReason(error));
+            RememberAttempt(instanceId, root.RootId, stage, PollFailureReason(error));
             throw;
         }
     }

@@ -23,6 +23,7 @@ public sealed partial class MirrorPulseHostApplication
                 () => new(_shutdown.CancelAsync()),
                 DrainControlAsync,
                 () => _adapterAuthorization?.DisposeAsync() ?? ValueTask.CompletedTask,
+                () => _network?.DisposeAsync() ?? ValueTask.CompletedTask,
                 _remotePoller.DisposeAsync,
                 _remoteScheduler.DisposeAsync,
                 // Stop queued callbacks and await admitted work while the library and identities remain live.

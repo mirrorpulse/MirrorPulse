@@ -1,6 +1,7 @@
 using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
@@ -9,6 +10,46 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 [TestClass]
 public sealed partial class MirrorPulseJournalPumpRunnerTests
 {
+    [TestMethod]
+    public async Task NetworkBacklogAndUnexpectedWorkerCancellationDoNotTerminateTheSharedPump()
+    {
+        var runner = new MirrorPulseJournalPumpRunner();
+        var failed = Command();
+        var other = Command();
+        ValueTask<MirrorPulseJournalUploadBatch> Read(CancellationToken _) => ValueTask.FromResult(
+            new MirrorPulseJournalUploadBatch([failed, other], 0, false));
+        Assert.IsFalse(await runner.RunCycleAsync(Read, (item, _) => throw (item == failed
+            ? new AdapterWorkerOperationException("RootOffline") : new OperationCanceledException()),
+            (_, _, _, _) => ValueTask.CompletedTask, default));
+        Assert.IsTrue(runner.HasNetworkBacklog(failed.InstanceId));
+        Assert.IsFalse(runner.HasNetworkBacklog(other.InstanceId));
+        Assert.IsFalse(runner.Health.Healthy);
+        Assert.IsTrue(await runner.RunCycleAsync(Read, (_, _) => ValueTask.FromResult(true),
+            (_, _, _, _) => ValueTask.CompletedTask, default));
+        Assert.IsFalse(runner.HasNetworkBacklog(failed.InstanceId));
+        Assert.IsTrue(runner.Health.Healthy);
+    }
+
+    [TestMethod]
+    public async Task IntegrityFaultPausesOnlyTheOriginalOperationWithoutAcknowledgingIt()
+    {
+        var runner = new MirrorPulseJournalPumpRunner();
+        var original = Command();
+        int attempts = 0;
+        for (int cycle = 0; cycle < 2; cycle++)
+        {
+            Assert.IsTrue(await runner.RunCycleAsync(_ => ValueTask.FromResult(
+                new MirrorPulseJournalUploadBatch([original, Command()], 0, false)), (item, _) =>
+                {
+                    if (item != original) return ValueTask.FromResult(true);
+                    attempts++;
+                    throw new InvalidDataException();
+                }, (_, _, _, _) => ValueTask.CompletedTask, default));
+        }
+        Assert.AreEqual(1, attempts);
+        Assert.AreEqual("JournalIntegrityFailure", runner.Health.LastErrorCode);
+    }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]

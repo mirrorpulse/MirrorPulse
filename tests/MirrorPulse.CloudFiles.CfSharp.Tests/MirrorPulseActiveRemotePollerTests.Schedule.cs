@@ -8,6 +8,36 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseActiveRemotePollerTests
 {
     [TestMethod]
+    public async Task NetworkRecoveryWakesOnlyEligibleOfflineBacklogsAndClearsDegradedHealth()
+    {
+        var offline = AdmissionRoot("Offline");
+        var disabled = AdmissionRoot("Disabled");
+        var source = new BackgroundPollSource(InstanceId.New());
+        await using var poller = new MirrorPulseActiveRemotePoller(source,
+            [AdmissionAdapter(offline), AdmissionAdapter(disabled)], [offline, disabled],
+            (_, _, _) => throw new InvalidOperationException(), interval: TimeSpan.FromMinutes(1));
+        foreach (var root in new[] { offline, disabled })
+            await Assert.ThrowsExactlyAsync<AdapterWorkerOperationException>(() => poller.PollOnceAsync(root.InstanceId).AsTask());
+        Assert.IsTrue(poller.HasFailures);
+        poller.SetEnabled(disabled.InstanceId, false);
+        source.AllowRemoteRead.TrySetResult();
+        await poller.StartAsync();
+        using var trigger = new MirrorPulseNetworkStateTrigger(false, _ =>
+        {
+            Assert.IsFalse(poller.NotifyNetworkRestored(disabled));
+            Assert.IsTrue(poller.NotifyNetworkRestored(offline));
+            return ValueTask.CompletedTask;
+        });
+        await trigger.ObserveAsync(true);
+        await trigger.ObserveAsync(true);
+        await source.ReconnectedRead.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (poller.HasFailures) await Task.Delay(10, timeout.Token);
+        Assert.IsFalse(poller.NotifyNetworkRestored(offline));
+        Assert.AreEqual(3, source.OfflineReads);
+    }
+
+    [TestMethod]
     public async Task HotActivationAddsOneScheduleAndDisableBlocksEvenForcedRefresh()
     {
         var blocked = AdmissionRoot("Existing");

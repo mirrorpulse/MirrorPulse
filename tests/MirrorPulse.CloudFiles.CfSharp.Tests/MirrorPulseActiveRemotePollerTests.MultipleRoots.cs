@@ -308,6 +308,12 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
             Assert.HasCount(reads, fixture.Source.Calls);
             Assert.HasCount(1, fixture.Applied);
             Assert.AreEqual("PollBaselineCorrupt", reopened.ReadRootStatus(fixture.First).Reason);
+            Assert.IsTrue(reopened.HasFailures);
+            Assert.AreEqual("Paused", reopened.ReadRootStatus(fixture.First).Phase);
+            Assert.IsNull(reopened.ReadRootStatus(fixture.First).NextAttemptAt);
+            Assert.IsFalse(await reopened.RefreshAsync(fixture.Instance, force: false));
+            Assert.IsFalse(reopened.NotifyNetworkRestored(fixture.First));
+            Assert.HasCount(reads, fixture.Source.Calls);
             Assert.AreEqual(altered, await File.ReadAllTextAsync(primary));
             return;
         }

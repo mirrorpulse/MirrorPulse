@@ -55,7 +55,19 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
     private readonly MirrorPulseRootLabelJournalRecovery? _rootLabelJournalRecovery;
     private readonly MirrorPulseRootLabelJournalAdmission? _rootLabelAdmission;
 
-    public MirrorPulseJournalPumpHealth Health => _runner.Health;
+    private volatile string? _cycleFailure;
+    private readonly SemaphoreSlim _wake = new(0, 1);
+    public MirrorPulseJournalPumpHealth Health => _loop is { IsCompleted: true } && !_shutdown.IsCancellationRequested
+        ? new(false, 1, "JournalPumpStopped") : _cycleFailure is { } code ? new(false, 1, code) : _runner.Health;
+
+    internal void NotifyNetworkRestored(InstanceId instance)
+    {
+        if (_runner.HasNetworkBacklog(instance) && _mayDispatch(instance) && _wake.CurrentCount == 0)
+        {
+            try { _wake.Release(); }
+            catch (SemaphoreFullException) { /* An earlier edge is still pending. */ }
+        }
+    }
 
     public MirrorPulseJournalUploadPump(
         CloudLocalChangeFeed feed,
@@ -164,11 +176,22 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         {
             while (true)
             {
-                bool dispatched = await _runner.RunCycleAsync(ReadPendingAsync,
-                    DispatchAsync, ReportFailureAsync, cancellationToken).ConfigureAwait(false);
+                bool dispatched;
+                try
+                {
+                    dispatched = await _runner.RunCycleAsync(ReadPendingAsync,
+                        DispatchAsync, ReportFailureAsync, cancellationToken).ConfigureAwait(false);
+                    _cycleFailure = null;
+                }
+                catch (Exception error) when (error is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
+                {
+                    _cycleFailure = error is InvalidDataException ? "JournalIntegrityFailure" : "JournalCycleFailed";
+                    if (error is InvalidDataException) await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                    dispatched = false;
+                }
                 if (!dispatched || !Health.Healthy)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+                    await _wake.WaitAsync(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -653,6 +676,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
 
         if (_ownsFeed) await _feed.DisposeAsync().ConfigureAwait(false);
         if (_ownsScheduler) await _scheduler.DisposeAsync().ConfigureAwait(false);
+        _wake.Dispose();
         _log.Dispose();
         _shutdown.Dispose();
     }

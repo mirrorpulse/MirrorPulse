@@ -53,7 +53,11 @@ public sealed record MirrorPulseAppStatusResponse(
     string? CreatedInstanceId = null,
     int PendingUploadConflicts = 0,
     IReadOnlyList<MirrorPulseBlockedLocalOperation>? BlockedLocalOperations = null,
-    MirrorPulseConflictCommandResult? ConflictCommand = null);
+    MirrorPulseConflictCommandResult? ConflictCommand = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? BackgroundFailures { get; init; }
+}
 
 public sealed record MirrorPulseCreateInstanceRequest(
     string InstallId,

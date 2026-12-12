@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.CloudFiles.CfSharp;
@@ -9,6 +10,8 @@ public sealed record MirrorPulseJournalPumpHealth(bool Healthy, int PendingFault
 /// <summary>Isolates source, dispatch and reporting failures without acknowledging failed commands.</summary>
 public sealed class MirrorPulseJournalPumpRunner
 {
+    private readonly ConcurrentDictionary<Guid, InstanceId> _offline = new();
+    internal bool HasNetworkBacklog(InstanceId id) => _offline.Values.Contains(id);
     private readonly ConcurrentDictionary<Guid, string> _faults = new();
     private readonly ConcurrentDictionary<Guid, string> _coalescingRecoveryFaults = new();
     private readonly ConcurrentDictionary<Guid, string> _conflictDeletionRecoveryFaults = new();
@@ -27,7 +30,11 @@ public sealed class MirrorPulseJournalPumpRunner
         _maximumCommandsPerCycle = maximumCommandsPerCycle;
         _maximumCommandsPerRoot = maximumCommandsPerRoot;
     }
-    public void ClearRecoveredFault(Guid operationId) => _faults.TryRemove(operationId, out _);
+    public void ClearRecoveredFault(Guid operationId)
+    {
+        _faults.TryRemove(operationId, out _);
+        _offline.TryRemove(operationId, out _);
+    }
     internal void RetainDirectoryMoveRecoveryFault(Guid operationId) => _faults[operationId] = "JournalDirectoryMoveRecoveryFailed";
     internal void RetainCoalescingRecoveryFault(Guid planId) => _coalescingRecoveryFaults[planId] = "JournalGroupRecoveryFailed";
     internal void ClearCoalescingRecoveryFault(Guid planId) => _coalescingRecoveryFaults.TryRemove(planId, out _);
@@ -63,13 +70,15 @@ public sealed class MirrorPulseJournalPumpRunner
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(dispatch);
         ArgumentNullException.ThrowIfNull(report);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_faults.GetValueOrDefault(Guid.Empty) == "JournalIntegrityFailure") return false;
         MirrorPulseJournalUploadBatch batch;
         try
         {
             batch = await read(cancellationToken).ConfigureAwait(false);
             _faults.TryRemove(Guid.Empty, out _);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             await ReportAsync(null, exception is MirrorPulseMutationAmbiguousException ? "MutationOutcomeAmbiguous" : "JournalReadFailed",
                 exception, report, cancellationToken).ConfigureAwait(false);
@@ -103,7 +112,7 @@ public sealed class MirrorPulseJournalPumpRunner
             // An earlier operation outside this cycle's budget still fences its
             // affected objects/subtree. Round-robin ordering is safe only for
             // commands independent of every earlier, unaccepted original ID.
-            if (dependencies.HasEarlierDependency(command))
+            if (dependencies.HasEarlierDependency(command) || _faults.GetValueOrDefault(command.OperationId) == "JournalIntegrityFailure")
                 continue;
             try
             {
@@ -112,10 +121,10 @@ public sealed class MirrorPulseJournalPumpRunner
                 if (accepted)
                 {
                     dependencies.Accept(command.OperationId);
-                    _faults.TryRemove(command.OperationId, out _);
+                    ClearRecoveredFault(command.OperationId);
                 }
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 await ReportAsync(command, exception is MirrorPulseJournalAcknowledgementException
                     ? "JournalAcknowledgementFailed" : exception is MirrorPulseMutationAmbiguousException ? "MutationOutcomeAmbiguous" :
@@ -129,9 +138,17 @@ public sealed class MirrorPulseJournalPumpRunner
         Func<MirrorPulseWorkerChangeCommand?, string, Exception, CancellationToken, ValueTask> report,
         CancellationToken cancellationToken)
     {
+        if (exception is InvalidDataException) code = "JournalIntegrityFailure";
+        if (command is not null)
+        {
+            if (exception is System.Net.Sockets.SocketException or TimeoutException or
+                AdapterWorkerOperationException { FailureCode: "RootOffline" or "SourceUnavailable" or "RetryableTransferFailure" })
+                _offline[command.OperationId] = command.InstanceId;
+            else _offline.TryRemove(command.OperationId, out _);
+        }
         _faults[command?.OperationId ?? Guid.Empty] = code;
         try { await report(command, code, exception, cancellationToken).ConfigureAwait(false); }
-        catch (Exception reportingFailure) when (reportingFailure is not OperationCanceledException)
+        catch (Exception reportingFailure) when (reportingFailure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // The in-memory fault remains observable even while the product catalog is unavailable.
         }

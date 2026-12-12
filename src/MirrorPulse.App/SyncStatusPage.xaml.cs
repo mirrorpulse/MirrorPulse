@@ -41,7 +41,7 @@ public sealed partial class SyncStatusPage : Page
             OfflineNotice.IsOpen = offline.Length > 0;
             OfflineNotice.Message = offline.Length == 0
                 ? string.Empty
-                : $"{offline.Length} Adapter instance(s) remain visible locally but do not access the remote source. Enable them and restart MirrorPulse to resume synchronization.";
+                : $"{offline.Length} Adapter instance(s) remain visible locally but do not access the remote source. Enable them to resume synchronization.";
             InstanceStatusList.ItemsSource = status.Instances.Select(instance =>
             {
                 string checkpoint = instance.CursorFingerprint is not null
@@ -66,7 +66,9 @@ public sealed partial class SyncStatusPage : Page
                     : instance.Phase;
                 return $"{instance.DisplayName}  ·  {deployment}  ·  {checkpoint}{progress}{error}{health}{polling}";
             }).ToArray();
-            StatusMessageText.Text = status.Instances.Count == 0
+            StatusMessageText.Text = status.BackgroundFailures is { Count: > 0 } errors
+                ? "Background tasks need attention. " + string.Join(", ", errors)
+                : status.Instances.Count == 0
                 ? "No Adapter instances are configured."
                 : "Cursor values are shown as fingerprints to keep opaque tokens private.";
         }
@@ -82,6 +84,7 @@ public sealed partial class SyncStatusPage : Page
         MirrorPulseDeploymentStateReason.PackageChangePending => "  ·  Package change pending",
         MirrorPulseDeploymentStateReason.ConfigurationChangePending => "  ·  Configuration change pending",
         MirrorPulseDeploymentStateReason.WorkerNotConnected => "  ·  Waiting for the Worker",
+        MirrorPulseDeploymentStateReason.WorkerRestartLimitReached => "  ·  Worker quarantined. Retry from Adapter management.",
         MirrorPulseDeploymentStateReason.WorkerFailed => "  ·  Worker failed",
         _ => string.Empty
     };
