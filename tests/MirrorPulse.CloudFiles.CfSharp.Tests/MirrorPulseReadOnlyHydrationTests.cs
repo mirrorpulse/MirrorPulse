@@ -147,6 +147,8 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     var result = await file.ConfirmUploadedContentAsync(new(ordinary.LocalBinding, identity,
                         accepted.Length, SHA256.HashData(accepted), CloudContentPreparation.ConvertRegularFile), token);
                     TestContext.WriteLine($"SourcePreparation: outcome={result.Outcome}; stage={result.Stage}.");
+                    Assert.AreEqual(CloudContentConfirmationOutcome.Confirmed, result.Outcome);
+                    Assert.AreEqual(CloudContentConfirmationStage.Complete, result.Stage);
                 }
                 else
                 {
@@ -154,6 +156,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                         CloudFilePlaceholderSpec.CreateBuilder(name, identity, accepted.Length).WithInSyncState(true).Build()],
                         cancellationToken: token)).ThrowIfAnyFailed();
                     CollectionAssert.AreEqual(accepted, await File.ReadAllBytesAsync(file.FullPath, token));
+                    Assert.IsGreaterThan(0, provider.Reads, "The remote source must have hydrated through its provider.");
                 }
                 var ready = await file.InspectAsync(token);
                 Assert.AreEqual(identity.ItemId, ready.ItemId);
@@ -162,46 +165,72 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                 original = ready.LocalBinding;
             }
 
+            CloudOperationJournalEntry[] rows;
             var state = new MirrorPulseCfSharpStateSession(paths);
-            await using var reopened = new MirrorPulseCloudFileSystemBuilder(paths)
-                .WithStateStore(state).WithContentProvider(provider).Build();
-            await reopened.StartAsync(token);
-            await using var feed = reopened.CreateLocalChangeFeed();
-            await feed.StartAsync(token);
-            var source = reopened.GetFile(name);
-            var beforeWrite = await source.InspectAsync(token);
-            Assert.AreEqual(original, beforeWrite.LocalBinding);
-            Assert.AreEqual(identity.ItemId, beforeWrite.ItemId);
-            var before = await ReadContentJournalAsync(state, token);
+            await using (var reopened = new MirrorPulseCloudFileSystemBuilder(paths)
+                .WithStateStore(state).WithContentProvider(provider).Build())
+            {
+                await reopened.StartAsync(token);
+                await using var feed = reopened.CreateLocalChangeFeed();
+                await feed.StartAsync(token);
+                var source = reopened.GetFile(name);
+                var beforeWrite = await source.InspectAsync(token);
+                Assert.AreEqual(original, beforeWrite.LocalBinding);
+                Assert.AreEqual(identity.ItemId, beforeWrite.ItemId);
+                var before = await ReadContentJournalAsync(state, token);
 
-            Assert.IsEmpty(before);
-            if (write == "truncate")
-            {
-                // Match the retiring-source fixture's two ordinary writable opens.
-                await File.WriteAllBytesAsync(source.FullPath, [31], token);
-                await File.WriteAllBytesAsync(source.FullPath, changed, token);
+                Assert.IsEmpty(before);
+                if (write == "truncate")
+                {
+                    // Match the retiring-source fixture's two ordinary writable opens.
+                    await File.WriteAllBytesAsync(source.FullPath, [31], token);
+                    await File.WriteAllBytesAsync(source.FullPath, changed, token);
+                }
+                else
+                {
+                    changed = write == "same-length" ? accepted.ToArray() : [.. accepted, 0x34];
+                    if (write == "same-length") changed[0] = 0x34;
+                    await using var writer = new FileStream(source.FullPath, FileMode.Open, FileAccess.Write, FileShare.Read);
+                    writer.Position = write == "same-length" ? 0 : accepted.Length;
+                    writer.WriteByte(0x34);
+                    await writer.FlushAsync(token);
+                }
+                await Task.Delay(TimeSpan.FromSeconds(4), token);
+                var afterWrite = await source.InspectAsync(token);
+                CollectionAssert.AreEqual(changed, await File.ReadAllBytesAsync(source.FullPath, token));
+                Assert.AreEqual(original, afterWrite.LocalBinding);
+                Assert.AreEqual(identity.ItemId, afterWrite.ItemId);
+                rows = await ReadContentJournalAsync(state, token);
+                int unbound = rows.Count(row => row.ItemId is null);
+                int bound = rows.Count(row => row.ItemId == identity.ItemId);
+                TestContext.WriteLine($"SourceWriteBinding: confirmLocal={confirmLocal}; write={write}; beforeWrite={before.Length}; " +
+                    $"bound={bound}; unbound={unbound}; foreign={rows.Length - bound - unbound}.");
+                Assert.IsGreaterThan(0, bound, "The actual dirty write must retain its current original observation.");
+                Assert.AreEqual(0, unbound, "This SDK-only control keeps a single object and path throughout the real write.");
+                Assert.AreEqual(rows.Length, bound, "No content observation may belong to another item.");
             }
-            else
+
+            // Reopen before any acknowledgement. Late notices may append rows, but cannot replace originals.
+            var next = new MirrorPulseCfSharpStateSession(paths);
+            await using var owner = new MirrorPulseCloudFileSystemBuilder(paths)
+                .WithStateStore(next).WithContentProvider(provider).Build();
+            await owner.StartAsync(token);
+            await using var resumed = owner.CreateLocalChangeFeed();
+            await resumed.StartAsync(token);
+            var retained = await ReadContentJournalAsync(next, token);
+            Assert.IsTrue(retained.All(row => row.ItemId == identity.ItemId));
+            Assert.IsGreaterThanOrEqualTo(rows.Length, retained.Length);
+            for (int index = 0; index < rows.Length; index++)
             {
-                changed = write == "same-length" ? accepted.ToArray() : [.. accepted, 0x34];
-                if (write == "same-length") changed[0] = 0x34;
-                await using var writer = new FileStream(source.FullPath, FileMode.Open, FileAccess.Write, FileShare.Read);
-                writer.Position = write == "same-length" ? 0 : accepted.Length;
-                writer.WriteByte(0x34);
-                await writer.FlushAsync(token);
+                var expected = rows[index];
+                var actual = retained[index];
+                Assert.AreEqual(expected.OperationId, actual.OperationId);
+                Assert.AreEqual(expected.Sequence, actual.Sequence);
+                Assert.AreEqual(expected.CreatedAt, actual.CreatedAt);
+                Assert.AreEqual(expected.AttemptCount, actual.AttemptCount);
+                Assert.AreEqual(expected.RetryAfter, actual.RetryAfter);
+                Assert.IsTrue(expected.Payload.Span.SequenceEqual(actual.Payload.Span));
             }
-            await Task.Delay(TimeSpan.FromSeconds(4), token);
-            var afterWrite = await source.InspectAsync(token);
-            CollectionAssert.AreEqual(changed, await File.ReadAllBytesAsync(source.FullPath, token));
-            Assert.AreEqual(original, afterWrite.LocalBinding);
-            Assert.AreEqual(identity.ItemId, afterWrite.ItemId);
-            var rows = await ReadContentJournalAsync(state, token);
-            int unbound = rows.Count(row => row.ItemId is null);
-            int bound = rows.Count(row => row.ItemId == identity.ItemId);
-            TestContext.WriteLine($"SourceWriteBinding: confirmLocal={confirmLocal}; write={write}; beforeWrite={before.Length}; " +
-                $"bound={bound}; unbound={unbound}; foreign={rows.Length - bound - unbound}.");
-            Assert.IsGreaterThan(0, bound, "The actual dirty write must retain its current original observation.");
-            Assert.AreEqual(0, unbound, "This SDK-only control keeps a single object and path throughout the real write.");
         }
         finally
         {
@@ -347,9 +376,12 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     private static async Task<IReadOnlyList<CloudOperationJournalEntry>> ReadJournalAsync(MirrorPulseCfSharpStateSession state, CancellationToken token)
     {
         await using var read = await state.OpenStore.BeginTransactionAsync(token);
-        var records = await read.Operations.ListAsync(64, token);
+        var journal = (ICloudOperationJournalPaging)read.Operations;
+        long through = await journal.GetHighWaterSequenceAsync(token);
+        var page = await journal.ReadPageAsync(0, through, 64, token);
         await read.RollbackAsync(token);
-        return records;
+        Assert.IsFalse(page.HasMore, "The isolated journal must fit in the inspected window.");
+        return page.Operations;
     }
 
     private sealed class FixtureContent(byte[] content) : ICloudFileContentProvider
