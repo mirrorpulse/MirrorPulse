@@ -121,6 +121,18 @@ public sealed partial class MirrorPulseUploadConflictActions
             var first = await _catalog.ReadConflictKeepRemoteFileStartAsync(commandId, stop).ConfigureAwait(false);
             if (first is null)
             {
+                var request = await _catalog.ReadConflictRequestAsync(commandId, stop).ConfigureAwait(false);
+                if (request?.Intent.Request is
+                    {
+                        Action: MirrorPulseConflictAction.KeepBoth,
+                        Side: MirrorPulseConflictPreservedSide.Local, Destination: { } destination
+                    })
+                {
+                    if (request.Intent.Original.ConflictId != intent.ConflictId || copies.Local is null)
+                        throw new InvalidDataException("The local archive lost its original decision.");
+                    await execution.RunNormalUserOperationAsync(() => _copies.ExportAsync(request.Intent.Original,
+                        MirrorPulseConflictPreservedSide.Local, copies.Local.Path, destination, stop)).ConfigureAwait(false);
+                }
                 await MirrorPulseConflictCommandDiagnostics.AtStageAsync(MirrorPulseConflictCommandStage.OriginalJournal,
                     () => execution.RunNormalUserOperationAsync(() => journal.RetainAsync(copies, stop))).ConfigureAwait(false);
                 await MirrorPulseConflictCommandDiagnostics.AtStageAsync(MirrorPulseConflictCommandStage.FileStart,

@@ -33,6 +33,7 @@
                     </StackPanel>
                     <StackPanel x:Name="Actions" Spacing="10" Visibility="Collapsed">
                         <ComboBox x:Name="Choice" Header="Action" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="ArchiveSide" Header="Version to save separately" Visibility="Collapsed" HorizontalAlignment="Stretch" />
                         <TextBox x:Name="Destination" Visibility="Collapsed" PlaceholderText="Optional full file path outside sync and app storage" />
                         <Button x:Name="Apply" Content="Apply decision" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>

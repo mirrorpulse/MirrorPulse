@@ -133,7 +133,8 @@ internal static class MirrorPulseConflictQueries
             CanCancel = latest?.State == "queued", OperationAction = latest?.Intent.Request.Action.ToString(),
             Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
             Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
-            PreservedSide = actions.Contains("KeepBoth") ? "Remote" : null
+            PreservedSide = actions.Contains("KeepBoth") ? "Remote" : null,
+            PreservedSides = actions.Contains("KeepBoth") ? upload && actions.Contains("KeepRemote") ? ["Remote", "Local"] : ["Remote"] : []
         }]);
     }
 }

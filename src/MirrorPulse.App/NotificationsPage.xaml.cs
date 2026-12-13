@@ -170,7 +170,9 @@ public sealed partial class NotificationsPage : Page
             Choice.SelectedIndex = -1;
             Apply.IsEnabled = false;
             Destination.Text = "";
-            Destination.Header = $"Save the {row.PreservedSide?.ToLowerInvariant()} copy";
+            ArchiveSide.ItemsSource = row.PreservedSides ?? [];
+            ArchiveSide.SelectedItem = row.PreservedSide;
+            Destination.Header = "Save a copy outside the sync folder";
             Actions.Visibility = row.Actions is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception)
@@ -183,7 +185,7 @@ public sealed partial class NotificationsPage : Page
     {
         if (Apply is null || Destination is null) return;
         Apply.IsEnabled = Choice.SelectedItem is string;
-        Destination.Visibility = Choice.SelectedItem as string == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
+        ArchiveSide.Visibility = Destination.Visibility = Choice.SelectedItem as string == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs args)
@@ -192,7 +194,7 @@ public sealed partial class NotificationsPage : Page
         var id = Guid.Parse(row.ConflictId);
         bool both = action == MirrorPulseConflictAction.KeepBoth;
         var request = new ConflictResolveArguments(id, action, both && Destination.Text.Length > 0 ? Destination.Text : null,
-            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(row.PreservedSide, out var side) ? side : null);
+            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(ArchiveSide.SelectedItem as string ?? row.PreservedSide, out var side) ? side : null);
         if (_unconfirmed is { } prior && (prior with { CommandId = request.CommandId }) == request) request = prior;
         await RunAsync(id, async () =>
         {
@@ -201,7 +203,7 @@ public sealed partial class NotificationsPage : Page
                 XamlRoot = XamlRoot,
                 Title = $"Apply {action}?",
                 Content = $"{row.RootLabel}\n{row.RelativePath}\n" +
-                    (both ? $"Preserve the {row.PreservedSide} copy." : "This decision may replace or remove file content."),
+                    (both ? $"Save the {request.PreservedSide} version separately and keep the other version in place." : "This decision may replace or remove file content."),
                 PrimaryButtonText = "Apply",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close

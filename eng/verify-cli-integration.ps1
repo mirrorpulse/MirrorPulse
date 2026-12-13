@@ -8,6 +8,7 @@ param(
     [switch]$Coalescing,
     [ValidateSet('KeepBoth', 'KeepRemote', 'KeepLocal', 'DeleteLocal', 'DeleteRemote', IgnoreCase = $false)]
     [string]$CoalescingAction = 'KeepBoth',
+    [switch]$ArchiveLocal,
     [switch]$CreateConflict,
     [switch]$EmptyCreate,
     [switch]$MoveConflict,
@@ -420,7 +421,7 @@ try {
                 if ($target.Count -ne 1) { throw 'The independent probe did not inspect the exact KeepRemote seed.' }
                 @{ nativeInspected = $true; native = $target[0]; nativeIdentitySha256 = $inspection.roundTripIdentitySha256 }
             } `
-            -ResolveChoice { param($conflict,$choiceAction) Invoke-CliCoalescingChoice -CliPath $script:cliExecutable -FixtureRoot $runRoot -ConflictId $conflict -Action $choiceAction } `
+            -ResolveChoice { param($conflict,$choiceAction,$preservation) Invoke-CliCoalescingChoice -CliPath $script:cliExecutable -FixtureRoot $runRoot -ConflictId $conflict -Action $choiceAction -PreservationOptions $preservation } `
             -RecordControlledMove {
                 param([guid]$operation,[guid]$intermediateOperation)
                 $marker=[ordered]@{schemaVersion=1;instanceId=$instanceId;rootId=$registeredRoot.rootId
@@ -429,7 +430,7 @@ try {
                 $marker | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runRoot '.mp-cli-fixture.json') -Encoding utf8
             } `
             -Action $CoalescingAction `
-            -ControlledCreate:$CreateConflict `
+            -ArchiveLocal:$ArchiveLocal -ControlledCreate:$CreateConflict `
             -EmptyCreate:$EmptyCreate `
             -MovedFile:$MoveConflict `
             -MoveOnly:$MoveOnlyConflict `

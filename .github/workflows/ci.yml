@@ -668,10 +668,11 @@ jobs:
           $packages = @(Get-ChildItem -LiteralPath artifacts/official-local -Recurse -Filter '*.mpadapter' -File)
           if ($packages.Count -ne 1 -or -not (Test-Path -LiteralPath ($packages[0].FullName + '.signature.json'))) { throw 'A signed Local package is required.' }
           $failed = @()
-          foreach ($choice in 'KeepLocal','DeleteLocal','DeleteRemote') {
+          foreach ($choice in 'KeepLocal','DeleteLocal','DeleteRemote','ArchiveLocal') {
             $out = "artifacts/evidence/cli-decisions/$choice"
             New-Item -ItemType Directory -Path $out -Force | Out-Null
-            pwsh ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -CliHostPublishDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64" -PackagePath $packages[0].FullName -Coalescing -CoalescingAction $choice -EvidencePath "$out/report.json"
+            $selection = if ($choice -eq 'ArchiveLocal') { @('-CoalescingAction','KeepRemote','-ArchiveLocal') } else { @('-CoalescingAction',$choice) }
+            pwsh ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -CliHostPublishDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64" -PackagePath $packages[0].FullName -Coalescing @selection -EvidencePath "$out/report.json"
             if ($LASTEXITCODE -ne 0) { $failed += $choice }
           }
           if ($failed.Count) { throw "Signed conflict failures: $($failed -join ', ')" }

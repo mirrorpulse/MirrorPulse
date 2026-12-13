@@ -16,13 +16,13 @@ function Assert-CliCoalescingEnvironment {
 
 function Invoke-CliCoalescingChoice {
     param([Parameter(Mandatory)][string]$CliPath,[Parameter(Mandatory)][string]$FixtureRoot,[Parameter(Mandatory)][guid]$ConflictId,
-        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','Retry','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth')
+        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','Retry','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',[string[]]$PreservationOptions=@())
     $root=Assert-CliCoalescingEnvironment $FixtureRoot
     if($ConflictId -eq [guid]::Empty -or [IO.Path]::GetFullPath($CliPath) -ine (Join-Path $root 'cli/mp.exe')){
         throw 'The choice requires its original isolated CLI and selected conflict.'
     }
     $operationId=[guid]::NewGuid()
-    $raw=(& $CliPath --json --developer-mode --no-start conflict resolve --operation-id $operationId.ToString('D') --conflict-id $ConflictId.ToString('D') --action $Action 2>&1|Out-String).Trim()
+    $raw=(& $CliPath --json --developer-mode --no-start conflict resolve --operation-id $operationId.ToString('D') --conflict-id $ConflictId.ToString('D') --action $Action @PreservationOptions 2>&1|Out-String).Trim()
     $code=$LASTEXITCODE
     if([string]::IsNullOrEmpty($raw) -or $raw.Length -gt 1048576){throw "The real isolated $Action command returned no bounded result (exit $code)."}
     if($code -notin @(0,11)){

@@ -150,6 +150,8 @@ public sealed partial class MirrorPulseUploadConflictActions
             ?? throw new FileNotFoundException("The admitted upload conflict disappeared.");
         if (intent is not null && (intent.Request.Action != action || conflict != intent.Original))
             throw new InvalidDataException("The upload conflict epoch changed after command admission.");
+        if (action == MirrorPulseConflictAction.KeepBoth && intent?.Request.Side == MirrorPulseConflictPreservedSide.Local)
+            action = MirrorPulseConflictAction.KeepRemote;
         if (conflict.InstanceId != originalInstance)
             throw new InvalidDataException("The conflict changed its admitted instance or root.");
         if (admittedRoot is { } retained)

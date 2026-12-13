@@ -14,6 +14,30 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task KeepBothLocalArchivePreservesPublicIntentAcrossRemoteWinnerSettlement()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.KeepBoth,
+            MirrorPulseConflictPreservedSide.Local, Path.Combine(Path.GetTempPath(), "archive.bin"));
+        await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
+        {
+            Assert.AreEqual(request, intent.Request);
+            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "keepremote", original.ConflictId.ToString("D"), "pending"), token);
+            return new(request.CommandId, original.ConflictId, "pending");
+        }, default);
+        Assert.AreEqual("pending", (await executor.SubmitAsync(request, default)).State);
+        await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "keepremote", original.ConflictId.ToString("D"), "resolved"));
+        await executor.RecoverPageAsync(default);
+        var replay = await executor.SubmitAsync(request, default);
+        Assert.AreEqual("resolved", replay.State);
+        Assert.AreEqual(request.Destination, replay.PreservedPath);
+        Assert.AreEqual(request, (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!.Intent.Request);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => executor.SubmitAsync(request with { Side = MirrorPulseConflictPreservedSide.Remote }, default));
+    }
+
+    [TestMethod]
     public async Task RemindersSurviveRestartAndAnOlderDeliveryCannotClearANewerSnooze()
     {
         await using var fixture = await Fixture.OpenAsync();

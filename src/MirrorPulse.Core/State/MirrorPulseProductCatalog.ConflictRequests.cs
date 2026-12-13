@@ -12,7 +12,12 @@ public sealed record ConflictRequestEntry(long Sequence, ConflictRequestIntent I
     string? PreservedPath, string? ErrorCode)
 {
     public Guid CommandId => Intent.Request.CommandId;
-    internal string ReceiptAction => Intent.Original.Source != MirrorPulseConflictSource.Upload &&
+    // Keeping both with a local archive runs the protected remote-winner program.
+    // Its immutable effect receipt still identifies KeepRemote. The public request
+    // remains KeepBoth and retains its selected side and destination.
+    internal string ReceiptAction => Intent.Original.Source == MirrorPulseConflictSource.Upload &&
+        Intent.Request is { Action: MirrorPulseConflictAction.KeepBoth, Side: MirrorPulseConflictPreservedSide.Local }
+        ? "keepremote" : Intent.Original.Source != MirrorPulseConflictSource.Upload &&
         Intent.Request.Action == MirrorPulseConflictAction.KeepBoth
         ? $"keep-both-{(Intent.Request.Side ?? MirrorPulseConflictPreservedSide.Local).ToString().ToLowerInvariant()}"
         : Intent.Request.Action.ToString().ToLowerInvariant();

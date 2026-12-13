@@ -1449,8 +1449,6 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     {
         Guid conflictId = intent.Request.ConflictId;
         var action = intent.Request.Action;
-        if (intent.Original.Source == MirrorPulseConflictSource.Upload && intent.Request.Side == MirrorPulseConflictPreservedSide.Local)
-            throw new NotSupportedException("The selected conflict cannot preserve this side.");
         if (intent.Original.Source != MirrorPulseConflictSource.Upload &&
             action is MirrorPulseConflictAction.DeleteRemote or MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.Retry)
             throw new NotSupportedException("This action requires an original upload journal entry.");

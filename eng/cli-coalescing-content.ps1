@@ -13,6 +13,7 @@ function Invoke-CliCoalescingContentConflict {
         [Parameter(Mandatory)][scriptblock]$ResolveChoice,
         [Parameter(Mandatory)][scriptblock]$RecordControlledMove,
         [ValidateSet('KeepBoth','KeepRemote','KeepLocal','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
+        [switch]$ArchiveLocal,
         [switch]$ControlledCreate,
         [switch]$EmptyCreate,
         [switch]$MovedFile,
@@ -399,7 +400,16 @@ function Invoke-CliCoalescingContentConflict {
         $state|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $originals 'rejected-retry.json') -Encoding utf8
         $conflict=$nextChoice
     }
-    $choice=& $ResolveChoice $conflict.conflictId $Action
+    $requested=$Action
+    $preservation=@()
+    if($ArchiveLocal -or $Action -ceq 'KeepBoth'){
+        if($ArchiveLocal -and $Action -cne 'KeepRemote'){throw 'A local archive requires the protected remote winner fixture.'}
+        $requested='KeepBoth'
+        $side=if($ArchiveLocal){'Local'}else{'Remote'}
+        $saved=Join-Path (Split-Path -Parent $env:MIRRORPULSE_DATA_ROOT) 'preserved.bin'
+        $preservation=@('--preserved-side',$side,'--preserved-path',$saved)
+    }
+    $choice=& $ResolveChoice $conflict.conflictId $requested $preservation
     $choiceFile=if($Action -ceq 'KeepRemote'){'keep-remote.json'}elseif($Action -ceq 'KeepBoth'){'keep-both.json'}else{$Action+'.json'}
     $choice|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $originals $choiceFile) -Encoding utf8
     $command=[guid]::Empty
@@ -415,7 +425,7 @@ function Invoke-CliCoalescingContentConflict {
         Start-Sleep -Milliseconds 100
     }while([DateTimeOffset]::UtcNow -lt $deadline)
     $operation|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $originals 'completed-command.json') -Encoding utf8
-    if($operation.data.operationId -cne $command.ToString('D') -or $operation.data.action -cne $Action.ToLowerInvariant() -or
+    if($operation.data.operationId -cne $command.ToString('D') -or $operation.data.action -cne $requested.ToLowerInvariant() -or
         $operation.data.targetId -cne $conflict.conflictId -or $operation.data.state -cne 'resolved'){
         throw "The exact $Action command did not resolve within the original 30-second observation window."
     }
@@ -462,7 +472,21 @@ function Invoke-CliCoalescingContentConflict {
         Start-Sleep -Milliseconds 100
     }while([DateTimeOffset]::UtcNow -lt $deadline)
     if($connected.Count -ne 1){throw 'The actual signed Worker did not reconnect after the choice.'}
-    $replayed=& $InvokeCli @('--json','--developer-mode','--no-start','conflict','resolve','--conflict-id',$conflict.conflictId,'--action',$Action,'--operation-id',$command.ToString('D'))
+    $replayed=& $InvokeCli (@('--json','--developer-mode','--no-start','conflict','resolve','--conflict-id',$conflict.conflictId,'--action',$requested,'--operation-id',$command.ToString('D'))+$preservation)
+    $history=& $InvokeCli @('--json','--developer-mode','--no-start','conflict','list','--history','--limit','10')
+    $record=@($history.data.items|Where-Object {$_.operation.commandId -ceq $command.ToString('D')})
+    if($record.Count -ne 1 -or $record[0].operationAction -cne $requested -or $record[0].status -cne 'resolved'){
+        throw 'The exact resolved command disappeared from operation history.'
+    }
+    if($requested -ceq 'KeepBoth'){
+        $detail=& $InvokeCli @('--json','--developer-mode','--no-start','conflict','show','--conflict-id',$conflict.conflictId,'--operation-id',$command.ToString('D'))
+        $expectedCopy=if($ArchiveLocal){$latestHash}else{$remoteHash}
+        Assert-CoalescingHash $saved $expectedCopy $false
+        if($detail.data.operation.preservedPath -cne $saved -or $replayed.data.conflictCommand.preservedPath -cne $saved -or
+            @($detail.data.copies|Where-Object {$_.side -ceq $side -and $_.sha256 -ceq $expectedCopy}).Count -ne 1){
+            throw 'The recovered export and the private copy must match the original side and hash.'
+        }
+    }
     if($replayed.data.conflictCommand.commandId -cne $command.ToString('D') -or
         $replayed.data.conflictCommand.conflictId -cne $conflict.conflictId -or $replayed.data.conflictCommand.state -cne 'resolved'){
         throw 'The restarted Host did not replay the same terminal choice.'
@@ -485,7 +509,7 @@ function Invoke-CliCoalescingContentConflict {
         throw 'The restarted Host changed the completed original execution, private copy or acknowledgement facts.'
     }
     $report=[ordered]@{schemaVersion=1;sourceSha=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;defaultHostIntegrated=$true;signedWorker=$true;
-        rawEffect=$expectedEffect;action=$Action;originalCount=$before.originalCount;actualNativeConfirmation=$true;
+        rawEffect=$expectedEffect;action=$requested;originalCount=$before.originalCount;actualNativeConfirmation=$true;
         firstEditOriginalOperationIds=@();secondEditOriginalOperationIds=@();
         actualEditOriginalJournalWitness=(-not $MoveOnly);globalPendingCountUsedAsEditProof=$false;
         localSha256=$before.localSha256;preservedRemoteSha256=$before.preservedRemoteSha256;unchangedRetainedFactsAfterActualRestart=$true;
@@ -494,6 +518,7 @@ function Invoke-CliCoalescingContentConflict {
         $report.firstEditOriginalOperationIds=@($firstWitness.originalOperationIds)
         $report.secondEditOriginalOperationIds=@($secondWitness.originalOperationIds)
     }
+    if($requested -ceq 'KeepBoth'){$report.exportSide=$side;$report.exportSha256=$expectedCopy}
     if($Action -ceq 'KeepLocal'){$report.rejectedRetryCommandId=$retryId}
     if($Action -cin @('DeleteLocal','DeleteRemote')){
         $report.preservedLocalSha256=$before.preservedLocalSha256
