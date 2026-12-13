@@ -154,8 +154,18 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                         long? quietSince = null;
                         while (true)
                         {
+                            // Inspecting the native handle during conversion can break the
+                            // protection required to publish this same confirmation.
+                            var uploads = remote.Uploads;
+                            if (uploads.Length == 0 || (await catalog.ReadContentConfirmationReceiptAsync(
+                                uploads[0].Operation, deadline.Token))?.MayAcknowledge != true)
+                            {
+                                await Task.Delay(25, deadline.Token);
+                                continue;
+                            }
+                            Assert.HasCount(1, uploads);
                             var snapshot = await cloud.InspectAsync(deadline.Token);
-                            bool accepted = remote.Uploads.Length == 1 && snapshot.IsPlaceholder && snapshot.RemoteRevision == seedRevision;
+                            bool accepted = snapshot.IsPlaceholder && snapshot.RemoteRevision == seedRevision;
                             if (accepted && snapshot.ItemId is { } currentItem &&
                                 !await ReenableJournalContainsAsync(state.OpenStore, seedIds, seedItems.Append(currentItem), deadline.Token))
                             {

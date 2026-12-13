@@ -76,8 +76,9 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 var journal = new MirrorPulseJournalUploadSource(feed, router, catalog, _ => true);
                 var file = await CreateKeepRemoteOriginalAsync(fileSystem, state, catalog, router, role, actor, token);
                 Guid itemId = (await file.InspectAsync(token)).ItemId!.Value;
-                await WindowAsync(1); await File.AppendAllTextAsync(file.FullPath, "complete latest local birth bytes", token);
-                var window = await WindowAsync(2);
+                var birthWindow = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == itemId, token);
+                await File.AppendAllTextAsync(file.FullPath, "complete latest local birth bytes", token);
+                var window = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == itemId, token, birthWindow);
                 var plan = MirrorPulseJournalCoalescingPlanner.TryPlan(window.CompleteWindow!, itemId, window.WindowUpperSequence, new HashSet<Guid>());
                 Assert.IsNotNull(plan); Assert.AreEqual(MirrorPulseCoalescedEffect.CreateFile, plan.Effect);
                 var before = await file.InspectAsync(token); byte[] local = await File.ReadAllBytesAsync(file.FullPath, token);
@@ -148,17 +149,6 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     fixtureOwnedOriginalEffects = true,
                     defaultHostProcessDispatchedOriginalEffects = false
                 }));
-
-                async Task<MirrorPulseJournalUploadBatch> WindowAsync(int count)
-                {
-                    while (true)
-                    {
-                        var batch = await journal.ReadPendingAsync(token);
-                        Assert.IsFalse(batch.RequiresFullRescan);
-                        if (batch.ReadyCommands.Count(command => command.ItemId == itemId) >= count) return batch;
-                        await Task.Delay(25, token);
-                    }
-                }
             }
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths, token);
             Assert.AreEqual(rejectedHistory, JsonSerializer.Serialize(await reopened.ReadMutationAsync(rejectedId, token)));
