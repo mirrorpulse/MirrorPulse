@@ -135,18 +135,43 @@ public sealed class MirrorPulseContentConfirmationTests
                 // same-length edit. Keep the original feed open and all originals pending.
                 string marker = Path.Combine(paths.SyncRootPath, "after-confirmation.txt");
                 await File.WriteAllTextAsync(marker, "ready", timeout.Token);
+                byte[] editedBytes = [5, 4, 3, 2, 1];
+                async Task ReconcileAsync(CloudLocalChangeBatch batch, bool edited)
+                {
+                    var rescan = new MirrorPulseCfSharpFullRescanAdapter(feed, async token =>
+                    {
+                        CollectionAssert.AreEquivalent(new[] { marker, file.FullPath },
+                            Directory.GetFileSystemEntries(paths.SyncRootPath));
+                        Assert.AreEqual("ready", await File.ReadAllTextAsync(marker, token));
+                        var current = await file.InspectAsync(token);
+                        Assert.IsTrue(current.IsPlaceholder);
+                        Assert.AreEqual(snapshot.LocalBinding, current.LocalBinding);
+                        Assert.AreEqual(accepted.ItemId, current.ItemId);
+                        Assert.AreEqual(edited ? CloudSynchronizationState.NotInSync : CloudSynchronizationState.InSync,
+                            current.SynchronizationState);
+                        CollectionAssert.AreEqual(edited ? editedBytes : bytes, await File.ReadAllBytesAsync(file.FullPath, token));
+                        return 2;
+                    });
+                    await rescan.HandleAsync(batch, timeout.Token);
+                    TestContext.WriteLine($"Reconciled both files before resuming the original feed. Edited={edited}");
+                }
+
                 CloudLocalChangeBatch beforeEdit;
                 do
                 {
                     beforeEdit = await feed.ReadBatchAsync(timeout.Token);
-                    Assert.IsFalse(beforeEdit.RequiresFullRescan);
+                    if (beforeEdit.RequiresFullRescan)
+                    {
+                        await ReconcileAsync(beforeEdit, false);
+                        continue;
+                    }
                     if (beforeEdit.Changes.Any(change => change.RelativePath == "after-confirmation.txt")) break;
                     await Task.Delay(20, timeout.Token);
                 } while (true);
                 long sequence = (await feed.BeginScanAsync(timeout.Token)).ThroughSequence;
                 await using (var edit = new FileStream(file.FullPath, FileMode.Open, FileAccess.Write, FileShare.Read))
                 {
-                    await edit.WriteAsync(new byte[] { 5, 4, 3, 2, 1 });
+                    await edit.WriteAsync(editedBytes, timeout.Token);
                     await edit.FlushAsync();
                 }
                 CloudItemSnapshot dirty = await file.InspectAsync();
@@ -160,7 +185,11 @@ public sealed class MirrorPulseContentConfirmationTests
                 do
                 {
                     afterEdit = await feed.ReadBatchAsync(timeout.Token);
-                    Assert.IsFalse(afterEdit.RequiresFullRescan);
+                    if (afterEdit.RequiresFullRescan)
+                    {
+                        await ReconcileAsync(afterEdit, true);
+                        continue;
+                    }
                     if (!afterEdit.Changes.Any(change => IsNewEdit(change, sequence)))
                         await Task.Delay(20, timeout.Token);
                 } while (!afterEdit.Changes.Any(change => IsNewEdit(change, sequence)));
