@@ -73,13 +73,13 @@ public sealed class MirrorPulseCliApplication
         if (!parsed.Succeeded)
         {
             await MirrorPulseCliOutputFormatter.WriteErrorAsync(
-                1,
-                "mp.cli.usage",
+                parsed.InvalidArguments ? 2 : 1,
+                parsed.InvalidArguments ? MirrorPulseControlErrorCodes.InvalidRequest : "mp.cli.usage",
                 parsed.Error!,
                 parsed.Options.Json,
                 error,
                 cancellationToken).ConfigureAwait(false);
-            return 1;
+            return parsed.InvalidArguments ? 2 : 1;
         }
 
         if (parsed.ShowHelp)
@@ -113,6 +113,17 @@ public sealed class MirrorPulseCliApplication
                     .ConfigureAwait(false);
             }
 
+            return 0;
+        }
+
+        if (parsed.Command is { Name: "completion" } completion)
+        {
+            var script = ShellCompletion.Generate(CommandName, completion.Arguments[0]);
+            if (parsed.Options.Json)
+                await MirrorPulseCliOutputFormatter.WriteDataAsync(new { Script = script }, script, true, output, cancellationToken)
+                    .ConfigureAwait(false);
+            else
+                await output.WriteLineAsync(script).ConfigureAwait(false);
             return 0;
         }
 

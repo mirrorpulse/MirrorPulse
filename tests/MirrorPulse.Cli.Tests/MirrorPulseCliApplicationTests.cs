@@ -40,7 +40,8 @@ public sealed class MirrorPulseCliApplicationTests
         int exitCode = await MirrorPulseCliApplication.RunAsync(["--help"], output, error);
 
         Assert.AreEqual(0, exitCode);
-        StringAssert.Contains(output.ToString(), "host status|start|stop|restart");
+        foreach (string verb in new[] { "status", "start", "stop", "restart" })
+            StringAssert.Contains(output.ToString(), "host " + verb);
         Assert.AreEqual(string.Empty, error.ToString());
     }
 
@@ -224,6 +225,41 @@ public sealed class MirrorPulseCliApplicationTests
         Assert.AreEqual(10, result);
         using var document = JsonDocument.Parse(error.ToString());
         Assert.AreEqual("mp.control.operationCancelled", document.RootElement.GetProperty("code").GetString());
+    }
+
+    [TestMethod]
+    [DataRow("instance create --install-id item --name --disabled")]
+    [DataRow("instance configure --instance-id item --name first --name second")]
+    [DataRow("adapter install --operation-id wrong")]
+    [DataRow("adapter install first --package second")]
+    [DataRow("host stop extra")]
+    [DataRow("sync refresh --force --force")]
+    [DataRow("status --secret private-value")]
+    [DataRow("config --locale")]
+    [DataRow("namespace transfer list ROOT --invalid")]
+    public async Task InvalidShapeIsRejectedBeforeHostStartup(string text)
+    {
+        var operations = new FakeHostOperations();
+        using var error = new StringWriter();
+        int exit = await MirrorPulseCliApplication.RunAsync(["--json", .. text.Split(' ')], TextWriter.Null,
+            error, operations, () => true);
+        Assert.AreEqual(2, exit);
+        Assert.AreEqual(0, operations.EnsureStartedCount + operations.HostCommandCount);
+        Assert.IsFalse(error.ToString().Contains("private-value", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow("powershell")]
+    [DataRow("bash")]
+    public async Task CompletionCanBeGeneratedOfflineForEveryCommandGroup(string shell)
+    {
+        using var output = new StringWriter();
+        int exit = await MirrorPulseCliApplication.RunAsync(["completion", shell], output, TextWriter.Null,
+            isPlatformSupported: () => false);
+        Assert.AreEqual(0, exit);
+        StringAssert.Contains(output.ToString(), "'operation watch'");
+        StringAssert.Contains(output.ToString(), "'namespace protection recover-root'");
+        StringAssert.Contains(output.ToString(), "--cursor");
     }
 
     private sealed class WaitingHost : IMirrorPulseCliHostOperations
