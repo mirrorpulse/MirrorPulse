@@ -100,7 +100,7 @@ public sealed partial class MirrorPulseProductCatalog
                 DateTimeOffset.UtcNow, AdapterLifecycleState.Installed)
             { SignedInventory = installation.SignedInventory };
             beginCommit?.Invoke();
-            await AddInstallationAsync(adapter, update, cancellationToken).ConfigureAwait(false);
+            await AddInstallationAsync(adapter, update, cancellationToken, operationId: operationId).ConfigureAwait(false);
             return adapter;
         }
         catch
@@ -116,14 +116,14 @@ public sealed partial class MirrorPulseProductCatalog
         CancellationToken cancellationToken = default) => AddInstallationAsync(installation, updateBinding: null, cancellationToken);
 
     private async Task<bool> AddInstallationAsync(InstalledAdapter installation, AdapterUpdateBinding? updateBinding,
-        CancellationToken cancellationToken, bool recordEditionReceipt = false)
+        CancellationToken cancellationToken, bool recordEditionReceipt = false, Guid? operationId = null)
     {
         ArgumentNullException.ThrowIfNull(installation);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ThrowIfDisposed();
-            using SqliteTransaction? receipt = recordEditionReceipt
+            using SqliteTransaction? receipt = recordEditionReceipt || operationId.HasValue
                 ? _connection.BeginTransaction()
                 : null;
             await using SqliteCommand query = _connection.CreateCommand();
@@ -133,7 +133,7 @@ public sealed partial class MirrorPulseProductCatalog
             MirrorPulseAdapterTopology current = payload is null ? new([], [], []) : DeserializeTopology(payload);
             InstalledAdapter[] existing = current.Installations
                 .Where(item => item.AdapterId == installation.AdapterId).ToArray();
-            if (receipt is not null)
+            if (recordEditionReceipt)
             {
                 await using SqliteCommand applied = _connection.CreateCommand();
                 applied.Transaction = receipt;
@@ -146,7 +146,7 @@ public sealed partial class MirrorPulseProductCatalog
                     return false;
                 if (existing.Any(item => item.IsSigned && item.PackageSha256 == installation.PackageSha256))
                 {
-                    receipt.Commit();
+                    receipt!.Commit();
                     return false;
                 }
                 if (existing.Any(item => item.Version == installation.Version))
@@ -180,6 +180,18 @@ public sealed partial class MirrorPulseProductCatalog
                 """;
             update.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(next, TopologyJsonOptions));
             await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (operationId is { } commandId)
+            {
+                await using var seal = _connection.CreateCommand();
+                seal.Transaction = receipt;
+                seal.CommandText = """
+                    UPDATE user_commands SET state='completed'
+                    WHERE command_id=$id AND state='running' AND action='adapter.install';
+                    """;
+                seal.Parameters.AddWithValue("$id", commandId.ToString("D"));
+                if (await seal.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+                    throw new InvalidDataException("The installation no longer owns its operation.");
+            }
             receipt?.Commit();
             return true;
         }

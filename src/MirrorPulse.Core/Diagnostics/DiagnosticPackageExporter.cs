@@ -18,7 +18,7 @@ public sealed class DiagnosticPackageExporter
         string outputPath,
         IEnumerable<DiagnosticEvent> events,
         IEnumerable<string> logFiles,
-        Action? beginCommit,
+        Func<string, CancellationToken, Task>? beginCommit,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -71,7 +71,7 @@ public sealed class DiagnosticPackageExporter
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            beginCommit?.Invoke();
+            if (beginCommit is not null) await beginCommit(temporary, cancellationToken).ConfigureAwait(false);
             File.Move(temporary, output, overwrite: beginCommit is null);
             return output;
         }

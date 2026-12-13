@@ -1084,7 +1084,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
     private async Task<MirrorPulseControlDiagnosticsResult> CollectDiagnosticsAsync(
         DiagnosticsArguments arguments,
-        Action? beginCommit, CancellationToken cancellationToken)
+        Func<string, CancellationToken, Task>? beginCommit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         string outputPath = string.IsNullOrWhiteSpace(arguments.OutputPath)

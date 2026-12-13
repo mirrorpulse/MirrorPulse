@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using System.Security.Cryptography;
 
 namespace MirrorPulse.Core.State;
 
@@ -14,11 +14,64 @@ public sealed partial class MirrorPulseProductCatalog
             ThrowIfDisposed();
             await using var command = _connection.CreateCommand();
             command.CommandText = """
+                SELECT command_id,digest FROM diagnostic_publications JOIN user_commands USING(command_id)
+                WHERE state='running' AND action='diagnostics.collect';
+                """;
+            var publications = new List<(Guid Id, byte[] Digest)>();
+            await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                    publications.Add((Guid.Parse(reader.GetString(0)), (byte[])reader[1]));
+            }
+            foreach (var (id, digest) in publications)
+            {
+                try
+                {
+                    await using var archive = File.OpenRead(DiagnosticDestination(id));
+                    byte[] actual = await SHA256.HashDataAsync(archive, token).ConfigureAwait(false);
+                    if (!actual.AsSpan().SequenceEqual(digest)) continue;
+                    command.CommandText = "UPDATE user_commands SET state='completed' WHERE command_id=$id AND state='running';";
+                    command.Parameters.Clear();
+                    command.Parameters.AddWithValue("$id", id.ToString("D"));
+                    await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // Unavailable or unproven publication remains interrupted.
+                }
+            }
+            command.Parameters.Clear();
+            command.CommandText = """
                 UPDATE user_commands SET state='interrupted'
                 WHERE action IN ('adapter.install','sync.refresh','diagnostics.collect')
                   AND state IN ('accepted','running','committing');
                 """;
             await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public string DiagnosticDestination(Guid id) =>
+        Path.Combine(_diagnosticsDirectory, $"mirrorpulse-{id:N}.zip");
+
+    public async Task PrepareDiagnosticPublicationAsync(Guid id, string temporary, CancellationToken token)
+    {
+        await using var file = File.OpenRead(temporary);
+        byte[] digest = await SHA256.HashDataAsync(file, token).ConfigureAwait(false);
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var command = _connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO diagnostic_publications(command_id,digest)
+                SELECT command_id,$digest FROM user_commands
+                WHERE command_id=$id AND action='diagnostics.collect' AND state='running';
+                """;
+            command.Parameters.AddWithValue("$id", id.ToString("D"));
+            command.Parameters.AddWithValue("$digest", digest);
+            if (await command.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+                throw new InvalidDataException("The export no longer owns its operation.");
         }
         finally { _gate.Release(); }
     }
@@ -61,7 +114,7 @@ public sealed partial class MirrorPulseProductCatalog
             ThrowIfDisposed();
             await using var command = _connection.CreateCommand();
             command.CommandText = """
-                UPDATE user_commands SET state=$next WHERE command_id=$id AND state=$expected
+                UPDATE user_commands SET state=$next WHERE command_id=$id AND (state=$expected OR (action='adapter.install' AND state='completed' AND $next='completed'))
                     AND action IN ('adapter.install','sync.refresh','diagnostics.collect');
                 """;
             command.Parameters.AddWithValue("$id", id.ToString("D"));

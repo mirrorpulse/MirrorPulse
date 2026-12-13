@@ -42,10 +42,11 @@ public sealed record MirrorPulseInstanceRuntimeState(
 /// </summary>
 public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
 {
-    public const long CurrentSchemaVersion = 124;
+    public const long CurrentSchemaVersion = 125;
     private readonly FileStream _owner;
     private readonly SqliteConnection _connection;
     private readonly MirrorPulseEdition _edition;
+    private readonly string _diagnosticsDirectory;
     internal string WorkerStateRootPath { get; }
     private readonly SemaphoreSlim _gate = new(1, 1);
     internal SemaphoreSlim CredentialGate { get; } = new(1, 1);
@@ -58,6 +59,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
         _owner = owner;
         _connection = connection;
         _edition = edition;
+        _diagnosticsDirectory = Path.Combine(paths.DataRootPath, "diagnostics");
         WorkerStateRootPath = Path.Combine(paths.DataRootPath, "state", "workers");
     }
 
@@ -583,6 +585,20 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 await CreateConflictRequestsAsync(connection, cancellationToken).ConfigureAwait(false);
             if (currentVersion < 124)
                 await CreateOperationEventsAsync(connection, cancellationToken).ConfigureAwait(false);
+            if (currentVersion < 125)
+            {
+                using var migration = connection.BeginTransaction();
+                await using var exports = connection.CreateCommand();
+                exports.Transaction = migration;
+                exports.CommandText = """
+                    CREATE TABLE IF NOT EXISTS diagnostic_publications(
+                        command_id TEXT PRIMARY KEY REFERENCES user_commands(command_id),
+                        digest BLOB NOT NULL CHECK(length(digest)=32));
+                    PRAGMA user_version=125;
+                    """;
+                await exports.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                migration.Commit();
+            }
             openObservation.Mark(MirrorPulseCatalogOpenPhase.RecoverySchemaPrepared);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.Completed);
             return catalog;

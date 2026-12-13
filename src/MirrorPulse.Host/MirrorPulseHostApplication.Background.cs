@@ -9,14 +9,11 @@ public sealed partial class MirrorPulseHostApplication
 {
     private readonly BackgroundCommandRegistry _background;
 
-    private string DiagnosticDestination(Guid id) =>
-        Path.Combine(_paths.DataRootPath, "diagnostics", $"mirrorpulse-{id:N}.zip");
-
     private MirrorPulseControlOperation BackgroundReceipt(MirrorPulseUserCommandRecord record)
     {
         string? result = record.State == "completed" ? record.Action switch
         {
-            MirrorPulseControlCommands.DiagnosticsCollect => DiagnosticDestination(record.CommandId),
+            MirrorPulseControlCommands.DiagnosticsCollect => _catalog.DiagnosticDestination(record.CommandId),
             MirrorPulseControlCommands.AdapterInstall => new InstallId(record.CommandId).ToString(),
             _ => null
         } : null;
@@ -44,7 +41,12 @@ public sealed partial class MirrorPulseHostApplication
                 break;
             case MirrorPulseControlCommands.DiagnosticsCollect when request.PackagePath is null && !request.Force:
                 intent = request.IncludeLogs ? "logs" : "snapshot";
-                execute = run => CollectDiagnosticsAsync(new(request.IncludeLogs, DiagnosticDestination(id)), run.BeginCommit, run.Token);
+                execute = run => CollectDiagnosticsAsync(new(request.IncludeLogs, _catalog.DiagnosticDestination(id)),
+                    async (temporary, token) =>
+                    {
+                        await _catalog.PrepareDiagnosticPublicationAsync(id, temporary, token).ConfigureAwait(false);
+                        run.BeginCommit();
+                    }, run.Token);
                 break;
             default:
                 throw new ArgumentException("Invalid operation arguments.");
