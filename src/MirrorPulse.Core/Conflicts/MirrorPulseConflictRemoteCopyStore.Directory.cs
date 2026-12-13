@@ -34,6 +34,15 @@ public sealed partial class MirrorPulseConflictRemoteCopyStore
         var parent = Path.GetDirectoryName(local)!;
         if (!string.Equals(PackagedWorkerPaths.ReadDirectoryPath(parent), parent, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("The selected directory parent changed.");
+        async Task<string> RequireRemoteDirectoryAsync()
+        {
+            var root = await ReadMetadataAsync(conflict, rootKey, relativePath, token).ConfigureAwait(false);
+            if (root is not { IsDeleted: false, ItemKind: "Directory" } || string.IsNullOrWhiteSpace(root.RemoteId) ||
+                root.RemoteRevision != conflict.RemoteRevision)
+                throw new InvalidDataException("The selected remote directory is missing or changed.");
+            return root.RemoteId;
+        }
+        var remoteObject = await RequireRemoteDirectoryAsync().ConfigureAwait(false);
         var localTree = await ScanLocalAsync(local, token).ConfigureAwait(false);
         var remoteTree = await ScanRemoteAsync(conflict, rootKey, relativePath, token).ConfigureAwait(false);
         var temp = Path.Combine(copies.Paths.DataRootPath, $".tree-{Guid.NewGuid():N}.tmp");
@@ -43,6 +52,8 @@ public sealed partial class MirrorPulseConflictRemoteCopyStore
         {
             using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
             {
+                zip.CreateEntry("local/");
+                zip.CreateEntry("remote/");
                 foreach (var entry in localTree)
                 {
                     token.ThrowIfCancellationRequested();
@@ -71,6 +82,7 @@ public sealed partial class MirrorPulseConflictRemoteCopyStore
                     proofs.Add(entry with { Sha256 = hash });
                 }
                 if (!remoteTree.AsEnumerable().SequenceEqual(await ScanRemoteAsync(conflict, rootKey, relativePath, token).ConfigureAwait(false)) ||
+                    remoteObject != await RequireRemoteDirectoryAsync().ConfigureAwait(false) ||
                     !localTree.AsEnumerable().SequenceEqual(await ScanLocalAsync(local, token).ConfigureAwait(false)))
                     throw new InvalidDataException("A directory changed while saving the two sides.");
                 await using var manifest = zip.CreateEntry("manifest.json").Open();
@@ -82,6 +94,7 @@ public sealed partial class MirrorPulseConflictRemoteCopyStore
                     InstanceId = conflict.InstanceId.ToString(),
                     Root = rootKey,
                     RelativePath = relativePath,
+                    RemoteObjectId = remoteObject,
                     conflict.RemoteRevision,
                     Local = localTree,
                     Remote = proofs

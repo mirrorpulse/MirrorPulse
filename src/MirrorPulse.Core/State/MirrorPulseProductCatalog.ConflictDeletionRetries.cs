@@ -19,6 +19,27 @@ public sealed record MirrorPulseConflictDeletionRetry(int Version, Guid CommandI
 
 public sealed partial class MirrorPulseProductCatalog
 {
+    public async Task<bool> IsCurrentDeletionChoiceAsync(Guid decisionId, MirrorPulseConflictRecord selected, CancellationToken token)
+    {
+        if (!selected.IsPending || selected.Source != MirrorPulseConflictSource.Upload ||
+            !Guid.TryParse(selected.ChangeId, out Guid original)) return false;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            var decision = await ReadConflictDeletionCoreAsync(decisionId, transaction, token).ConfigureAwait(false);
+            if (decision?.Phase != MirrorPulseConflictDeletionPhase.Retired || decision.Intent.InstanceId != selected.InstanceId ||
+                !decision.Intent.OriginalOperationIds.Contains(original)) return false;
+            var current = await ReadCurrentDeletionEffectCoreAsync(decision, transaction, token).ConfigureAwait(false);
+            if (selected.ConflictId != DeletionConflictId(current.OperationId, original)) return false;
+            var observation = await ReadDeletionObservationCoreAsync(current.OperationId, transaction, token).ConfigureAwait(false);
+            return observation is not null && observation.ObservedRevision == selected.RemoteRevision &&
+                await FindPendingConflictCoreAsync(selected.ConflictId, transaction, token).ConfigureAwait(false) == selected;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<MirrorPulseMutationIntent> ReadCurrentConflictDeletionEffectAsync(Guid decisionId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -70,6 +91,20 @@ public sealed partial class MirrorPulseProductCatalog
             insert.Parameters.AddWithValue("$payload", payload); insert.Parameters.AddWithValue("$hash", SHA256.HashData(payload));
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             await ReplaceDeletionConflictEpochAsync(decision, intent.OperationId, observation, transaction, cancellationToken).ConfigureAwait(false);
+            // Retire only this caller with the rejected epoch. The original tree owner stays alive.
+            await using var retire = _connection.CreateCommand();
+            retire.Transaction = transaction;
+            retire.CommandText = """
+                UPDATE conflict_requests SET state='superseded',error_code='ConflictChanged'
+                WHERE state IN ('executing','submitted') AND command_id=CASE WHEN $original THEN $decision ELSE
+                    (SELECT command_id FROM conflict_deletion_retries WHERE decision_id=$decision AND operation_id=$operation) END
+                  AND EXISTS (SELECT 1 FROM user_commands u WHERE u.command_id=conflict_requests.command_id
+                    AND u.action='deleteremote' AND u.target_id=conflict_requests.conflict_id);
+                """;
+            retire.Parameters.AddWithValue("$original", intent.OperationId == decision.Intent.RemoteDeletion.OperationId);
+            retire.Parameters.AddWithValue("$decision", decision.Intent.CommandId.ToString("D"));
+            retire.Parameters.AddWithValue("$operation", intent.OperationId.ToString("D"));
+            await retire.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             transaction.Commit();
         }
         finally { _gate.Release(); }

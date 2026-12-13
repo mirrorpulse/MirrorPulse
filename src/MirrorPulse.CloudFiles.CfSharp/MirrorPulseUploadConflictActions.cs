@@ -191,7 +191,7 @@ public sealed partial class MirrorPulseUploadConflictActions
             await _catalog.ReadConflictDeletionOwnerAsync(deletionOriginal, cancellationToken).ConfigureAwait(false) is { } deletionOwner)
         {
             if (action != MirrorPulseConflictAction.DeleteRemote)
-                throw new InvalidOperationException("This conflict already belongs to a retained deletion decision.");
+                throw new ConflictChoiceBusyException();
             return await ApplyExistingDeletionAsync(deletionOwner, conflict, admittedRoot, intent?.Request.CommandId, cancellationToken).ConfigureAwait(false);
         }
         if (intent is not null && action == MirrorPulseConflictAction.KeepBoth && _router is not null &&
@@ -238,6 +238,8 @@ public sealed partial class MirrorPulseUploadConflictActions
             if (original is null || action == MirrorPulseConflictAction.KeepLocal && original.Kind != CloudStateOperationKind.ContentUpdate)
                 throw new NotSupportedException("KeepLocal needs the original pending file update.");
         }
+        if (intent is not null && action == MirrorPulseConflictAction.DeleteLocal && _localDeletion is null)
+            throw new NotSupportedException("A caller-owned local removal requires the protected deletion service.");
         string? preservedPath = null;
         if (!Enum.IsDefined(action) || action == MirrorPulseConflictAction.Defer)
             throw new ArgumentOutOfRangeException(nameof(action));

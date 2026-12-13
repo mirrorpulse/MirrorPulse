@@ -12,6 +12,8 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
 {
     [TestMethod]
     [DataRow("ok")]
+    [DataRow("root-file")]
+    [DataRow("root-replaced")]
     [DataRow("remote-added")]
     [DataRow("local-added")]
     [DataRow("offline")]
@@ -27,8 +29,10 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         string file = Path.Combine(local, "note.bin");
         await File.WriteAllTextAsync(file, "original local bytes");
         fixture.Worker.Tree = true;
+        fixture.Worker.RootFile = boundary == "root-file";
         fixture.Worker.AfterRange = _ =>
         {
+            if (boundary == "root-replaced") fixture.Worker.RootId = "new-directory";
             if (boundary == "remote-added") fixture.Worker.Added = true;
             if (boundary == "local-added") File.WriteAllText(Path.Combine(local, "new"), "new");
             if (boundary == "offline") fixture.Worker.Failure = "offline-during-copy";
@@ -44,6 +48,7 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
             Assert.IsNotNull(archive.GetEntry("local/empty/"));
             Assert.IsNotNull(archive.GetEntry("remote/empty/"));
             using var manifest = JsonDocument.Parse(archive.GetEntry("manifest.json")!.Open());
+            Assert.AreEqual("directory", manifest.RootElement.GetProperty("RemoteObjectId").GetString());
             foreach (string side in new[] { "Local", "Remote" })
             {
                 var proof = manifest.RootElement.GetProperty(side).EnumerateArray().Single(item => item.GetProperty("Path").GetString() == "note.bin");
@@ -53,7 +58,7 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         }
         else
         {
-            if (boundary is "remote-added" or "local-added") await Assert.ThrowsExactlyAsync<InvalidDataException>(Preserve);
+            if (boundary is "remote-added" or "local-added" or "root-file" or "root-replaced") await Assert.ThrowsExactlyAsync<InvalidDataException>(Preserve);
             else await Assert.ThrowsAsync<IOException>(Preserve);
             fixture.RequireNoCommittedCopy();
         }
@@ -300,6 +305,8 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         internal string Revision { get; set; } = "remote";
         internal string RemoteId { get; set; } = "stable-remote-object";
         internal bool Tree { get; set; }
+        internal bool RootFile { get; set; }
+        internal string RootId { get; set; } = "directory";
         internal bool Added { get; set; }
         internal bool Offline { get; set; }
         internal string? Failure { get; set; }
@@ -321,6 +328,9 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         public ValueTask<MirrorPulseWorkerDirectoryPage> ReadDirectoryPageAsync(MirrorPulseWorkerDirectoryPageRequest request, CancellationToken cancellationToken)
         {
             RequireOnline(cancellationToken); MetadataReads++; BeforeMetadata?.Invoke(MetadataReads);
+            if (Tree && request.NormalizedPath.Length == 0)
+                return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage([
+                    new(RootId, Revision, RootFile ? "File" : "Directory", "Docs", null, null, null, false)], default, true));
             if (Tree && request.NormalizedPath == "Docs/empty")
                 return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage([], default, true));
             Assert.AreEqual("Docs", request.NormalizedPath);
