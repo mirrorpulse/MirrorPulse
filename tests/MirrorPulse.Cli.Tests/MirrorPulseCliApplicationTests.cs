@@ -262,6 +262,15 @@ public sealed class MirrorPulseCliApplicationTests
         StringAssert.Contains(output.ToString(), "--cursor");
     }
 
+    [TestMethod]
+    public void TheAnchorIsAnExplicitEmptyRelativePath()
+    {
+        var parsed = MirrorPulseCliCommandLine.Parse(["namespace", "member", "inspect", "", "--directory"]);
+        Assert.IsTrue(parsed.Succeeded);
+        Assert.AreEqual(string.Empty, parsed.Command!.Arguments[0]);
+        Assert.IsFalse(MirrorPulseCliCommandLine.Parse(["namespace", "member", "inspect", "--directory"]).Succeeded);
+    }
+
     private sealed class WaitingHost : IMirrorPulseCliHostOperations
     {
         public Task EnsureStartedAsync(CancellationToken cancellationToken) =>

@@ -133,14 +133,15 @@ function Invoke-CliFixtureProbe {
 function Invoke-MirrorPulseCli {
     param([Parameter(Mandatory = $true)][AllowEmptyString()][string[]]$Arguments, [int[]]$ExpectedExitCode = @(0))
 
-    Write-Host "CLI command: $($Arguments -join ' ')"
+    $verb = @($Arguments | Where-Object { $_ -in @('host','instance','adapter','root','namespace','operation','sync','conflict','status','diagnostics','config') } | Select-Object -First 1)
+    Write-Host "CLI command group: $verb"
     $text = (& $script:cliExecutable @Arguments 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -notin $ExpectedExitCode) {
-        throw "CLI command failed ($LASTEXITCODE): $($Arguments -join ' ')`n$text"
+        throw "CLI command group $verb failed ($LASTEXITCODE)."
     }
 
     if ([string]::IsNullOrWhiteSpace($text)) {
-        throw "CLI command returned no output: $($Arguments -join ' ')"
+        throw "CLI command group $verb returned no output."
     }
 
     return $text | ConvertFrom-Json
@@ -681,6 +682,23 @@ try {
     if ($beforeFinalRestart.kind -cne 'result' -or $beforeFinalRestart.data.processId -le 0) {
         throw 'The original Host process is required before the final restart.'
     }
+    $exportId = [guid]::NewGuid().ToString('D')
+    $exportArgs = @('--json','--no-start','diagnostics','--operation-id',$exportId)
+    $accepted = Invoke-MirrorPulseCli -Arguments ($exportArgs + '--detach') -ExpectedExitCode @(11)
+    if ($accepted.data.state -cne 'accepted' -or $accepted.data.operationId -cne $exportId) {
+        throw 'The detached export must acknowledge the requested operation before reporting completion.'
+    }
+    $export = Invoke-MirrorPulseCli ($exportArgs + '--wait')
+    if ($export.data.state -cne 'completed' -or $export.data.operationId -cne $exportId) {
+        throw 'Waiting must return the original completed export.'
+    }
+    $zip = [IO.Compression.ZipFile]::OpenRead($export.data.resultReference)
+    try {
+        if ($zip.Entries.Count -ne 1 -or $zip.Entries[0].FullName -cne 'diagnostics.jsonl' -or $zip.Entries[0].Length -le 0) {
+            throw 'The snapshot export must contain only the diagnostic event stream.'
+        }
+    } finally { $zip.Dispose() }
+    $originalHash = (Get-FileHash -LiteralPath $export.data.resultReference).Hash
     # The final restart audits the complete replacement history and offline conflict tree.
     $restart = Invoke-MirrorPulseCli @("--json", "--developer-mode", "--timeout", "90", "host", "restart")
     $afterFinalRestart = Invoke-MirrorPulseCli @('--json', '--no-start', 'host', 'status')
@@ -690,6 +708,14 @@ try {
         (Get-Process -Id $beforeFinalRestart.data.processId -ErrorAction SilentlyContinue)) {
         throw 'Host restart must return the same ready replacement observed by the next read-only command.'
     }
+    $reread = Invoke-MirrorPulseCli ($exportArgs + '--wait')
+    $cancelled = Invoke-MirrorPulseCli @('--json','--no-start','operation','cancel','--operation-id',$exportId)
+    if ($reread.data.state -cne 'completed' -or $reread.data.resultReference -cne $export.data.resultReference -or
+        (Get-FileHash -LiteralPath $reread.data.resultReference).Hash -cne $originalHash -or
+        $cancelled.data.cancellation -cne 'terminal' -or $cancelled.data.state -cne 'completed') {
+        throw 'Restart must preserve the published ZIP and the immutable terminal operation.'
+    }
+    Write-Host 'Detached diagnostic export, wait, restart, replay and late cancellation verified.'
     if ($startupOriginals) {
         $beforeFinalRestart | ConvertTo-Json -Depth 12 |
             Set-Content -LiteralPath (Join-Path $startupOriginals 'final-restart-before.json') -Encoding utf8

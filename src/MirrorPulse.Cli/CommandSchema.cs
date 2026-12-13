@@ -124,7 +124,8 @@ internal sealed class CommandSchema
         while (input.MoveNext())
         {
             string word = input.Current;
-            if (string.IsNullOrWhiteSpace(word)) return false;
+            if (string.IsNullOrWhiteSpace(word) && !(word.Length == 0 && Name == "namespace member inspect"))
+                return false;
             if (!word.StartsWith("--", StringComparison.Ordinal))
             {
                 if (word.StartsWith('-') || positional.Count == _positions) return false;
