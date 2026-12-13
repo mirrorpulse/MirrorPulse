@@ -544,10 +544,16 @@ try {
             throw "The offline local edit was not retained in the upload journal."
         }
         Write-Host "Offline journal grew from $pendingBeforeWrite to $($queuedStatus.data.pendingUploads) pending upload(s)."
+        # Prove persistence while dispatch is still disabled. Restarting immediately after enable
+        # races the Worker's first create and turns this check into an ambiguous in-flight mutation.
+        Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart") | Out-Null
+        $reopened = Invoke-MirrorPulseCli @("--json", "--developer-mode", "status")
+        $sourceUpload = Join-Path $sourceRoot "queued-upload.txt"
+        if ($reopened.data.pendingUploads -le $pendingBeforeWrite -or (Test-Path -LiteralPath $sourceUpload)) {
+            throw "The queued import did not survive the disabled Host restart as pending work."
+        }
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "instance", "enable",
             "--instance-id", $instanceId) | Out-Null
-        Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart") | Out-Null
-        $sourceUpload = Join-Path $sourceRoot "queued-upload.txt"
         $deadline = [DateTime]::UtcNow.AddSeconds(90)
         while (-not (Test-Path -LiteralPath $sourceUpload) -and [DateTime]::UtcNow -lt $deadline) {
             Start-Sleep -Milliseconds 500
