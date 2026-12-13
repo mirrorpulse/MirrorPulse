@@ -94,13 +94,24 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsTrue(MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, "before.bin",
                     CloudPlaceholderIdentity.Decode((await file.InspectAsync(token)).PlaceholderIdentity.Span)));
                 file = await MoveKeepRemoteOriginalAsync(fileSystem, state, catalog, router, role, actor, file, token);
-                await ReadWindowAsync(1);
+                var prefix = (await ReadWindowAsync(1)).CompleteWindow!.Where(command => command.ItemId == itemId)
+                    .OrderBy(command => command.Sequence).ToArray();
+                Assert.AreEqual(MirrorPulseWorkerChangeKind.Move, prefix[0].Kind);
                 await File.AppendAllTextAsync(file.FullPath, " latest retained local edit", token);
-                var window = await ReadWindowAsync(2);
+                var window = await ReadWindowAsync(prefix.Length + 1);
                 var plan = MirrorPulseJournalCoalescingPlanner.TryPlan(window.CompleteWindow!, itemId,
                     window.WindowUpperSequence, new HashSet<Guid>());
                 Assert.IsNotNull(plan); Assert.AreEqual(MirrorPulseCoalescedEffect.MoveAndUpdateFile, plan.Effect);
-                Assert.HasCount(2, plan.Members);
+                // One append can emit several content observations. Verify every original
+                // in sequence, including the Move seen before the edit, independently of the plan.
+                var originals = window.CompleteWindow!.Where(command => command.ItemId == itemId)
+                    .OrderBy(command => command.Sequence).ToArray();
+                Assert.IsTrue(originals.Length > prefix.Length && originals.Length <= 64);
+                CollectionAssert.AreEqual(prefix.Select(command => command.OperationId).ToArray(),
+                    originals.Take(prefix.Length).Select(command => command.OperationId).ToArray());
+                Assert.IsTrue(originals.Skip(1).All(command => command.Kind == MirrorPulseWorkerChangeKind.ContentUpdate));
+                CollectionAssert.AreEqual(originals.Select(command => command.OperationId).ToArray(),
+                    plan.Members.Select(member => member.OperationId).ToArray());
                 byte[] local = await File.ReadAllBytesAsync(file.FullPath, token);
                 var before = await file.InspectAsync(token);
                 var binding = await new MirrorPulseNamespaceContentConfirmation(catalog, router, actor, role).CaptureUploadBindingAsync(file, before, token);
@@ -181,7 +192,9 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 TestContext.WriteLine("SignedPostMove " + JsonSerializer.Serialize(new
                 {
                     packageSha256 = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(package!, token))),
-                    originalOperationIds = plan.Members.Select(member => member.OperationId).ToArray(),
+                    originalOperationIds = originals.Select(command => command.OperationId).ToArray(),
+                    acknowledgedOperationIds = ack.Result.VerifiedMissingOriginals.ToArray(),
+                    originalKinds = originals.Select(command => command.Kind.ToString()).ToArray(),
                     commandId,
                     acceptedMoveRevisionSha256 = HashRevision(moved.AcceptedRevision!),
                     selectedRevisionSha256 = HashRevision(selectedRevision),

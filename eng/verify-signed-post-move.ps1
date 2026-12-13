@@ -45,9 +45,14 @@ try {
         $facts = @(([string]$rows[0].Output.StdOut -split "`r?`n") | Where-Object { $_.StartsWith('SignedPostMove ', [StringComparison]::Ordinal) })
         if ($facts.Count -ne 1) { throw 'Require one actual signed Worker effect observation.' }
         $facts = $facts[0].Substring('SignedPostMove '.Length) | ConvertFrom-Json
+        $originals = @($facts.originalOperationIds)
+        $kinds = @($facts.originalKinds)
         if (-not $facts.actualSignedWorker -or -not $facts.fixtureOwnedOriginalEffects -or
-            $facts.defaultHostProcessDispatchedOriginalEffects -ne $false -or $facts.acknowledgedOriginalCount -ne 2 -or
-            @($facts.originalOperationIds).Count -ne 2 -or @($facts.originalOperationIds | Sort-Object -Unique).Count -ne 2 -or
+            $facts.defaultHostProcessDispatchedOriginalEffects -ne $false -or $facts.acknowledgedOriginalCount -ne $originals.Count -or
+            $originals.Count -lt 2 -or $originals.Count -gt 64 -or @($originals | Sort-Object -Unique).Count -ne $originals.Count -or
+            ($originals -join ',') -cne (@($facts.acknowledgedOperationIds) -join ',') -or
+            $kinds.Count -ne $originals.Count -or $kinds[0] -cne 'Move' -or
+            @($kinds | Select-Object -Skip 1 | Where-Object { $_ -cne 'ContentUpdate' }).Count -ne 0 -or
             $facts.packageSha256 -cne (Get-FileHash -LiteralPath $package).Hash -or
             $facts.acceptedMoveRevisionSha256 -cnotmatch '^[A-F0-9]{64}$' -or $facts.selectedRevisionSha256 -cnotmatch '^[A-F0-9]{64}$' -or
             $facts.acceptedMoveRevisionSha256 -ceq $facts.selectedRevisionSha256) { throw 'Actual signed versions, original IDs or package provenance differ.' }
