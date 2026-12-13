@@ -13,7 +13,7 @@
                 <Button Content="Back" Click="Back_Click" />
                 <TextBlock Text="Conflict center" Style="{StaticResource TitleTextBlockStyle}" />
             </StackPanel>
-            <ToggleSwitch x:Name="ShowHistory" OnContent="Operation history" OffContent="Pending conflicts" Toggled="History_Toggled" />
+            <ToggleSwitch x:Name="ShowHistory" AutomationProperties.AutomationId="ConflictHistory" OnContent="Operation history" OffContent="Pending conflicts" Toggled="History_Toggled" />
             <TextBox x:Name="Filter" PlaceholderText="Filter this page by path, deployment or source" TextChanged="Filter_Changed" />
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Content="Refresh" Click="Refresh_Click" />
@@ -25,8 +25,8 @@
                       AutomationProperties.Name="Pending conflicts" />
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
                 <StackPanel Spacing="10">
-                    <TextBlock x:Name="SelectionTitle" Text="Select a conflict" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="Detail" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SelectionTitle" AutomationProperties.AutomationId="ConflictTitle" Text="Select a conflict" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Detail" AutomationProperties.AutomationId="ConflictDetail" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button x:Name="Snooze" Content="Remind me in an hour" Click="Snooze_Click" IsEnabled="False" />
                         <Button x:Name="Cancel" Content="Cancel queued action" Click="Cancel_Click" Visibility="Collapsed" />

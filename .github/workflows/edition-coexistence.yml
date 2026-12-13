@@ -26,6 +26,9 @@ on:
       - eng/installed-app-runtime.ps1
       - Directory.Packages.props
       - eng/verify-edition-coexistence.ps1
+      - eng/verify-conflict-link.ps1
+      - src/MirrorPulse.App/NotificationsPage.xaml*
+      - src/MirrorPulse.Core/Conflicts/ConflictNavigation.cs
       - eng/verify-direct-edition-ui.ps1
       - eng/installed-authorization-fixture.ps1
       - eng/verify-installed-authorization-ui.ps1

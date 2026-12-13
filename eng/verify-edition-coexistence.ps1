@@ -492,8 +492,23 @@ $directProfile
         }
     }
 
+    if (!$directPackage -and !$VerifyInstalledAuthorization) {
+        $evidence.phase = 'Activate edition-specific conflict links'
+        $evidence.conflictLinks = @()
+        foreach ($target in $editions) {
+            $name = if ($target.Fixture -ceq 'standard') { 'standard' } else { 'sample-drive' }
+            $conflict = [guid]::NewGuid().ToString('D')
+            $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
+                -Family $target.Installed.PackageFamilyName -Edition $name -ConflictId $conflict
+            if ($LASTEXITCODE -ne 0 -or @($result).Count -ne 1) { throw "Conflict navigation failed for $name." }
+            $target.WindowId = [int]$result
+            Assert-EditionProcess $target $target.WindowId 'MirrorPulse.App.exe'
+            $evidence.conflictLinks += @{ edition=$name; conflictId=$conflict; exactDetail=$true; processId=$target.WindowId }
+        }
+    }
+
     $evidence.phase = 'Concurrent application activation'
-    $standard.WindowId = Start-EditionWindow $standard
+    if (!$standard.WindowId) { $standard.WindowId = Start-EditionWindow $standard }
     if (!$custom.WindowId) { $custom.WindowId = Start-EditionWindow $custom }
     Assert-EditionProcess $custom $custom.WindowId 'MirrorPulse.App.exe'
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
