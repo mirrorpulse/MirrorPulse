@@ -774,7 +774,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     exitCode = refreshed.State == "resolved" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("conflict", "resolve"):
-                    var options = ParseConflictOptions(command.Arguments);
+                    var options = ParseConflictOptions(command.Arguments.Where(arg => arg != "--wait").ToArray());
                     conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     if (!Enum.TryParse(GetRequiredOption(command.Arguments, "action"), true,
                             out MirrorPulse.Core.Conflicts.MirrorPulseConflictAction action) ||
@@ -805,6 +805,21 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     if (outcome is not null && (outcome.CommandId != resolveId || outcome.ConflictId != selectedId) ||
                         requestedCommand is not null && outcome is null)
                         throw new InvalidDataException("The Host did not return the original operation ID.");
+                    if (outcome?.State == "pending" && HasFlag(command.Arguments, "wait"))
+                    {
+                        await foreach (var observed in _client.ObserveOperationAsync(resolveId, token: cancellationToken))
+                        {
+                            if (observed.Terminal)
+                            {
+                                var final = await FindConflictAsync(conflictId, cancellationToken, resolveId.ToString("D"))
+                                    .ConfigureAwait(false);
+                                if (final.Operation?.State != observed.State)
+                                    throw new InvalidDataException("The conflict outcome does not match its terminal event.");
+                                outcome = final.Operation;
+                                result = ((MirrorPulseAppStatusResponse)result) with { ConflictCommand = outcome };
+                            }
+                        }
+                    }
                     if (outcome is null)
                     {
                         human = $"Conflict action accepted; completion is unknown: {conflictId}";

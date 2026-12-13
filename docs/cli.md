@@ -166,6 +166,12 @@ Successful data commands write a JSON object with `schemaVersion: "1"`,
 `kind: "error"`, `exitCode`, `code`, and `message` to stderr. Help and version
 use the `help` and `version` kinds.
 
+Opt in to `--json=2` for `payloadType` and `payloadVersion` on results.
+Operation results include `terminal`. Paged conflicts, remote deletions and
+remote retirements include `page.count`, `page.hasMore` and, when present,
+`page.nextCursor`. The original `data` shape remains available.
+Use `conflict resolve --wait` to wait for the original decision to settle.
+
 For conflict resolutions, inspect `data.conflictCommand.state`. A pending
 decision returns exit `11`, a resolved decision returns `0`, and a failed
 decision can return `7` with its result on stdout.

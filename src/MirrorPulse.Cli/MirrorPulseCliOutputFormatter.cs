@@ -1,8 +1,19 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
+using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.Cli;
+
+// Per-invocation selection keeps concurrent clients isolated without ambient state.
+internal sealed class VersionedOutput(TextWriter destination) : TextWriter
+{
+    public override System.Text.Encoding Encoding => destination.Encoding;
+    public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default) =>
+        destination.WriteLineAsync(buffer, cancellationToken);
+    public override Task WriteLineAsync(string? value) => destination.WriteLineAsync(value);
+}
 
 public static class MirrorPulseCliOutputFormatter
 {
@@ -24,7 +35,7 @@ public static class MirrorPulseCliOutputFormatter
         {
             await WriteJsonAsync(output, new
             {
-                SchemaVersion,
+                SchemaVersion = output is VersionedOutput ? "2" : SchemaVersion,
                 Kind = "version",
                 Version = version
             }, cancellationToken).ConfigureAwait(false);
@@ -44,7 +55,7 @@ public static class MirrorPulseCliOutputFormatter
         {
             await WriteJsonAsync(output, new
             {
-                SchemaVersion,
+                SchemaVersion = output is VersionedOutput ? "2" : SchemaVersion,
                 Kind = "help",
                 Text = help
             }, cancellationToken).ConfigureAwait(false);
@@ -66,7 +77,7 @@ public static class MirrorPulseCliOutputFormatter
         {
             await WriteJsonAsync(error, new
             {
-                SchemaVersion,
+                SchemaVersion = error is VersionedOutput ? "2" : SchemaVersion,
                 Kind = "error",
                 ExitCode = exitCode,
                 Code = code,
@@ -85,6 +96,37 @@ public static class MirrorPulseCliOutputFormatter
         TextWriter output,
         CancellationToken cancellationToken)
     {
+        if (json && output is VersionedOutput)
+        {
+            string type = value switch
+            {
+                MirrorPulseControlOperation => "operation",
+                MirrorPulseAppStatusResponse or MirrorPulseHostStatus => "runtime",
+                IEnumerable<MirrorPulseControlRootStatus> => "roots",
+                MirrorPulseControlConflictList => "conflicts",
+                MirrorPulseControlRemoteDeletePage => "remoteDeletes",
+                MirrorPulseControlRemoteRetirementPage => "remoteRetirements",
+                _ => "result"
+            };
+            PageMetadata? page = value switch
+            {
+                MirrorPulseControlConflictList conflicts => new(conflicts.Items.Count, conflicts.NextCursor),
+                MirrorPulseControlRemoteDeletePage deletes => new(deletes.Entries.Count, deletes.NextCommandId?.ToString("D")),
+                MirrorPulseControlRemoteRetirementPage retirements => new(retirements.Entries.Count, retirements.NextOperationId?.ToString("D")),
+                _ => null
+            };
+            await WriteJsonAsync(output, new
+            {
+                SchemaVersion = "2",
+                Kind = "result",
+                PayloadType = type,
+                PayloadVersion = 1,
+                Page = page,
+                Terminal = (value as MirrorPulseControlOperation)?.Terminal,
+                Data = value
+            }, cancellationToken).ConfigureAwait(false);
+            return;
+        }
         if (json)
         {
             await WriteJsonAsync(output, new
@@ -97,6 +139,11 @@ public static class MirrorPulseCliOutputFormatter
         }
 
         await output.WriteLineAsync(humanText).ConfigureAwait(false);
+    }
+
+    private sealed record PageMetadata(int Count, string? NextCursor)
+    {
+        public bool HasMore => NextCursor is not null;
     }
 
     private static async Task WriteJsonAsync<T>(

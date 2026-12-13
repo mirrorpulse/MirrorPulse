@@ -44,7 +44,7 @@ internal sealed class CommandSchema
         conflict show --conflict-id ID [--operation-id GUID]
         conflict snooze --conflict-id ID
         conflict refresh-version --conflict-id GUID --operation-id GUID
-        conflict resolve --conflict-id GUID --action ACTION [--operation-id GUID] [--preserved-side local|remote] [--preserved-path FILE]
+        conflict resolve --conflict-id GUID --action ACTION [--operation-id GUID] [--preserved-side local|remote] [--preserved-path FILE] [--wait]
         operation get --operation-id GUID
         operation cancel --operation-id GUID
         operation watch --operation-id GUID [--cursor N]
@@ -173,7 +173,7 @@ internal sealed class CommandSchema
                 result[key] = found = new(StringComparer.Ordinal);
             return found;
         }
-        At("").UnionWith(["--help", "--version", "--json", "--no-start", "--developer-mode", "--timeout"]);
+        At("").UnionWith(["--help", "--version", "--json", "--json=2", "--no-start", "--developer-mode", "--timeout"]);
         foreach (var rule in Commands.Values)
         {
             string path = "";

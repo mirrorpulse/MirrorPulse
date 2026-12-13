@@ -4,7 +4,8 @@ public sealed record MirrorPulseCliGlobalOptions(
     bool Json = false,
     bool NoStart = false,
     TimeSpan? Timeout = null,
-    bool DeveloperMode = false);
+    bool DeveloperMode = false,
+    bool JsonV2 = false);
 
 public sealed record MirrorPulseCliCommand(
     IReadOnlyList<string> Path,
@@ -41,7 +42,7 @@ public static class MirrorPulseCliCommandLine
         {
             string token = arguments[index];
             if (!token.StartsWith('-')) break;
-            if (!seen.Add(token == "-h" ? "--help" : token)) return Failure("Duplicate global option.", options);
+            if (!seen.Add(token switch { "-h" => "--help", "--json=2" => "--json", _ => token })) return Failure("Duplicate global option.", options);
             start = index + 1;
             if (token is "-h" or "--help")
             {
@@ -55,9 +56,9 @@ public static class MirrorPulseCliCommandLine
                 continue;
             }
 
-            if (token.Equals("--json", StringComparison.OrdinalIgnoreCase))
+            if (token.Equals("--json", StringComparison.OrdinalIgnoreCase) || token == "--json=2")
             {
-                options = options with { Json = true };
+                options = options with { Json = true, JsonV2 = token == "--json=2" };
                 continue;
             }
 
@@ -134,10 +135,10 @@ public static class MirrorPulseCliHelp
         Global options:
           -h, --help       Show help.
           --version        Show the CLI version.
-          --json           Emit machine-readable output.
+          --json           Emit schema 1 JSON. Use --json=2 for versioned payloads and paging metadata.
           --no-start       Do not start the Host automatically.
           --developer-mode Allow the configured development Host executable.
-          --timeout SEC    Set the control request timeout.
+          --timeout SEC    Set the total command deadline.
 
         Commands:
         {CommandSchema.Help}

@@ -11,6 +11,33 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliConflictPagingOptionsTests
 {
     [TestMethod]
+    public async Task VersionedPageAndLegacyEnvelopeMatchTheirPublishedShapes()
+    {
+        var dispatcher = new MirrorPulseControlDispatcher();
+        dispatcher.Register<ConflictListArguments, MirrorPulseControlConflictList>(MirrorPulseControlCommands.ConflictList,
+            (_, _) => ValueTask.FromResult(new MirrorPulseControlConflictList([], "next")));
+        await WithPipeAsync(dispatcher, async operations =>
+        {
+            foreach (var (option, expected) in new[]
+            {
+                ("--json", """{"schemaVersion":"1","kind":"result","data":{"items":[],"nextCursor":"next"}}"""),
+                ("--json=2", """{"schemaVersion":"2","kind":"result","payloadType":"conflicts","payloadVersion":1,"page":{"count":0,"nextCursor":"next","hasMore":true},"data":{"items":[],"nextCursor":"next"}}""")
+            })
+            {
+                using var output = new StringWriter();
+                int exit = await MirrorPulseCliApplication.RunAsync([option, "--no-start", "conflict", "list"],
+                    output, TextWriter.Null, operations, () => true);
+                Assert.AreEqual(0, exit);
+                Assert.AreEqual(expected, output.ToString().Trim());
+            }
+        });
+        using var error = new StringWriter();
+        Assert.AreEqual(1, await MirrorPulseCliApplication.RunAsync(["--json=2", "unknown"], TextWriter.Null, error));
+        Assert.AreEqual("""{"schemaVersion":"2","kind":"error","exitCode":1,"code":"mp.cli.usage","message":"Unknown command."}""",
+            error.ToString().Trim());
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task ListPassesBoundedLimitAndOpaqueCursorThroughThePipeAndReportsTheNextCursor(bool json)

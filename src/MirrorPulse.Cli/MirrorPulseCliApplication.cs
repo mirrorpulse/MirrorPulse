@@ -27,6 +27,11 @@ public sealed class MirrorPulseCliApplication
         error ??= Console.Error;
 
         MirrorPulseCliParseResult parsed = MirrorPulseCliCommandLine.Parse(arguments);
+        if (parsed.Options.JsonV2)
+        {
+            output = new VersionedOutput(output);
+            error = new VersionedOutput(error);
+        }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (parsed.Options.Timeout is { } limit) deadline.CancelAfter(limit);
         try
