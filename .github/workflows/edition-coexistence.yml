@@ -23,6 +23,8 @@ on:
     branches: [develop]
     paths:
       - .github/workflows/edition-coexistence.yml
+      - eng/installed-app-runtime.ps1
+      - Directory.Packages.props
       - eng/verify-edition-coexistence.ps1
       - eng/verify-direct-edition-ui.ps1
       - eng/installed-authorization-fixture.ps1

@@ -10,6 +10,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot 'installed-startup-diagnostics.ps1')
+. (Join-Path $PSScriptRoot 'installed-app-runtime.ps1')
 . (Join-Path $PSScriptRoot 'installed-shell-observations.ps1')
 . (Join-Path $PSScriptRoot 'installed-shell-process-boundary.ps1')
 . (Join-Path $PSScriptRoot 'installed-runtime-layout.ps1')
@@ -102,7 +103,7 @@ try {
         $archive.Dispose()
     }
 
-    Add-AppxPackage -Path $package.FullName -ForceApplicationShutdown
+    Add-AppxPackage -Path $package.FullName -DependencyPath (Get-InstalledAppRuntimeDependency -Runtime $runtime) -ForceApplicationShutdown
     $installed = Get-AppxPackage -Name $packageName |
         Select-Object -First 1
     if ($null -eq $installed) {

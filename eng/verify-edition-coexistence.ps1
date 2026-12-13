@@ -10,6 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'installed-process-images.ps1')
 . (Join-Path $PSScriptRoot 'installed-startup-diagnostics.ps1')
+. (Join-Path $PSScriptRoot 'installed-app-runtime.ps1')
 $os = Get-CimInstance Win32_OperatingSystem
 $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
 if ($os.ProductType -ne 1 -or [version]$os.Version -lt [version]'10.0.26100.0' -or
@@ -323,7 +324,7 @@ $directProfile
         $edition.Sha256 = (Get-FileHash -LiteralPath $package.FullName).Hash
         $evidence.phase = "Install $($edition.Name)"
         $edition.InstallAttempted = $true
-        Add-AppxPackage -Path $package.FullName
+        Add-AppxPackage -Path $package.FullName -DependencyPath (Get-InstalledAppRuntimeDependency -Runtime $runtime)
         $edition.Installed = Get-AppxPackage -Name $edition.PackageName
         if (-not $edition.Installed -or $edition.Installed.Architecture.ToString() -ine $architecture -or
             -not (Test-Path -LiteralPath $edition.AliasPath)) {

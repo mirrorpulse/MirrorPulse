@@ -18,6 +18,8 @@ on:
       - eng/installed-runtime-originals.ps1
       - eng/installed-startup-diagnostics.ps1
       - eng/prepare-installed-cfsharp-comparison.ps1
+      - eng/installed-app-runtime.ps1
+      - Directory.Packages.props
       - eng/verify-msix-cloudfiles.ps1
       - tests/MirrorPulse.Core.Tests/InstalledStartupDiagnosticsTests.ManagedModules.cs
       - tests/MirrorPulse.Core.Tests/InstalledStartupDiagnosticsTests.RuntimeOriginals.cs
