@@ -14,6 +14,63 @@ public sealed class WorkerBinaryChunkV2Tests
 {
     private static readonly string[] Capabilities = ["root-addresses", "stable-operations", "conditional-targets", "bounded-streams", "cancel-ack"];
     [TestMethod]
+    [DataRow("committed", true, true)]
+    [DataRow("committed", false, true)]
+    [DataRow("canceled", true, false)]
+    [DataRow("canceled", false, false)]
+    [DataRow("canceled", true, true)]
+    [DataRow("canceled", false, true)]
+    [DataRow("unknown", true, true)]
+    [DataRow("unknown", false, true)]
+    public async Task UploadCancellationPreservesTheCommittedRevisionAndDrainsBothReplies(string outcome, bool ackFirst, bool sendFinal)
+    {
+        bool committed = outcome == "committed";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string pipeName = "mp-v2-negative-" + Guid.NewGuid().ToString("N");
+        await using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        Task connection = server.WaitForConnectionAsync(timeout.Token);
+        await using var worker = await AdapterNamedPipeClient.ConnectAsync(pipeName, TimeSpan.FromSeconds(10), timeout.Token);
+        await connection;
+        InstanceId instance = InstanceId.New();
+        WorkerSessionId session = WorkerSessionId.New();
+        RootRegistration root = new(AdapterId.Parse("example.fixture"), instance, RootId.New(), "left", "Left", "Left", false, RootRegistrationState.Active, DateTimeOffset.UtcNow);
+        var protocol = AdapterWorkerProtocolSession.Negotiate(JsonSerializer.SerializeToElement(new { supportedVersions = new { minimum = 2, maximum = 2 }, capabilities = Capabilities }), [root], new(1, 2));
+        var host = new AdapterWorkerReadRangeClient(server, instance, session, protocol);
+        var uploads = new AdapterWorkerUploadClient(host, instance, session);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        using var source = new MemoryStream([42]);
+        Guid operationId = Guid.NewGuid();
+        var pending = uploads.UploadAsync(new(instance, "file", "old", source, 1, operationId, RootKey: "left"), stop.Token).AsTask();
+        var original = ControlFrameJsonCodec.Decode(await worker.ReadFrameAsync(timeout.Token));
+        Guid streamId = original.Payload.GetProperty("streamId").GetGuid();
+        if (sendFinal)
+        {
+            await uploads.HandleResponseAsync(new(2, "UploadReady", original.RequestId, instance, session, true,
+                JsonSerializer.SerializeToElement(new { rootKey = "left", operationId, streamId })));
+            var chunk = WorkerBinaryChunkV2Codec.Decode(await worker.ReadFrameAsync(timeout.Token));
+            Assert.AreEqual(original.RequestId, chunk.RequestId);
+        }
+        stop.Cancel();
+        var cancel = ControlFrameJsonCodec.Decode(await worker.ReadFrameAsync(timeout.Token));
+        Assert.AreEqual("Cancel", cancel.MessageType);
+        Assert.AreEqual(original.RequestId, cancel.Payload.GetProperty("targetRequestId").GetGuid());
+        Assert.AreEqual(operationId, cancel.Payload.GetProperty("operationId").GetGuid());
+        Assert.AreEqual("left", cancel.Payload.GetProperty("rootKey").GetString());
+        var ack = new ControlFrameEnvelope(2, "CancelAck", cancel.RequestId, instance, session, true,
+            JsonSerializer.SerializeToElement(new { rootKey = "left", targetRequestId = original.RequestId, status = outcome == "canceled" ? "canceled" : "alreadyCompleted" }));
+        var final = new ControlFrameEnvelope(2, committed ? "UploadComplete" : "OperationError", original.RequestId, instance, session, true,
+            JsonSerializer.SerializeToElement(new { rootKey = "left", operationId, revision = "new", code = outcome == "unknown" ? "MutationOutcomeAmbiguous" : "Canceled" }));
+        await uploads.HandleResponseAsync(ackFirst ? ack : final);
+        Assert.IsFalse(pending.IsCompleted);
+        await uploads.HandleResponseAsync(ackFirst ? final : ack);
+        if (committed) Assert.AreEqual("new", await pending);
+        else if (outcome == "unknown") await Assert.ThrowsExactlyAsync<MirrorPulse.Core.Sync.MirrorPulseMutationAmbiguousException>(() => pending);
+        else await Assert.ThrowsAsync<OperationCanceledException>(() => pending);
+        Assert.IsFalse(uploads.CanHandle(ack));
+        Assert.IsFalse(uploads.CanHandle(final));
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task CancelDirectoryScanDrainsTheExactTargetAndAcknowledgementBeforeReuse(bool ackFirst)

@@ -715,7 +715,28 @@ try {
     if ($accepted.data.state -cne 'accepted' -or $accepted.data.operationId -cne $exportId) {
         throw 'The detached export must acknowledge the requested operation before reporting completion.'
     }
-    $export = Invoke-MirrorPulseCli ($exportArgs + '--wait')
+    # Exercise separate same-user processes against one Host. The observer
+    # reads persisted transitions even when the ZIP was published immediately.
+    $watch = [Diagnostics.ProcessStartInfo]::new($script:cliExecutable)
+    $watch.UseShellExecute = $false
+    $watch.RedirectStandardOutput = $true
+    $watch.CreateNoWindow = $true
+    foreach ($word in @('--json=2','--no-start','--timeout','30','operation','watch','--operation-id',$exportId)) {
+        $watch.ArgumentList.Add($word)
+    }
+    $observer = [Diagnostics.Process]::Start($watch)
+    try {
+        $observations = $observer.StandardOutput.ReadToEndAsync()
+        $export = Invoke-MirrorPulseCli ($exportArgs + '--wait')
+        if (-not $observer.WaitForExit(35000) -or $observer.ExitCode -ne 0) { throw 'Concurrent watch failed.' }
+        $events = @($observations.GetAwaiter().GetResult() -split '\r?\n' | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json })
+        if ($events.Count -ne 3 -or ($events.data.state -join ',') -cne 'accepted,running,completed' -or
+            ($events.data.cursor -join ',') -cne '1,2,3' -or $events[0].terminal -or $events[1].terminal -or
+            -not $events[2].terminal -or $events[2].data.resultReference -cne $export.data.resultReference -or
+            @($events | Where-Object { $_.data.operationId -cne $exportId -or $_.payloadType -cne 'operation' }).Count) {
+            throw 'Concurrent watch and wait disagree on the original export.'
+        }
+    } finally { $observer.Dispose() }
     if ($export.data.resultReference -cne $preview.data.packagePath -or $export.data.state -cne 'completed' -or $export.data.operationId -cne $exportId) {
         throw 'Waiting must return the original completed export.'
     }
@@ -734,6 +755,11 @@ try {
         $afterFinalRestart.data.processId -ne $restart.data.processId -or
         (Get-Process -Id $beforeFinalRestart.data.processId -ErrorAction SilentlyContinue)) {
         throw 'Host restart must return the same ready replacement observed by the next read-only command.'
+    }
+    $resumed = Invoke-MirrorPulseCli @('--json=2','--no-start','operation','watch','--operation-id',$exportId,'--cursor','2')
+    if (-not $resumed.terminal -or $resumed.data.cursor -ne 3 -or $resumed.data.operationId -cne $exportId -or
+        $resumed.data.resultReference -cne $export.data.resultReference) {
+        throw 'Watch resume after restart did not return the same terminal event.'
     }
     $reread = Invoke-MirrorPulseCli ($exportArgs + '--wait')
     $cancelled = Invoke-MirrorPulseCli @('--json','--no-start','operation','cancel','--operation-id',$exportId)

@@ -81,6 +81,7 @@ public sealed class AdapterWorkerUploadClient
         var ready = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
         var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool dispatched = false;
+        bool finalFrameSent = false;
         try
         {
             lock (_pendingLock)
@@ -131,10 +132,12 @@ public sealed class AdapterWorkerUploadClient
                     .ConfigureAwait(false);
             }
 
+            finalFrameSent = true;
             return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch
+        catch (Exception failure)
         {
+            bool cancellationConfirmed = false;
             if (_channel.ProtocolVersion == 2 && dispatched && !completion.Task.IsCompleted)
             {
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -146,11 +149,21 @@ public sealed class AdapterWorkerUploadClient
                     await _channel.WriteControlAsync(new ControlFrameEnvelope(2, "Cancel", cancelId,
                         _instanceId, _sessionId, false, JsonSerializer.SerializeToElement(new
                         { rootKey = request.RootKey, targetRequestId = requestId, operationId })), deadline.Token).ConfigureAwait(false);
-                    await acknowledgment.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
+                    cancellationConfirmed = await acknowledgment.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
                     try { await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false); }
                     catch (IOException) when (completion.Task.IsCompleted) { /* Observe the canceled target's terminal response. */ }
                 }
                 catch { _channel.AbortSession(); }
+            }
+            // A late Cancel cannot roll back a final frame. Only a correlated
+            // Worker result can establish the revision, never the CancelAck alone.
+            if (_channel.ProtocolVersion == 2 && finalFrameSent && failure is OperationCanceledException)
+            {
+                if (completion.Task.IsCompletedSuccessfully ||
+                    completion.Task.Exception?.InnerException is MirrorPulseWorkerMutationConflictException or Sync.MirrorPulseMutationAmbiguousException)
+                    return await completion.Task.ConfigureAwait(false);
+                if (!cancellationConfirmed || !completion.Task.IsCompleted)
+                    throw new Sync.MirrorPulseMutationAmbiguousException();
             }
             throw;
         }
@@ -204,7 +217,7 @@ public sealed class AdapterWorkerUploadClient
             if (frame.MessageType != "CancelAck" || frame.Payload.GetProperty("targetRequestId").GetGuid() != _requestId ||
                 frame.Payload.GetProperty("status").GetString() is not ("canceled" or "alreadyCompleted"))
                 throw new InvalidDataException("CancelResponseMismatch");
-            acknowledgment.TrySetResult(true);
+            acknowledgment.TrySetResult(frame.Payload.GetProperty("status").GetString() == "canceled");
             return ValueTask.CompletedTask;
         }
 

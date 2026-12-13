@@ -10,6 +10,49 @@ namespace MirrorPulse.Cli.Tests;
 [TestClass]
 public sealed class MirrorPulseCliSignedConfigurationTests
 {
+    private sealed class BlockingInput : TextReader
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<string?> Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            return ValueTask.FromResult(Release.Task.GetAwaiter().GetResult());
+        }
+    }
+
+    [TestMethod]
+    [DataRow("--password-stdin")]
+    [DataRow("--password-prompt")]
+    public async Task CancellingCredentialEntryStopsTheClientBeforeSubmission(string source)
+    {
+        using var input = new BlockingInput();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var error = new StringWriter();
+        using var output = new StringWriter();
+        async Task<MirrorPulseCliSecret> Prompt(CancellationToken token)
+        {
+            input.Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        }
+        await using var operations = new MirrorPulseCliHostOperations(new(),
+            new MirrorPulseControlClient(new() { PipeName = Guid.NewGuid().ToString("N") }), input: input, prompt: Prompt);
+        try
+        {
+            var command = MirrorPulseCliApplication.RunAsync(["--no-start", "--json", "instance", "create",
+                "--install-id", Guid.NewGuid().ToString("D"), "--name", "Sample", "--field", "password", source],
+                output, error, operations, () => true, stop.Token);
+            await input.Started.Task.WaitAsync(stop.Token);
+            stop.Cancel();
+            Assert.AreEqual(MirrorPulseControlExitCodes.Cancelled, await command.WaitAsync(TimeSpan.FromSeconds(3)));
+            Assert.AreEqual(string.Empty, output.ToString());
+            StringAssert.Contains(error.ToString(), MirrorPulseControlErrorCodes.OperationCancelled);
+        }
+        finally { input.Release.TrySetResult("discarded"); }
+    }
+
     [TestMethod]
     public void PackageGroupsOrderSemanticVersionsAndIsolateMatchingDeployments()
     {
