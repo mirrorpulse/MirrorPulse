@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$BudgetOnly,
-    [ValidateSet('keep-remote', 'access-journal', 'journal-reconciliation', 'disabled-local-birth', 'received-delete-reconciliation')][string]$Scope = 'keep-remote',
+    [ValidateSet('keep-remote', 'access-journal', 'journal-reconciliation', 'journal-fairness', 'disabled-local-birth', 'received-delete-reconciliation')][string]$Scope = 'keep-remote',
     [ValidateSet('X64', 'Arm64')][string]$ExpectedArchitecture
 )
 
@@ -94,6 +94,23 @@ if ($Scope -eq 'received-delete-reconciliation') {
     $boundary = 'ReceivedDeleteReconciliation'
     $filter = ($selected | ForEach-Object { 'FullyQualifiedName=' + $_ }) -join '|'
     $fixtureBudgetMilliseconds = $count * 65000
+}
+if ($Scope -eq 'journal-fairness') {
+    $fixture = 'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseJournalUploadSourceTests.'
+    $selected = @(
+        ($fixture + 'NativeBoundedJournalKeepsDeferredHeadAndLaterActiveOperationsDurable')
+        ($fixture + 'NativeJournalWindowYieldsBeforePlanningAndRetainsTheCompleteOriginalBoundary')
+        ($fixture + 'NativeJournalFinalAdmissionYieldsWithoutPublishingPartialCommandsOrLosingOriginals')
+        'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseContentConfirmationTests.NativeManagedConfirmationHonorsActualPolicyAndReplaysExactProof'
+    )
+    if (@($selected | Where-Object { $_ -cnotin $catalog.required.native }).Count) {
+        throw 'Journal fairness requires every declared native boundary.'
+    }
+    $count = Get-RequiredTestExecutionCount -Catalog $catalog -Names $selected
+    if ($count -ne 4) { throw 'Require three journal windows and the accepted content probe.' }
+    $boundary = 'JournalFairness'
+    $filter = ($selected | ForEach-Object { 'FullyQualifiedName=' + $_ }) -join '|'
+    $fixtureBudgetMilliseconds = 3 * 30000 + 65000
 }
 if ($BudgetOnly) {
     # Preserve the selected fixtures' original budgets plus collection/cleanup.

@@ -56,24 +56,39 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
             await using CloudLocalChangeFeed feed = fileSystem.CreateLocalChangeFeed(new() { BatchSize = 4 });
             await feed.StartAsync(timeout.Token);
             await new MirrorPulseRootPopulationCoordinator(fileSystem, feed).PopulateAsync(router, timeout.Token);
-            for (int index = 0; index < 80; index++)
-                await File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "Offline", $"queued-{index:D2}.txt"), "offline", timeout.Token);
             async Task<Guid> WaitForJournalAsync(string path)
             {
+                int turns = 0;
                 while (true)
                 {
-                    await using ICloudStateTransaction transaction = await state.OpenStore.BeginTransactionAsync(timeout.Token);
-                    CloudItemState? item = await transaction.Items.GetByRelativePathAsync(path.Replace('/', Path.DirectorySeparatorChar), timeout.Token);
-                    // A physical write can contribute several originals. The last
-                    // file need not occur in any fixed prefix of the global journal.
-                    var entry = item is null ? null : (await transaction.Operations.ListByItemIdAsync(
-                        item.ItemId, 1, timeout.Token)).SingleOrDefault();
-                    await transaction.RollbackAsync(timeout.Token);
-                    if (entry is not null) return entry.OperationId;
+                    CloudItemState? item;
+                    await using (ICloudStateTransaction transaction = await state.OpenStore.BeginTransactionAsync(timeout.Token))
+                    {
+                        item = await transaction.Items.GetByRelativePathAsync(path.Replace('/', Path.DirectorySeparatorChar), timeout.Token);
+                        // A physical write can contribute several originals. The last
+                        // file need not occur in any fixed prefix of the global journal.
+                        var entry = item is null ? null : (await transaction.Operations.ListByItemIdAsync(
+                            item.ItemId, 1, timeout.Token)).SingleOrDefault();
+                        await transaction.RollbackAsync(timeout.Token);
+                        if (entry is not null) return entry.OperationId;
+                    }
+                    if (++turns % 100 == 0)
+                    {
+                        var boundary = await feed.BeginScanAsync(timeout.Token);
+                        TestContext.WriteLine($"Waiting for {path}: item={item is not null}, through={boundary.ThroughSequence}, rescan={boundary.RequiresFullRescan}");
+                        Assert.IsFalse(boundary.RequiresFullRescan, "A lost notification cannot serve as a pagination fixture.");
+                    }
                     await Task.Delay(20, timeout.Token);
                 }
             }
-            await WaitForJournalAsync("Offline/queued-79.txt");
+            // Populate the durable backlog without overflowing the native watcher.
+            // Nothing is dispatched or acknowledged between these write batches.
+            for (int index = 0; index < 80; index++)
+            {
+                string name = $"queued-{index:D2}.txt";
+                await File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "Offline", name), "offline", timeout.Token);
+                if (index % 8 == 7) await WaitForJournalAsync("Offline/" + name);
+            }
             Guid firstDeferred = await WaitForJournalAsync("Offline/queued-00.txt");
             await File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "Docs", "later.txt"), "active", timeout.Token);
             Guid later = await WaitForJournalAsync("Docs/later.txt");

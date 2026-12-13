@@ -131,8 +131,19 @@ public sealed class MirrorPulseContentConfirmationTests
             if (!tracked)
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-                CloudLocalChangeBatch beforeEdit = await feed.ReadBatchAsync(timeout.Token);
-                long sequence = beforeEdit.Changes.Count == 0 ? 0 : beforeEdit.Changes.Max(change => change.Sequence);
+                // Establish a post-conversion watcher boundary before the independent
+                // same-length edit. Keep the original feed open and all originals pending.
+                string marker = Path.Combine(paths.SyncRootPath, "after-confirmation.txt");
+                await File.WriteAllTextAsync(marker, "ready", timeout.Token);
+                CloudLocalChangeBatch beforeEdit;
+                do
+                {
+                    beforeEdit = await feed.ReadBatchAsync(timeout.Token);
+                    Assert.IsFalse(beforeEdit.RequiresFullRescan);
+                    if (beforeEdit.Changes.Any(change => change.RelativePath == "after-confirmation.txt")) break;
+                    await Task.Delay(20, timeout.Token);
+                } while (true);
+                long sequence = (await feed.BeginScanAsync(timeout.Token)).ThroughSequence;
                 await using (var edit = new FileStream(file.FullPath, FileMode.Open, FileAccess.Write, FileShare.Read))
                 {
                     await edit.WriteAsync(new byte[] { 5, 4, 3, 2, 1 });
@@ -143,13 +154,16 @@ public sealed class MirrorPulseContentConfirmationTests
                 Assert.AreEqual(snapshot.LocalBinding, dirty.LocalBinding);
                 Assert.AreEqual(CloudSynchronizationState.NotInSync, dirty.SynchronizationState);
                 Assert.IsFalse(MirrorPulseJournalContentPolicy.IsAcceptedObservation(dirty, instance, "accepted"));
+                static bool IsNewEdit(CloudLocalChange change, long sequence) =>
+                    change.RelativePath == "content.bin" && change.Sequence > sequence && change.Kind == CloudLocalChangeKind.ContentUpdate;
                 CloudLocalChangeBatch afterEdit;
                 do
                 {
                     afterEdit = await feed.ReadBatchAsync(timeout.Token);
-                    if (!afterEdit.Changes.Any(change => change.Sequence > sequence && change.Kind == CloudLocalChangeKind.ContentUpdate))
+                    Assert.IsFalse(afterEdit.RequiresFullRescan);
+                    if (!afterEdit.Changes.Any(change => IsNewEdit(change, sequence)))
                         await Task.Delay(20, timeout.Token);
-                } while (!afterEdit.Changes.Any(change => change.Sequence > sequence && change.Kind == CloudLocalChangeKind.ContentUpdate));
+                } while (!afterEdit.Changes.Any(change => IsNewEdit(change, sequence)));
                 Assert.IsTrue(afterEdit.Changes.Any(change => change.RelativePath == "content.bin" &&
                     change.Sequence > sequence && change.Kind == CloudLocalChangeKind.ContentUpdate));
             }
