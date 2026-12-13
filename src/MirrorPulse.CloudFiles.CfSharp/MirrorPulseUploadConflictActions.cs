@@ -194,6 +194,31 @@ public sealed partial class MirrorPulseUploadConflictActions
                 throw new InvalidOperationException("This conflict already belongs to a retained deletion decision.");
             return await ApplyExistingDeletionAsync(deletionOwner, conflict, admittedRoot, intent?.Request.CommandId, cancellationToken).ConfigureAwait(false);
         }
+        if (intent is not null && action == MirrorPulseConflictAction.KeepBoth && _router is not null &&
+            Directory.Exists(_router.ResolveUploadPath(conflict.InstanceId, _router.ResolvePath(conflict.RelativePath).RootKey,
+                _router.ResolvePath(conflict.RelativePath).RelativePath)))
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) throw new PlatformNotSupportedException();
+            var route = _router.ResolvePath(conflict.RelativePath);
+            if (route.RelativePath.Length == 0 || route.InstanceId != conflict.InstanceId)
+                throw new InvalidDataException("A snapshot requires an original child directory.");
+            RequireKeepBothService();
+            RequireKeepBothRoot(_router.GetRegistration(route.InstanceId, route.RootKey), admittedRoot);
+            var request = intent.Request;
+            string snapshot = await _namespaceExecution!.RunNormalUserOperationAsync(async () =>
+            {
+                string path = await _remoteCopies!.PreserveTreesAsync(request.CommandId, conflict, route.RootKey,
+                    route.RelativePath, cancellationToken).ConfigureAwait(false);
+                if (request.Destination is null) return path;
+                await _copies.ExportAsync(conflict, MirrorPulseConflictPreservedSide.Remote,
+                    path, request.Destination, cancellationToken).ConfigureAwait(false);
+                return request.Destination;
+            }).ConfigureAwait(false);
+            // This archive proves preservation only. A directory still needs a namespace decision.
+            await _catalog.SaveUserCommandAsync(new(request.CommandId, "keepboth", conflictId.ToString("D"), "preserved"),
+                cancellationToken).ConfigureAwait(false);
+            return new(request.CommandId, conflictId, action, snapshot, DateTimeOffset.UtcNow);
+        }
         if (group is not null && action == MirrorPulseConflictAction.KeepRemote)
             return await PrepareKeepRemoteAdmittedAsync(conflict, group, admittedRoot, intent?.Request.CommandId, cancellationToken).ConfigureAwait(false);
         if (group is not null && action is not (MirrorPulseConflictAction.Retry or MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.KeepBoth or MirrorPulseConflictAction.DeleteRemote or MirrorPulseConflictAction.DeleteLocal))

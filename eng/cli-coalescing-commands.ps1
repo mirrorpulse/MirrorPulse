@@ -16,7 +16,7 @@ function Assert-CliCoalescingEnvironment {
 
 function Invoke-CliCoalescingChoice {
     param([Parameter(Mandatory)][string]$CliPath,[Parameter(Mandatory)][string]$FixtureRoot,[Parameter(Mandatory)][guid]$ConflictId,
-        [ValidateSet('KeepBoth','KeepRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth')
+        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','Retry','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth')
     $root=Assert-CliCoalescingEnvironment $FixtureRoot
     if($ConflictId -eq [guid]::Empty -or [IO.Path]::GetFullPath($CliPath) -ine (Join-Path $root 'cli/mp.exe')){
         throw 'The choice requires its original isolated CLI and selected conflict.'
@@ -47,7 +47,7 @@ function Invoke-CliCoalescingChoice {
 
 function Invoke-CliStoppedCoalescingOracle {
     param([Parameter(Mandatory)][string]$ProbeAssembly,[Parameter(Mandatory)][string]$FixtureRoot,[Parameter(Mandatory)][bool]$Completed,
-        [ValidateSet('KeepBoth','KeepRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
+        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','Retry','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
         [switch]$ControlledCreate, [switch]$MovedFile, [switch]$MoveOnly)
     $root=Assert-CliCoalescingEnvironment $FixtureRoot
     if([IO.Path]::GetFullPath($ProbeAssembly) -ine (Join-Path $root 'probe/MirrorPulse.CfSharp.CrashProbe.dll')){
@@ -56,6 +56,7 @@ function Invoke-CliStoppedCoalescingOracle {
     $start=[Diagnostics.ProcessStartInfo]::new('dotnet')
     $start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
     $mode=if(-not $Completed){'--audit-cli-coalescing-pending'}elseif($Action -ceq 'KeepRemote'){'--audit-cli-coalescing-keep-remote'}else{'--audit-cli-coalescing-completed'}
+    if($Completed -and $Action -cin @('KeepLocal','DeleteLocal','DeleteRemote')){$mode='--audit-cli-choice-completed'}
     if($ControlledCreate){
         if($Action -cne 'KeepRemote'){throw 'Controlled-Create oracle requires KeepRemote.'}
         $mode=if($Completed){'--audit-cli-create-keep-remote'}else{'--audit-cli-create-pending'}

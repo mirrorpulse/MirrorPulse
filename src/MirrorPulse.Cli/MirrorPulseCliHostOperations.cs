@@ -791,6 +791,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     {
                         human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId} (operation {outcome.CommandId:D})" :
                             $"Conflict action {outcome.State}: {conflictId}; command {outcome.CommandId:D}";
+                        if (outcome.PreservedPath is not null) human += $"\nSaved to {outcome.PreservedPath}";
+                        if (outcome.ErrorCode is not null) human += $"\n{outcome.ErrorCode}";
                         exitCode = outcome.State == "resolved" ? MirrorPulseControlExitCodes.Success :
                             outcome.State == "pending" ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Conflict;
                     }
@@ -809,7 +811,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     operationId = GetRequiredOption(command.Arguments, "operation-id");
                     result = await _client.CancelOperationAsync(operationId, cancellationToken)
                         .ConfigureAwait(false);
-                    human = $"Operation cancelled: {operationId}";
+                    human = $"Operation {operationId}: {((MirrorPulseControlOperation)result).State}";
                     break;
                 case ("config", _):
                     if (command.Arguments.Count == 0)

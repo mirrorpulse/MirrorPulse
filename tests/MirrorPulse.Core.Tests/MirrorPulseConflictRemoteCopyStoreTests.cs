@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using MirrorPulse.Core.CloudFiles;
@@ -9,6 +10,57 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class MirrorPulseConflictRemoteCopyStoreTests
 {
+    [TestMethod]
+    [DataRow("ok")]
+    [DataRow("remote-added")]
+    [DataRow("local-added")]
+    [DataRow("offline")]
+    [DataRow("out-of-space")]
+    public async Task DirectoryPreservationRequiresTwoCompleteStableInventories(string boundary)
+    {
+        using var fixture = new Fixture();
+        var original = fixture.Conflict;
+        var conflict = new MirrorPulseConflictRecord(original.ConflictId, original.InstanceId, original.ChangeId,
+            "Root/Docs", original.Reason, original.VersionComparison, "base", "remote", original.DetectedAt);
+        string local = Path.Combine(fixture.Paths.SyncRootPath, "Root", "Docs");
+        Directory.CreateDirectory(Path.Combine(local, "empty"));
+        string file = Path.Combine(local, "note.bin");
+        await File.WriteAllTextAsync(file, "original local bytes");
+        fixture.Worker.Tree = true;
+        fixture.Worker.AfterRange = _ =>
+        {
+            if (boundary == "remote-added") fixture.Worker.Added = true;
+            if (boundary == "local-added") File.WriteAllText(Path.Combine(local, "new"), "new");
+            if (boundary == "offline") fixture.Worker.Failure = "offline-during-copy";
+            if (boundary == "out-of-space") throw new IOException("No free space.");
+        };
+        Task<string> Preserve() => fixture.Reader.PreserveTreesAsync(fixture.CommandId, conflict, "root-1", "Docs", default);
+        if (boundary == "ok")
+        {
+            var path = await Preserve();
+            fixture.Worker.Offline = true;
+            Assert.AreEqual(path, await Preserve());
+            using var archive = ZipFile.OpenRead(path);
+            Assert.IsNotNull(archive.GetEntry("local/empty/"));
+            Assert.IsNotNull(archive.GetEntry("remote/empty/"));
+            using var manifest = JsonDocument.Parse(archive.GetEntry("manifest.json")!.Open());
+            foreach (string side in new[] { "Local", "Remote" })
+            {
+                var proof = manifest.RootElement.GetProperty(side).EnumerateArray().Single(item => item.GetProperty("Path").GetString() == "note.bin");
+                using var content = archive.GetEntry(side.ToLowerInvariant() + "/note.bin")!.Open();
+                Assert.AreEqual(proof.GetProperty("Sha256").GetString(), Convert.ToHexString(await SHA256.HashDataAsync(content)));
+            }
+        }
+        else
+        {
+            if (boundary is "remote-added" or "local-added") await Assert.ThrowsExactlyAsync<InvalidDataException>(Preserve);
+            else await Assert.ThrowsAsync<IOException>(Preserve);
+            fixture.RequireNoCommittedCopy();
+        }
+        Assert.AreEqual("original local bytes", await File.ReadAllTextAsync(file));
+        Assert.IsTrue(Directory.Exists(Path.Combine(local, "empty")));
+    }
+
     [TestMethod]
     public async Task BoundedRangesCommitTheSelectedObjectVersionAndCompleteByteProof()
     {
@@ -247,6 +299,8 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         internal byte[] Bytes { get; set; } = "original remote bytes"u8.ToArray();
         internal string Revision { get; set; } = "remote";
         internal string RemoteId { get; set; } = "stable-remote-object";
+        internal bool Tree { get; set; }
+        internal bool Added { get; set; }
         internal bool Offline { get; set; }
         internal string? Failure { get; set; }
         internal int RangeLengthDifference { get; set; }
@@ -267,6 +321,8 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         public ValueTask<MirrorPulseWorkerDirectoryPage> ReadDirectoryPageAsync(MirrorPulseWorkerDirectoryPageRequest request, CancellationToken cancellationToken)
         {
             RequireOnline(cancellationToken); MetadataReads++; BeforeMetadata?.Invoke(MetadataReads);
+            if (Tree && request.NormalizedPath == "Docs/empty")
+                return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage([], default, true));
             Assert.AreEqual("Docs", request.NormalizedPath);
             Assert.AreEqual("root-1", request.RootKey);
             Assert.AreEqual(256, request.PageSize);
@@ -281,6 +337,13 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
             var metadata = new MirrorPulseWorkerDirectoryEntry(RemoteId,
                 Failure == "metadata-version" ? "other-version" : Revision, Failure == "directory" ? "Directory" : "File",
                 "Docs/note.bin", Failure == "unknown-length" ? null : Bytes.LongLength, null, null, Failure == "deleted");
+            if (Tree)
+            {
+                var members = new List<MirrorPulseWorkerDirectoryEntry> { metadata,
+                    new("empty", Revision, "Directory", "Docs/empty", null, null, null, false) };
+                if (Added) members.Add(new("late", Revision, "File", "Docs/added", 0, null, null, false));
+                return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage(members, default, true));
+            }
             return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage([metadata], ReadOnlyMemory<byte>.Empty, true));
         }
 
@@ -296,6 +359,7 @@ public sealed class MirrorPulseConflictRemoteCopyStoreTests
         private void RequireOnline(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            if (Failure == "offline-during-copy") throw new IOException("Worker disconnected during preservation.");
             if (Offline) throw new AssertFailedException("A committed original copy must not contact the Worker.");
         }
     }

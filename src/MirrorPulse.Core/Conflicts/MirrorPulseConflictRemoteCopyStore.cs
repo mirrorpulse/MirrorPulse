@@ -4,7 +4,7 @@ namespace MirrorPulse.Core.Conflicts;
 
 /// <summary>Preserves a selected remote file using bounded Worker reads and an immutable source manifest.</summary>
 /// <remarks>Capture and retain the source with the decision before calling PreserveAsync. This does not authorize a mutation or acknowledge local observations.</remarks>
-public sealed class MirrorPulseConflictRemoteCopyStore(MirrorPulseConflictCopyStore copies,
+public sealed partial class MirrorPulseConflictRemoteCopyStore(MirrorPulseConflictCopyStore copies,
     IMirrorPulseWorkerStatTransport stats, IMirrorPulseWorkerRangeTransport ranges,
     IMirrorPulseWorkerDirectoryPageSource directories)
 {

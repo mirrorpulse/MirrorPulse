@@ -296,6 +296,29 @@ public sealed partial class MirrorPulseProductCatalog
         }
     }
 
+    internal async Task RetireRejectedConflictRetryAsync(Guid commandId, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var update = _connection.CreateCommand();
+            update.CommandText = """
+                UPDATE user_commands SET state='superseded'
+                WHERE command_id=$id AND state='pending' AND EXISTS(
+                  SELECT 1 FROM journal_coalescing_retries r
+                  JOIN mutation_intents m ON (m.operation_id=r.operation_id OR m.operation_id=r.followup_operation_id)
+                  JOIN journal_coalescing_members g ON g.plan_id=r.plan_id
+                  JOIN upload_conflicts c ON c.change_id=g.operation_id AND c.status=0
+                  WHERE r.command_id=$id AND m.state=$rejected AND c.conflict_id<>user_commands.target_id);
+                """;
+            update.Parameters.AddWithValue("$id", commandId.ToString("D"));
+            update.Parameters.AddWithValue("$rejected", (int)MirrorPulseMutationState.Conflict);
+            await update.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
     /// <summary>Lists retained user-command groups for Host recovery before waiting on an empty official feed.</summary>
     public async Task<IReadOnlyList<Guid>> ReadPendingJournalCoalescingRetryGroupsAsync(Guid? afterPlanId = null,
         CancellationToken cancellationToken = default)

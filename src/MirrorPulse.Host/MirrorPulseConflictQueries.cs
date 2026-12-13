@@ -53,9 +53,20 @@ internal static class MirrorPulseConflictQueries
                     actions.Add("Retry");
                     if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("KeepLocal");
                 }
-                if (grouped && !string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.AddRange(["KeepRemote", "KeepBoth"]);
-                actions.Add("DeleteLocal");
-                if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("DeleteRemote");
+                bool directory = paths is not null && !Path.IsPathRooted(conflict.RelativePath) &&
+                    SourceDirectoryPathNormalizer.IsWithin(paths.SyncRootPath, Path.Combine(paths.SyncRootPath, conflict.RelativePath)) &&
+                    Directory.Exists(Path.Combine(paths.SyncRootPath, conflict.RelativePath));
+                if (directory)
+                {
+                    actions.Remove("KeepLocal");
+                    if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("KeepBoth");
+                }
+                else
+                {
+                    if (grouped && !string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.AddRange(["KeepRemote", "KeepBoth"]);
+                    actions.Add("DeleteLocal");
+                    if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("DeleteRemote");
+                }
             }
         }
         var copies = new List<MirrorPulseConflictCopyInfo>();

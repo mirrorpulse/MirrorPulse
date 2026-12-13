@@ -90,14 +90,23 @@ public sealed partial class MirrorPulseJournalCoalescingExecutorTests
         await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
         await catalog.PrepareJournalCoalescingAndExecutionAsync(fixture.Plan, fixture.Window, fixture.Revision, fixture.Content);
         var ids = new HashSet<Guid>();
+        Guid? previousCommand = null;
         for (int attempt = 0; attempt < 3; attempt++)
         {
             remote.Seed(fixture.Plan.OriginalPath, "remote-" + attempt, [6, 6, 6]);
             await Assert.ThrowsExactlyAsync<MirrorPulseWorkerMutationConflictException>(() => Executor(catalog, remote).ExecuteAsync(fixture.Plan.PlanId, OpenContent).AsTask());
             var conflicts = await SaveGroupConflictsAsync(catalog, fixture, "remote-" + attempt);
+            if (previousCommand is { } previous)
+            {
+                await catalog.RetireRejectedConflictRetryAsync(previous, default);
+                Assert.AreEqual("superseded", (await catalog.ReadUserCommandAsync(previous))!.State);
+            }
             Assert.IsTrue(await catalog.HasPendingUploadConflictAsync(fixture.Plan.Members[0].OperationId));
             Guid command = Guid.NewGuid(); await catalog.SaveUserCommandAsync(new(command, "retry", conflicts[0].ToString("D"), "pending"));
             var retry = await catalog.AuthorizeJournalCoalescingRetryAsync(command, conflicts[0], false);
+            previousCommand = command;
+            await catalog.RetireRejectedConflictRetryAsync(command, default);
+            Assert.AreEqual("pending", (await catalog.ReadUserCommandAsync(command))!.State);
             Assert.IsTrue(ids.Add(retry.Intent.OperationId));
             Assert.AreEqual(MirrorPulseMutationState.Conflict, (await catalog.ReadMutationAsync(retry.PreviousOperationId))!.State);
         }

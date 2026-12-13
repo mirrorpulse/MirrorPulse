@@ -99,7 +99,7 @@ if (args.Length is 3 or 4 && args[0] == "--cli-poll-prefix")
     }
 }
 
-if (args.Length == 2 && args[0] is "--audit-cli-disabled-fixture" or "--cleanup-cli-disabled-fixture" or "--read-cli-fixture" or "--audit-cli-fixture" or "--inspect-cli-fixture" or "--cleanup-cli-fixture" or "--cleanup-cli-transfer-fixture" or "--audit-cli-transfer-fixture" or "--observe-cli-transfer-failure" or "--observe-cli-transfer-resident-delete" or "--audit-cli-coalescing-pending" or "--audit-cli-coalescing-completed" or "--audit-cli-coalescing-keep-remote" or "--audit-cli-coalescing-edit" or "--observe-cli-coalescing-edit" or "--audit-cli-create-pending" or "--audit-cli-create-keep-remote" or "--audit-cli-move-pending" or "--audit-cli-move-keep-remote" or "--observe-cli-move-coalescing-edit" or "--observe-cli-intermediate-move" or "--audit-cli-move-only-pending" or "--audit-cli-move-only-keep-remote")
+if (args.Length == 2 && args[0] is "--audit-cli-disabled-fixture" or "--cleanup-cli-disabled-fixture" or "--read-cli-fixture" or "--audit-cli-fixture" or "--inspect-cli-fixture" or "--cleanup-cli-fixture" or "--cleanup-cli-transfer-fixture" or "--audit-cli-transfer-fixture" or "--observe-cli-transfer-failure" or "--observe-cli-transfer-resident-delete" or "--audit-cli-choice-completed" or "--audit-cli-coalescing-pending" or "--audit-cli-coalescing-completed" or "--audit-cli-coalescing-keep-remote" or "--audit-cli-coalescing-edit" or "--observe-cli-coalescing-edit" or "--audit-cli-create-pending" or "--audit-cli-create-keep-remote" or "--audit-cli-move-pending" or "--audit-cli-move-keep-remote" or "--observe-cli-move-coalescing-edit" or "--observe-cli-intermediate-move" or "--audit-cli-move-only-pending" or "--audit-cli-move-only-keep-remote")
 {
     try
     {
@@ -121,6 +121,8 @@ if (args.Length == 2 && args[0] is "--audit-cli-disabled-fixture" or "--cleanup-
         if (args[0] == "--audit-cli-transfer-fixture") return await CliFixtureProbe.RunTransferAuditAsync(args[1]);
         if (args[0] is "--observe-cli-transfer-failure" or "--observe-cli-transfer-resident-delete")
             return await CliFixtureProbe.RunTransferFailureObservationAsync(args[1], inspectResidentDelete: args[0] == "--observe-cli-transfer-resident-delete");
+        if (args[0] == "--audit-cli-choice-completed")
+            return await CliCoalescingFixtureProbe.RunAsync(args[1], completed: true, auditChoice: true);
         if (args[0] is "--audit-cli-coalescing-pending" or "--audit-cli-coalescing-completed")
             return await CliCoalescingFixtureProbe.RunAsync(args[1], args[0] == "--audit-cli-coalescing-completed");
         if (args[0] == "--audit-cli-coalescing-keep-remote")

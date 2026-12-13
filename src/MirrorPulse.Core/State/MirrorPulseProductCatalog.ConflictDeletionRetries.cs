@@ -75,7 +75,6 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
-    /// <summary>Authorizes exactly one new effect against the revision shown by the retained current observation.</summary>
     public async Task<bool> OwnsCurrentDeletionRetryAsync(Guid decisionId, Guid commandId, Guid operationId, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);
@@ -95,6 +94,7 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    /// <summary>Authorizes exactly one new effect against the revision shown by the retained current observation.</summary>
     public async Task<MirrorPulseConflictDeletionRetry> AuthorizeConflictDeletionRetryAsync(Guid commandId, Guid decisionId,
         Guid conflictId, CancellationToken cancellationToken = default)
     {

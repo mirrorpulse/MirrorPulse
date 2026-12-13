@@ -79,6 +79,9 @@ public sealed class ConflictCommandExecutor(MirrorPulseProductCatalog catalog,
 
             if (entry.State == "submitted" && entry.Intent.Original.ChangeId == entry.Intent.Original.ConflictId.ToString("D"))
                 await catalog.SettleSingleUploadRetryAsync(entry, null, token).ConfigureAwait(false);
+            if (entry.State == "submitted" && entry.Intent.Original.Source == MirrorPulseConflictSource.Upload &&
+                entry.Intent.Request.Action is MirrorPulseConflictAction.Retry or MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.KeepBoth)
+                await catalog.RetireRejectedConflictRetryAsync(entry.CommandId, token).ConfigureAwait(false);
             var receipt = await catalog.ReadUserCommandAsync(entry.CommandId, token).ConfigureAwait(false);
             if (receipt is not null && (receipt.TargetId != entry.Intent.Request.ConflictId.ToString("D") ||
                 receipt.Action != entry.ReceiptAction))

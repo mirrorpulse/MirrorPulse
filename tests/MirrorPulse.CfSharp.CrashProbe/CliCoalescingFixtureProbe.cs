@@ -76,7 +76,7 @@ public static partial class CliCoalescingFixtureProbe
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static async Task<int> RunAsync(string directory, bool completed, bool keepRemote = false, bool controlledCreate = false,
-        bool movedFile = false, bool moveOnly = false)
+        bool movedFile = false, bool moveOnly = false, bool auditChoice = false)
     {
         bool moving = movedFile || moveOnly;
         if (moving && (!keepRemote || controlledCreate || movedFile && moveOnly)) return 2;
@@ -190,6 +190,85 @@ public static partial class CliCoalescingFixtureProbe
                 if (!conflicts.Any(conflict => conflict.InstanceId == route.InstanceId && conflict.ChangeId == id.ToString("D") &&
                     conflict.RelativePath == route.DirectoryName + "/" + finalPath && conflict.Reason == MirrorPulseConflictReason.StaleRemoteRevision))
                     throw new InvalidDataException("Each pending original must retain its real conditional conflict.");
+        }
+        else if (auditChoice)
+        {
+            if (pending != 0) throw new InvalidDataException("The decision left an original journal operation pending.");
+            await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = paths.ProductCatalogDatabasePath,
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
+            }.ToString());
+            await connection.OpenAsync();
+            await using var query = connection.CreateCommand();
+            query.CommandText = """
+                SELECT u.command_id FROM user_commands u JOIN upload_conflicts c ON c.conflict_id=u.target_id
+                JOIN journal_coalescing_members m ON c.change_id=m.operation_id
+                WHERE m.plan_id=$plan AND u.state='resolved' AND u.action IN ('keeplocal','deletelocal','deleteremote') LIMIT 2;
+                """;
+            query.Parameters.AddWithValue("$plan", plan.PlanId.ToString("D"));
+            await using (var reader = await query.ExecuteReaderAsync())
+            {
+                if (!await reader.ReadAsync()) throw new InvalidDataException("Missing settled choice.");
+                commandId = Guid.Parse(reader.GetString(0));
+                if (await reader.ReadAsync()) throw new InvalidDataException("More than one successful choice.");
+            }
+            var request = await catalog.ReadConflictRequestAsync(commandId.Value)
+                ?? throw new InvalidDataException("The choice lost its caller identity.");
+            var original = request.Intent.Original;
+            if (request.State != "resolved" || original.InstanceId != route.InstanceId ||
+                !originalIds.Contains(Guid.Parse(original.ChangeId)) || string.IsNullOrEmpty(original.RemoteRevision))
+                throw new InvalidDataException("The decision does not match this original group.");
+            if (request.Intent.Request.Action == MirrorPulseConflictAction.KeepLocal)
+            {
+                query.CommandText = "SELECT operation_id FROM journal_coalescing_retries WHERE plan_id=$plan AND command_id=$command;";
+                query.Parameters.AddWithValue("$command", commandId.Value.ToString("D"));
+                acceptedId = Guid.Parse((string)(await query.ExecuteScalarAsync())!);
+                var accepted = await catalog.ReadMutationAsync(acceptedId.Value);
+                var proof = await catalog.ReadContentAcceptanceProofAsync(acceptedId.Value);
+                var receipt = await catalog.ReadContentConfirmationReceiptAsync(acceptedId.Value);
+                if (accepted is not { State: MirrorPulseMutationState.Acknowledged } || accepted.Intent.ExpectedRevision != original.RemoteRevision ||
+                    accepted.Intent.InstanceId != route.InstanceId || accepted.Intent.RootKey != route.UniquenessKey ||
+                    accepted.Intent.RelativePath != finalPath || proof is null || proof.Sha256 != accepted.Intent.ContentSha256 ||
+                    proof.AcceptedRevision != accepted.AcceptedRevision || receipt is not { MayAcknowledge: true, Stage: MirrorPulseContentConfirmationStage.Complete } ||
+                    receipt.BytesVerified < proof.Length || proof.UploadBinding != accepted.Intent.UploadBinding)
+                    throw new InvalidDataException("KeepLocal lost its conditional upload or native confirmation.");
+                localHash = proof.Sha256;
+                query.CommandText = """
+                    SELECT r.operation_id FROM journal_coalescing_retries r JOIN user_commands u USING(command_id)
+                    WHERE r.plan_id=$plan AND u.action='retry' AND u.state='superseded';
+                    """;
+                var retryId = Guid.Parse((string)(await query.ExecuteScalarAsync())!);
+                var retry = await catalog.ReadMutationAsync(retryId);
+                if (retry is not { State: MirrorPulseMutationState.Conflict } || retryId == rejectedId ||
+                    (retry.Intent with { OperationId = rejectedId }) != rejected.Intent)
+                    throw new InvalidDataException("Retry changed the rejected operation or bypassed its old revision.");
+            }
+            else
+            {
+                if (request.Intent.Request.Action == MirrorPulseConflictAction.DeleteRemote)
+                {
+                    var removal = await catalog.ReadConflictDeletionAsync(commandId.Value);
+                    if (removal is not { Phase: MirrorPulseConflictDeletionPhase.Completed } || removal.Intent.PlanId != plan.PlanId ||
+                        !originalIds.SequenceEqual(removal.Intent.OriginalOperationIds) || removal.Intent.RemoteDeletion.ExpectedRevision != original.RemoteRevision ||
+                        (await catalog.ReadMutationAsync(removal.Intent.RemoteDeletion.OperationId))?.State != MirrorPulseMutationState.Acknowledged)
+                        throw new InvalidDataException("Missing conditional remote deletion or original settlement.");
+                    acceptedId = removal.Intent.RemoteDeletion.OperationId;
+                }
+                else
+                {
+                    var removal = await catalog.ReadConflictLocalRemovalAsync(commandId.Value);
+                    if (removal is not { Phase: MirrorPulseConflictLocalRemovalPhase.Completed } || removal.Intent.PlanId != plan.PlanId ||
+                        !originalIds.SequenceEqual(removal.Intent.OriginalOperationIds) || await catalog.ReadConflictDeletionAsync(commandId.Value) is not null)
+                        throw new InvalidDataException("Local disposition lost its local-only ownership.");
+                }
+                var copy = await new MirrorPulseConflictCopyStore(paths).DescribeAsync(original, MirrorPulseConflictPreservedSide.Local, commandId, default)
+                    ?? throw new InvalidDataException("Missing verified local backup.");
+                preservedLocalHash = copy.Manifest.Sha256;
+                if (File.Exists(Path.Combine(paths.SyncRootPath, route.DirectoryName, finalPath)))
+                    throw new InvalidDataException("Retired local content reappeared.");
+            }
         }
         else if (keepRemote)
         {

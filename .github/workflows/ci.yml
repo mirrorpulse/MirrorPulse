@@ -658,6 +658,32 @@ jobs:
           path: artifacts/evidence/cli-move-only-keep-remote/**
           if-no-files-found: ignore
 
+      - name: Verify signed ARM64 rejected Retry, KeepLocal and both deletion decisions
+        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        timeout-minutes: 24
+        env:
+          MIRRORPULSE_NATIVE_TEST: '1'
+        run: |
+          $packages = @(Get-ChildItem -LiteralPath artifacts/official-local -Recurse -Filter '*.mpadapter' -File)
+          if ($packages.Count -ne 1 -or -not (Test-Path -LiteralPath ($packages[0].FullName + '.signature.json'))) { throw 'A signed Local package is required.' }
+          $failed = @()
+          foreach ($choice in 'KeepLocal','DeleteLocal','DeleteRemote') {
+            $out = "artifacts/evidence/cli-decisions/$choice"
+            New-Item -ItemType Directory -Path $out -Force | Out-Null
+            pwsh ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -CliHostPublishDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64" -PackagePath $packages[0].FullName -Coalescing -CoalescingAction $choice -EvidencePath "$out/report.json"
+            if ($LASTEXITCODE -ne 0) { $failed += $choice }
+          }
+          if ($failed.Count) { throw "Signed conflict failures: $($failed -join ', ')" }
+
+      - name: Preserve signed conflict decision evidence
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: cli-decisions-arm64-originals
+          path: artifacts/evidence/cli-decisions/**
+          if-no-files-found: error
+
       - name: Verify independent signed ARM64 coalesced KeepBoth through the default Host
         if: (success() || failure()) && github.event_name == 'workflow_dispatch'
         shell: pwsh

@@ -12,7 +12,7 @@ function Invoke-CliCoalescingContentConflict {
         [Parameter(Mandatory)][scriptblock]$InspectOnlineSeed,
         [Parameter(Mandatory)][scriptblock]$ResolveChoice,
         [Parameter(Mandatory)][scriptblock]$RecordControlledMove,
-        [ValidateSet('KeepBoth','KeepRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
+        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
         [switch]$ControlledCreate,
         [switch]$EmptyCreate,
         [switch]$MovedFile,
@@ -62,7 +62,7 @@ function Invoke-CliCoalescingContentConflict {
         throw 'The real signed coalescing fixture did not observe the expected complete bytes within30s.'
     }
     function Write-CoalescingEdit([byte[]]$Bytes) {
-        if($Action -ceq 'KeepBoth'){
+        if($Action -cne 'KeepRemote'){
             [IO.File]::WriteAllBytes($local,$Bytes)
             return
         }
@@ -375,8 +375,32 @@ function Invoke-CliCoalescingContentConflict {
     if($connected.Count -ne 1){throw 'The actual Worker did not reconnect for the retained conflict choice.'}
     $retained=Invoke-CoalescingCli 'conflicts-after-restart' @('--json','--developer-mode','conflict','list')
     if(@($retained.items|Where-Object conflictId -CEQ $conflict.conflictId).Count -ne 1){throw 'The original selected conflict did not survive the real Host restart.'}
-    $choice=& $ResolveChoice $conflict.conflictId
-    $choiceFile=if($Action -ceq 'KeepRemote'){'keep-remote.json'}else{'keep-both.json'}
+    if($Action -ceq 'KeepLocal'){
+        $retry=& $ResolveChoice $conflict.conflictId 'Retry'
+        $retryId=$retry.data.conflictCommand.commandId
+        $deadline=[DateTimeOffset]::UtcNow.AddSeconds(45)
+        $nextChoice=$null
+        do {
+            $state=& $InvokeCli @('--json','--developer-mode','--no-start','operation','get','--operation-id',$retryId)
+            if($state.data.state -ceq 'resolved'){throw 'Retry accepted an unexpected newer remote revision.'}
+            if($state.data.state -ceq 'superseded'){
+                $latestPage=& $InvokeCli @('--json','--developer-mode','conflict','list')
+                $nextChoice=@($latestPage.data.items|Where-Object {
+                    $_.instanceId -ceq $InstanceId -and $_.relativePath -ceq $conflict.relativePath -and
+                    $_.conflictId -cne $conflict.conflictId -and $_.remoteRevision -ceq $conflict.remoteRevision
+                })|Select-Object -First 1
+                if($null -ne $nextChoice){break}
+            }
+            Start-Sleep -Milliseconds 300
+        }while([DateTimeOffset]::UtcNow -lt $deadline)
+        if($null -eq $nextChoice){throw 'The rejected original retry did not retain its next conflict epoch.'}
+        Assert-CoalescingHash $source $remoteHash $false
+        Assert-CoalescingHash $local $latestHash $false
+        $state|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $originals 'rejected-retry.json') -Encoding utf8
+        $conflict=$nextChoice
+    }
+    $choice=& $ResolveChoice $conflict.conflictId $Action
+    $choiceFile=if($Action -ceq 'KeepRemote'){'keep-remote.json'}elseif($Action -ceq 'KeepBoth'){'keep-both.json'}else{$Action+'.json'}
     $choice|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $originals $choiceFile) -Encoding utf8
     $command=[guid]::Empty
     if($choice.kind -cne 'result' -or $choice.data.conflictCommand.conflictId -cne $conflict.conflictId -or
@@ -396,15 +420,23 @@ function Invoke-CliCoalescingContentConflict {
         throw "The exact $Action command did not resolve within the original 30-second observation window."
     }
     $resolvedHash=if($Action -ceq 'KeepRemote'){$remoteHash}else{$latestHash}
-    Assert-CoalescingHash $source $resolvedHash $false
-    Assert-CoalescingHash $local $resolvedHash $false
+    if($Action -cin @('DeleteLocal','DeleteRemote')){
+        if(Test-Path -LiteralPath $local){throw 'Retired local conflict content reappeared.'}
+        if($Action -ceq 'DeleteRemote'){
+            if(Test-Path -LiteralPath $source){throw 'The conditional remote deletion did not persist.'}
+        }else{Assert-CoalescingHash $source $remoteHash $false}
+    }else{
+        Assert-CoalescingHash $source $resolvedHash $false
+        Assert-CoalescingHash $local $resolvedHash $false
+    }
     Assert-BackendMoveTargetsAbsent
     Invoke-CoalescingCli 'stop-before-audit' @('--json','--developer-mode','host','stop')|Out-Null
     & $WaitHostStopped
     $before=& $ReadStoppedAudit $true
     if($before.rawEffect -cne $expectedEffect -or $before.originalCount -lt 2 -or
-        $before.acknowledgedOriginalCount -ne $before.originalCount -or $before.localSha256 -cne $resolvedHash -or
-        $before.preservedRemoteSha256 -cne $remoteHash -or $before.actualNativeConfirmation -ne $true -or
+        $before.acknowledgedOriginalCount -ne $before.originalCount -or ($Action -cnotin @('DeleteLocal','DeleteRemote') -and $before.localSha256 -cne $resolvedHash) -or
+        ($Action -cin @('DeleteLocal','DeleteRemote') -and $before.preservedLocalSha256 -cne $latestHash) -or
+        ($Action -cin @('KeepBoth','KeepRemote') -and $before.preservedRemoteSha256 -cne $remoteHash) -or $before.actualNativeConfirmation -ne $true -or
         $before.planId -cne $pending.planId -or $before.commandId -cne $command.ToString('D') -or
         (@($before.originalOperationIds) -join ',') -cne (@($pending.originalOperationIds) -join ',') -or
         ($Action -ceq 'KeepRemote' -and ($before.preservedLocalSha256 -cne $latestHash -or -not $before.acknowledgementId))){
@@ -435,8 +467,15 @@ function Invoke-CliCoalescingContentConflict {
         $replayed.data.conflictCommand.conflictId -cne $conflict.conflictId -or $replayed.data.conflictCommand.state -cne 'resolved'){
         throw 'The restarted Host did not replay the same terminal choice.'
     }
-    Assert-CoalescingHash $source $resolvedHash $false
-    Assert-CoalescingHash $local $resolvedHash $false
+    if($Action -cin @('DeleteLocal','DeleteRemote')){
+        if(Test-Path -LiteralPath $local){throw 'Retired local conflict content reappeared.'}
+        if($Action -ceq 'DeleteRemote'){
+            if(Test-Path -LiteralPath $source){throw 'The conditional remote deletion did not persist.'}
+        }else{Assert-CoalescingHash $source $remoteHash $false}
+    }else{
+        Assert-CoalescingHash $source $resolvedHash $false
+        Assert-CoalescingHash $local $resolvedHash $false
+    }
     Assert-BackendMoveTargetsAbsent
     Invoke-CoalescingCli 'stop-after-restart' @('--json','--developer-mode','host','stop')|Out-Null
     & $WaitHostStopped
@@ -449,11 +488,17 @@ function Invoke-CliCoalescingContentConflict {
         rawEffect=$expectedEffect;action=$Action;originalCount=$before.originalCount;actualNativeConfirmation=$true;
         firstEditOriginalOperationIds=@();secondEditOriginalOperationIds=@();
         actualEditOriginalJournalWitness=(-not $MoveOnly);globalPendingCountUsedAsEditProof=$false;
-        localSha256=$resolvedHash;preservedRemoteSha256=$remoteHash;unchangedRetainedFactsAfterActualRestart=$true;
+        localSha256=$before.localSha256;preservedRemoteSha256=$before.preservedRemoteSha256;unchangedRetainedFactsAfterActualRestart=$true;
         fullSevenEffectMatrixAccepted=$false;fullP076Accepted=$false;teardownCompleted=$false}
     if(-not $MoveOnly){
         $report.firstEditOriginalOperationIds=@($firstWitness.originalOperationIds)
         $report.secondEditOriginalOperationIds=@($secondWitness.originalOperationIds)
+    }
+    if($Action -ceq 'KeepLocal'){$report.rejectedRetryCommandId=$retryId}
+    if($Action -cin @('DeleteLocal','DeleteRemote')){
+        $report.preservedLocalSha256=$before.preservedLocalSha256
+        $report.localAbsent=$true
+        $report.remoteAbsent=($Action -ceq 'DeleteRemote')
     }
     if($Action -ceq 'KeepRemote'){
         $report.preservedLocalSha256=$before.preservedLocalSha256

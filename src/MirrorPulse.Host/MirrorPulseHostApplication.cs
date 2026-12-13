@@ -1462,7 +1462,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 .ConfigureAwait(false);
             MirrorPulseUserCommandRecord record = await _catalog.ReadUserCommandAsync(resolution.ResolutionId, cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The conflict command outcome was not persisted.");
-            command = new(resolution.ResolutionId, conflictId, record.State, resolution.PreservedPath);
+            command = record.State == "preserved"
+                ? new(resolution.ResolutionId, conflictId, "failed", resolution.PreservedPath, "DirectoryPreservedDecisionRequired")
+                : new(resolution.ResolutionId, conflictId, record.State, resolution.PreservedPath);
             if (command.State == "resolved") _conflictCenter.Remove(conflictId);
         }
         else

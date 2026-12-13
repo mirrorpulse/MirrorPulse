@@ -38,6 +38,7 @@ public sealed class MirrorPulseConflictRemoteCopyLease : IAsyncDisposable
 /// <summary>Preserves one selected side in MP's private data root before a destructive decision.</summary>
 public sealed partial class MirrorPulseConflictCopyStore
 {
+    internal MirrorPulseStoragePaths Paths => _paths;
     private readonly MirrorPulseStoragePaths _paths;
     private readonly Action<MirrorPulseConflictCopyCheckpoint>? _checkpoint;
 

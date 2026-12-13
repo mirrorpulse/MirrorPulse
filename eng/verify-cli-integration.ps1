@@ -6,7 +6,7 @@ param(
     [string]$PackagePath,
     [switch]$Regression,
     [switch]$Coalescing,
-    [ValidateSet('KeepBoth', 'KeepRemote', IgnoreCase = $false)]
+    [ValidateSet('KeepBoth', 'KeepRemote', 'KeepLocal', 'DeleteLocal', 'DeleteRemote', IgnoreCase = $false)]
     [string]$CoalescingAction = 'KeepBoth',
     [switch]$CreateConflict,
     [switch]$EmptyCreate,
@@ -420,7 +420,7 @@ try {
                 if ($target.Count -ne 1) { throw 'The independent probe did not inspect the exact KeepRemote seed.' }
                 @{ nativeInspected = $true; native = $target[0]; nativeIdentitySha256 = $inspection.roundTripIdentitySha256 }
             } `
-            -ResolveChoice { param($conflict) Invoke-CliCoalescingChoice -CliPath $script:cliExecutable -FixtureRoot $runRoot -ConflictId $conflict -Action $CoalescingAction } `
+            -ResolveChoice { param($conflict,$choiceAction) Invoke-CliCoalescingChoice -CliPath $script:cliExecutable -FixtureRoot $runRoot -ConflictId $conflict -Action $choiceAction } `
             -RecordControlledMove {
                 param([guid]$operation,[guid]$intermediateOperation)
                 $marker=[ordered]@{schemaVersion=1;instanceId=$instanceId;rootId=$registeredRoot.rootId
