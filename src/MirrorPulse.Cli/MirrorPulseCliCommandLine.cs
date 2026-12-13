@@ -112,7 +112,7 @@ public static class MirrorPulseCliCommandLine
 
             if (!commandStarted && token.StartsWith('-'))
             {
-                return Failure($"Unknown option '{token}'.", options);
+                return Failure("Unknown option.", options);
             }
 
             if (!commandStarted)
@@ -126,7 +126,7 @@ public static class MirrorPulseCliCommandLine
             {
                 if (!subcommands.Contains(token))
                 {
-                    return Failure($"Unknown subcommand '{token}' for '{commandPath[0]}'.", options);
+                    return Failure("Unknown subcommand.", options);
                 }
 
                 commandPath.Add(token);
@@ -155,7 +155,7 @@ public static class MirrorPulseCliCommandLine
                                     token.Equals("resume", StringComparison.OrdinalIgnoreCase)
                                 : token.Equals("recover", StringComparison.OrdinalIgnoreCase);
                 if (!allowed)
-                    return Failure($"Unknown subcommand '{token}' for 'namespace {commandPath[1]}'.", options);
+                    return Failure("Unknown subcommand.", options);
                 commandPath.Add(token);
                 continue;
             }
@@ -175,7 +175,7 @@ public static class MirrorPulseCliCommandLine
 
         if (!Commands.Contains(commandPath[0]))
         {
-            return Failure($"Unknown command '{commandPath[0]}'.", options);
+            return Failure("Unknown command.", options);
         }
 
         if (commandPath[0] is "help" or "version")

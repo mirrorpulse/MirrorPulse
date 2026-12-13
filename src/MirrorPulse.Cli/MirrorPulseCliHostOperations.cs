@@ -55,16 +55,19 @@ public static class MirrorPulseCliHostPathResolver
 public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOperations,
     IMirrorPulseCliCommandOperations, IAsyncDisposable
 {
+    private readonly TimeSpan _exitTimeout;
     private readonly MirrorPulseHostStartupCoordinator _startup;
     private readonly MirrorPulseControlClient _client;
 
     public MirrorPulseCliHostOperations(MirrorPulseHostStartupOptions options, MirrorPulseControlClient? client = null,
         TimeSpan? requestTimeout = null)
     {
-        _startup = new MirrorPulseHostStartupCoordinator(options: options);
+        _exitTimeout = requestTimeout ?? TimeSpan.FromSeconds(30);
+        _startup = new MirrorPulseHostStartupCoordinator(options: requestTimeout is { } start
+            ? options with { StartTimeout = start } : options);
         var settings = new MirrorPulseControlClientOptions { GetExpectedHostExecutablePath = _startup.ResolveExecutablePath };
         _client = client ?? new MirrorPulseControlClient(requestTimeout is { } timeout
-            ? settings with { RequestTimeout = timeout } : settings);
+            ? settings with { RequestTimeout = timeout, ConnectTimeout = TimeSpan.FromMilliseconds(Math.Min(timeout.TotalMilliseconds, int.MaxValue)) } : settings);
     }
 
     public async Task EnsureStartedAsync(CancellationToken cancellationToken)
@@ -114,17 +117,6 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 json, errorWriter, cancellationToken).ConfigureAwait(false);
             return MirrorPulseControlExitCodes.Validation;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            await MirrorPulseCliOutputFormatter.WriteErrorAsync(
-                MirrorPulseControlExitCodes.Cancelled,
-                "mp.control.cancelled",
-                "The operation was cancelled.",
-                json,
-                errorWriter,
-                cancellationToken).ConfigureAwait(false);
-            return MirrorPulseControlExitCodes.Cancelled;
-        }
     }
 
     private async Task<MirrorPulseHostStatus> RestartAsync(CancellationToken cancellationToken)
@@ -143,7 +135,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         return current;
     }
 
-    private static async Task WaitForHostExitAsync(int processId, CancellationToken cancellationToken)
+    private async Task WaitForHostExitAsync(int processId, CancellationToken cancellationToken)
     {
         Process process;
         try
@@ -158,7 +150,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         using (process)
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
         {
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            timeout.CancelAfter(_exitTimeout);
             try
             {
                 await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
@@ -884,13 +876,6 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             return await WriteControlErrorAsync(exception.Error, json, errorWriter, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            await MirrorPulseCliOutputFormatter.WriteErrorAsync(
-                MirrorPulseControlExitCodes.Cancelled, "mp.control.cancelled",
-                "The operation was cancelled.", json, errorWriter, cancellationToken).ConfigureAwait(false);
-            return MirrorPulseControlExitCodes.Cancelled;
-        }
     }
 
     private static string FormatStatus(MirrorPulse.Core.Host.MirrorPulseAppStatusResponse status) =>
@@ -1146,6 +1131,9 @@ public static class MirrorPulseCliExitCodeMapper
 {
     public static int From(ControlError error) => error switch
     {
+        _ when error.Code == MirrorPulseControlErrorCodes.RequestTimeout ||
+                error.Code == MirrorPulseControlErrorCodes.HostStartTimeout =>
+            MirrorPulseControlExitCodes.Timeout,
         { Code: MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch } => MirrorPulseControlExitCodes.Pending,
         { Category: MirrorPulse.Core.Contracts.ErrorCategory.Validation } => MirrorPulseControlExitCodes.Validation,
         { Category: MirrorPulse.Core.Contracts.ErrorCategory.Authentication } => MirrorPulseControlExitCodes.Authentication,
@@ -1155,9 +1143,6 @@ public static class MirrorPulseCliExitCodeMapper
         { Category: MirrorPulse.Core.Contracts.ErrorCategory.Unsupported } => MirrorPulseControlExitCodes.Unsupported,
         { Category: MirrorPulse.Core.Contracts.ErrorCategory.Storage } => MirrorPulseControlExitCodes.Storage,
         { Category: MirrorPulse.Core.Contracts.ErrorCategory.Cancelled } => MirrorPulseControlExitCodes.Cancelled,
-        _ when error.Code == MirrorPulseControlErrorCodes.RequestTimeout ||
-                error.Code == MirrorPulseControlErrorCodes.HostStartTimeout =>
-            MirrorPulseControlExitCodes.Timeout,
         _ => MirrorPulseControlExitCodes.Internal
     };
 }

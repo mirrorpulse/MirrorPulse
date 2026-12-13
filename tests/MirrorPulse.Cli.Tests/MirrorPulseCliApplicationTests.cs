@@ -200,6 +200,45 @@ public sealed class MirrorPulseCliApplicationTests
         }
     }
 
+    [TestMethod]
+    [DataRow("status")]
+    [DataRow("host start")]
+    public async Task DeadlineIncludesStartupAndHostCommands(string path)
+    {
+        using var error = new StringWriter();
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        int result = await MirrorPulseCliApplication.RunAsync(
+            ["--json", "--timeout", "0.1", .. path.Split(' ')], TextWriter.Null, error, new WaitingHost(),
+            () => true, guard.Token);
+        Assert.AreEqual(4, result);
+        using var document = JsonDocument.Parse(error.ToString());
+        Assert.AreEqual("mp.control.requestTimeout", document.RootElement.GetProperty("code").GetString());
+    }
+
+    [TestMethod]
+    public async Task CallerCancellationStillWritesOneSafeError()
+    {
+        using var error = new StringWriter();
+        int result = await MirrorPulseCliApplication.RunAsync(["--json", "status"], TextWriter.Null, error,
+            new WaitingHost(), () => true, new CancellationToken(true));
+        Assert.AreEqual(10, result);
+        using var document = JsonDocument.Parse(error.ToString());
+        Assert.AreEqual("mp.control.operationCancelled", document.RootElement.GetProperty("code").GetString());
+    }
+
+    private sealed class WaitingHost : IMirrorPulseCliHostOperations
+    {
+        public Task EnsureStartedAsync(CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.Infinite, cancellationToken);
+
+        public async Task<int> RunHostCommandAsync(string action, bool json, TextWriter output,
+            TextWriter errorWriter, CancellationToken cancellationToken)
+        {
+            await EnsureStartedAsync(cancellationToken);
+            return 0;
+        }
+    }
+
     private sealed class FakeHostOperations : IMirrorPulseCliHostOperations
     {
         public int EnsureStartedCount { get; set; }

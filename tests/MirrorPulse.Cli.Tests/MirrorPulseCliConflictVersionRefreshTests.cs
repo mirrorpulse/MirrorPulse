@@ -102,7 +102,11 @@ public sealed class MirrorPulseCliConflictVersionRefreshTests
         {
             using var output = new StringWriter(); using var error = new StringWriter();
             string[] arguments = ["--no-start", "conflict", "refresh-version", "--conflict-id", conflict.ToString("D"), "--operation-id", command.ToString("D")];
-            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => MirrorPulseCliApplication.RunAsync(arguments, output, error, operations, () => true));
+            int exit = await MirrorPulseCliApplication.RunAsync(["--json", .. arguments], output, error, operations, () => true);
+            Assert.AreEqual(70, exit);
+            Assert.AreEqual(string.Empty, output.ToString());
+            using var document = System.Text.Json.JsonDocument.Parse(error.ToString());
+            Assert.AreEqual("mp.control.invalidResponse", document.RootElement.GetProperty("code").GetString());
         });
     }
 

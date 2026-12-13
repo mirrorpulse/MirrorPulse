@@ -209,6 +209,12 @@ public static class MirrorPulseCliCredentialPrompts
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!Console.KeyAvailable)
+            {
+                await Task.Delay(40, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
             ConsoleKeyInfo key = Console.ReadKey(intercept: true);
             if (key.Key is ConsoleKey.Enter)
             {

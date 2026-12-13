@@ -1,5 +1,6 @@
 using System.Reflection;
 using MirrorPulse.Control.Client;
+using MirrorPulse.Control.Contracts;
 
 namespace MirrorPulse.Cli;
 
@@ -26,6 +27,49 @@ public sealed class MirrorPulseCliApplication
         error ??= Console.Error;
 
         MirrorPulseCliParseResult parsed = MirrorPulseCliCommandLine.Parse(arguments);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (parsed.Options.Timeout is { } limit) deadline.CancelAfter(limit);
+        try
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            return await ExecuteAsync(parsed, output, error, hostOperations, isPlatformSupported, deadline.Token)
+                .ConfigureAwait(false);
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            var (exit, code, message) = failure switch
+            {
+                OperationCanceledException when cancellationToken.IsCancellationRequested =>
+                    (MirrorPulseControlExitCodes.Cancelled, MirrorPulseControlErrorCodes.OperationCancelled,
+                        "The client stopped waiting. Detached Host work may continue."),
+                TimeoutException or OperationCanceledException =>
+                    (MirrorPulseControlExitCodes.Timeout, MirrorPulseControlErrorCodes.RequestTimeout,
+                        "The command deadline expired."),
+                InvalidDataException =>
+                    (MirrorPulseControlExitCodes.Internal, "mp.control.invalidResponse",
+                        "The Host returned an invalid response."),
+                ArgumentException or FormatException or MirrorPulseCliCredentialException or System.Text.Json.JsonException =>
+                    (MirrorPulseControlExitCodes.Validation, MirrorPulseControlErrorCodes.InvalidRequest,
+                        "The command input is invalid."),
+                UnauthorizedAccessException =>
+                    (MirrorPulseControlExitCodes.Authorization, MirrorPulseControlErrorCodes.Forbidden,
+                        "Access was denied."),
+                IOException =>
+                    (MirrorPulseControlExitCodes.Storage, MirrorPulseControlErrorCodes.StorageFailure,
+                        "The client could not complete an I/O operation."),
+                _ => (MirrorPulseControlExitCodes.Internal, MirrorPulseControlErrorCodes.InternalFailure,
+                    "The client could not complete the command.")
+            };
+            await MirrorPulseCliOutputFormatter.WriteErrorAsync(exit, code, message, parsed.Options.Json, error,
+                CancellationToken.None).ConfigureAwait(false);
+            return exit;
+        }
+    }
+
+    private static async Task<int> ExecuteAsync(MirrorPulseCliParseResult parsed, TextWriter output,
+        TextWriter error, IMirrorPulseCliHostOperations? hostOperations, Func<bool>? isPlatformSupported,
+        CancellationToken cancellationToken)
+    {
         if (!parsed.Succeeded)
         {
             await MirrorPulseCliOutputFormatter.WriteErrorAsync(
@@ -82,8 +126,9 @@ public sealed class MirrorPulseCliApplication
 
         bool isHostCommand = parsed.Command!.Path.Count >= 2 &&
             parsed.Command.Path[0].Equals("host", StringComparison.OrdinalIgnoreCase);
-        hostOperations ??= new MirrorPulseCliHostOperations(
-            MirrorPulseCliHostPathResolver.CreateDefault(parsed.Options.DeveloperMode), requestTimeout: parsed.Options.Timeout);
+        await using var owned = hostOperations is null ? new MirrorPulseCliHostOperations(
+            MirrorPulseCliHostPathResolver.CreateDefault(parsed.Options.DeveloperMode), requestTimeout: parsed.Options.Timeout) : null;
+        hostOperations ??= owned!;
         if (isHostCommand)
         {
             return await hostOperations.RunHostCommandAsync(
