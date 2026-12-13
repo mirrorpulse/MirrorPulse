@@ -79,31 +79,31 @@
     },
     {
       "id": "Microsoft.Data.Sqlite.Core",
-      "version": "8.0.31",
+      "version": "8.0.34",
       "kind": "restored",
-      "sha512": "nqrtISLwd3FD5IocJBY3JLaEK0kzrA2PsBVYFtN0+Jk75FjyoFlheCRXWc+5z37U7erok3qranwPFEgj7pWkOg==",
-      "nugetContentHash": "o6muD6VLO/Et5Cmi5UGSvj5cwjTpc26/OP6z96+4aK4YhCmKlSHkFTEKCiR/JzDDI6E/qrkfEt9ybu9J0tiKrQ==",
+      "sha512": "5ZjR/Lnwe4aCEDvUDvd7eGDJIG27JpZyTP2mP8ir3erGEOf3nfkAb56qfw4rvgNMKTTFHoS2nqjlea1LUQJe1w==",
+      "nugetContentHash": "sC1g49ruJYoinRYJjI71vNGvfB0OdY9s/88/VEichOEy905gIENN0gO+lc7q8/P7rZj8rQVwJgwrmFBpcVUQbw==",
       "licenseType": "expression",
       "license": "MIT",
-      "licenseTextSource": "https://raw.githubusercontent.com/dotnet/efcore/4caf9eeca38ab8bbc8857b975a8f0ad29ad2ea7f/LICENSE.txt",
+      "licenseTextSource": "https://raw.githubusercontent.com/dotnet/efcore/2bf10b8fd0e8df9bdacecf4afa0fbe4494c5149e/LICENSE.txt",
       "noticeFiles": [
-        "Microsoft.Data.Sqlite.Core.8.0.31.LICENSE.txt"
+        "Microsoft.Data.Sqlite.Core.8.0.34.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/8.0.31"
+      "source": "https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/8.0.34"
     },
     {
       "id": "Microsoft.Data.Sqlite",
-      "version": "8.0.31",
+      "version": "8.0.34",
       "kind": "restored",
-      "sha512": "e1LTdjQetPFHikX0ZXR8O2Iosu3XyUiy5TGk5nj+anH6NdfMtG2YEd4VLTUvP++yLo5JiSEBv81QJyrYrOawXQ==",
-      "nugetContentHash": "WBM+0lBcUKeItKCAdBuTariYoV2tAICxE4FSzFDxlZXx9mO1YSr9NBD7vX2tYrKCHKOhpdwVJPa7fMD6zVHDjw==",
+      "sha512": "QGRyM+mCfHVWUqUAY09zSjmQm1s7m7gRv3q8fwYraH+vUDxQeMNIvg4cQ4ZilSxYLWXD37+zd62FqH3XRbntfw==",
+      "nugetContentHash": "7TviBoCXMDlnqeNkEUBhoUBxN2vTmI4QOcFa0yqYtDReo6mwqei+e0eH89n2qUQREAsIb4/WnJmZuJ+Z0zDeqA==",
       "licenseType": "expression",
       "license": "MIT",
-      "licenseTextSource": "https://raw.githubusercontent.com/dotnet/efcore/4caf9eeca38ab8bbc8857b975a8f0ad29ad2ea7f/LICENSE.txt",
+      "licenseTextSource": "https://raw.githubusercontent.com/dotnet/efcore/2bf10b8fd0e8df9bdacecf4afa0fbe4494c5149e/LICENSE.txt",
       "noticeFiles": [
-        "Microsoft.Data.Sqlite.8.0.31.LICENSE.txt"
+        "Microsoft.Data.Sqlite.8.0.34.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.Data.Sqlite/8.0.31"
+      "source": "https://www.nuget.org/packages/Microsoft.Data.Sqlite/8.0.34"
     },
     {
       "id": "Microsoft.NETCore.App.Runtime.win-arm64",
@@ -152,17 +152,17 @@
     },
     {
       "id": "Microsoft.Windows.AI.MachineLearning",
-      "version": "2.1.74",
+      "version": "2.5.103",
       "kind": "restored",
-      "sha512": "yg+FU/BOrHsYYXlsVLpHdMmkHROvlImFR3k75Ja3Brn/GHVum7ncmsp3AK19stMZih7FdWycucACL22fOxD7YQ==",
-      "nugetContentHash": "/Z1yAQ0J53eD1RrOl5anTDS0UQOgneERY//hLljwGcWeUX9ynCvOl5qUxAsfWvwsZZGcvV4WKjAvnAtA6N5i+w==",
+      "sha512": "xzpL+aKhF1PpBPYf1YsAX29NeljfEuu1EdfAXc19yGR3b1HHhVDblrkVLuWP0Q15YurG06uO3OJWLHEefmQLIg==",
+      "nugetContentHash": "RgkGZ7jSxZCtg72QmOAWypGdChHKB3rIv+lMwORhoxrrlZWkYoO3EkY2msCDq9u31kkWfdZ8I4TygYV+X48wwg==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.Windows.AI.MachineLearning.2.1.74.LICENSE.txt"
+        "Microsoft.Windows.AI.MachineLearning.2.5.103.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.1.74"
+      "source": "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103"
     },
     {
       "id": "Microsoft.Windows.SDK.BuildTools.MSIX",
@@ -181,17 +181,17 @@
     },
     {
       "id": "Microsoft.Windows.SDK.BuildTools.WinApp",
-      "version": "0.7.1",
+      "version": "0.8.0",
       "kind": "restored",
-      "sha512": "CIpQ5uWMZrRg8u4C1XuoF6f+lk1swPQpcsM58W843RZd8uvo8fiz/JQ7OVjrSMz9UkhmS7BqNV/fd3LVdQLq7A==",
-      "nugetContentHash": "oCUTw4+psOgBzT1C52VxIDdtZWX/MqynGWIOAI2U5LsSVo+AUQpggGkvddFBlN+aCUjS/iiBanJLvjm7Vt45xg==",
+      "sha512": "LCePVs2zd+ycLu13sEXprhJQC89x0C8w+k+X+a/JquSV/EUgmFpuVU+xjpPgIEZUUawDJp+xRuKlV0qamEcn/Q==",
+      "nugetContentHash": "Dc5mlJAypeWELkicp2CJronPZ3TGEDEGaUJZUzSr/cbqojkQ4ws5a2+Gpq9FOl5jjYVtg2QI8Bee2knULqvU1Q==",
       "licenseType": "expression",
       "license": "MIT",
-      "licenseTextSource": "https://raw.githubusercontent.com/microsoft/WinAppCli/e3cd0b94f3e7b776ac51ba0564f4908094e979b5/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/microsoft/WinAppCli/e5cedcc04921f6f74535cf45668292203e439d45/LICENSE",
       "noticeFiles": [
-        "Microsoft.Windows.SDK.BuildTools.WinApp.0.7.1.LICENSE.txt"
+        "Microsoft.Windows.SDK.BuildTools.WinApp.0.8.0.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.WinApp/0.7.1"
+      "source": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.WinApp/0.8.0"
     },
     {
       "id": "Microsoft.Windows.SDK.BuildTools",
@@ -207,173 +207,173 @@
     },
     {
       "id": "Microsoft.Windows.SDK.BuildTools",
-      "version": "10.0.28000.2705",
+      "version": "10.0.28000.3231",
       "kind": "restored",
-      "sha512": "47kp42eMb8rF3bjDuZHVkzGRb9Fr7wyFZDIT2sWr3StwnTCoDHIisDe0SPWGwerwVUw/eQQO/OxDb0YYHbfNvA==",
-      "nugetContentHash": "TZQ96xtu7+fyFsyJCgj6Hazru0H8G1kiE1CeZLGpsqT4xKQmkxWu9yRuxYLeHJECjqEHN7duZUTcdbt8zlQ8OQ==",
+      "sha512": "fjJ0UNwTSh+NLxbmmwEaTjU/cN+FYxR0XanWqGZ5X1IDv0B3MzXiIU/EFTPyb3zq7GLHuGuHV2CzAHBDEg09Nw==",
+      "nugetContentHash": "Dhd/fRMkLrnTMae2lcFbcjjoxv71vNTmNVjQSdxQp4H2rwXnRz7jpSDsY1v3aCRW5BxrtvI3Uz9puWJ3jfvNdw==",
       "licenseType": "url",
       "license": "https://aka.ms/WinSDKLicenseURL",
       "licenseTextSource": null,
       "noticeFiles": [],
-      "source": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.2705"
+      "source": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231"
     },
     {
       "id": "Microsoft.WindowsAppSDK.AI",
-      "version": "2.5.5",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "RflkjoeGG5LZ0SDujo2CAZb0JkOpUnDf/gfLNo4xkAEr3lN+ghF6LvPvMr6QHK+K1c47z3uI2HFjcd216/gwLw==",
-      "nugetContentHash": "f6XA05BsTAmDDsWGiFQdcAujNlbET5QbqxhBo7iHPJJix+RJajXKv1XlO19M78GtEpi2AYGEv08dPxER8ESYAw==",
+      "sha512": "uGlnJ1UngGMjVzbLuK3/XzFPpiyLy4yRwV+VCzgR0L/cd5RGd9HXw3niLd7s/ZJhyneO5nkpAqtJbJiIlc8kLQ==",
+      "nugetContentHash": "PZui6EnJBhntWbU1ycEjW9+nbkKT2Q8fYRD8anpb5T7AV5kahKRZ239sbXKV9dJqGeaLveWkEnUzz1ajh0Jzkw==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.AI.2.5.5.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.AI.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.5.5"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.Base",
-      "version": "2.0.4",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "Mjy6K7l9kj1+5UNPg8y/fkHx2be0TdLYaIWJsf7SlkZHEcFd6bl5L8uSjPNYK0Xz5vfaYELO5yKszHHIbaO75A==",
-      "nugetContentHash": "QXSy2llX2/Bx9dYWGUEsb10F40q94ZiDnPMzqa2/qRmTG4y9EXxGp6uHITb7c0b4FCa+6KFBlgh6D53M0QEMEg==",
+      "sha512": "V05V0Tz8a+Eixpvnh3/KMIybmR0TqFDQTwl7B7YQNmQXQFBcW5BN9RlmvUJhk8mRjrf+ICCeqAHIHSUs8DCCzw==",
+      "nugetContentHash": "ltXVvJ/8ewrkDuJmv3fxP2xFzFy0vi/nAIC3EWpj3nJq3EBa3hYzGbemoQ+aPeIsThSxKFGZyC41f7Ue4dlwZw==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.Base.2.0.4.LICENSE.txt",
-        "Microsoft.WindowsAppSDK.Base.2.0.4.NOTICE.txt"
+        "Microsoft.WindowsAppSDK.Base.2.7.2.LICENSE.txt",
+        "Microsoft.WindowsAppSDK.Base.2.7.2.NOTICE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.0.4"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.DWrite",
-      "version": "2.1.0",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "lm1mJMhQA6HV702Oom3Yjm7e5A0ZUfU6Ji0JFDhgYSUP71AlBe3hQMMNYc1oCuqOd/b7UdHl6aJwXGzkP+20Hw==",
-      "nugetContentHash": "dgix7NSeo7Z8SZPyrsOqYm/6OUvBveHCiVyorYecmtDYoZW26dJ6/i9yveIxgWvmFpgfKXPeIuQBCvhbetHiYg==",
+      "sha512": "IAk3UYBTwdUhNXKhXA59FxVShfqKElDUAw8mPY/Tf4mjVMiQgnzBP4+DQo/Szss/NvFOh/WJP42EaNhz2dzFDw==",
+      "nugetContentHash": "8Yygq0sDPKMRESda0SBZ3DjDWV5NLcksVh80Z64jWS/woBYMzyzfnCcT1iqZYOuD0L6LWahgkJuSxTU38J/nJw==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.DWrite.2.1.0.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.DWrite.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.1.0"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.Foundation",
-      "version": "2.3.12",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "BXx9Vu6ZTn2F6PdAx1iaPa2fdCFyPegPIZ/m4+8DMp2Ur3orvUVAA/f2Sv9mBykfyVPD9dh2NQKj0JFYS/4w1g==",
-      "nugetContentHash": "UflrNbXoZmHPt8lLGDk4gQ+yoGfQlCHd3TVTy7YwCMZ/aVGWAiLDqGCEjtWmNsI8ySy6imx3ZlenKfd2/VMPEg==",
+      "sha512": "pBCZRBetNJPtOt+cmr4mypX9SQ7ImOHGRRl/t3FMUmsnkcilTZ+bHLVc2ft4jo5jioFbmIeimJGtTkeytwa1RQ==",
+      "nugetContentHash": "z650won19pptiQXR4qlYiCXmiDBMnVxPPEvp0HlOuYRAxZYX9LbjW0F+ZNbGNnNTwwWQIVNgIUj54rgHdDIq9A==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.Foundation.2.3.12.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.Foundation.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.3.12"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.InteractiveExperiences",
-      "version": "2.1.9",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "3WQp3t0txhg+RHw1j4UENtUviBq5n+bDnCqgY0wDhoRglvoRK1O6YsvWOMXnL5e2IxwIVuwZF0CXhvD5pKUeBw==",
-      "nugetContentHash": "59nvb3pQYsBTTGrobeHkB4bkxASHtpaORJl7r6Zvg8PSIDCupEZTPKrIhnUknHDGfAtuBsnORjgvRi2WXGaRhA==",
+      "sha512": "fS2S5AC8UnjNZLbPQK5G/JdjTjC6wBLHhpBuIirB4Zm0PdAfQMU6tqIpzLbl9xOw8D5nVcNJfM++Y8J/BWQw1Q==",
+      "nugetContentHash": "x0S1gMmlseseHdSa3fGii7iBwnaCoDT1hrovdigqs5y4cRFnM/sP9uavQIg2ScNXTigAYWMV7pfoLg/6HpQ5zA==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.InteractiveExperiences.2.1.9.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.InteractiveExperiences.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.1.9"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.ML",
-      "version": "2.1.94",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "lEwyHRUpv0aimso73mb7VflGj3+hX8AkkoJ7O+MVV1lrFcLdgqYS7vrFDx/Ss/wdo5dgKIg1GLksT3CXYZsu+Q==",
-      "nugetContentHash": "b21CWVubc3WqWNJ9+fy7n+s83LgwBpIzYrOuSUmHAqPB0pH+ttjgiknnDA/oF7wCbjiaUb4KDXVV7Mya3f18Ug==",
+      "sha512": "xB/2kJTcZ1cRdXhFG1ew6aLhCeKYkUDECwCqX5geWoNIpxGlO6qxm2sbO2PUlUzB3ApR1MNRhyINiIuNwj3HaA==",
+      "nugetContentHash": "c/WQN7EJ1rHXfLW9odm2uuiEneoSzZhL/h1EHyLqLRt4craBr49Zt5n1QBaPSx9ChI5vVpkBhD2E9ohFq40RjQ==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.ML.2.1.94.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.ML.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.1.94"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.Runtime",
-      "version": "2.5.1",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "WOuScR3S99XeYTk7A3uYaZidAvOWjgzFCLvoGbcYf+tTnsbZHqtsZaSRsCF142KstnjDIrxjktH3NpPZyu0MIA==",
-      "nugetContentHash": "EDzGf6Tq9njNfNsTfqKdiwmSzFF/caHItuDa99UTQiOvLXwOjCL1k75/PMLSoHbCo1cSlHh/sSqZVssJ/Z0NzA==",
+      "sha512": "m8chcApocBmsYpqbBWVcPKa+jUG8XZIVeKWvqO5if80bGAnY9occ6jDY4ON2M0Q+v/ymiSGWZZZUJbz48Gc3Hg==",
+      "nugetContentHash": "tG5OZiGzpaOwnNVHEb9YKTV7Zehaok0zTRY0qIdoEn1v+ESa8+/zsbvA/lfD1Q5y6bs+3XyX0ELBN58IzU6xWQ==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.Runtime.2.5.1.LICENSE.txt",
-        "Microsoft.WindowsAppSDK.Runtime.2.5.1.NOTICE.txt"
+        "Microsoft.WindowsAppSDK.Runtime.2.7.2.LICENSE.txt",
+        "Microsoft.WindowsAppSDK.Runtime.2.7.2.NOTICE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.5.1"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.Search",
-      "version": "2.5.5",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "uv44GwUMJJy41qNPzTwlNTuSaFqftZaZ1VmmVz67rgiCwJVfh1W+Pm/EGvbJDzQmD7s5rkwzZ3A+OYjHUfJ1Nw==",
-      "nugetContentHash": "uvYkXi9TB4rk/kgWn5XHEkMNMU+xhjY+S0QWsxEs8wYT/dXAjfHvW30+JVoW/THZ/9jIMinEn4gliCSVRFV0Sw==",
+      "sha512": "xFAVM6xRcQWxq2B4zKa5srb2aVsfKXXED1yRnMrHg6YldUlEo85zObZgvV5AZ5NAWYe2eoSa1p459eFjE2htuw==",
+      "nugetContentHash": "fl3nYUcVRJ9JhyQ4ly1MRNjeMvwoHzEDdQp7rHrwxOvLdu7DKk8SiuLgzBqlQRS7im8IKm6Q+m4aCOfOCdQbCQ==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.Search.2.5.5.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.Search.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.5.5"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.Widgets",
-      "version": "2.0.5",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "uqMIWloLBnsdSKsCP2K523jO+FhGeIcH54BBsJg/TSKHvdQ/w8RQDi5ZRGVBjh7ovrw8bjSJdfEBA0u1+nC6dw==",
-      "nugetContentHash": "lRz+8+QU65gV8hRzLVE+GRsPKZ42lnzqkmsw96HzQd/DuFYfr4JYpUU7ZZ5YrkV2EfQe4BCmoRKAeZ3WwalMcg==",
+      "sha512": "7V09G5mZXpUZKCnh5PeriapXnSTG79XC/QaEANhoLx31yfH26BmKqpE1AT5//FLSSE0W7KMAYwsFRArMDEWjIQ==",
+      "nugetContentHash": "QpqV+pIAc5hhs+btK3YTCyDsWiJaTGE41jSIyxgJ4YGG1sZkEq6fewhCTqzWx4iNASyPXQjttlT/KpqAdhoP4g==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.Widgets.2.0.5.LICENSE.txt"
+        "Microsoft.WindowsAppSDK.Widgets.2.7.2.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.0.5"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK.WinUI",
-      "version": "2.3.9",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "tOdVUPFfkZe5+BJxGFnJplY+1e1CFog0xqz8lEQvkic1nMEvh0BVzU/z86GBZtDvLxjCNg5UTXmDtOBq0nCgVQ==",
-      "nugetContentHash": "GiuYUQqMYD5lycT+X2AGX1rlbHU/zf8xoPeZNXZbJj4mZcSr4STsxeRUMxnTUQLAmmjjQaPrTIRjn78vbPhAvg==",
+      "sha512": "TWHD0ZZr/6OaHmB4zJdUJ/hiCpUhoYGrMnGdSkBsa54Q/jIY5ISxB3d4Lq4FRY3y/g4B61I24GZgNCRdWDDjsg==",
+      "nugetContentHash": "wTQLN18Ft4Y8/l+DF7xFQ6JUwdszBu8EcLofYya3787/GaOjqWku7bxOmbTNWn+SVpUCFa+ZbAXgXc38C3E1GQ==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.WinUI.2.3.9.LICENSE.txt",
-        "Microsoft.WindowsAppSDK.WinUI.2.3.9.NOTICE.txt"
+        "Microsoft.WindowsAppSDK.WinUI.2.7.2.LICENSE.txt",
+        "Microsoft.WindowsAppSDK.WinUI.2.7.2.NOTICE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.3.9"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2"
     },
     {
       "id": "Microsoft.WindowsAppSDK",
-      "version": "2.5.1",
+      "version": "2.7.2",
       "kind": "restored",
-      "sha512": "pXf/xeWCHOpRG4bQTmuMS9w0VlTfbTU8HSjJBVjnBx63Vn9aoNUiRFTMp3FCWoVmsyGADbw7HqVyZtJWINP3NA==",
-      "nugetContentHash": "WgKPzT1H2s17azODD1jNZje69z1hGz8VSh3bIylTtXHVg7hLyrn8Y+rswFqF41UX8ea7ELeoyqN80zZ6EHwCFA==",
+      "sha512": "DpMZ+oDJeRXHVc9MsGFlSIGKpMUNm2zMCY2gCULQi//c87LrUPqeUfs+H4tahT1bCfAurFqWvSI7PT0+RI89/w==",
+      "nugetContentHash": "EgwbHXCnimZNTVc66Byykccoiq4RFD7RD0FWI+eoKtWPeAFrVK5O4KP+H0kI+WkO9c/qbAXPBUrJsDXNAN9oIw==",
       "licenseType": "file",
       "license": "license.txt",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsAppSDK.2.5.1.LICENSE.txt",
-        "Microsoft.WindowsAppSDK.2.5.1.NOTICE.txt"
+        "Microsoft.WindowsAppSDK.2.7.2.LICENSE.txt",
+        "Microsoft.WindowsAppSDK.2.7.2.NOTICE.txt"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.5.1"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2"
     },
     {
       "id": "Microsoft.WindowsDesktop.App.Runtime.win-arm64",
@@ -419,59 +419,59 @@
     },
     {
       "id": "SQLitePCLRaw.bundle_e_sqlite3",
-      "version": "2.1.12",
+      "version": "2.1.13",
       "kind": "restored",
-      "sha512": "KbeKXtiMrpxd7dFgsnorA1Gci/xVRDCBmkfZNdiiE1la6OdUEMtyTTJ3TBeCn9nIvZgXo5uCd9dVCji3Ay6LuA==",
-      "nugetContentHash": "mAgscpQMLw5/nfA1Q5oJVAT29yROUo1ifZGbbTpx/lwZpSxMUGoYbKfmvdm8oXER+RzxqBmmQzeBEVKfeHv2nw==",
+      "sha512": "sef6qu3HuKduXOg73LOvqqaM18WJ94HVwChWGMlsgFW/4W72tqpMhsPPdVkQCl1YHDrxfuYjfyZpFMZFChBdig==",
+      "nugetContentHash": "NlDixlC7uHmo+ojXRgkNvN0tQtVGpLDZ3x2OpgNj+G07VHh5cXSszFDrAiC4BpUiPwkcaeuQkMV9WQ123xVtmQ==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v2.1.12/LICENSE.TXT",
+      "licenseTextSource": "https://www.apache.org/licenses/LICENSE-2.0.txt",
       "noticeFiles": [
-        "SQLitePCLRaw.bundle_e_sqlite3.2.1.12.LICENSE.txt"
+        "SQLitePCLRaw.bundle_e_sqlite3.2.1.13.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.bundle_e_sqlite3/2.1.12"
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.bundle_e_sqlite3/2.1.13"
     },
     {
       "id": "SQLitePCLRaw.core",
-      "version": "2.1.12",
+      "version": "2.1.13",
       "kind": "restored",
-      "sha512": "WgmgyKwGLTR6ZfIf1+1dFNxsOyp9GmsU9YjjeUjgz+NZnw2hyjVB0U8taT1Z1vv21s5+gvhHQ3vtpZajsMKJYg==",
-      "nugetContentHash": "ETpNw9DY3ckWLgRRAeCHj+GKOuPi61aeczkXhgHexUvqoZBAYg8RYESE2J7O1M7+o6QbdSEZwrw9bfqztUVWXg==",
+      "sha512": "DNjhn7CS7WDnBnrcIR+6iKLWZgIjMxj/1XnPM13IudFGk1Ijq41Am9fBTiayKu/zfIBSStbuuvyAerZ8jUPxdQ==",
+      "nugetContentHash": "2joofoinuHBFs0nMX3nKuXgxpXryRkCOdM2Ua6HBqQLLy6IW+5f28ZI+HAvMyF8vG7XfNz/lwfBfE6V4juru8Q==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v2.1.12/LICENSE.TXT",
+      "licenseTextSource": "https://www.apache.org/licenses/LICENSE-2.0.txt",
       "noticeFiles": [
-        "SQLitePCLRaw.core.2.1.12.LICENSE.txt"
+        "SQLitePCLRaw.core.2.1.13.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.core/2.1.12"
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.core/2.1.13"
     },
     {
       "id": "SQLitePCLRaw.lib.e_sqlite3",
-      "version": "2.1.12",
+      "version": "2.1.13",
       "kind": "restored",
-      "sha512": "Dli+ELKNuRX0g72Uq2I2OZa5zgi4fwSXV4Je3wyF7jH9oz6AKRA9wXIzMwuVeW7RfAZdSVgIcEeZZON59LdtiA==",
-      "nugetContentHash": "fWi8Dbknuhgg72fWinIdjXVaqO1hHL4YBBwVLnr7e1c9TAZwJ0QE38j9syW1hwx6HaqEVTwI+O07WPdZn8Rp0w==",
+      "sha512": "2vbPcrL00z1BxAKYl9uGAPhDXdBPA+f8dNNFaRWbjljbmX7+V+pmNLMtPe8lTiRdIzk66CuEm+ob06jollESPQ==",
+      "nugetContentHash": "D2UAuiGxFYBqeRXjjjGgvJ5UQifzn6wefmSqeKU7XcNGKLbJRP6X7kcPZ6opOBJGdCIlgbSxTvDpBbLvsN594A==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v2.1.12/LICENSE.TXT",
+      "licenseTextSource": "https://www.apache.org/licenses/LICENSE-2.0.txt",
       "noticeFiles": [
-        "SQLitePCLRaw.lib.e_sqlite3.2.1.12.LICENSE.txt"
+        "SQLitePCLRaw.lib.e_sqlite3.2.1.13.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.lib.e_sqlite3/2.1.12"
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.lib.e_sqlite3/2.1.13"
     },
     {
       "id": "SQLitePCLRaw.provider.e_sqlite3",
-      "version": "2.1.12",
+      "version": "2.1.13",
       "kind": "restored",
-      "sha512": "k4RCblP+Hc1JAc77crV+fFZLiZeJPaY8VjMA8kvki00Z0dohG6xxXw4qkuVyCUC2+HChbhwW+ydhmjmlUZAXUQ==",
-      "nugetContentHash": "W3oH4XIfCzFrgUSDKHhN6N+dgzA5YHOR2VxX8GB6Qy7CyrJJgxPEG8NirgYWlPQC5P2jz2knSsexWu4tDUL33g==",
+      "sha512": "w9dMB40gReMLzOxfCDuvjUhUTuSI9443Q2Hxrp8SW/vIGh6qP8TjkOTZ9p59mH50NpzQM7F3hhp8MAB2py9Now==",
+      "nugetContentHash": "ZU60dSqoSNRe49KcQDUmOVgdRtjITOssVXFtiISs+zJXDI4D2Sndwpn2NOtzDQNPu0ZAvpoLPQ+GLKv6iEZn8Q==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/ericsink/SQLitePCL.raw/v2.1.12/LICENSE.TXT",
+      "licenseTextSource": "https://www.apache.org/licenses/LICENSE-2.0.txt",
       "noticeFiles": [
-        "SQLitePCLRaw.provider.e_sqlite3.2.1.12.LICENSE.txt"
+        "SQLitePCLRaw.provider.e_sqlite3.2.1.13.LICENSE.txt"
       ],
-      "source": "https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/2.1.12"
+      "source": "https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/2.1.13"
     },
     {
       "id": "System.Numerics.Tensors",

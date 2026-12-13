@@ -35,8 +35,10 @@ public sealed class MirrorPulseRootRouterSnapshotTests
         var old = router.Registrations;
         var renamed = Changed(original, "Archive", state);
         router.ReplaceRegistrations([renamed], [new(original.RootId, "Documents"), new(original.RootId, "Archive")]);
-        Assert.AreNotSame(old, router.Registrations);
-        Assert.AreSame(router.Registrations, router.Registrations);
+        var replacement = router.Registrations;
+        Assert.AreNotSame(old, replacement);
+        Assert.AreSame(renamed, replacement[0]);
+        Assert.AreSame(replacement, router.Registrations);
         Assert.AreSame(original, old[0]); Assert.AreEqual("Documents", old[0].Label);
         Assert.AreSame(renamed, router.GetRegistration(original.InstanceId, "docs"));
         Assert.AreSame(renamed, router.FindRegistration(original.RootId));
