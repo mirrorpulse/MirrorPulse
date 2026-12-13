@@ -1,4 +1,6 @@
 using CfSharp;
+using MirrorPulse.Core.Conflicts;
+using MirrorPulse.Core.State;
 using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
@@ -9,6 +11,26 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 [TestClass]
 public sealed class MirrorPulseJournalAcknowledgedBaselineTests
 {
+    [TestMethod]
+    public async Task KeepLocalUsesOnlyTheChosenRevisionWithoutRewritingAcknowledgedHistory()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var command = fixture.Command;
+        var remote = new ChangedRemote();
+        ConflictRequestIntent Request(string selected) => new(new(Guid.NewGuid(), command.OperationId, MirrorPulseConflictAction.KeepLocal),
+            new(command.OperationId, command.InstanceId, command.OperationId.ToString("D"), "Docs/item.txt",
+                MirrorPulseConflictReason.StaleRemoteRevision, MirrorPulseVersionComparison.Diverged, "accepted", selected, DateTimeOffset.UtcNow));
+        Assert.AreEqual("changed", await MirrorPulseJournalUploadRevisionGuard.ResolveAsync(fixture.Store, remote,
+            command, "Docs/item.txt", selectedConflict: Request("changed")));
+        var error = await Assert.ThrowsExactlyAsync<MirrorPulseUploadConflictException>(() =>
+            MirrorPulseJournalUploadRevisionGuard.ResolveAsync(fixture.Store, remote, command, "Docs/item.txt",
+                selectedConflict: Request("previous")).AsTask());
+        Assert.AreEqual("previous", error.ExpectedRevision);
+        Assert.AreEqual("changed", error.ActualRevision);
+        Assert.AreEqual("accepted", await MirrorPulseJournalUploadRevisionGuard.ReadAcknowledgedRevisionAsync(
+            fixture.Store, command, "Docs/item.txt"));
+    }
+
     [TestMethod]
     public async Task PreparationReadsOnlyTheRetainedBaselineWhileOrdinaryDispatchStillRejectsAChangedRemote()
     {

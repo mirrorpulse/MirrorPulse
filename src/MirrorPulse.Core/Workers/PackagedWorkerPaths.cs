@@ -49,7 +49,20 @@ internal static class PackagedWorkerPaths
         };
     }
 
-    private static string ReadPath(SafeFileHandle handle)
+    internal static SafeFileHandle RetainDirectory(string path)
+    {
+        var handle = CreateFile(path, 0, FileShare.ReadWrite, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);
+        if (handle.IsInvalid) throw new IOException("The destination directory cannot be retained.", new Win32Exception(Marshal.GetLastWin32Error()));
+        try
+        {
+            if (!string.Equals(ReadPath(handle), path, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The destination directory uses an alias.");
+            return handle;
+        }
+        catch { handle.Dispose(); throw; }
+    }
+
+    internal static string ReadPath(SafeFileHandle handle)
     {
         var buffer = new char[32768];
         uint length = GetFinalPathNameByHandle(handle, buffer, (uint)buffer.Length, 0);

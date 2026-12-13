@@ -21,7 +21,8 @@ function Invoke-CliCoalescingChoice {
     if($ConflictId -eq [guid]::Empty -or [IO.Path]::GetFullPath($CliPath) -ine (Join-Path $root 'cli/mp.exe')){
         throw 'The choice requires its original isolated CLI and selected conflict.'
     }
-    $raw=(& $CliPath --json --developer-mode --no-start conflict resolve --conflict-id $ConflictId.ToString('D') --action $Action 2>&1|Out-String).Trim()
+    $operationId=[guid]::NewGuid()
+    $raw=(& $CliPath --json --developer-mode --no-start conflict resolve --operation-id $operationId.ToString('D') --conflict-id $ConflictId.ToString('D') --action $Action 2>&1|Out-String).Trim()
     $code=$LASTEXITCODE
     if([string]::IsNullOrEmpty($raw) -or $raw.Length -gt 1048576){throw "The real isolated $Action command returned no bounded result (exit $code)."}
     if($code -notin @(0,11)){
@@ -37,7 +38,7 @@ function Invoke-CliCoalescingChoice {
     $result=$raw|ConvertFrom-Json;$id=[guid]::Empty
     $command=$result.data.conflictCommand
     if($result.kind -cne 'result' -or $null -eq $command -or $command.conflictId -cne $ConflictId.ToString('D') -or
-        -not [guid]::TryParse([string]$command.commandId,[ref]$id) -or $id -eq [guid]::Empty -or
+        -not [guid]::TryParse([string]$command.commandId,[ref]$id) -or $id -ne $operationId -or
         ($code -eq 0 -and $command.state -cne 'resolved') -or ($code -eq 11 -and $command.state -cne 'pending')){
         throw "$Action must return the exact command identity and state matching exit0 or exit11."
     }

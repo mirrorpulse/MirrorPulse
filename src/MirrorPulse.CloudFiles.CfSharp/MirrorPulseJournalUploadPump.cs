@@ -306,7 +306,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) &&
             await TryDispatchJournalDirectoryMoveAsync(command, cancellationToken).ConfigureAwait(false) is { } directoryMove) return directoryMove;
         if (await TryDispatchAtomicDirectoryAsync(command, cancellationToken).ConfigureAwait(false) is { } atomic) return atomic;
-        if (await TryDispatchCoalescedAsync(command, cancellationToken).ConfigureAwait(false) is { } coalesced) return coalesced;
+        var retry = await _catalog.ReadSingleUploadRetryAsync(command.OperationId, cancellationToken).ConfigureAwait(false);
+        if (retry is null && await TryDispatchCoalescedAsync(command, cancellationToken).ConfigureAwait(false) is { } coalesced) return coalesced;
         if (command.Kind is MirrorPulseWorkerChangeKind.Move or MirrorPulseWorkerChangeKind.Delete ||
             command.IsDirectory && command.Kind == MirrorPulseWorkerChangeKind.Create)
         {
@@ -346,12 +347,12 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             dispatchPhase = "ResolveRevision";
             string? revision = await MirrorPulseJournalUploadRevisionGuard.ResolveAsync(
                 _state.OpenStore, _stats, command, syncRootRelativePath,
-                cancellationToken: cancellationToken)
+                cancellationToken: cancellationToken, selectedConflict: retry?.Intent)
                 .ConfigureAwait(false);
             if (_fileSystem is null) throw new NotSupportedException("Journal content uploads require the Cloud Files confirmation owner.");
             dispatchPhase = "InspectBinding";
             CloudItemSnapshot observed = await _fileSystem.GetFile(syncRootRelativePath).InspectAsync(cancellationToken).ConfigureAwait(false);
-            if (MirrorPulseJournalContentPolicy.IsAcceptedObservation(observed, _router.GetRegistration(command.InstanceId, command.RootKey), revision))
+            if (retry is null && MirrorPulseJournalContentPolicy.IsAcceptedObservation(observed, _router.GetRegistration(command.InstanceId, command.RootKey), revision))
             {
                 // None tracks data writes. This current native state, owned identity
                 // and mutually acknowledged remote baseline identify an observation
@@ -545,7 +546,10 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             syncRootRelativePath, MirrorPulseConflictReason.StaleRemoteRevision,
             MirrorPulseVersionComparison.Diverged, expectedRevision,
             actualRevision, DateTimeOffset.UtcNow);
-        await _catalog.SaveUploadConflictAsync(record, cancellationToken).ConfigureAwait(false);
+        if (await _catalog.ReadSingleUploadRetryAsync(command.OperationId, cancellationToken).ConfigureAwait(false) is { } retry)
+            await _catalog.SettleSingleUploadRetryAsync(retry, record, cancellationToken).ConfigureAwait(false);
+        else
+            await _catalog.SaveUploadConflictAsync(record, cancellationToken).ConfigureAwait(false);
         _conflicts?.Upsert(record);
         if (_notifications is not null)
         {

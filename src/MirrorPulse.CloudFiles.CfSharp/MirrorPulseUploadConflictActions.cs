@@ -90,8 +90,8 @@ public sealed partial class MirrorPulseUploadConflictActions
         return await RetryKeepRemoteProtectionLossAsync(ApplyOnceAsync).ConfigureAwait(false);
 
         ValueTask<MirrorPulseConflictResolution> ApplyOnceAsync() => _scheduler is null ?
-            ApplyRetainedAsync(admission, action, cancellationToken) :
-            _scheduler.RunAsync(admission.Conflict.InstanceId, token => ApplyRetainedAsync(admission, action, token), cancellationToken);
+            ApplyRetainedAsync(admission, action, null, cancellationToken) :
+            _scheduler.RunAsync(admission.Conflict.InstanceId, token => ApplyRetainedAsync(admission, action, null, token), cancellationToken);
     }
 
     internal sealed class RootAdmission(MirrorPulseConflictRecord conflict, RootId? rootId,
@@ -138,15 +138,18 @@ public sealed partial class MirrorPulseUploadConflictActions
     }
 
     internal ValueTask<MirrorPulseConflictResolution> ApplyRetainedAsync(RootAdmission admission,
-        MirrorPulseConflictAction action, CancellationToken token) => ApplyAdmittedAsync(admission.Conflict, action, admission.RootId, token);
+        MirrorPulseConflictAction action, ConflictRequestIntent? intent, CancellationToken token) =>
+        ApplyAdmittedAsync(admission.Conflict, action, admission.RootId, intent, token);
 
     private async ValueTask<MirrorPulseConflictResolution> ApplyAdmittedAsync(MirrorPulseConflictRecord conflict,
-        MirrorPulseConflictAction action, RootId? admittedRoot, CancellationToken cancellationToken)
+        MirrorPulseConflictAction action, RootId? admittedRoot, ConflictRequestIntent? intent, CancellationToken cancellationToken)
     {
         Guid conflictId = conflict.ConflictId;
         var originalInstance = conflict.InstanceId;
         conflict = await _catalog.ReadUploadConflictAsync(conflictId, cancellationToken).ConfigureAwait(false)
             ?? throw new FileNotFoundException("The admitted upload conflict disappeared.");
+        if (intent is not null && (intent.Request.Action != action || conflict != intent.Original))
+            throw new InvalidDataException("The upload conflict epoch changed after command admission.");
         if (conflict.InstanceId != originalInstance)
             throw new InvalidDataException("The conflict changed its admitted instance or root.");
         if (admittedRoot is { } retained)
@@ -158,6 +161,7 @@ public sealed partial class MirrorPulseUploadConflictActions
         if (Guid.TryParse(conflict.ChangeId, out Guid originalId) &&
             await _catalog.ReadConflictKeepRemoteOwnerAsync(originalId, cancellationToken).ConfigureAwait(false) is { } keepRemoteOwner)
         {
+            if (intent is not null && intent.Request.CommandId != keepRemoteOwner) throw new ConflictChoiceBusyException();
             if (action != MirrorPulseConflictAction.KeepRemote)
                 throw new InvalidOperationException("This original group already belongs to a retained KeepRemote decision.");
             return await ExecuteKeepRemoteOrReportPendingAsync(keepRemoteOwner, conflictId, admittedRoot, cancellationToken).ConfigureAwait(false);
@@ -170,6 +174,7 @@ public sealed partial class MirrorPulseUploadConflictActions
             await _catalog.ReadJournalCoalescingOwnerAsync(originalId, cancellationToken).ConfigureAwait(false) : null;
         if (originalId != Guid.Empty && await _catalog.ReadConflictKeepBothOwnerAsync(originalId, cancellationToken).ConfigureAwait(false) is { } bothOwner)
         {
+            if (intent is not null && intent.Request.CommandId != bothOwner) throw new ConflictChoiceBusyException();
             if (action != MirrorPulseConflictAction.KeepBoth)
                 throw new InvalidOperationException("This original group already belongs to a retained preservation decision.");
             if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) throw new PlatformNotSupportedException();
@@ -177,6 +182,7 @@ public sealed partial class MirrorPulseUploadConflictActions
         }
         if (originalId != Guid.Empty && await _catalog.ReadConflictLocalRemovalOwnerAsync(originalId, cancellationToken).ConfigureAwait(false) is { } localOwner)
         {
+            if (intent is not null && intent.Request.CommandId != localOwner) throw new ConflictChoiceBusyException();
             if (action != MirrorPulseConflictAction.DeleteLocal)
                 throw new InvalidOperationException("This conflict already belongs to a retained local-only choice.");
             return await ExecuteLocalRemovalAdmittedAsync(localOwner, admittedRoot, cancellationToken).ConfigureAwait(false);
@@ -184,19 +190,34 @@ public sealed partial class MirrorPulseUploadConflictActions
         if (Guid.TryParse(conflict.ChangeId, out Guid deletionOriginal) &&
             await _catalog.ReadConflictDeletionOwnerAsync(deletionOriginal, cancellationToken).ConfigureAwait(false) is { } deletionOwner)
         {
+            if (intent is not null && intent.Request.CommandId != deletionOwner) throw new ConflictChoiceBusyException();
             if (action != MirrorPulseConflictAction.DeleteRemote)
                 throw new InvalidOperationException("This conflict already belongs to a retained deletion decision.");
-            return await ApplyExistingDeletionAsync(deletionOwner, conflict, admittedRoot, cancellationToken).ConfigureAwait(false);
+            return await ApplyExistingDeletionAsync(deletionOwner, conflict, admittedRoot, intent?.Request.CommandId, cancellationToken).ConfigureAwait(false);
         }
         if (group is not null && action == MirrorPulseConflictAction.KeepRemote)
-            return await PrepareKeepRemoteAdmittedAsync(conflict, group, admittedRoot, cancellationToken).ConfigureAwait(false);
+            return await PrepareKeepRemoteAdmittedAsync(conflict, group, admittedRoot, intent?.Request.CommandId, cancellationToken).ConfigureAwait(false);
         if (group is not null && action is not (MirrorPulseConflictAction.Retry or MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.KeepBoth or MirrorPulseConflictAction.DeleteRemote or MirrorPulseConflictAction.DeleteLocal))
             throw new NotSupportedException("This coalesced decision requires a complete local group operation; no original journal ID was acknowledged.");
 
+        if (intent is not null && group is null &&
+            action is MirrorPulseConflictAction.KeepBoth or MirrorPulseConflictAction.KeepRemote)
+            throw new NotSupportedException("This decision requires a protected upload group.");
+        if (intent is not null && group is null && action is MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.Retry)
+        {
+            if (originalId != conflictId || await _catalog.ReadMutationAsync(originalId, cancellationToken).ConfigureAwait(false) is not null ||
+                action == MirrorPulseConflictAction.KeepLocal && string.IsNullOrWhiteSpace(conflict.RemoteRevision))
+                throw new NotSupportedException("The selected upload requires an uncommitted original journal operation.");
+            await using var read = await _state.OpenStore.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var original = await read.Operations.GetAsync(originalId, cancellationToken).ConfigureAwait(false);
+            await read.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            if (original is null || action == MirrorPulseConflictAction.KeepLocal && original.Kind != CloudStateOperationKind.ContentUpdate)
+                throw new NotSupportedException("KeepLocal needs the original pending file update.");
+        }
         string? preservedPath = null;
         if (!Enum.IsDefined(action) || action == MirrorPulseConflictAction.Defer)
             throw new ArgumentOutOfRangeException(nameof(action));
-        Guid commandId = Guid.NewGuid();
+        Guid commandId = intent?.Request.CommandId ?? Guid.NewGuid();
         string actionName = action.ToString().ToLowerInvariant();
         await _catalog.SaveUserCommandAsync(new(commandId, actionName, conflictId.ToString("D"), "pending"), cancellationToken).ConfigureAwait(false);
         try
@@ -243,7 +264,7 @@ public sealed partial class MirrorPulseUploadConflictActions
             switch (action)
             {
                 case MirrorPulseConflictAction.KeepLocal:
-                    await AlignAcknowledgedRevisionAsync(conflict, cancellationToken).ConfigureAwait(false);
+                    if (intent is null) await AlignAcknowledgedRevisionAsync(conflict, cancellationToken).ConfigureAwait(false);
                     await _completion.PrepareRetryAsync(Guid.Parse(conflict.ChangeId), cancellationToken)
                         .ConfigureAwait(false);
                     break;
@@ -269,6 +290,8 @@ public sealed partial class MirrorPulseUploadConflictActions
                     throw new ArgumentOutOfRangeException(nameof(action), action, null);
             }
 
+            if (intent is not null && action is MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.Retry)
+                return new(commandId, conflictId, action, null, DateTimeOffset.UtcNow);
             await _catalog.SetUploadConflictStatusAsync(conflictId, MirrorPulseConflictStatus.Resolved,
                 cancellationToken).ConfigureAwait(false);
             string commandState = action is MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.Retry

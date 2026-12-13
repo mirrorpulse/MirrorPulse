@@ -35,7 +35,7 @@ public sealed partial class MirrorPulseUploadConflictActions
     }
 
     private async ValueTask<MirrorPulseConflictResolution> PrepareKeepRemoteAdmittedAsync(MirrorPulseConflictRecord conflict,
-        MirrorPulseJournalCoalescingPlan group, RootId? admittedRoot, CancellationToken token)
+        MirrorPulseJournalCoalescingPlan group, RootId? admittedRoot, Guid? requestedCommand, CancellationToken token)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) throw new PlatformNotSupportedException();
         RequireKeepRemoteService();
@@ -59,7 +59,7 @@ public sealed partial class MirrorPulseUploadConflictActions
             () => CaptureGroupKeepLocalContentAsync(group, admittedRoot, token)).ConfigureAwait(false);
         if (content.UploadBinding.PreviousPlaceholderIdentity is null)
             throw new InvalidOperationException("KeepRemote requires the original resident placeholder.");
-        Guid command = Guid.NewGuid();
+        Guid command = requestedCommand ?? Guid.NewGuid();
         await MirrorPulseConflictCommandDiagnostics.AtStageAsync(MirrorPulseConflictCommandStage.Acceptance, async () =>
         {
             _ = await _catalog.AcceptConflictKeepRemoteAsync(command, conflict.ConflictId, group.ItemId, conflict.RelativePath,

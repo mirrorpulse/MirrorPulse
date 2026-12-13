@@ -430,6 +430,11 @@ function Invoke-CliCoalescingContentConflict {
         Start-Sleep -Milliseconds 100
     }while([DateTimeOffset]::UtcNow -lt $deadline)
     if($connected.Count -ne 1){throw 'The actual signed Worker did not reconnect after the choice.'}
+    $replayed=& $InvokeCli @('--json','--developer-mode','--no-start','conflict','resolve','--conflict-id',$conflict.conflictId,'--action',$Action,'--operation-id',$command.ToString('D'))
+    if($replayed.data.conflictCommand.commandId -cne $command.ToString('D') -or
+        $replayed.data.conflictCommand.conflictId -cne $conflict.conflictId -or $replayed.data.conflictCommand.state -cne 'resolved'){
+        throw 'The restarted Host did not replay the same terminal choice.'
+    }
     Assert-CoalescingHash $source $resolvedHash $false
     Assert-CoalescingHash $local $resolvedHash $false
     Assert-BackendMoveTargetsAbsent

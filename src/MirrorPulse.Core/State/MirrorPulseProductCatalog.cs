@@ -42,7 +42,7 @@ public sealed record MirrorPulseInstanceRuntimeState(
 /// </summary>
 public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
 {
-    public const long CurrentSchemaVersion = 122;
+    public const long CurrentSchemaVersion = 123;
     private readonly FileStream _owner;
     private readonly SqliteConnection _connection;
     private readonly MirrorPulseEdition _edition;
@@ -579,6 +579,8 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 await quarantine.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 migration.Commit();
             }
+            if (currentVersion < 123)
+                await CreateConflictRequestsAsync(connection, cancellationToken).ConfigureAwait(false);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.RecoverySchemaPrepared);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.Completed);
             return catalog;
@@ -710,6 +712,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 ON CONFLICT(command_id) DO UPDATE SET state = excluded.state
                 WHERE user_commands.action = excluded.action
                   AND user_commands.target_id = excluded.target_id
+                  AND (user_commands.state NOT IN ('resolved','superseded','cancelled') OR user_commands.state=excluded.state)
                   AND NOT EXISTS(SELECT 1 FROM remote_conflict_actions a
                     WHERE a.command_id=user_commands.command_id AND
                       (a.outcome_payload IS NOT NULL AND excluded.state<>'resolved' OR a.outcome_payload IS NULL AND excluded.state='resolved'));

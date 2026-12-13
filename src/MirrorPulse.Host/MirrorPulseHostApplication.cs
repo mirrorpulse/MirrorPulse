@@ -31,6 +31,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     private readonly MirrorPulseHostLease _hostLease;
     private readonly MirrorPulseProductCatalog _catalog;
     private readonly MirrorPulseConflictCenter _conflictCenter;
+    private readonly ConflictCommandExecutor _conflictCommands;
     private readonly MirrorPulseSystemNotificationPublisher _systemNotifications;
     private readonly AdapterInstanceProcessSupervisor _workers;
     private AdapterAuthorizationCoordinator? _adapterAuthorization;
@@ -87,6 +88,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         _remotePoller = remotePoller;
         _remoteScheduler = remoteScheduler;
         _topology = topology;
+        _conflictCommands = new(catalog, DispatchConflictAsync, _shutdown.Token);
     }
 
     public MirrorPulseStoragePaths Paths => _paths;
@@ -309,6 +311,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             await _remotePoller.StartAsync(stop.Token).ConfigureAwait(false);
             stop.Token.ThrowIfCancellationRequested();
             if (_state == MirrorPulseLifecycleState.Stopping) return;
+            _conflictCommands.Start();
             _network = new MirrorPulseNetworkMonitor(() =>
             {
                 foreach (var root in _topology.Roots)
@@ -431,6 +434,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     {
         var failures = new List<string>();
         if (_session.JournalHealth is { Healthy: false } health) failures.Add(health.LastErrorCode ?? "JournalFailed");
+        if (_conflictCommands.HasFailures) failures.Add("ConflictRecoveryFailed");
         if (_workers.HasFailures) failures.Add("WorkerFailed");
         if (_remotePoller.HasFailures) failures.Add("RemotePollingFailed");
         if (_network?.HasFailures is true) failures.Add("NetworkRecoveryFailed");
@@ -566,7 +570,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         new MirrorPulseLegacyCommandBridge(
             ReadStatusAsync,
             SnoozeConflictAsync,
-            ResolveConflictAsync,
+            null,
             SetInstanceEnabledAsync,
             SelectInstallationAsync,
             InstallAdapterAsync,
@@ -590,6 +594,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             ExecuteNamespaceMemberMoveAsync,
             ExecuteNamespaceBirthRecoveryAsync)
             .Register(dispatcher);
+        dispatcher.Register<ConflictResolveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.ConflictResolve,
+            (arguments, token) => new(SubmitConflictAsync(arguments, token)));
         MirrorPulseAdapterAuthorizationCommands.Register(dispatcher, authorization);
         dispatcher.Register<InstanceRemoveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRemove,
             async (arguments, token) =>
@@ -1264,6 +1270,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     {
         if (!Guid.TryParse(arguments.OperationId, out Guid id) || id == Guid.Empty)
             throw new ArgumentException("The operation ID is invalid.", nameof(arguments));
+        if (await _catalog.ReadConflictRequestAsync(id, cancellationToken).ConfigureAwait(false) is { } entry)
+            return new(id.ToString("D"), entry.Intent.Request.Action.ToString().ToLowerInvariant(),
+                entry.Intent.Request.ConflictId.ToString("D"), entry.Result.State);
         MirrorPulseUserCommandRecord record = await _catalog.ReadUserCommandAsync(id, cancellationToken)
             .ConfigureAwait(false) ?? throw new FileNotFoundException("The operation was not found.");
         return new(record.CommandId.ToString("D"), record.Action, record.TargetId, record.State);
@@ -1275,7 +1284,12 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     {
         MirrorPulseControlOperation current = await GetOperationAsync(arguments, cancellationToken)
             .ConfigureAwait(false);
-        if (current.State is "completed" or "failed" or "cancelled")
+        if (await _catalog.ReadConflictRequestAsync(Guid.Parse(current.OperationId), cancellationToken).ConfigureAwait(false) is { } entry)
+        {
+            var result = await _conflictCommands.CancelAsync(entry, cancellationToken).ConfigureAwait(false);
+            return current with { State = result.Result.State };
+        }
+        if (current.State is "completed" or "resolved" or "superseded" or "failed" or "cancelled")
             return current;
         Guid id = Guid.Parse(current.OperationId);
         await _catalog.SaveUserCommandAsync(new MirrorPulseUserCommandRecord(
@@ -1389,16 +1403,32 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<MirrorPulseAppStatusResponse> ResolveConflictCoreAsync(
-        Guid conflictId,
-        MirrorPulseConflictAction action,
+    private async Task<MirrorPulseAppStatusResponse> SubmitConflictAsync(ConflictResolveArguments arguments, CancellationToken token)
+    {
+        if (arguments.PreservedPath is { } destination && (arguments.CommandId is not { } id ||
+            await _catalog.ReadConflictRequestAsync(id, token).ConfigureAwait(false) is null))
+            new MirrorPulseConflictCopyStore(_paths).ValidateExportPath(destination);
+        var request = new ConflictRequest(arguments.CommandId ?? Guid.NewGuid(), arguments.ConflictId, arguments.Action,
+            arguments.PreservedSide, arguments.PreservedPath);
+        var command = await _conflictCommands.SubmitAsync(request, token).ConfigureAwait(false);
+        return (await ReadStatusAsync(token).ConfigureAwait(false)) with { ConflictCommand = command };
+    }
+
+    private async Task<MirrorPulseConflictCommandResult> ResolveConflictCoreAsync(ConflictRequestIntent intent,
         CancellationToken cancellationToken)
     {
+        Guid conflictId = intent.Request.ConflictId;
+        var action = intent.Request.Action;
+        if (intent.Request.Side is { } requested && requested != (intent.Original.Source == MirrorPulseConflictSource.Upload
+            ? MirrorPulseConflictPreservedSide.Remote : MirrorPulseConflictPreservedSide.Local))
+            throw new NotSupportedException("The selected conflict cannot preserve this side.");
+        if (intent.Original.Source != MirrorPulseConflictSource.Upload &&
+            action is MirrorPulseConflictAction.DeleteRemote or MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.Retry)
+            throw new NotSupportedException("This action requires an original upload journal entry.");
         MirrorPulseConflictCommandResult command;
-        if (await _catalog.ReadUploadConflictAsync(conflictId, cancellationToken)
-                .ConfigureAwait(false) is not null)
+        if (intent.Original.Source == MirrorPulseConflictSource.Upload)
         {
-            MirrorPulseConflictResolution resolution = await _session.ApplyUploadConflictAsync(conflictId, action, cancellationToken)
+            MirrorPulseConflictResolution resolution = await _session.ApplyUploadConflictAsync(conflictId, action, intent, cancellationToken)
                 .ConfigureAwait(false);
             MirrorPulseUserCommandRecord record = await _catalog.ReadUserCommandAsync(resolution.ResolutionId, cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidDataException("The conflict command outcome was not persisted.");
@@ -1409,7 +1439,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         {
             MirrorPulseRemoteConflictActionOutcome outcome =
                 await _session.ApplyRemoteConflictAsync(conflictId, action, _catalog,
-                    cancellationToken).ConfigureAwait(false);
+                    intent, cancellationToken).ConfigureAwait(false);
             if (outcome.Resolved)
             {
                 _conflictCenter.Remove(conflictId);
@@ -1418,7 +1448,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 outcome.PreservedPath, !outcome.Resolved && !outcome.CommandQueued ? "ConflictApplyFailed" : null);
         }
 
-        return (await ReadStatusAsync(cancellationToken).ConfigureAwait(false)) with { ConflictCommand = command };
+        return command;
     }
 
 }

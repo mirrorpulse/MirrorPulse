@@ -5,6 +5,7 @@ using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Core.Tests;
@@ -12,6 +13,143 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class MirrorPulseConflictPageTests
 {
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task SingleRetryRequiresTheOriginalJournalAcknowledgementAndReopensOnAnotherRejection(bool reject)
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var id = Guid.NewGuid();
+        var original = new MirrorPulseConflictRecord(id, InstanceId.New(), id.ToString("D"), "Docs/file",
+            MirrorPulseConflictReason.StaleRemoteRevision, MirrorPulseVersionComparison.Diverged, "base", "v2", DateTimeOffset.UtcNow);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), id, MirrorPulseConflictAction.KeepLocal);
+        await using var executor = new ConflictCommandExecutor(catalog, async (_, token) =>
+        {
+            Assert.IsTrue(await catalog.BlocksJournalUploadAsync(id, token));
+            await catalog.SaveUserCommandAsync(new(request.CommandId, "keeplocal", id.ToString("D"), "pending"), token);
+            return new(request.CommandId, id, "pending");
+        }, default);
+        Assert.AreEqual("pending", (await executor.SubmitAsync(request, default)).State);
+        Assert.IsFalse(await catalog.BlocksJournalUploadAsync(id, default));
+        Assert.IsTrue(await catalog.HasPendingUploadConflictAsync(id));
+        var entry = (await catalog.ReadSingleUploadRetryAsync(id, default))!;
+        Assert.IsFalse(await catalog.SettleSingleUploadRetryAsync(entry, null, default));
+        if (reject)
+        {
+            var changed = new MirrorPulseConflictRecord(id, original.InstanceId, original.ChangeId, original.RelativePath,
+                original.Reason, original.VersionComparison, "base", "v3", DateTimeOffset.UtcNow);
+            Assert.IsTrue(await catalog.SettleSingleUploadRetryAsync(entry, changed, default));
+            Assert.IsTrue(await catalog.BlocksJournalUploadAsync(id, default));
+            Assert.AreEqual("v3", (await catalog.FindPendingConflictAsync(id))!.RemoteRevision);
+        }
+        else
+        {
+            await catalog.PrepareMutationAsync(new(id, original.InstanceId, "docs", MirrorPulseWorkerChangeKind.ContentUpdate,
+                "file", null, false, "v2", 1, new string('A', 64), MirrorPulseMutationOrigin.Journal));
+            await catalog.TransitionMutationAsync(id, MirrorPulseMutationState.Prepared, MirrorPulseMutationState.Executing);
+            await catalog.TransitionMutationAsync(id, MirrorPulseMutationState.Executing, MirrorPulseMutationState.RemoteAccepted, "v4");
+            Assert.IsFalse(await catalog.SettleSingleUploadRetryAsync(entry, null, default));
+            await catalog.TransitionMutationAsync(id, MirrorPulseMutationState.RemoteAccepted, MirrorPulseMutationState.Acknowledged);
+        }
+        await executor.RecoverPageAsync(default);
+        Assert.AreEqual(reject ? "failed" : "resolved", (await executor.SubmitAsync(request, default)).State);
+        Assert.AreEqual(reject, await catalog.HasPendingUploadConflictAsync(id));
+    }
+
+    [TestMethod]
+    public async Task ConflictRequestResumesInterruptedDispatchAndReconcilesLostTerminalReply()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.Retry);
+        int attempts = 0;
+        using var interrupted = new CancellationTokenSource();
+        await using (var executor = new ConflictCommandExecutor(fixture.Catalog, (_, token) =>
+        {
+            attempts++;
+            interrupted.Cancel();
+            throw new OperationCanceledException(token);
+        }, default))
+        {
+            await Assert.ThrowsAsync<OperationCanceledException>(() => executor.SubmitAsync(request, interrupted.Token));
+        }
+        await fixture.Catalog.DisposeAsync();
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        await using var resumed = new ConflictCommandExecutor(catalog, async (intent, token) =>
+        {
+            Assert.AreEqual(request, intent.Request);
+            attempts++;
+            await catalog.SaveUserCommandAsync(new(request.CommandId, "retry", original.ConflictId.ToString("D"), "resolved"), token);
+            throw new IOException("Lost reply after durable effect");
+        }, default);
+        await resumed.RecoverPageAsync(default);
+        var duplicate = await resumed.SubmitAsync(request, default);
+        Assert.AreEqual("resolved", duplicate.State);
+        Assert.AreEqual(2, attempts);
+        Assert.IsEmpty(await catalog.ReadConflictRecoveryPageAsync(0, default));
+    }
+
+    [TestMethod]
+    public async Task ConflictRequestSerializesDuplicateClientsAndDoesNotCancelAppliedEffects()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.Retry);
+        int effects = 0;
+        await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
+        {
+            await Task.Yield();
+            Interlocked.Increment(ref effects);
+            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "retry", original.ConflictId.ToString("D"), "pending"), token);
+            return new(intent.Request.CommandId, intent.Request.ConflictId, "pending");
+        }, default);
+        var queued = await fixture.Catalog.EnqueueConflictRequestAsync(request);
+        Assert.AreEqual("cancelled", (await executor.CancelAsync(queued, default)).State);
+        Assert.AreEqual("cancelled", (await executor.SubmitAsync(request, default)).State);
+        request = request with { CommandId = Guid.NewGuid() };
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => executor.SubmitAsync(request, default)));
+        Assert.IsTrue(responses.All(item => item.CommandId == request.CommandId && item.State == "pending"));
+        Assert.AreEqual(1, effects);
+        var active = (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!;
+        await Assert.ThrowsExactlyAsync<ConflictChoiceBusyException>(() => executor.CancelAsync(active, default));
+        await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "retry", original.ConflictId.ToString("D"), "resolved"));
+        await executor.RecoverPageAsync(default);
+        Assert.AreEqual("resolved", (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!.State);
+        Assert.AreEqual(1, effects);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task AdmissionSurvivesReopenAndOnlyOneActionOwnsAnEpoch(bool remote)
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, remote);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.KeepBoth,
+            MirrorPulseConflictPreservedSide.Local, "result.txt");
+        var first = await fixture.Catalog.EnqueueConflictRequestAsync(request);
+        Assert.AreEqual(first, await fixture.Catalog.EnqueueConflictRequestAsync(request));
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => fixture.Catalog.EnqueueConflictRequestAsync(
+            request with { Side = MirrorPulseConflictPreservedSide.Remote }));
+        await Assert.ThrowsExactlyAsync<ConflictChoiceBusyException>(() => fixture.Catalog.EnqueueConflictRequestAsync(
+            new(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.DeleteRemote)));
+        await fixture.Catalog.DisposeAsync();
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var recovered = (await reopened.ReadConflictRecoveryPageAsync(0, default)).Single();
+        Assert.AreEqual(first, recovered);
+        Assert.AreEqual(original, recovered.Intent.Original);
+        var started = await reopened.AdvanceConflictRequestAsync(recovered, "executing", null, null, default);
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            reopened.AdvanceConflictRequestAsync(started, "resolved", null, null, default));
+        Assert.AreEqual(started, await reopened.AdvanceConflictRequestAsync(recovered, "cancelled", null, null, default));
+        Assert.AreEqual(started, await reopened.EnqueueConflictRequestAsync(request));
+    }
+
     [TestMethod]
     [DataRow(1)]
     [DataRow(2)]

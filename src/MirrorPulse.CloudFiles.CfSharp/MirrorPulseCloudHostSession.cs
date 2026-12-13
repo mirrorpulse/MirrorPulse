@@ -264,10 +264,14 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         CancellationToken cancellationToken) => ValueTask.FromException<MirrorPulseCoalescedConflictRemoteObservation?>(
             new NotSupportedException("This Cloud Files runtime does not explicitly refresh conflict versions."));
 
+    ValueTask<MirrorPulseConflictResolution> ApplyUploadConflictAsync(Guid conflictId,
+        MirrorPulseConflictAction action, CancellationToken cancellationToken) =>
+        ApplyUploadConflictAsync(conflictId, action, null, cancellationToken);
+
     ValueTask<MirrorPulseConflictResolution> ApplyUploadConflictAsync(
         Guid conflictId,
         MirrorPulseConflictAction action,
-        CancellationToken cancellationToken) =>
+        ConflictRequestIntent? intent, CancellationToken cancellationToken) =>
         ValueTask.FromException<MirrorPulseConflictResolution>(
             new NotSupportedException("This Cloud Files runtime does not resolve upload conflicts."));
 
@@ -275,7 +279,7 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         Guid conflictId,
         MirrorPulseConflictAction action,
         MirrorPulseProductCatalog catalog,
-        CancellationToken cancellationToken) =>
+        ConflictRequestIntent? intent, CancellationToken cancellationToken) =>
         ValueTask.FromException<MirrorPulseRemoteConflictActionOutcome>(
             new NotSupportedException("This Cloud Files runtime does not resolve remote conflicts."));
 
@@ -2427,7 +2431,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         public async ValueTask<MirrorPulseConflictResolution> ApplyUploadConflictAsync(
             Guid conflictId,
             MirrorPulseConflictAction action,
-            CancellationToken cancellationToken)
+            ConflictRequestIntent? intent, CancellationToken cancellationToken)
         {
             return await MirrorPulseConflictCommandDiagnostics.AtStageAsync(MirrorPulseConflictCommandStage.Admission, async () =>
             {
@@ -2437,7 +2441,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 return await MirrorPulseUploadConflictActions.RetryKeepRemoteProtectionLossAsync(() =>
                     WithInstanceLibraryAsync(admission.Conflict.InstanceId, token =>
                         (_conflictActions ?? throw new InvalidOperationException("The upload conflict action service has not started."))
-                            .ApplyRetainedAsync(admission, action, token), cancellationToken)).ConfigureAwait(false);
+                            .ApplyRetainedAsync(admission, action, intent, token), cancellationToken)).ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
 
@@ -2496,17 +2500,20 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             Guid conflictId,
             MirrorPulseConflictAction action,
             MirrorPulseProductCatalog catalog,
-            CancellationToken requestCancellation)
+            ConflictRequestIntent? intent, CancellationToken requestCancellation)
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _initializationClosing) != 0, this);
-            MirrorPulseConflictRecord conflict = (await catalog.ReadRemoteConflictProjectionsAsync(
-                requestCancellation).ConfigureAwait(false)).SingleOrDefault(item =>
-                    item.ConflictId == conflictId) ?? throw new FileNotFoundException(
-                        "The remote conflict was not found.");
+            var conflict = await catalog.FindPendingConflictAsync(conflictId, requestCancellation).ConfigureAwait(false);
+            if (conflict?.Source != MirrorPulseConflictSource.CfSharpRemote)
+                throw new FileNotFoundException("The pending remote conflict was not found.");
+            if (intent is not null && (intent.Original != conflict || intent.Request.Action != action))
+                throw new InvalidDataException("The remote conflict epoch changed after command admission.");
             var originalDelete = await catalog.ReadRemoteDeleteResolutionForConflictAsync(conflictId, requestCancellation).ConfigureAwait(false);
             if (originalDelete is not null && (action != MirrorPulseConflictAction.KeepRemote || originalDelete.Plan.Decision.Conflict != conflict))
                 throw new InvalidOperationException("This conflict already has an original protected Delete decision requiring its own continuation.");
-            Guid commandId = originalDelete?.Plan.Decision.CommandId ?? Guid.NewGuid();
+            Guid commandId = originalDelete?.Plan.Decision.CommandId ?? intent?.Request.CommandId ?? Guid.NewGuid();
+            if (intent is not null && intent.Request.CommandId != commandId)
+                throw new ConflictChoiceBusyException();
             MirrorPulseNamespaceWorkAdmission.WorkLease? admission = null;
             IAsyncDisposable? pendingAdmission = null;
             if (namespaceWork is not null)
@@ -2525,7 +2532,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                         "The remote conflict action service has not started.");
                     return await actions.ApplyAsync(commandId, conflict, action,
                         action == MirrorPulseConflictAction.KeepBoth
-                            ? MirrorPulseConflictPreservedSide.Local
+                            ? intent?.Request.Side ?? MirrorPulseConflictPreservedSide.Local
                             : null, cancellationToken: cancellationToken).ConfigureAwait(false);
                 }, requestCancellation).ConfigureAwait(false);
         }
@@ -3345,28 +3352,28 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     public ValueTask<MirrorPulseConflictResolution> ApplyUploadConflictAsync(
         Guid conflictId,
         MirrorPulseConflictAction action,
-        CancellationToken cancellationToken = default)
+        ConflictRequestIntent? intent, CancellationToken cancellationToken = default)
     {
         if (!_started || _runtime is null)
         {
             throw new InvalidOperationException("The Cloud Files Host session has not started.");
         }
 
-        return _runtime.ApplyUploadConflictAsync(conflictId, action, cancellationToken);
+        return _runtime.ApplyUploadConflictAsync(conflictId, action, intent, cancellationToken);
     }
 
     public ValueTask<MirrorPulseRemoteConflictActionOutcome> ApplyRemoteConflictAsync(
         Guid conflictId,
         MirrorPulseConflictAction action,
         MirrorPulseProductCatalog catalog,
-        CancellationToken cancellationToken = default)
+        ConflictRequestIntent? intent, CancellationToken cancellationToken = default)
     {
         if (!_started || _runtime is null)
         {
             throw new InvalidOperationException("The Cloud Files Host session has not started.");
         }
 
-        return _runtime.ApplyRemoteConflictAsync(conflictId, action, catalog, cancellationToken);
+        return _runtime.ApplyRemoteConflictAsync(conflictId, action, catalog, intent, cancellationToken);
     }
 
     public ValueTask<MirrorPulseRemoteDeleteResolution> RecoverRemoteDeleteResolutionAsync(Guid commandId,

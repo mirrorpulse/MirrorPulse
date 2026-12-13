@@ -326,7 +326,9 @@ public sealed record ConflictSnoozeArguments(Guid ConflictId) : IMirrorPulseCont
 public sealed record ConflictResolveArguments(
     Guid ConflictId,
     MirrorPulseConflictAction Action,
-    string? PreservedPath = null) : IMirrorPulseControlArguments;
+    string? PreservedPath = null,
+    Guid? CommandId = null,
+    MirrorPulseConflictPreservedSide? PreservedSide = null) : IMirrorPulseControlArguments;
 
 public sealed record OperationIdArguments(string OperationId) : IMirrorPulseControlArguments;
 

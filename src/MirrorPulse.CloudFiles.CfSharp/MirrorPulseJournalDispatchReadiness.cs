@@ -13,6 +13,6 @@ internal static class MirrorPulseJournalDispatchReadiness
         RootRegistration root = router.GetRegistration(command.InstanceId, command.RootKey);
         return root.State == RootRegistrationState.Active && mayDispatch(command.InstanceId) &&
             !(await catalog.ReadNamespaceDispatchFencedRootsAsync(token).ConfigureAwait(false)).Contains(root.RootId) &&
-            !await catalog.HasPendingUploadConflictAsync(command.OperationId, token).ConfigureAwait(false);
+            !await catalog.BlocksJournalUploadAsync(command.OperationId, token).ConfigureAwait(false);
     }
 }

@@ -598,9 +598,12 @@ public sealed class MirrorPulseControlClient
         MirrorPulseConflictAction action,
         string? preservedPath = null,
         CancellationToken cancellationToken = default) =>
+        ResolveConflictAsync(new ConflictResolveArguments(conflictId, action, preservedPath), cancellationToken);
+
+    public Task<MirrorPulseAppStatusResponse> ResolveConflictAsync(ConflictResolveArguments request,
+        CancellationToken cancellationToken = default) =>
         SendAsync<ConflictResolveArguments, MirrorPulseAppStatusResponse>(
-            MirrorPulseControlCommands.ConflictResolve,
-            new(conflictId, action, preservedPath), cancellationToken);
+            MirrorPulseControlCommands.ConflictResolve, request, cancellationToken);
 
     public Task<MirrorPulseControlConflictVersionRefresh> RefreshConflictVersionAsync(Guid commandId, Guid conflictId,
         CancellationToken cancellationToken = default) =>

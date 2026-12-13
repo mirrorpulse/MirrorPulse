@@ -22,6 +22,7 @@ public sealed partial class MirrorPulseHostApplication
             await MirrorPulseHostResourceCleanup.RunAsync([
                 () => new(_shutdown.CancelAsync()),
                 DrainControlAsync,
+                _conflictCommands.DisposeAsync,
                 () => _adapterAuthorization?.DisposeAsync() ?? ValueTask.CompletedTask,
                 () => _network?.DisposeAsync() ?? ValueTask.CompletedTask,
                 _remotePoller.DisposeAsync,

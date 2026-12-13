@@ -11,6 +11,8 @@ public sealed partial class MirrorPulseProductCatalog
         try
         {
             ThrowIfDisposed(); using var transaction = _connection.BeginTransaction();
+            if (await FindConflictRequestCoreAsync(commandId, transaction, cancellationToken).ConfigureAwait(false) is not null)
+                throw new InvalidDataException("A conflict decision already owns this command ID.");
             var completed = await ReadRemoteRefreshCoreAsync(commandId, transaction, cancellationToken).ConfigureAwait(false);
             if (completed is not null)
             {

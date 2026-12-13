@@ -98,7 +98,7 @@ public sealed partial class MirrorPulseProductCatalog
     }
 
     private async Task<IReadOnlyList<(ConflictPageKey Key, MirrorPulseConflictRecord Record)>> ReadConflictPageRangeAsync(
-        int source, int limit, ConflictPageKey? after, string boundary, SqliteTransaction transaction, CancellationToken token, bool sameTime = false)
+        int source, int limit, ConflictPageKey? after, string boundary, SqliteTransaction transaction, CancellationToken token, bool sameTime = false, Guid? conflictId = null)
     {
         string table = source == 0 ? "remote_conflict_projections" : "upload_conflicts";
         string pending = source == 0 ? PendingRemoteConflict + " " : "status=0 AND ";
@@ -111,6 +111,7 @@ public sealed partial class MirrorPulseProductCatalog
             ORDER BY {ordering} LIMIT $limit;
             """;
         if (after is { } key) { query.Parameters.AddWithValue("$order", key.Order); query.Parameters.AddWithValue("$after", key.Id.ToString("D")); }
+        if (conflictId is { } exact) query.Parameters.AddWithValue("$id", exact.ToString("D"));
         query.Parameters.AddWithValue("$limit", limit);
         await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
         var result = new List<(ConflictPageKey, MirrorPulseConflictRecord)>();

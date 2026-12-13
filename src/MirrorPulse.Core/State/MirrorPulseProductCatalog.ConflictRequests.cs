@@ -1,0 +1,217 @@
+using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
+using MirrorPulse.Core.Conflicts;
+
+namespace MirrorPulse.Core.State;
+
+public sealed record ConflictRequest(Guid CommandId, Guid ConflictId, MirrorPulseConflictAction Action,
+    MirrorPulseConflictPreservedSide? Side = null, string? Destination = null);
+
+public sealed record ConflictRequestIntent(ConflictRequest Request, MirrorPulseConflictRecord Original);
+public sealed record ConflictRequestEntry(long Sequence, ConflictRequestIntent Intent, string State,
+    string? PreservedPath, string? ErrorCode)
+{
+    public Guid CommandId => Intent.Request.CommandId;
+    internal string ReceiptAction => Intent.Original.Source != MirrorPulseConflictSource.Upload &&
+        Intent.Request.Action == MirrorPulseConflictAction.KeepBoth
+        ? $"keep-both-{(Intent.Request.Side ?? MirrorPulseConflictPreservedSide.Local).ToString().ToLowerInvariant()}"
+        : Intent.Request.Action.ToString().ToLowerInvariant();
+    public bool Terminal => State is "resolved" or "cancelled" or "superseded" or "failed";
+    public MirrorPulseConflictCommandResult Result => new(CommandId, Intent.Request.ConflictId,
+        Terminal ? State : "pending", PreservedPath, ErrorCode);
+}
+
+public sealed class ConflictChoiceBusyException() : InvalidOperationException("A different operation owns this conflict.");
+
+public sealed partial class MirrorPulseProductCatalog
+{
+    // Separate durable admission from the effect-specific user_commands receipts.
+    // A process exit between these commits must leave the original request replayable.
+    private static async Task CreateConflictRequestsAsync(SqliteConnection connection, CancellationToken token)
+    {
+        using var transaction = connection.BeginTransaction();
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS conflict_requests(
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                command_id TEXT NOT NULL UNIQUE,
+                conflict_id TEXT NOT NULL,
+                payload BLOB NOT NULL, fingerprint BLOB NOT NULL,
+                state TEXT NOT NULL CHECK(state IN ('queued','executing','submitted','resolved','cancelled','failed','superseded')),
+                preserved_path TEXT, error_code TEXT);
+            CREATE UNIQUE INDEX IF NOT EXISTS ix_conflict_requests_owner ON conflict_requests(conflict_id)
+                WHERE state IN ('queued','executing','submitted');
+            CREATE INDEX IF NOT EXISTS ix_conflict_requests_replay ON conflict_requests(sequence)
+                WHERE state IN ('queued','executing','submitted');
+            PRAGMA user_version=123;
+            """;
+        await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        transaction.Commit();
+    }
+
+    private async Task<MirrorPulseConflictRecord?> FindPendingConflictCoreAsync(Guid id,
+        SqliteTransaction transaction, CancellationToken token)
+    {
+        MirrorPulseConflictRecord? selected = null;
+        foreach (int family in new[] { 0, 1 })
+        {
+            var rows = await ReadConflictPageRangeAsync(family, 1, null, "conflict_id=$id AND ",
+                transaction, token, conflictId: id).ConfigureAwait(false);
+            if (rows.Count == 0) continue;
+            if (selected is not null) throw new InvalidDataException("The conflict identity is ambiguous.");
+            selected = rows[0].Record;
+        }
+        return selected;
+    }
+
+    public async Task<MirrorPulseConflictRecord?> FindPendingConflictAsync(Guid id, CancellationToken token = default)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            var result = await FindPendingConflictCoreAsync(id, transaction, token).ConfigureAwait(false);
+            transaction.Commit();
+            return result;
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<ConflictRequestEntry> EnqueueConflictRequestAsync(ConflictRequest request, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.CommandId == Guid.Empty || request.ConflictId == Guid.Empty || !Enum.IsDefined(request.Action) ||
+            request.Action == MirrorPulseConflictAction.Defer || request.Side is { } side && !Enum.IsDefined(side) ||
+            request.Action != MirrorPulseConflictAction.KeepBoth && (request.Side is not null || request.Destination is not null))
+            throw new ArgumentException("Invalid conflict command.");
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction();
+            var replay = await FindConflictRequestCoreAsync(request.CommandId, transaction, token).ConfigureAwait(false);
+            if (replay is not null)
+            {
+                if (replay.Intent.Request != request) throw new InvalidDataException("The operation ID already identifies another choice.");
+                transaction.Commit();
+                return replay;
+            }
+            await using var command = _connection.CreateCommand();
+            command.Transaction = transaction;
+            command.Parameters.AddWithValue("$id", request.CommandId.ToString("D"));
+            command.Parameters.AddWithValue("$conflict", request.ConflictId.ToString("D"));
+            command.CommandText = """
+                SELECT 1 FROM conflict_requests WHERE conflict_id=$conflict AND state IN ('queued','executing','submitted')
+                UNION ALL SELECT 1 FROM user_commands WHERE command_id=$id LIMIT 1;
+                """;
+            if (await command.ExecuteScalarAsync(token).ConfigureAwait(false) is not null) throw new ConflictChoiceBusyException();
+            var original = await FindPendingConflictCoreAsync(request.ConflictId, transaction, token).ConfigureAwait(false)
+                ?? throw new FileNotFoundException("The pending conflict was not found.");
+            var intent = new ConflictRequestIntent(request, original);
+            var payload = RemoteActionPayload(intent);
+            command.CommandText = """
+                INSERT INTO conflict_requests(command_id,conflict_id,payload,fingerprint,state)
+                VALUES($id,$conflict,$payload,$hash,'queued') RETURNING sequence;
+                """;
+            command.Parameters.AddWithValue("$payload", payload);
+            command.Parameters.AddWithValue("$hash", SHA256.HashData(payload));
+            var sequence = (long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))!;
+            transaction.Commit();
+            return new(sequence, intent, "queued", null, null);
+        }
+        finally { _gate.Release(); }
+    }
+
+    private const string ConflictRequestSelect = """
+        SELECT sequence,command_id,conflict_id,payload,fingerprint,state,preserved_path,error_code FROM conflict_requests
+        """;
+
+    private static ConflictRequestEntry DecodeConflictRequest(SqliteDataReader reader)
+    {
+        var value = DecodeRemoteActionPayload<ConflictRequestIntent>((byte[])reader[3], (byte[])reader[4]);
+        if (value.Request.CommandId.ToString("D") != reader.GetString(1) ||
+            value.Request.ConflictId.ToString("D") != reader.GetString(2) || value.Request.ConflictId != value.Original.ConflictId)
+            throw new InvalidDataException("The conflict request lost its original identity.");
+        return new(reader.GetInt64(0), value, reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetString(6),
+            reader.IsDBNull(7) ? null : reader.GetString(7));
+    }
+
+    private async Task<ConflictRequestEntry?> FindConflictRequestCoreAsync(Guid id, SqliteTransaction? transaction, CancellationToken token)
+    {
+        await using var query = _connection.CreateCommand();
+        query.Transaction = transaction;
+        query.CommandText = ConflictRequestSelect + " WHERE command_id=$id;";
+        query.Parameters.AddWithValue("$id", id.ToString("D"));
+        await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+        return await reader.ReadAsync(token).ConfigureAwait(false) ? DecodeConflictRequest(reader) : null;
+    }
+
+    public async Task<ConflictRequestEntry?> ReadConflictRequestAsync(Guid id, CancellationToken token = default)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            return await FindConflictRequestCoreAsync(id, null, token).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
+    public async Task<IReadOnlyList<ConflictRequestEntry>> ReadConflictRecoveryPageAsync(long after, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var query = _connection.CreateCommand();
+            query.CommandText = ConflictRequestSelect +
+                " WHERE state IN ('queued','executing','submitted') AND sequence>$after ORDER BY sequence LIMIT 32;";
+            query.Parameters.AddWithValue("$after", after);
+            await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+            var result = new List<ConflictRequestEntry>();
+            while (await reader.ReadAsync(token).ConfigureAwait(false)) result.Add(DecodeConflictRequest(reader));
+            return result;
+        }
+        finally { _gate.Release(); }
+    }
+
+    internal async Task<ConflictRequestEntry> AdvanceConflictRequestAsync(ConflictRequestEntry expected, string next,
+        string? path, string? error, CancellationToken token)
+    {
+        if ((expected.State, next) is not (("queued", "executing" or "cancelled") or
+            ("executing", "submitted" or "resolved" or "failed" or "executing" or "superseded") or
+            ("submitted", "resolved" or "failed" or "superseded" or "submitted")))
+            throw new InvalidOperationException("Invalid conflict command transition.");
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction();
+            await using var update = _connection.CreateCommand();
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE conflict_requests SET state=$next,preserved_path=COALESCE($path,preserved_path),error_code=$error
+                WHERE command_id=$id AND state=$old AND sequence=$sequence
+                  AND ($next<>'resolved' OR EXISTS(SELECT 1 FROM user_commands u WHERE u.command_id=$id
+                       AND u.target_id=conflict_requests.conflict_id AND u.action=$action AND u.state='resolved'));
+                """;
+            update.Parameters.AddWithValue("$action", expected.ReceiptAction);
+            update.Parameters.AddWithValue("$id", expected.CommandId.ToString("D"));
+            update.Parameters.AddWithValue("$sequence", expected.Sequence);
+            update.Parameters.AddWithValue("$old", expected.State);
+            update.Parameters.AddWithValue("$next", next);
+            update.Parameters.AddWithValue("$path", (object?)path ?? DBNull.Value);
+            update.Parameters.AddWithValue("$error", (object?)error ?? DBNull.Value);
+            int changed = await update.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            var entry = await FindConflictRequestCoreAsync(expected.CommandId, transaction, token).ConfigureAwait(false)
+                ?? throw new InvalidDataException("The durable conflict command disappeared.");
+            if (changed == 0 && entry.State == expected.State)
+                throw new InvalidOperationException("The command has no matching terminal receipt.");
+            transaction.Commit();
+            return entry;
+        }
+        finally { _gate.Release(); }
+    }
+}

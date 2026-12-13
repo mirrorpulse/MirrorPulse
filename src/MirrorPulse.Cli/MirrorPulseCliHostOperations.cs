@@ -742,16 +742,37 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     exitCode = refreshed.State == "resolved" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("conflict", "resolve"):
+                    var options = ParseConflictOptions(command.Arguments);
                     conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     if (!Enum.TryParse(GetRequiredOption(command.Arguments, "action"), true,
                             out MirrorPulse.Core.Conflicts.MirrorPulseConflictAction action) ||
                         !Enum.IsDefined(action) || action == MirrorPulse.Core.Conflicts.MirrorPulseConflictAction.Defer)
                         throw new ArgumentException("The conflict action is invalid.");
-                    result = await _client.ResolveConflictAsync(Guid.Parse(conflictId), action,
-                        GetOptionalOption(command.Arguments, "preserved-path"), cancellationToken)
+                    if (!action.ToString().Equals(options["--action"], StringComparison.OrdinalIgnoreCase) ||
+                        !Guid.TryParse(conflictId, out var selectedId) || selectedId == Guid.Empty)
+                        throw new ArgumentException("Select a conflict and a named action.");
+                    MirrorPulse.Core.Conflicts.MirrorPulseConflictPreservedSide? side =
+                        options.GetValueOrDefault("--preserved-side")?.ToLowerInvariant() switch
+                        {
+                            "local" => MirrorPulse.Core.Conflicts.MirrorPulseConflictPreservedSide.Local,
+                            "remote" => MirrorPulse.Core.Conflicts.MirrorPulseConflictPreservedSide.Remote,
+                            null => null,
+                            _ => throw new ArgumentException("Choose local or remote.")
+                        };
+                    string? destination = options.GetValueOrDefault("--preserved-path");
+                    if (action != MirrorPulse.Core.Conflicts.MirrorPulseConflictAction.KeepBoth && (side.HasValue || destination is not null))
+                        throw new ArgumentException("Only KeepBoth accepts preservation options.");
+                    string? requestedCommand = options.GetValueOrDefault("--operation-id");
+                    Guid resolveId = requestedCommand is null ? Guid.NewGuid() : Guid.Parse(requestedCommand);
+                    if (resolveId == Guid.Empty) throw new ArgumentException("A non-empty operation ID is required.");
+                    result = await _client.ResolveConflictAsync(new ConflictResolveArguments(Guid.Parse(conflictId), action,
+                        destination, resolveId, side), cancellationToken)
                         .ConfigureAwait(false);
                     MirrorPulse.Core.Conflicts.MirrorPulseConflictCommandResult? outcome =
                         ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).ConflictCommand;
+                    if (outcome is not null && (outcome.CommandId != resolveId || outcome.ConflictId != selectedId) ||
+                        requestedCommand is not null && outcome is null)
+                        throw new InvalidDataException("The Host did not return the original operation ID.");
                     if (outcome is null)
                     {
                         human = $"Conflict action accepted; completion is unknown: {conflictId}";
@@ -759,7 +780,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     }
                     else
                     {
-                        human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId}" :
+                        human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId} (operation {outcome.CommandId:D})" :
                             $"Conflict action {outcome.State}: {conflictId}; command {outcome.CommandId:D}";
                         exitCode = outcome.State == "resolved" ? MirrorPulseControlExitCodes.Success :
                             outcome.State == "pending" ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Conflict;

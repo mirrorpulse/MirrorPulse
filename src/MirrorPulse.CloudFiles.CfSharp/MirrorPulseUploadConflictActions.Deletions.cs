@@ -10,7 +10,7 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 public sealed partial class MirrorPulseUploadConflictActions
 {
     private async ValueTask<MirrorPulseConflictResolution> ApplyExistingDeletionAsync(Guid decisionId,
-        MirrorPulseConflictRecord conflict, RootId? admittedRoot, CancellationToken token)
+        MirrorPulseConflictRecord conflict, RootId? admittedRoot, Guid? requestedCommand, CancellationToken token)
     {
         var decision = await _catalog.ReadConflictDeletionAsync(decisionId, token).ConfigureAwait(false)
             ?? throw new FileNotFoundException("The original conflict deletion is missing.");
@@ -23,7 +23,7 @@ public sealed partial class MirrorPulseUploadConflictActions
         var root = _router!.GetRegistration(decision.Intent.InstanceId, decision.Intent.RootKey);
         if (root.State != RootRegistrationState.Active || !_mayDispatch(root.InstanceId))
             throw new InvalidOperationException("An offline root retains its deletion choice without sending a new effect.");
-        Guid commandId = Guid.NewGuid();
+        Guid commandId = requestedCommand ?? Guid.NewGuid();
         await _catalog.SaveUserCommandAsync(new(commandId, "deleteremote", conflict.ConflictId.ToString("D"), "pending"), token).ConfigureAwait(false);
         try
         {

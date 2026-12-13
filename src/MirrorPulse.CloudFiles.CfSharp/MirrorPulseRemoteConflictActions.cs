@@ -158,6 +158,9 @@ public sealed class MirrorPulseRemoteConflictActions
                     : openRemote!;
                 preservedPath = await _copies.PreserveAsync(
                     conflict, preservedSide!.Value, source, cancellationToken).ConfigureAwait(false);
+                var request = await _catalog.ReadConflictRequestAsync(commandId, cancellationToken).ConfigureAwait(false);
+                if (request?.Intent.Request.Destination is { } destination)
+                    await _copies.ExportAsync(conflict, preservedSide.Value, preservedPath, destination, cancellationToken).ConfigureAwait(false);
             }
 
             CloudRemoteConflictDecision decision = action == MirrorPulseConflictAction.Defer

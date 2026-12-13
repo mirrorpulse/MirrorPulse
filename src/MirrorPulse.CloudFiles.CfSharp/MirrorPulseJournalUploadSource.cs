@@ -242,7 +242,7 @@ public sealed class MirrorPulseJournalUploadSource
                 : await _completion.GetRetryAfterAsync(command.OperationId, token)
                     .ConfigureAwait(false);
             return _mayDispatch(command.InstanceId) && root.State == RootRegistrationState.Active && !pendingRoots.Contains(root.RootId) &&
-                !await _catalog.HasPendingUploadConflictAsync(command.OperationId, token)
+                !await _catalog.BlocksJournalUploadAsync(command.OperationId, token)
                     .ConfigureAwait(false) &&
                 (retryAfter is null || retryAfter <= DateTimeOffset.UtcNow);
         }

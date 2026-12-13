@@ -26,6 +26,7 @@ public sealed class MirrorPulseCliConflictOutcomeTests
             (arguments, _) =>
             {
                 Assert.AreEqual(conflictId, arguments.ConflictId);
+                Assert.AreEqual(commandId, arguments.CommandId);
                 return ValueTask.FromResult(new MirrorPulseAppStatusResponse(1, 1, [], [],
                     ConflictCommand: new MirrorPulseConflictCommandResult(commandId, conflictId, state)));
             });
@@ -41,8 +42,8 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 using var output = new StringWriter();
                 using var error = new StringWriter();
                 string[] arguments = json
-                    ? ["--no-start", "--json", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry"]
-                    : ["--no-start", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry"];
+                    ? ["--no-start", "--json", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")]
+                    : ["--no-start", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")];
                 int exit = await MirrorPulseCliApplication.RunAsync(arguments, output, error, hostOperations: operations, isPlatformSupported: () => true);
                 Assert.AreEqual(expectedExit, exit);
                 Assert.AreEqual(string.Empty, error.ToString());

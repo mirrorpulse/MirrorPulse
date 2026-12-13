@@ -67,6 +67,10 @@ public sealed partial class MirrorPulseUploadConflictActions
         }
         await using var copy = await _namespaceExecution!.RunNormalUserOperationAsync(() => _copies.OpenRemoteDecisionAsync(commandId,
             conflict, intent.RemoteSource, token)).ConfigureAwait(false);
+        var request = await _catalog.ReadConflictRequestAsync(commandId, token).ConfigureAwait(false);
+        if (!decision.RetryAuthorized && request?.Intent.Request.Destination is { } destination)
+            await _namespaceExecution.RunNormalUserOperationAsync(() => _copies.ExportAsync(conflict,
+                MirrorPulseConflictPreservedSide.Remote, copy.Path, destination, token)).ConfigureAwait(false);
         await _catalog.RecordConflictKeepBothCopyAsync(commandId, copy.Proof, token).ConfigureAwait(false);
         await KeepBothCheckpointAsync(MirrorPulseKeepBothCheckpoint.AfterCopyRecorded, token).ConfigureAwait(false);
         if (!decision.RetryAuthorized)
@@ -89,7 +93,7 @@ public sealed partial class MirrorPulseUploadConflictActions
             ?? throw new InvalidDataException("The preservation command disappeared.");
         if (command.State == "failed")
             await _catalog.SaveUserCommandAsync(new(commandId, "keepboth", intent.ConflictId.ToString("D"), "pending"), token).ConfigureAwait(false);
-        return new(commandId, intent.ConflictId, MirrorPulseConflictAction.KeepBoth, copy.Path, DateTimeOffset.UtcNow);
+        return new(commandId, intent.ConflictId, MirrorPulseConflictAction.KeepBoth, request?.Intent.Request.Destination ?? copy.Path, DateTimeOffset.UtcNow);
     }
 
     private void RequireKeepBothRoot(RootRegistration root, RootId? admittedRoot)

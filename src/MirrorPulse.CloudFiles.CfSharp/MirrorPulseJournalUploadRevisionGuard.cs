@@ -1,4 +1,6 @@
 using CfSharp;
+using MirrorPulse.Core.Conflicts;
+using MirrorPulse.Core.State;
 using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Sync;
 
@@ -19,11 +21,19 @@ public static class MirrorPulseJournalUploadRevisionGuard
         bool allowTombstone = false,
         bool allowMissingRemote = false,
         string? remoteStatRootKey = null,
-        CancellationToken cancellationToken = default)
+        ConflictRequestIntent? selectedConflict = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stats);
         string? expected = await ReadAcknowledgedRevisionAsync(state, command, syncRootRelativePath,
             allowTombstone, cancellationToken).ConfigureAwait(false);
+        if (selectedConflict is { Original: var original })
+        {
+            if (command.OperationId != original.ConflictId || command.InstanceId != original.InstanceId ||
+                original.RelativePath != syncRootRelativePath || original.LocalRevision != expected)
+                throw new MirrorPulseUploadConflictException(expected, original.RemoteRevision);
+            if (selectedConflict.Request.Action == MirrorPulseConflictAction.KeepLocal)
+                expected = original.RemoteRevision ?? throw new InvalidDataException("A selected remote revision is required.");
+        }
         string? actual = await stats.StatAsync(new MirrorPulseWorkerStatRequest(
             command.InstanceId, remoteStatPath ?? command.RelativePath, remoteStatRootKey ?? command.RootKey), cancellationToken).ConfigureAwait(false);
         actual = string.IsNullOrEmpty(actual) ? null : actual;

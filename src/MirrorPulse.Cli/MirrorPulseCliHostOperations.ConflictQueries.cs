@@ -5,6 +5,21 @@ namespace MirrorPulse.Cli;
 
 public sealed partial class MirrorPulseCliHostOperations
 {
+    private static Dictionary<string, string> ParseConflictOptions(IReadOnlyList<string> arguments)
+    {
+        var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < arguments.Count; index++)
+        {
+            var pair = arguments[index].Split('=', 2);
+            string name = pair[0].ToLowerInvariant();
+            string value = pair.Length == 2 ? pair[1] : ++index < arguments.Count ? arguments[index] : string.Empty;
+            if (name is not ("--action" or "--conflict-id" or "--operation-id" or "--preserved-side" or "--preserved-path") ||
+                string.IsNullOrWhiteSpace(value) || value.StartsWith("--", StringComparison.Ordinal) || !options.TryAdd(name, value))
+                throw new ArgumentException("Conflict options require distinct names and nonempty values.");
+        }
+        return options;
+    }
+
     private static ConflictRefreshVersionArguments ParseConflictRefreshArguments(IReadOnlyList<string> arguments)
     {
         Guid? conflict = null, operation = null;

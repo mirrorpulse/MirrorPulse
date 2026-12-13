@@ -11,6 +11,37 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictCopyStoreTests
 {
     [TestMethod]
+    [DataRow(MirrorPulseConflictPreservedSide.Local)]
+    [DataRow(MirrorPulseConflictPreservedSide.Remote)]
+    public async Task ExportRequiresCompleteOriginalBytesAndNeverReplacesAnExistingFile(MirrorPulseConflictPreservedSide side)
+    {
+        string fixture = Path.Combine(Path.GetTempPath(), "MirrorPulse-export", Guid.NewGuid().ToString("N"));
+        var paths = new MirrorPulseStoragePaths(Path.Combine(fixture, "sync"), Path.Combine(fixture, "data"));
+        Directory.CreateDirectory(paths.SyncRootPath);
+        var store = new MirrorPulseConflictCopyStore(paths);
+        var conflict = Create();
+        try
+        {
+            var copy = await store.PreserveAsync(conflict, side, _ => ValueTask.FromResult<Stream>(new MemoryStream("proof"u8.ToArray())));
+            string target = Path.Combine(fixture, "external.bin");
+            foreach (var invalid in new[] { Path.Combine(paths.SyncRootPath, "x"), Path.Combine(paths.DataRootPath, "x"),
+                target + ":stream", Path.Combine(fixture, "CON.txt"), "relative.bin" })
+                Assert.ThrowsExactly<ArgumentException>(() => store.ValidateExportPath(invalid));
+            await store.ExportAsync(conflict, side, copy, target, default);
+            await store.ExportAsync(conflict, side, copy, target, default);
+            Assert.AreEqual("proof", await File.ReadAllTextAsync(target));
+            await File.WriteAllTextAsync(target, "other");
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => store.ExportAsync(conflict, side, copy, target, default));
+            Assert.AreEqual("other", await File.ReadAllTextAsync(target));
+            await File.WriteAllTextAsync(copy, "stale");
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => store.ExportAsync(conflict, side, copy, target + ".new", default));
+            Assert.IsFalse(File.Exists(target + ".new"));
+            Assert.IsEmpty(Directory.GetFiles(fixture, "*.tmp"));
+        }
+        finally { Directory.Delete(fixture, true); }
+    }
+
+    [TestMethod]
     [DataRow("DataCommitted")]
     [DataRow("ManifestCommitted")]
     public async Task RestartAfterCopyCommitUsesVerifiedBytesWithoutReopeningChangedSource(string boundary)
