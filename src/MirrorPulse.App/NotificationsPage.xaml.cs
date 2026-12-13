@@ -172,7 +172,7 @@ public sealed partial class NotificationsPage : Page
             Destination.Text = "";
             ArchiveSide.ItemsSource = row.PreservedSides ?? [];
             ArchiveSide.SelectedItem = row.PreservedSide;
-            Destination.Header = "Save a copy outside the sync folder";
+            Destination.Header = row.DirectoryArchive ? "Save both trees as a ZIP outside the sync folder" : "Save a copy outside the sync folder";
             Actions.Visibility = row.Actions is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception)
@@ -185,7 +185,8 @@ public sealed partial class NotificationsPage : Page
     {
         if (Apply is null || Destination is null) return;
         Apply.IsEnabled = Choice.SelectedItem is string;
-        ArchiveSide.Visibility = Destination.Visibility = Choice.SelectedItem as string == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
+        Destination.Visibility = Choice.SelectedItem as string == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
+        ArchiveSide.Visibility = _selected?.DirectoryArchive == true ? Visibility.Collapsed : Destination.Visibility;
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs args)
@@ -203,7 +204,8 @@ public sealed partial class NotificationsPage : Page
                 XamlRoot = XamlRoot,
                 Title = $"Apply {action}?",
                 Content = $"{row.RootLabel}\n{row.RelativePath}\n" +
-                    (both ? $"Save the {request.PreservedSide} version separately and keep the other version in place." : "This decision may replace or remove file content."),
+                    (both && row.DirectoryArchive ? "Save both directory trees in one ZIP. The conflict stays open for review." :
+                     both ? $"Save the {request.PreservedSide} version separately and keep the other version in place." : "This decision may replace or remove file content."),
                 PrimaryButtonText = "Apply",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close

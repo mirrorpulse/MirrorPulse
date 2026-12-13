@@ -275,8 +275,8 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         ValueTask.FromException<MirrorPulseConflictResolution>(
             new NotSupportedException("This Cloud Files runtime does not resolve upload conflicts."));
 
-    ValueTask<(bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(MirrorPulseConflictRecord conflict,
-        CancellationToken token) => ValueTask.FromResult((false, false));
+    ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(MirrorPulseConflictRecord conflict,
+        CancellationToken token) => ValueTask.FromResult((false, false, false));
 
     ValueTask<MirrorPulseRemoteConflictActionOutcome> ApplyRemoteConflictAsync(
         Guid conflictId,
@@ -2499,18 +2499,18 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             }, cancellationToken).ConfigureAwait(false);
         }
 
-        public ValueTask<(bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
+        public ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
             MirrorPulseConflictRecord conflict, CancellationToken token) =>
-            WithInstanceLibraryAsync<(bool, bool)>(conflict.InstanceId, async stop =>
+            WithInstanceLibraryAsync<(bool, bool, bool)>(conflict.InstanceId, async stop =>
             {
                 if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || _namespaceExecution is null ||
-                    router is null || mayDispatch?.Invoke(conflict.InstanceId) != true) return (false, false);
+                    router is null || mayDispatch?.Invoke(conflict.InstanceId) != true) return (false, false, false);
                 var record = await _namespaceExecution.RunNormalUserOperationAsync(async () =>
                     await fileSystem.GetRemoteConflictAsync(conflict.ConflictId, stop).ConfigureAwait(false)).ConfigureAwait(false);
-                if (record is null) return (false, false);
+                if (record is null) return (false, false, false);
                 MirrorPulseRemoteDeleteResolutionCoordinator.RequireOriginalEpoch(conflict, record.ConflictId, record.Conflict);
                 var change = record.Conflict.Change;
-                return (change.Kind == CloudRemoteChangeKind.Delete,
+                return (true, change.Kind == CloudRemoteChangeKind.Delete,
                     change.Kind is CloudRemoteChangeKind.FileUpsert or CloudRemoteChangeKind.MetadataUpdate &&
                     change.ItemKind == CloudItemKind.File && change.ItemId.HasValue &&
                     !string.IsNullOrWhiteSpace(conflict.RemoteRevision) && stats is not null &&
@@ -3437,9 +3437,9 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         return _runtime.ApplyUploadConflictAsync(conflictId, action, intent, cancellationToken);
     }
 
-    public ValueTask<(bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
+    public ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
         MirrorPulseConflictRecord conflict, CancellationToken token) =>
-        _started && _runtime is not null ? _runtime.ReadRemoteChoicesAsync(conflict, token) : ValueTask.FromResult((false, false));
+        _started && _runtime is not null ? _runtime.ReadRemoteChoicesAsync(conflict, token) : ValueTask.FromResult((false, false, false));
 
     public ValueTask<MirrorPulseRemoteConflictActionOutcome> ApplyRemoteConflictAsync(
         Guid conflictId,

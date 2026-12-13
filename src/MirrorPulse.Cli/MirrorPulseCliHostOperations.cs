@@ -731,7 +731,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         $"{selected.InstanceId}  {selected.RootLabel}  {selected.RootId}  {selected.Status}  {selected.Reason}\n" +
                         $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
                         $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
-                    if (selected.PreservedSides is { Length: > 0 } sides)
+                    if (selected.DirectoryArchive)
+                        human += "\nKeepBoth archives both directory trees in one ZIP. The conflict stays open for review.";
+                    else if (selected.PreservedSides is { Length: > 0 } sides)
                         human += $"\nKeepBoth archive side: {string.Join(", ", sides)}";
                     if (selected.Operation is { } decision)
                         human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}  {decision.ErrorCode}";

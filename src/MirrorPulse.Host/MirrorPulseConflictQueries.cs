@@ -11,7 +11,7 @@ internal static class MirrorPulseConflictQueries
     internal static async Task<MirrorPulseControlConflictList> ReadAsync(MirrorPulseProductCatalog catalog,
         ConflictListArguments arguments, CancellationToken token, MirrorPulseAdapterTopology? topology = null,
         MirrorPulseStoragePaths? paths = null,
-        Func<MirrorPulseConflictRecord, CancellationToken, ValueTask<(bool CanApplyDelete, bool CanCopyRemote)>>? readChoices = null)
+        Func<MirrorPulseConflictRecord, CancellationToken, ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)>>? readChoices = null)
     {
         var roots = topology?.Roots.ToLookup(root => root.InstanceId);
         MirrorPulseControlConflict Project(MirrorPulseConflictRecord record)
@@ -59,17 +59,18 @@ internal static class MirrorPulseConflictQueries
         if (conflict is null) return new([]);
         var detail = Project(conflict);
         var actions = new List<string>();
+        bool directory = latest?.Result.ErrorCode == "DirectoryPreservedDecisionRequired";
         bool upload = conflict.Source == MirrorPulseConflictSource.Upload;
         if (detail.Enabled && pending is not null && latest is not { Terminal: false })
         {
             if (!upload)
             {
-                actions.Add("KeepLocal");
                 if (readChoices is not null)
                 {
                     try
                     {
                         var choices = await readChoices(conflict, token).ConfigureAwait(false);
+                        if (choices.CanDismiss) actions.Add("KeepLocal");
                         if (choices.CanApplyDelete) actions.Add("KeepRemote");
                         if (choices.CanCopyRemote) actions.Add("KeepBoth");
                     }
@@ -97,7 +98,7 @@ internal static class MirrorPulseConflictQueries
                         actions.Add("Retry");
                         if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("KeepLocal");
                     }
-                    bool directory = paths is not null && !Path.IsPathRooted(conflict.RelativePath) &&
+                    directory = paths is not null && !Path.IsPathRooted(conflict.RelativePath) &&
                         SourceDirectoryPathNormalizer.IsWithin(paths.SyncRootPath, Path.Combine(paths.SyncRootPath, conflict.RelativePath)) &&
                         Directory.Exists(Path.Combine(paths.SyncRootPath, conflict.RelativePath));
                     if (directory)
@@ -133,6 +134,7 @@ internal static class MirrorPulseConflictQueries
             CanCancel = latest?.State == "queued", OperationAction = latest?.Intent.Request.Action.ToString(),
             Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
             Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
+            DirectoryArchive = directory,
             PreservedSide = actions.Contains("KeepBoth") ? "Remote" : null,
             PreservedSides = actions.Contains("KeepBoth") ? upload && actions.Contains("KeepRemote") ? ["Remote", "Local"] : ["Remote"] : []
         }]);

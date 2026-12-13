@@ -18,6 +18,33 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliConflictPagingRegressionTests
 {
     [TestMethod]
+    public async Task MissingRemoteEpochKeepsDetailWithoutAdvertisingDismissal()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var id = Guid.Parse(fixture.NewestFirst[0]);
+        var conflict = await fixture.Catalog.FindPendingConflictAsync(id, default);
+        Assert.IsNotNull(conflict);
+        Assert.AreEqual(MirrorPulseConflictSource.CfSharpRemote, conflict.Source);
+        var adapter = AdapterId.Parse("example.protocolfixture");
+        var instance = new AdapterInstance(adapter, InstallId.New(), conflict.InstanceId, "Fixture",
+            new Dictionary<string, string>(), [], Path.Combine(fixture.Paths.DataRootPath, "files"),
+            Path.Combine(fixture.Paths.DataRootPath, "transfers"), true, AdapterLifecycleState.Enabled, null, DateTimeOffset.UtcNow);
+        var root = new RootRegistration(adapter, conflict.InstanceId, RootId.New(), "files", "Files", "Files",
+            false, RootRegistrationState.Active, DateTimeOffset.UtcNow);
+        var topology = new MirrorPulseAdapterTopology([], [instance], [root]);
+        foreach (bool present in new[] { true, false })
+        {
+            var result = await MirrorPulse.Host.MirrorPulseConflictQueries.ReadAsync(fixture.Catalog,
+                new(ConflictId: id), default, topology, fixture.Paths, (_, _) => ValueTask.FromResult((present, false, false)));
+            var row = result.Items.Single();
+            Assert.IsTrue(row.Enabled);
+            Assert.AreEqual(conflict.RelativePath, row.RelativePath);
+            if (present) Assert.AreEqual("KeepLocal", row.Actions!.Single());
+            else Assert.IsEmpty(row.Actions!);
+        }
+    }
+
+    [TestMethod]
     public async Task HistoryBindsExactCommandsAndDoesNotShiftAfterConcurrentAdmissions()
     {
         await using var fixture = await Fixture.OpenAsync();

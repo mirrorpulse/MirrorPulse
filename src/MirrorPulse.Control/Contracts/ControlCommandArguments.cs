@@ -325,6 +325,7 @@ public sealed record MirrorPulseControlConflict(
     public bool CanCancel { get; init; }
     public string? OperationAction { get; init; }
     public string? PreservedSide { get; init; }
+    public bool DirectoryArchive { get; init; }
     public string[]? PreservedSides { get; init; }
     public MirrorPulseConflictCommandResult? Operation { get; init; }
     public MirrorPulseConflictCopyInfo[]? Copies { get; init; }
