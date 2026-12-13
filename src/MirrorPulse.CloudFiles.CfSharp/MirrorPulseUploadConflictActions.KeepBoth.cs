@@ -130,7 +130,7 @@ public sealed partial class MirrorPulseUploadConflictActions
                     throw new InvalidDataException("The selected preservation effect has no authorized complete copy.");
                 var selected = await _catalog.ReadUploadConflictAsync(decision.Intent.ConflictId, token).ConfigureAwait(false)
                     ?? throw new InvalidDataException("The selected preservation effect lost its original conflict epoch.");
-                var copy = await _namespaceExecution!.RunNormalUserOperationAsync(() => _copies.OpenRemoteDecisionAsync(id,
+                var copy = await _namespaceExecution!.RunNormalUserOperationAsync(() => _copies.OpenRemoteDecisionForDispatchAsync(id,
                     selected, decision.Intent.RemoteSource, token)).ConfigureAwait(false);
                 retention.Copies.Add(copy);
                 if (copy.Proof != decision.Copy)

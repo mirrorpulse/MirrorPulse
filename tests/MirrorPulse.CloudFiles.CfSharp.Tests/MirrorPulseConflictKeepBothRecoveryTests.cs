@@ -171,6 +171,26 @@ public sealed class MirrorPulseConflictKeepBothRecoveryTests
     }
 
     [TestMethod]
+    public async Task DispatchRejectsSameLengthDamageAndRechecksRestoredBytes()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        Guid command = await fixture.PrepareAsync();
+        string path = await fixture.PreserveOnlyAsync(command);
+        var decision = (await fixture.Catalog.ReadConflictKeepBothAsync(command))!;
+        var selected = (await fixture.Catalog.ReadUploadConflictAsync(decision.Intent.ConflictId))!;
+        var copies = new MirrorPulseConflictCopyStore(fixture.Paths);
+        var changed = Fixture.OriginalPayload.ToArray();
+        changed[0] ^= 1;
+        await File.WriteAllBytesAsync(path, changed);
+        await Assert.ThrowsExactlyAsync<IOException>(() => copies.OpenRemoteDecisionForDispatchAsync(
+            command, selected, decision.Intent.RemoteSource, default));
+        await File.WriteAllBytesAsync(path, Fixture.OriginalPayload);
+        await using var restored = await copies.OpenRemoteDecisionForDispatchAsync(
+            command, selected, decision.Intent.RemoteSource, default);
+        CollectionAssert.AreEqual(Fixture.OriginalPayload, await File.ReadAllBytesAsync(restored.Path));
+    }
+
+    [TestMethod]
     public async Task TheVerifiedRemoteCopyHandleExcludesWritersUntilAuthorizationFinishes()
     {
         await using var fixture = await Fixture.OpenAsync(); Guid command = await fixture.PrepareAsync();

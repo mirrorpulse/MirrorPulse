@@ -76,8 +76,16 @@ public sealed partial class MirrorPulseConflictCopyStore
     }
 
     /// <summary>Reopens the original complete remote copy and retains its verified bytes against replacement or writes.</summary>
-    public async Task<MirrorPulseConflictRemoteCopyLease> OpenRemoteDecisionAsync(Guid commandId, MirrorPulseConflictRecord conflict,
-        MirrorPulseConflictRemoteSource source, CancellationToken cancellationToken = default)
+    public Task<MirrorPulseConflictRemoteCopyLease> OpenRemoteDecisionAsync(Guid commandId, MirrorPulseConflictRecord conflict,
+        MirrorPulseConflictRemoteSource source, CancellationToken cancellationToken = default) =>
+        OpenRemoteDecisionCoreAsync(commandId, conflict, source, false, cancellationToken);
+
+    internal Task<MirrorPulseConflictRemoteCopyLease> OpenRemoteDecisionForDispatchAsync(Guid commandId,
+        MirrorPulseConflictRecord conflict, MirrorPulseConflictRemoteSource source, CancellationToken token) =>
+        OpenRemoteDecisionCoreAsync(commandId, conflict, source, true, token);
+
+    private async Task<MirrorPulseConflictRemoteCopyLease> OpenRemoteDecisionCoreAsync(Guid commandId,
+        MirrorPulseConflictRecord conflict, MirrorPulseConflictRemoteSource source, bool dispatch, CancellationToken cancellationToken)
     {
         if (commandId == Guid.Empty) throw new ArgumentException("The original preservation command is required.", nameof(commandId));
         ArgumentNullException.ThrowIfNull(source); source.Validate(conflict);
@@ -93,7 +101,13 @@ public sealed partial class MirrorPulseConflictCopyStore
         try
         {
             if (data.Length != manifest.Length || Convert.ToHexString(await SHA256.HashDataAsync(data, cancellationToken).ConfigureAwait(false)) != manifest.Sha256)
-                throw new InvalidDataException("The retained remote copy failed its complete byte proof.");
+            {
+                // Only the external bytes may be restored while this pump is running.
+                // Keep identity, manifest and journal integrity errors latched.
+                const string message = "The retained remote copy failed its complete byte proof.";
+                if (dispatch) throw new IOException(message);
+                throw new InvalidDataException(message);
+            }
             data.Position = 0;
             return new(path, new(manifest.Length, manifest.Sha256), data);
         }
