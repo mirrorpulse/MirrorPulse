@@ -18,6 +18,30 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliConflictPagingRegressionTests
 {
     [TestMethod]
+    public async Task ExactLookupShowsVerifiedCopyWithoutAnActiveAdapterOrRemoteSource()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var id = Guid.Parse(fixture.NewestFirst[^1]);
+        var original = (await fixture.Catalog.FindPendingConflictAsync(id))!;
+        var store = new MirrorPulseConflictCopyStore(fixture.Paths);
+        var path = await store.PreserveAsync(original, MirrorPulseConflictPreservedSide.Local,
+            _ => ValueTask.FromResult<Stream>(new MemoryStream("offline copy"u8.ToArray())));
+        await fixture.Catalog.SetConflictSnoozedAsync(id, true);
+        var detail = await fixture.Client.GetConflictAsync(id);
+        Assert.IsNull(detail.NextCursor);
+        var item = detail.Items.Single();
+        Assert.AreEqual(id.ToString("D"), item.ConflictId);
+        Assert.IsFalse(item.Enabled);
+        Assert.IsTrue(item.Snoozed);
+        Assert.IsEmpty(item.Actions!);
+        Assert.AreEqual(path, item.Copies!.Single().Path);
+        Assert.AreEqual(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("offline copy"u8)), item.Copies!.Single().Sha256);
+        await File.WriteAllTextAsync(path, "changed copy");
+        Assert.IsEmpty((await fixture.Client.GetConflictAsync(id)).Items.Single().Copies!);
+        Assert.IsFalse(Directory.Exists(fixture.Paths.SyncRootPath));
+    }
+
+    [TestMethod]
     public async Task OriginalFirstConflictPageStillReadsBothRealCatalogFamilies()
     {
         await using var fixture = await Fixture.OpenAsync();
@@ -72,6 +96,7 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
         private readonly MirrorPulseProductCatalog _catalog;
         private readonly CancellationTokenSource _shutdown = new();
         private readonly Task _serve;
+        internal MirrorPulseProductCatalog Catalog => _catalog;
         internal MirrorPulseStoragePaths Paths { get; }
         internal MirrorPulseControlClient Client { get; }
         internal MirrorPulseCliHostOperations Operations { get; }
@@ -82,7 +107,7 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
             _root = root; Paths = paths; _catalog = catalog; NewestFirst = order;
             var dispatcher = new MirrorPulseControlDispatcher();
             dispatcher.Register<ConflictListArguments, MirrorPulseControlConflictList>(MirrorPulseControlCommands.ConflictList,
-                async (arguments, token) => await MirrorPulse.Host.MirrorPulseConflictQueries.ReadAsync(catalog, arguments, token));
+                async (arguments, token) => await MirrorPulse.Host.MirrorPulseConflictQueries.ReadAsync(catalog, arguments, token, paths: paths));
             string pipe = "MirrorPulse-conflict-paging-" + Guid.NewGuid().ToString("N");
             _serve = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe).ServeAsync(_shutdown.Token);
             Client = new(new MirrorPulseControlClientOptions { PipeName = pipe });

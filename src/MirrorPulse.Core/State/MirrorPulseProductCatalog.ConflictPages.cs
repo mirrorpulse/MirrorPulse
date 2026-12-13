@@ -135,6 +135,7 @@ public sealed partial class MirrorPulseProductCatalog
         // Optional query access paths, no record format or authority change. They
         // are created atomically with the existing base DDL on old and new catalogs.
         indexes.CommandText = $"""
+            CREATE INDEX IF NOT EXISTS ix_snooze_due ON notification_snoozes(snoozed_utc,conflict_id);
             CREATE INDEX IF NOT EXISTS ix_remote_conflicts_page ON remote_conflict_projections({ConflictDetectedOrderExpression},conflict_id COLLATE BINARY);
             CREATE INDEX IF NOT EXISTS ix_upload_conflicts_page ON upload_conflicts(status,{ConflictDetectedOrderExpression},conflict_id COLLATE BINARY);
             CREATE INDEX IF NOT EXISTS ix_user_commands_resolved_target ON user_commands(target_id,command_id) WHERE state='resolved';

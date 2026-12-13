@@ -1,7 +1,7 @@
 using CfSharp;
+using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.State;
-using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.CloudFiles.CfSharp;

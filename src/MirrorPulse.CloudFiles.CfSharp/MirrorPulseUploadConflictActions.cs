@@ -190,7 +190,6 @@ public sealed partial class MirrorPulseUploadConflictActions
         if (Guid.TryParse(conflict.ChangeId, out Guid deletionOriginal) &&
             await _catalog.ReadConflictDeletionOwnerAsync(deletionOriginal, cancellationToken).ConfigureAwait(false) is { } deletionOwner)
         {
-            if (intent is not null && intent.Request.CommandId != deletionOwner) throw new ConflictChoiceBusyException();
             if (action != MirrorPulseConflictAction.DeleteRemote)
                 throw new InvalidOperationException("This conflict already belongs to a retained deletion decision.");
             return await ApplyExistingDeletionAsync(deletionOwner, conflict, admittedRoot, intent?.Request.CommandId, cancellationToken).ConfigureAwait(false);

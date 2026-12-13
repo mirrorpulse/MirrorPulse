@@ -23,6 +23,8 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void Conflicts_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(NotificationsPage));
+
     private async void DirectEdition_Loaded(object sender, RoutedEventArgs e)
     {
         Loaded -= DirectEdition_Loaded;

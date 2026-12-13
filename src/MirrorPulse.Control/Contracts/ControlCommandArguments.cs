@@ -304,7 +304,7 @@ public sealed record InstanceEnableArguments(string InstanceId, bool Enabled) : 
 
 public sealed record InstanceSelectVersionArguments(string InstanceId, string InstallId) : IMirrorPulseControlArguments;
 
-public sealed record ConflictListArguments(int? Limit = null, string? Cursor = null) : IMirrorPulseControlArguments;
+public sealed record ConflictListArguments(int? Limit = null, string? Cursor = null, Guid? ConflictId = null) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlConflict(
     string ConflictId,
@@ -315,7 +315,19 @@ public sealed record MirrorPulseControlConflict(
     string Source,
     string? LocalRevision,
     string? RemoteRevision,
-    DateTimeOffset DetectedAt);
+    DateTimeOffset DetectedAt)
+{
+    public string? RootId { get; init; }
+    public string? RootLabel { get; init; }
+    public bool Enabled { get; init; }
+    public bool Snoozed { get; init; }
+    public string[]? Actions { get; init; }
+    public string? PreservedSide { get; init; }
+    public MirrorPulseConflictCommandResult? Operation { get; init; }
+    public MirrorPulseConflictCopyInfo[]? Copies { get; init; }
+}
+
+public sealed record MirrorPulseConflictCopyInfo(string Side, string Path, long Length, string Sha256);
 
 public sealed record MirrorPulseControlConflictList(
     IReadOnlyList<MirrorPulseControlConflict> Items,

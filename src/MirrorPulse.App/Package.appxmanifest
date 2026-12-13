@@ -50,6 +50,9 @@
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
       <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="mirrorpulse-standard" />
+        </uap:Extension>
         <desktop3:Extension Category="windows.cloudFiles">
           <desktop3:CloudFiles IconResource="Assets\StoreLogo.png" />
         </desktop3:Extension>

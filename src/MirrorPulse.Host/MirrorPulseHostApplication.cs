@@ -158,7 +158,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             var conflictCenter = new MirrorPulseConflictCenter();
             systemNotifications = new MirrorPulseSystemNotificationPublisher();
             var conflictNotifications = new MirrorPulseConflictNotificationBridge(
-                systemNotifications.PublishAsync);
+                async (record, token) =>
+                {
+                    if (!await catalog.IsConflictSnoozedAsync(record.ConflictId, token).ConfigureAwait(false))
+                        await systemNotifications.PublishAsync(record, token).ConfigureAwait(false);
+                });
             var credentialStore = new WindowsCredentialManagerStore();
             await new MirrorPulseAdapterInstanceProvisioner(catalog, credentialStore, paths.DataRootPath)
                 .RecoverPendingCredentialsAsync(cancellationToken).ConfigureAwait(false);
@@ -312,6 +316,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             stop.Token.ThrowIfCancellationRequested();
             if (_state == MirrorPulseLifecycleState.Stopping) return;
             _conflictCommands.Start();
+            _reminderLoop = RunRemindersAsync(_shutdown.Token);
             _network = new MirrorPulseNetworkMonitor(() =>
             {
                 foreach (var root in _topology.Roots)
@@ -1262,7 +1267,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
     private Task<MirrorPulseControlConflictList> ReadConflictsAsync(
         ConflictListArguments arguments, CancellationToken cancellationToken) =>
-        MirrorPulseConflictQueries.ReadAsync(_catalog, arguments, cancellationToken);
+        MirrorPulseConflictQueries.ReadAsync(_catalog, arguments, cancellationToken, _topology, _paths);
 
     private async Task<MirrorPulseControlOperation> GetOperationAsync(
         OperationIdArguments arguments,
@@ -1339,13 +1344,38 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private Task? _reminderLoop;
+
+    private async Task RunRemindersAsync(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            do
+            {
+                try
+                {
+                    foreach (var (id, stamp) in await _catalog.ReadDueConflictRemindersAsync(DateTimeOffset.UtcNow, token).ConfigureAwait(false))
+                    {
+                        var item = await _catalog.FindPendingConflictAsync(id, token).ConfigureAwait(false);
+                        if (item is not null) await _systemNotifications.PublishAsync(item, token).ConfigureAwait(false);
+                        await _catalog.CompleteReminderAsync(id, stamp, token).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    // Retain the original snooze until the next timer tick.
+                }
+            } while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
     private async Task<MirrorPulseAppStatusResponse> SnoozeConflictAsync(
         Guid conflictId,
         CancellationToken cancellationToken)
     {
-        MirrorPulseAppStatusResponse current = await ReadStatusAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (!current.Notifications.Any(item => item.ConflictId == conflictId.ToString("D")))
+        if (await _catalog.FindPendingConflictAsync(conflictId, cancellationToken).ConfigureAwait(false) is null)
         {
             throw new FileNotFoundException("The pending conflict notification was not found.");
         }

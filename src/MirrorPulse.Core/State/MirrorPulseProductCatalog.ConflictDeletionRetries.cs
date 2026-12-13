@@ -76,6 +76,25 @@ public sealed partial class MirrorPulseProductCatalog
     }
 
     /// <summary>Authorizes exactly one new effect against the revision shown by the retained current observation.</summary>
+    public async Task<bool> OwnsCurrentDeletionRetryAsync(Guid decisionId, Guid commandId, Guid operationId, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var query = _connection.CreateCommand();
+            query.CommandText = """
+                SELECT 1 FROM conflict_deletion_retries WHERE decision_id=$decision AND command_id=$command AND operation_id=$operation
+                  AND sequence=(SELECT MAX(sequence) FROM conflict_deletion_retries WHERE decision_id=$decision);
+                """;
+            query.Parameters.AddWithValue("$decision", decisionId.ToString("D"));
+            query.Parameters.AddWithValue("$command", commandId.ToString("D"));
+            query.Parameters.AddWithValue("$operation", operationId.ToString("D"));
+            return await query.ExecuteScalarAsync(token).ConfigureAwait(false) is not null;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<MirrorPulseConflictDeletionRetry> AuthorizeConflictDeletionRetryAsync(Guid commandId, Guid decisionId,
         Guid conflictId, CancellationToken cancellationToken = default)
     {

@@ -16,6 +16,7 @@
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="GetStartedButton" Content="Get started" Click="GetStartedButton_Click"
                         AutomationProperties.AutomationId="GetStarted" />
+                <Button Content="Conflict center" Click="Conflicts_Click" />
                 <TextBlock x:Name="StartupStatusText" VerticalAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
         </StackPanel>

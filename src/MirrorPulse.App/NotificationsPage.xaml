@@ -8,20 +8,36 @@
     mc:Ignorable="d">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16" Padding="32">
-            <TextBlock Text="Notifications" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="Pending file conflicts stay here until resolved. Snoozing hides the interruption while preserving the conflict." TextWrapping="Wrap" />
-            <ListView x:Name="NotificationsList" SelectionMode="Single" SelectionChanged="NotificationsList_SelectionChanged" />
+        <StackPanel Spacing="14" Padding="28" MaxWidth="940" HorizontalAlignment="Stretch">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="Refresh" Click="RefreshButton_Click" />
-                <Button x:Name="SnoozeButton" Content="Snooze selected" IsEnabled="False" Click="SnoozeButton_Click" />
-                <Button x:Name="KeepLocalButton" Content="Keep local" IsEnabled="False" Click="KeepLocalButton_Click" />
-                <Button x:Name="KeepRemoteButton" Content="Keep remote" IsEnabled="False" Click="KeepRemoteButton_Click" />
-                <Button x:Name="KeepBothButton" Content="Keep both" IsEnabled="False" Click="KeepBothButton_Click" />
-                <Button x:Name="RetryButton" Content="Retry" IsEnabled="False" Click="RetryButton_Click" />
-                <Button x:Name="DeleteLocalButton" Content="Delete local" IsEnabled="False" Click="DeleteLocalButton_Click" />
+                <Button Content="Back" Click="Back_Click" />
+                <TextBlock Text="Conflict center" Style="{StaticResource TitleTextBlockStyle}" />
             </StackPanel>
-            <TextBlock x:Name="NotificationsMessageText" TextWrapping="Wrap" Opacity="0.75" />
+            <TextBox x:Name="Filter" PlaceholderText="Filter this page by path, deployment or source" TextChanged="Filter_Changed" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Content="Refresh" Click="Refresh_Click" />
+                <Button x:Name="Previous" Content="Previous" Click="Previous_Click" IsEnabled="False" />
+                <Button x:Name="Next" Content="Next" Click="Next_Click" IsEnabled="False" />
+                <TextBlock x:Name="CountText" VerticalAlignment="Center" />
+            </StackPanel>
+            <ListView x:Name="NotificationsList" MaxHeight="250" SelectionMode="Single" SelectionChanged="Selected_Changed"
+                      AutomationProperties.Name="Pending conflicts" />
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="SelectionTitle" Text="Select a conflict" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Detail" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="Snooze" Content="Remind me in an hour" Click="Snooze_Click" IsEnabled="False" />
+                        <Button x:Name="Cancel" Content="Cancel queued action" Click="Cancel_Click" Visibility="Collapsed" />
+                    </StackPanel>
+                    <StackPanel x:Name="Actions" Spacing="10" Visibility="Collapsed">
+                        <ComboBox x:Name="Choice" Header="Action" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
+                        <TextBox x:Name="Destination" Visibility="Collapsed" PlaceholderText="Optional full file path outside sync and app storage" />
+                        <Button x:Name="Apply" Content="Apply decision" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="Message" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
         </StackPanel>
     </ScrollViewer>
 </Page>

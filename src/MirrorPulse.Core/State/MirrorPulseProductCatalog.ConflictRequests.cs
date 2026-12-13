@@ -42,6 +42,7 @@ public sealed partial class MirrorPulseProductCatalog
                 preserved_path TEXT, error_code TEXT);
             CREATE UNIQUE INDEX IF NOT EXISTS ix_conflict_requests_owner ON conflict_requests(conflict_id)
                 WHERE state IN ('queued','executing','submitted');
+            CREATE INDEX IF NOT EXISTS ix_conflict_requests_history ON conflict_requests(conflict_id,sequence DESC);
             CREATE INDEX IF NOT EXISTS ix_conflict_requests_replay ON conflict_requests(sequence)
                 WHERE state IN ('queued','executing','submitted');
             PRAGMA user_version=123;
@@ -146,6 +147,21 @@ public sealed partial class MirrorPulseProductCatalog
         query.Parameters.AddWithValue("$id", id.ToString("D"));
         await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
         return await reader.ReadAsync(token).ConfigureAwait(false) ? DecodeConflictRequest(reader) : null;
+    }
+
+    public async Task<ConflictRequestEntry?> ReadLatestConflictRequestAsync(Guid conflictId, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var query = _connection.CreateCommand();
+            query.CommandText = ConflictRequestSelect + " WHERE conflict_id=$id ORDER BY sequence DESC LIMIT 1;";
+            query.Parameters.AddWithValue("$id", conflictId.ToString("D"));
+            await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+            return await reader.ReadAsync(token).ConfigureAwait(false) ? DecodeConflictRequest(reader) : null;
+        }
+        finally { _gate.Release(); }
     }
 
     public async Task<ConflictRequestEntry?> ReadConflictRequestAsync(Guid id, CancellationToken token = default)

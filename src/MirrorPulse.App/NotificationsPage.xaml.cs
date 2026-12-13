@@ -1,122 +1,230 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Conflicts;
-using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.App;
 
-/// <summary>Reads durable pending conflict projections through the current-user Host channel.</summary>
 public sealed partial class NotificationsPage : Page
 {
-    private IReadOnlyList<MirrorPulseAppNotification> _notifications = [];
+    private readonly Stack<string?> _history = new();
+    private IReadOnlyList<MirrorPulseControlConflict> _page = [];
+    private MirrorPulseControlConflict[] _visible = [];
+    private MirrorPulseControlConflict? _selected;
+    private ConflictResolveArguments? _unconfirmed;
+    private string? _cursor, _next;
+    private Guid? _target;
+    private int _generation;
+    private bool _busy, _polling;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
 
     public NotificationsPage()
     {
         InitializeComponent();
-        Loaded += NotificationsPage_Loaded;
-    }
-
-    private async void NotificationsPage_Loaded(object sender, RoutedEventArgs e) => await RefreshAsync();
-
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
-
-    private void NotificationsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        int index = NotificationsList.SelectedIndex;
-        bool selected = index >= 0 && index < _notifications.Count;
-        bool conflict = selected;
-        SnoozeButton.IsEnabled = selected && !_notifications[index].Snoozed;
-        KeepLocalButton.IsEnabled = conflict;
-        KeepRemoteButton.IsEnabled = conflict;
-        KeepBothButton.IsEnabled = conflict;
-        RetryButton.IsEnabled = conflict;
-        DeleteLocalButton.IsEnabled = conflict;
-    }
-
-    private async void SnoozeButton_Click(object sender, RoutedEventArgs e)
-    {
-        int index = NotificationsList.SelectedIndex;
-        if (index < 0 || index >= _notifications.Count || _notifications[index].Snoozed)
+        Loaded += async (_, _) => await LoadAsync(null, _target);
+        Unloaded += (_, _) => { _generation++; _timer.Stop(); };
+        _timer.Tick += async (_, _) =>
         {
+            if (_polling || _busy || _target is not { } id) return;
+            _polling = true;
+            try { await ShowAsync(id); }
+            finally { _polling = false; }
+        };
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        if (Guid.TryParse(e.Parameter as string, out var id)) _target = id;
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs args)
+    {
+        if (Frame.CanGoBack) Frame.GoBack();
+    }
+
+    private async void Refresh_Click(object sender, RoutedEventArgs args) => await LoadAsync(_cursor, _target);
+    private async void Next_Click(object sender, RoutedEventArgs args)
+    {
+        if (_next is null || _busy) return;
+        _history.Push(_cursor);
+        await LoadAsync(_next, null);
+    }
+
+    private async void Previous_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_busy && _history.TryPop(out var cursor)) await LoadAsync(cursor, null);
+    }
+
+    private async Task LoadAsync(string? cursor, Guid? target)
+    {
+        if (_busy) return;
+        _timer.Stop();
+        int generation = ++_generation;
+        _busy = true;
+        Actions.Visibility = Visibility.Collapsed;
+        Snooze.IsEnabled = false;
+        try
+        {
+            var page = await AppControl.Client.GetConflictsAsync(40, cursor);
+            if (generation != _generation) return;
+            _page = page.Items;
+            _cursor = cursor;
+            _next = page.NextCursor;
+            Previous.IsEnabled = _history.Count > 0;
+            Next.IsEnabled = _next is not null;
+            _target = target;
+            FilterPage();
+            Message.Text = "";
+        }
+        catch (Exception)
+        {
+            Message.Text = "Could not load this page. Refresh to reconnect.";
             return;
         }
+        finally { _busy = false; }
+        if (target.HasValue) await ShowAsync(target.Value);
+    }
 
-        try
+    private void Filter_Changed(object sender, TextChangedEventArgs args)
+    {
+        if (NotificationsList is not null && !_busy) FilterPage();
+    }
+
+    private void FilterPage()
+    {
+        _visible = _page.Where(row => $"{row.RelativePath} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
+            .Contains(Filter.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        NotificationsList.ItemsSource = _visible.Select(row =>
+            $"{row.RelativePath}   |   {row.RootLabel ?? row.InstanceId}   |   {row.Source}   |   {row.Reason}").ToArray();
+        CountText.Text = $"{_visible.Length} of {_page.Count}";
+        if (_target is null)
         {
-            MirrorPulseAppStatusResponse status = await AppControl.Client.SnoozeConflictAsync(
-                Guid.Parse(_notifications[index].ConflictId));
-            Show(status);
-        }
-        catch (Exception exception)
-        {
-            NotificationsMessageText.Text = $"Could not snooze notification: {exception.Message}";
+            _selected = null;
+            Detail.Text = "";
+            SelectionTitle.Text = "Select a conflict";
+            Cancel.Visibility = Visibility.Collapsed;
         }
     }
 
-    private Task ResolveSelectedAsync(MirrorPulseConflictAction action) => ResolveAsync(action);
-
-    private async Task ResolveAsync(MirrorPulseConflictAction action)
+    private async void Selected_Changed(object sender, SelectionChangedEventArgs args)
     {
         int index = NotificationsList.SelectedIndex;
-        if (index < 0 || index >= _notifications.Count)
-        {
-            return;
-        }
+        if (_busy || index < 0 || index >= _visible.Length) return;
+        await ShowAsync(Guid.Parse(_visible[index].ConflictId));
+    }
 
+    private async Task ShowAsync(Guid id)
+    {
+        int generation = ++_generation;
+        _target = id;
+        _selected = null;
+        Actions.Visibility = Cancel.Visibility = Visibility.Collapsed;
+        Snooze.IsEnabled = false;
         try
         {
-            MirrorPulseAppStatusResponse status = await AppControl.Client.ResolveConflictAsync(
-                Guid.Parse(_notifications[index].ConflictId), action);
-            Show(status);
+            var response = await AppControl.Client.GetConflictAsync(id);
+            if (generation != _generation) return;
+            var row = response.Items.SingleOrDefault();
+            if (row is null || row.ConflictId != id.ToString("D"))
+            {
+                _timer.Stop();
+                SelectionTitle.Text = "Conflict unavailable";
+                Detail.Text = id.ToString("D");
+                return;
+            }
+            _selected = row;
+            SelectionTitle.Text = row.RelativePath;
+            Detail.Text = $"{row.RootLabel}   {row.InstanceId}\n{row.Source}   {row.Reason}   {row.Status}\n" +
+                $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}";
+            if (!row.Enabled) Detail.Text += "\nThis deployment is unavailable.";
+            foreach (var copy in row.Copies ?? [])
+                Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
+            if (row.Operation is { } command)
+            {
+                Detail.Text += $"\nOperation {command.CommandId:D}   {command.State}   {command.ErrorCode}";
+                if (command.PreservedPath is not null) Detail.Text += $"\nSaved to {command.PreservedPath}";
+                if (command.CommandId == _unconfirmed?.CommandId) _unconfirmed = null;
+            }
+            if (row.Operation?.State == "pending") _timer.Start();
+            else _timer.Stop();
+            Cancel.Visibility = row.Operation?.State == "pending" ? Visibility.Visible : Visibility.Collapsed;
+            Snooze.IsEnabled = !row.Snoozed && row.Status == "Pending";
+            Snooze.Content = row.Snoozed ? "Reminder scheduled" : "Remind me in an hour";
+            Choice.ItemsSource = row.Actions ?? [];
+            Choice.SelectedIndex = -1;
+            Apply.IsEnabled = false;
+            Destination.Text = "";
+            Destination.Header = $"Save the {row.PreservedSide?.ToLowerInvariant()} copy";
+            Actions.Visibility = row.Actions is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            NotificationsMessageText.Text = $"Could not resolve conflict: {exception.Message}";
+            if (generation == _generation) Message.Text = "Could not read the conflict. Refresh to reconnect.";
         }
     }
 
-    private async void KeepLocalButton_Click(object sender, RoutedEventArgs e) =>
-        await ResolveSelectedAsync(MirrorPulseConflictAction.KeepLocal);
-
-    private async void KeepRemoteButton_Click(object sender, RoutedEventArgs e) =>
-        await ResolveSelectedAsync(MirrorPulseConflictAction.KeepRemote);
-
-    private async void KeepBothButton_Click(object sender, RoutedEventArgs e) =>
-        await ResolveSelectedAsync(MirrorPulseConflictAction.KeepBoth);
-
-    private async void RetryButton_Click(object sender, RoutedEventArgs e) =>
-        await ResolveSelectedAsync(MirrorPulseConflictAction.Retry);
-
-    private async void DeleteLocalButton_Click(object sender, RoutedEventArgs e) =>
-        await ResolveSelectedAsync(MirrorPulseConflictAction.DeleteLocal);
-
-    private async Task RefreshAsync()
+    private void Choice_Changed(object sender, SelectionChangedEventArgs args)
     {
-        try
-        {
-            Show(await AppControl.Client.GetStatusAsync());
-        }
-        catch (Exception exception)
-        {
-            NotificationsMessageText.Text = $"Could not read notifications: {exception.Message}";
-        }
+        if (Apply is null || Destination is null) return;
+        Apply.IsEnabled = Choice.SelectedItem is string;
+        Destination.Visibility = Choice.SelectedItem as string == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void Show(MirrorPulseAppStatusResponse status)
+    private async void Apply_Click(object sender, RoutedEventArgs args)
     {
-        _notifications = status.Notifications;
-        NotificationsList.ItemsSource = _notifications.Select(item =>
-            $"{(item.Source == MirrorPulseConflictSource.Upload ? "Upload" : "Remote")}  ·  " +
-            $"{item.RelativePath}  ·  {item.DetectedAt:yyyy-MM-dd HH:mm}  ·  " +
-            (item.Snoozed ? "Snoozed" : "Needs attention")).ToArray();
-        SnoozeButton.IsEnabled = false;
-        KeepLocalButton.IsEnabled = false;
-        KeepRemoteButton.IsEnabled = false;
-        KeepBothButton.IsEnabled = false;
-        RetryButton.IsEnabled = false;
-        DeleteLocalButton.IsEnabled = false;
-        NotificationsMessageText.Text = _notifications.Count == 0
-            ? "No pending conflict notifications."
-            : $"{_notifications.Count(item => !item.Snoozed)} conflict notifications need attention.";
+        if (_busy || _selected is not { } row || !Enum.TryParse<MirrorPulseConflictAction>(Choice.SelectedItem as string, out var action)) return;
+        var id = Guid.Parse(row.ConflictId);
+        bool both = action == MirrorPulseConflictAction.KeepBoth;
+        var request = new ConflictResolveArguments(id, action, both && Destination.Text.Length > 0 ? Destination.Text : null,
+            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(row.PreservedSide, out var side) ? side : null);
+        if (_unconfirmed is { } prior && (prior with { CommandId = request.CommandId }) == request) request = prior;
+        await RunAsync(id, async () =>
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = $"Apply {action}?",
+                Content = $"{row.RootLabel}\n{row.RelativePath}\n" +
+                    (both ? $"Preserve the {row.PreservedSide} copy." : "This decision may replace or remove file content."),
+                PrimaryButtonText = "Apply",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            _unconfirmed = request;
+            var result = await AppControl.Client.ResolveConflictAsync(request);
+            if (result.ConflictCommand is not { } command || command.CommandId != request.CommandId || command.ConflictId != id)
+                throw new InvalidDataException();
+            Message.Text = $"{command.CommandId:D}   {command.State}";
+            _unconfirmed = null;
+        });
+    }
+
+    private async void Snooze_Click(object sender, RoutedEventArgs args)
+    {
+        if (_target is { } id) await RunAsync(id, async () => { await AppControl.Client.SnoozeConflictAsync(id); });
+    }
+
+    private async void Cancel_Click(object sender, RoutedEventArgs args)
+    {
+        if (_selected?.Operation is { } command)
+            await RunAsync(command.ConflictId, async () => { await AppControl.Client.CancelOperationAsync(command.CommandId.ToString("D")); });
+    }
+
+    private async Task RunAsync(Guid id, Func<Task> operation)
+    {
+        if (_busy) return;
+        _busy = true;
+        _timer.Stop();
+        NotificationsList.IsEnabled = false;
+        try { await operation(); }
+        catch (Exception)
+        {
+            Message.Text = _unconfirmed is { } request ? $"Check operation {request.CommandId:D} before retrying." :
+                "The action could not be confirmed. Check the current state.";
+        }
+        finally { _busy = false; NotificationsList.IsEnabled = true; }
+        if (IsLoaded) await ShowAsync(id);
     }
 }

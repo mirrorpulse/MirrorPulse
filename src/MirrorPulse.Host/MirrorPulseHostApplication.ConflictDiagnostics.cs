@@ -1,7 +1,7 @@
 using MirrorPulse.Core.Conflicts;
-using MirrorPulse.Core.State;
 using MirrorPulse.Core.Diagnostics;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Host;
 

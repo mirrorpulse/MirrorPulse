@@ -1,5 +1,5 @@
 using Microsoft.Windows.AppNotifications;
-using Microsoft.Windows.AppNotifications.Builder;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Conflicts;
 
 namespace MirrorPulse.Host;
@@ -35,12 +35,16 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
             return ValueTask.CompletedTask;
         }
 
-        AppNotification notification = new AppNotificationBuilder()
-            .AddArgument("action", "open-conflicts")
-            .AddArgument("conflictId", conflict.ConflictId.ToString("D"))
-            .AddText("MirrorPulse file conflict")
-            .AddText($"{conflict.RelativePath} needs your attention.")
-            .BuildNotification();
+        string target = ConflictNavigation.Create(conflict.ConflictId).AbsoluteUri;
+        var notification = new AppNotification($"""
+            <toast activationType="protocol" launch="{target}">
+              <visual><binding template="ToastGeneric">
+                <text>{System.Security.SecurityElement.Escape(ProductInfo.Name)} file conflict</text>
+                <text>{System.Security.SecurityElement.Escape(conflict.RelativePath)} needs your attention.</text>
+              </binding></visual>
+              <actions><action activationType="protocol" arguments="{target}" content="View conflict"/></actions>
+            </toast>
+            """) { Tag = conflict.ConflictId.ToString("N") };
         try
         {
             AppNotificationManager.Default.Show(notification);

@@ -1,17 +1,82 @@
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Configuration;
+using MirrorPulse.Core.Conflicts;
+using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Host;
 
-/// <summary>Maps Host-owned pending conflict pages into the existing Control read contract.</summary>
 internal static class MirrorPulseConflictQueries
 {
     internal static async Task<MirrorPulseControlConflictList> ReadAsync(MirrorPulseProductCatalog catalog,
-        ConflictListArguments arguments, CancellationToken token)
+        ConflictListArguments arguments, CancellationToken token, MirrorPulseAdapterTopology? topology = null,
+        MirrorPulseStoragePaths? paths = null)
     {
-        var page = await catalog.ReadPendingConflictPageAsync(arguments.Limit ?? 100, arguments.Cursor, token).ConfigureAwait(false);
-        return new(page.Items.Select(conflict => new MirrorPulseControlConflict(conflict.ConflictId.ToString("D"), conflict.InstanceId.ToString(),
-            conflict.RelativePath, conflict.Reason.ToString(), conflict.Status.ToString(), conflict.Source.ToString(),
-            conflict.LocalRevision, conflict.RemoteRevision, conflict.DetectedAt)).ToArray(), page.NextCursor);
+        var roots = topology?.Roots.ToLookup(root => root.InstanceId);
+        MirrorPulseControlConflict Project(MirrorPulseConflictRecord record)
+        {
+            var candidates = roots?[record.InstanceId].Take(2).ToArray();
+            var root = candidates is { Length: 1 } ? candidates[0] : null;
+            return new(record.ConflictId.ToString("D"), record.InstanceId.ToString(),
+                record.RelativePath, record.Reason.ToString(), record.Status.ToString(), record.Source.ToString(),
+                record.LocalRevision, record.RemoteRevision, record.DetectedAt)
+            {
+                RootId = root?.RootId.ToString(),
+                RootLabel = root?.Label,
+                Enabled = root?.State == RootRegistrationState.Active &&
+                    topology!.Instances.Any(item => item.InstanceId == record.InstanceId && item.Enabled)
+            };
+        }
+
+        if (arguments.ConflictId is not { } id)
+        {
+            var page = await catalog.ReadPendingConflictPageAsync(arguments.Limit ?? 100, arguments.Cursor, token).ConfigureAwait(false);
+            return new(page.Items.Select(Project).ToArray(), page.NextCursor);
+        }
+        if (id == Guid.Empty || arguments.Cursor is not null || arguments.Limit is not (null or 1))
+            throw new ArgumentException("Select a single conflict without a cursor.");
+        var latest = await catalog.ReadLatestConflictRequestAsync(id, token).ConfigureAwait(false);
+        var pending = await catalog.FindPendingConflictAsync(id, token).ConfigureAwait(false);
+        var conflict = pending ?? latest?.Intent.Original;
+        if (conflict is null) return new([]);
+        var detail = Project(conflict);
+        var actions = new List<string>();
+        bool upload = conflict.Source == MirrorPulseConflictSource.Upload;
+        if (detail.Enabled && pending is not null && latest is not { Terminal: false })
+        {
+            if (!upload) actions.AddRange(["KeepLocal", "KeepRemote", "KeepBoth"]);
+            else if (Guid.TryParse(conflict.ChangeId, out var original))
+            {
+                bool grouped = await catalog.ReadJournalCoalescingOwnerAsync(original, token).ConfigureAwait(false) is not null;
+                if (grouped || original == id && await catalog.ReadMutationAsync(original, token).ConfigureAwait(false) is null)
+                {
+                    actions.Add("Retry");
+                    if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("KeepLocal");
+                }
+                if (grouped && !string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.AddRange(["KeepRemote", "KeepBoth"]);
+                actions.Add("DeleteLocal");
+                if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("DeleteRemote");
+            }
+        }
+        var copies = new List<MirrorPulseConflictCopyInfo>();
+        if (paths is not null)
+        {
+            var store = new MirrorPulseConflictCopyStore(paths);
+            foreach (var side in new[] { MirrorPulseConflictPreservedSide.Local, MirrorPulseConflictPreservedSide.Remote })
+            {
+                foreach (var scope in new Guid?[] { latest?.CommandId, null }.Distinct())
+                {
+                    var copy = await store.DescribeAsync(conflict, side, scope, token).ConfigureAwait(false);
+                    if (copy is not null) copies.Add(new(side.ToString(), copy.Value.Path, copy.Value.Manifest.Length, copy.Value.Manifest.Sha256!));
+                }
+            }
+        }
+        return new([detail with
+        {
+            Status = pending is not null ? "Pending" : latest!.Result.State,
+            Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
+            Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
+            PreservedSide = actions.Contains("KeepBoth") ? upload ? "Remote" : "Local" : null
+        }]);
     }
 }

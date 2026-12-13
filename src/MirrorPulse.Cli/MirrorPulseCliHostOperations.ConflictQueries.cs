@@ -85,11 +85,12 @@ public sealed partial class MirrorPulseCliHostOperations
         do
         {
             token.ThrowIfCancellationRequested();
-            var page = await _client.GetConflictsAsync(cursor: cursor, cancellationToken: token).ConfigureAwait(false);
+            var page = cursor is null ? await _client.GetConflictAsync(id, token).ConfigureAwait(false) :
+                await _client.GetConflictsAsync(cursor: cursor, cancellationToken: token).ConfigureAwait(false);
             var selected = page.Items.SingleOrDefault(item => item.ConflictId.Equals(id.ToString("D"), StringComparison.OrdinalIgnoreCase));
             if (selected is not null) return selected;
             cursor = page.NextCursor;
-            if (cursor is not null && (string.IsNullOrWhiteSpace(cursor) || cursor.Length > 96 || !cursors.Add(cursor)))
+            if (cursor is not null && (string.IsNullOrWhiteSpace(cursor) || cursor.Length > 96 || cursors.Count >= 32 || !cursors.Add(cursor)))
                 throw new InvalidDataException("The Host returned an invalid or repeated conflict cursor.");
         } while (cursor is not null);
         throw new FileNotFoundException("The conflict was not found.");

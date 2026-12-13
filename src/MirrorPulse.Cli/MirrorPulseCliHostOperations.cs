@@ -718,13 +718,22 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var conflictPage = ParseConflictListArguments(command.Arguments);
                     result = await _client.GetConflictsAsync(conflictPage.Limit, conflictPage.Cursor, cancellationToken).ConfigureAwait(false);
                     human = $"Conflicts: {((MirrorPulseControlConflictList)result).Items.Count}";
+                    foreach (var row in ((MirrorPulseControlConflictList)result).Items)
+                        human += $"\n{row.ConflictId}  {row.RootLabel ?? row.InstanceId}  {row.RelativePath}  {row.Source}  {row.Reason}";
                     if (((MirrorPulseControlConflictList)result).NextCursor is { } nextConflictCursor) human += $"; next cursor: {nextConflictCursor}";
                     break;
                 case ("conflict", "show"):
                     string conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     MirrorPulseControlConflict selected = await FindConflictAsync(conflictId, cancellationToken).ConfigureAwait(false);
                     result = selected;
-                    human = $"Conflict {selected.ConflictId}: {selected.RelativePath} ({selected.Source})";
+                    human = $"Conflict {selected.ConflictId}: {selected.RelativePath} ({selected.Source})\n" +
+                        $"{selected.InstanceId}  {selected.RootLabel}  {selected.RootId}  {selected.Status}  {selected.Reason}\n" +
+                        $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
+                        $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
+                    if (selected.Operation is { } decision)
+                        human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}  {decision.ErrorCode}";
+                    foreach (var copy in selected.Copies ?? [])
+                        human += $"\n{copy.Side}  {copy.Path}  {copy.Length} bytes  SHA-256 {copy.Sha256}";
                     break;
                 case ("conflict", "snooze"):
                     conflictId = GetRequiredOption(command.Arguments, "conflict-id");

@@ -36,6 +36,8 @@ public sealed partial class MainWindow : Window
         RootFrame.Navigate(typeof(AdapterInstallPage), packagePath);
     }
 
+    public void NavigateToConflict(Guid id) => RootFrame.Navigate(typeof(NotificationsPage), id.ToString("D"));
+
     public async Task<bool> ShowConflictNotificationAsync(MirrorPulseAppNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
@@ -43,15 +45,15 @@ public sealed partial class MainWindow : Window
         {
             XamlRoot = RootFrame.XamlRoot,
             Title = "File conflict needs attention",
-            Content = $"{notification.RelativePath} has a pending remote conflict.",
-            PrimaryButtonText = "Open notifications",
+            Content = $"{notification.RelativePath} needs your attention.",
+            PrimaryButtonText = "View conflict",
             CloseButtonText = "Later",
             DefaultButton = ContentDialogButton.Primary,
         };
         ContentDialogResult result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary)
         {
-            RootFrame.Navigate(typeof(NotificationsPage));
+            NavigateToConflict(Guid.Parse(notification.ConflictId));
             return false;
         }
 

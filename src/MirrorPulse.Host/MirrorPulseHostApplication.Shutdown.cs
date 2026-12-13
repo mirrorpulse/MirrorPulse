@@ -23,6 +23,7 @@ public sealed partial class MirrorPulseHostApplication
                 () => new(_shutdown.CancelAsync()),
                 DrainControlAsync,
                 _conflictCommands.DisposeAsync,
+                () => new(_reminderLoop ?? Task.CompletedTask),
                 () => _adapterAuthorization?.DisposeAsync() ?? ValueTask.CompletedTask,
                 () => _network?.DisposeAsync() ?? ValueTask.CompletedTask,
                 _remotePoller.DisposeAsync,

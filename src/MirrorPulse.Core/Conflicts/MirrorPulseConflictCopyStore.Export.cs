@@ -6,6 +6,25 @@ namespace MirrorPulse.Core.Conflicts;
 
 public sealed partial class MirrorPulseConflictCopyStore
 {
+    public async Task<(string Path, MirrorPulseConflictCopyManifest Manifest)?> DescribeAsync(MirrorPulseConflictRecord conflict,
+        MirrorPulseConflictPreservedSide side, Guid? scope, CancellationToken token)
+    {
+        var path = Path.Combine(MirrorPulseConflictDirectory.GetPath(_paths, conflict.InstanceId),
+            side.ToString().ToLowerInvariant(), scope?.ToString("D") ?? string.Empty, MirrorPulseConflictFileName.Create(conflict));
+        if (!File.Exists(path) || !File.Exists(path + ".manifest.json")) return null;
+        try
+        {
+            EnsureNoReparsePoints(_paths.DataRootPath, path + ".manifest.json");
+            var manifest = await ReadManifestAsync(path + ".manifest.json", token).ConfigureAwait(false);
+            await VerifyAsync(conflict, side, scope, manifest.RemoteSource, path, manifest, "complete", token).ConfigureAwait(false);
+            return (path, manifest);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     public void ValidateExportPath(string destination)
     {
         if (string.IsNullOrWhiteSpace(destination) || destination.Length is < 4 or > 2048 ||

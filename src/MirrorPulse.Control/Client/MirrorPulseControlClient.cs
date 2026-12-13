@@ -473,6 +473,10 @@ public sealed class MirrorPulseControlClient
         SendAsync<NamespaceBirthRecoverArguments, MirrorPulseControlNamespaceBirthRecoveryResult>(
             MirrorPulseControlCommands.NamespaceBirthRecover, new(recoveryId), cancellationToken);
 
+    public Task<MirrorPulseControlConflictList> GetConflictAsync(Guid conflictId, CancellationToken cancellationToken = default) =>
+        SendAsync<ConflictListArguments, MirrorPulseControlConflictList>(
+            MirrorPulseControlCommands.ConflictList, new(1, null, conflictId), cancellationToken);
+
     public Task<MirrorPulseControlConflictList> GetConflictsAsync(
         int? limit = null,
         string? cursor = null,

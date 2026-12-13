@@ -4,8 +4,8 @@ using Microsoft.Data.Sqlite;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Contracts;
-using MirrorPulse.Core.State;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Core.Tests;
@@ -13,6 +13,33 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class MirrorPulseConflictPageTests
 {
+    [TestMethod]
+    public async Task RemindersSurviveRestartAndAnOlderDeliveryCannotClearANewerSnooze()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        var id = original.ConflictId;
+        await fixture.SaveAsync(original);
+        await fixture.Catalog.SetConflictSnoozedAsync(id, true);
+        await fixture.Catalog.DisposeAsync();
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        Assert.IsEmpty(await reopened.ReadDueConflictRemindersAsync(DateTimeOffset.UtcNow.AddMinutes(59), default));
+        var later = DateTimeOffset.UtcNow.AddHours(2);
+        var due = (await reopened.ReadDueConflictRemindersAsync(later, default)).Single();
+        Assert.AreEqual(id, due.Id);
+        await reopened.SetConflictSnoozedAsync(id, true);
+        Assert.IsFalse(await reopened.CompleteReminderAsync(id, due.Stamp, default));
+        var next = (await reopened.ReadDueConflictRemindersAsync(later, default)).Single();
+        Assert.IsTrue(await reopened.CompleteReminderAsync(id, next.Stamp, default));
+        Assert.IsFalse(await reopened.IsConflictSnoozedAsync(id, default));
+        Assert.AreEqual(original, await reopened.FindPendingConflictAsync(id));
+        var uri = ConflictNavigation.Create(id);
+        Assert.IsTrue(ConflictNavigation.TryRead(uri, out var selected));
+        Assert.AreEqual(id, selected);
+        Assert.IsFalse(ConflictNavigation.TryRead(new Uri($"mirrorpulse-another-edition://conflict/{id:D}"), out _));
+        Assert.IsFalse(ConflictNavigation.TryRead(new Uri(uri + "?action=delete"), out _));
+    }
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]

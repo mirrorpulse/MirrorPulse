@@ -18,7 +18,16 @@ public sealed partial class MirrorPulseUploadConflictActions
         var current = await _catalog.ReadMutationAsync(effect.OperationId, token).ConfigureAwait(false);
         if (decision.Phase != MirrorPulseConflictDeletionPhase.Retired || current?.State != MirrorPulseMutationState.Conflict ||
             await _catalog.ReadConflictDeletionObservationAsync(effect.OperationId, token).ConfigureAwait(false) is null)
+        {
+            if (requestedCommand is { } requested && requested != decisionId)
+            {
+                if (!await _catalog.OwnsCurrentDeletionRetryAsync(decisionId, requested, effect.OperationId, token).ConfigureAwait(false))
+                    throw new ConflictChoiceBusyException();
+                return (await ExecuteDeletionAdmittedAsync(decisionId, admittedRoot, token).ConfigureAwait(false)) with { ResolutionId = requested };
+            }
             return await ExecuteDeletionAdmittedAsync(decisionId, admittedRoot, token).ConfigureAwait(false);
+        }
+        if (requestedCommand == decisionId) throw new InvalidDataException("The rejected decision requires a new choice.");
         RequireDeletionService();
         var root = _router!.GetRegistration(decision.Intent.InstanceId, decision.Intent.RootKey);
         if (root.State != RootRegistrationState.Active || !_mayDispatch(root.InstanceId))

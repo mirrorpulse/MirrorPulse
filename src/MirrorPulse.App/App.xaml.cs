@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.Windows.AppLifecycle;
 using MirrorPulse.Core.Configuration;
+using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Host;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
@@ -89,7 +90,13 @@ public partial class App : Application
         _window.Activate();
         AppActivationArguments activation = Microsoft.Windows.AppLifecycle.AppInstance
             .GetCurrent().GetActivatedEventArgs();
-        if (activation.Kind == ExtendedActivationKind.File &&
+        if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is IProtocolActivatedEventArgs protocol &&
+            ConflictNavigation.TryRead(protocol.Uri, out var conflictId))
+        {
+            _shownNotifications.Add(conflictId.ToString("D"));
+            _window.NavigateToConflict(conflictId);
+        }
+        else if (activation.Kind == ExtendedActivationKind.File &&
             activation.Data is IFileActivatedEventArgs files)
         {
             string? packagePath = files.Files.Select(file => file.Path).FirstOrDefault(path =>
@@ -117,6 +124,7 @@ public partial class App : Application
         try
         {
             MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
+            _shownNotifications.IntersectWith(status.Notifications.Where(item => !item.Snoozed).Select(item => item.ConflictId));
             MirrorPulseAppNotification? next = status.Notifications.FirstOrDefault(item =>
                 !item.Snoozed && !_shownNotifications.Contains(item.ConflictId));
             if (next is null)
