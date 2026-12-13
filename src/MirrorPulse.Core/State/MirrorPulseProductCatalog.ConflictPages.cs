@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Core.State;
@@ -37,6 +39,41 @@ public sealed partial class MirrorPulseProductCatalog
             var rows = ordered.Take(limit).Select(item => item.Record).ToArray();
             string? next = ordered.Length > limit ? FormatConflictPageCursor(ordered[limit - 1].Key) : null;
             transaction.Commit(); return new(rows, next);
+        }
+        finally { _gate.Release(); }
+    }
+
+    // Status is polled frequently. Reserve room for both sources, even when the
+    // newest page is entirely remote. The conflict center owns full enumeration.
+    public async Task<(int UploadCount, IReadOnlyList<MirrorPulseAppNotification> Notifications)> ReadConflictPreviewAsync(
+        IReadOnlySet<Guid> liveRemoteIds, CancellationToken token)
+    {
+        const int perSource = 50;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            using var count = _connection.CreateCommand();
+            count.Transaction = transaction;
+            count.CommandText = "SELECT COUNT(*) FROM upload_conflicts WHERE status=0;";
+            int total = Convert.ToInt32(await count.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture);
+            var upload = await ReadConflictPageFamilyAsync(1, perSource, null, transaction, token).ConfigureAwait(false);
+            var remote = await ReadConflictPageFamilyAsync(0, perSource, null, transaction, token).ConfigureAwait(false);
+            var records = remote.Where(row => liveRemoteIds.Contains(row.Record.ConflictId)).Concat(upload)
+                .OrderBy(row => row.Key.Order).ThenBy(row => row.Key.Source).Select(row => row.Record).ToArray();
+            var snoozed = new HashSet<Guid>();
+            using var query = _connection.CreateCommand();
+            query.Transaction = transaction;
+            query.CommandText = "SELECT conflict_id FROM notification_snoozes WHERE conflict_id IN (SELECT value FROM json_each($ids));";
+            query.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(records.Select(row => row.ConflictId).ToArray()));
+            await using (var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(token).ConfigureAwait(false)) snoozed.Add(Guid.Parse(reader.GetString(0)));
+            }
+            transaction.Commit();
+            return (total, records.Select(row => new MirrorPulseAppNotification(row.ConflictId.ToString("D"),
+                row.RelativePath, row.DetectedAt, snoozed.Contains(row.ConflictId), row.Source)).ToArray());
         }
         finally { _gate.Release(); }
     }

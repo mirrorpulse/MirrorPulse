@@ -14,6 +14,29 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task StatusPreviewBoundsBothFamiliesAndRetainsTotalsAndSnoozeFlags()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var now = DateTimeOffset.UtcNow;
+        var live = new HashSet<Guid>();
+        for (int i = 1; i <= 120; i++)
+        {
+            var row = Record(i, now.AddTicks(i), i > 60);
+            await fixture.SaveAsync(row);
+            if (i > 60 && i != 120) live.Add(row.ConflictId);
+            if (i is 60 or 119) await fixture.Catalog.SetConflictSnoozedAsync(row.ConflictId, true);
+        }
+        var (total, preview) = await fixture.Catalog.ReadConflictPreviewAsync(live, default);
+        Assert.AreEqual(60, total);
+        Assert.HasCount(99, preview);
+        Assert.AreEqual(50, preview.Count(row => row.Source == MirrorPulseConflictSource.Upload));
+        Assert.AreEqual(now.AddTicks(119), preview[0].DetectedAt);
+        Assert.AreEqual(now.AddTicks(11), preview[^1].DetectedAt);
+        Assert.AreEqual(2, preview.Count(row => row.Snoozed));
+        Assert.HasCount(120, (await fixture.Catalog.ReadPendingConflictPageAsync(200)).Items);
+    }
+
+    [TestMethod]
     public async Task InvalidPreparationReleasesTheOriginalChoiceWithoutResolvingItsConflict()
     {
         await using var fixture = await Fixture.OpenAsync();

@@ -409,26 +409,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             });
         }
 
-        IReadOnlySet<Guid> snoozed = await _catalog.ReadSnoozedConflictIdsAsync(cancellationToken)
-            .ConfigureAwait(false);
-        IReadOnlyList<MirrorPulseConflictRecord> uploadConflicts =
-            await _catalog.ReadUploadConflictsAsync(cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-        var remoteNotifications = (await _catalog.ReadRemoteConflictProjectionsAsync(cancellationToken)
-                .ConfigureAwait(false))
-            .Where(conflict => cloud.PendingRemoteConflictIds.Contains(conflict.ConflictId))
-            .Select(conflict => new MirrorPulseAppNotification(
-                conflict.ConflictId.ToString("D"), conflict.RelativePath,
-                conflict.DetectedAt, snoozed.Contains(conflict.ConflictId)));
-        var notifications = remoteNotifications.Concat(uploadConflicts.Select(conflict =>
-                new MirrorPulseAppNotification(conflict.ConflictId.ToString("D"),
-                    conflict.RelativePath, conflict.DetectedAt,
-                    snoozed.Contains(conflict.ConflictId), MirrorPulseConflictSource.Upload)))
-            .OrderByDescending(item => item.DetectedAt)
-            .ToArray();
+        var (uploadConflictCount, notifications) = await _catalog.ReadConflictPreviewAsync(
+            cloud.PendingRemoteConflictIds, cancellationToken).ConfigureAwait(false);
         return new MirrorPulseAppStatusResponse(cloud.PendingUploadCount,
             cloud.PendingRemoteConflictCount, entries, notifications,
-            PendingUploadConflicts: uploadConflicts.Count,
+            PendingUploadConflicts: uploadConflictCount,
             BlockedLocalOperations: await _catalog.ReadBlockedLocalOperationsAsync(cancellationToken).ConfigureAwait(false))
         {
             BackgroundFailures = ReadBackgroundFailures(),
