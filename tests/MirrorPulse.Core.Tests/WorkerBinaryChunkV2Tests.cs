@@ -14,6 +14,48 @@ public sealed class WorkerBinaryChunkV2Tests
 {
     private static readonly string[] Capabilities = ["root-addresses", "stable-operations", "conditional-targets", "bounded-streams", "cancel-ack"];
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CancelDirectoryScanDrainsTheExactTargetAndAcknowledgementBeforeReuse(bool ackFirst)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string pipeName = "mp-v2-negative-" + Guid.NewGuid().ToString("N");
+        await using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        Task connection = server.WaitForConnectionAsync(timeout.Token);
+        await using var worker = await AdapterNamedPipeClient.ConnectAsync(pipeName, TimeSpan.FromSeconds(10), timeout.Token);
+        await connection;
+        InstanceId instance = InstanceId.New();
+        WorkerSessionId session = WorkerSessionId.New();
+        RootRegistration root = new(AdapterId.Parse("example.fixture"), instance, RootId.New(), "left", "Left", "Left", false, RootRegistrationState.Active, DateTimeOffset.UtcNow);
+        var protocol = AdapterWorkerProtocolSession.Negotiate(JsonSerializer.SerializeToElement(new { supportedVersions = new { minimum = 2, maximum = 2 }, capabilities = Capabilities }), [root], new(1, 2));
+        var host = new AdapterWorkerReadRangeClient(server, instance, session, protocol);
+        var pages = new AdapterWorkerDirectoryPageClient(host, instance, session);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var pending = pages.ReadDirectoryPageAsync(new(instance, "", default, 32, "left"), stop.Token).AsTask();
+        var original = ControlFrameJsonCodec.Decode(await worker.ReadFrameAsync(timeout.Token));
+        stop.Cancel();
+        var cancel = ControlFrameJsonCodec.Decode(await worker.ReadFrameAsync(timeout.Token));
+        Assert.AreEqual("Cancel", cancel.MessageType);
+        Assert.AreEqual(original.RequestId, cancel.Payload.GetProperty("targetRequestId").GetGuid());
+        Assert.AreEqual("left", cancel.Payload.GetProperty("rootKey").GetString());
+        var ack = new ControlFrameEnvelope(2, "CancelAck", cancel.RequestId, instance, session, true,
+            JsonSerializer.SerializeToElement(new { rootKey = "left", targetRequestId = original.RequestId, status = "alreadyCompleted" }));
+        ControlFrameEnvelope Page(Guid id) => new(2, "DirectoryPage", id, instance, session, true,
+            JsonSerializer.SerializeToElement(new { rootKey = "left", isComplete = true, entries = Array.Empty<object>() }));
+        var page = Page(original.RequestId);
+        Assert.IsTrue(pages.CanHandle(ack));
+        await pages.HandleResponseAsync(ackFirst ? ack : page);
+        Assert.IsFalse(pending.IsCompleted);
+        await pages.HandleResponseAsync(ackFirst ? page : ack);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => pending);
+        var next = pages.ReadDirectoryPageAsync(new(instance, "", default, 32, "left"), timeout.Token).AsTask();
+        var second = ControlFrameJsonCodec.Decode(await worker.ReadFrameAsync(timeout.Token));
+        Assert.IsFalse(pages.CanHandle(ack));
+        await pages.HandleResponseAsync(Page(second.RequestId));
+        Assert.IsTrue((await next).IsComplete);
+    }
+
+    [TestMethod]
     public void WrongRootResponseAndCorruptOrLegacyBinaryAreRejected()
     {
         InstanceId instance = InstanceId.New();

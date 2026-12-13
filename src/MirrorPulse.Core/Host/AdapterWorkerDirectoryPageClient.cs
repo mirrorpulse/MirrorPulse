@@ -19,6 +19,8 @@ public sealed class AdapterWorkerDirectoryPageClient
     private readonly object _pendingLock = new();
     private TaskCompletionSource<MirrorPulseWorkerDirectoryPage>? _pending;
     private Guid _requestId;
+    private Guid _cancelId;
+    private TaskCompletionSource? _cancelAck;
     private string? _rootKey;
     private bool _closed;
 
@@ -55,6 +57,7 @@ public sealed class AdapterWorkerDirectoryPageClient
         TaskCompletionSource<MirrorPulseWorkerDirectoryPage> completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         Guid requestId = Guid.NewGuid();
+        bool dispatched = false;
         try
         {
             lock (_pendingLock)
@@ -68,7 +71,37 @@ public sealed class AdapterWorkerDirectoryPageClient
             await _channel.WriteControlAsync(new ControlFrameEnvelope(1, "List", requestId,
                 _instanceId, _sessionId, false,
                 payload), cancellationToken).ConfigureAwait(false);
+            dispatched = true;
             return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Keep the directory slot until both responses are consumed. Earlier
+            // Workers can only finish the in-flight page, not interrupt it.
+            if (dispatched && !completion.Task.IsCompleted)
+            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try
+                {
+                    if (_channel.ProtocolVersion == 2)
+                    {
+                        var ack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        Guid cancelId = Guid.NewGuid();
+                        lock (_pendingLock) { _cancelAck = ack; _cancelId = cancelId; }
+                        await _channel.WriteControlAsync(new(2, "Cancel", cancelId, _instanceId, _sessionId, false,
+                            JsonSerializer.SerializeToElement(new { rootKey = request.RootKey, targetRequestId = requestId })),
+                            deadline.Token).ConfigureAwait(false);
+                        await ack.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
+                    }
+                    try { await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false); }
+                    catch (AdapterWorkerOperationException) when (completion.Task.IsCompleted) { }
+                }
+                catch (Exception error) when (error is not OutOfMemoryException)
+                {
+                    _channel.AbortSession();
+                }
+            }
+            throw;
         }
         finally
         {
@@ -77,7 +110,8 @@ public sealed class AdapterWorkerDirectoryPageClient
                 if (ReferenceEquals(_pending, completion))
                 {
                     _pending = null;
-                    if (!completion.Task.IsCompleted)
+                    _cancelAck = null;
+                    if (dispatched && !completion.Task.IsCompleted)
                     {
                         _closed = true;
                     }
@@ -92,7 +126,8 @@ public sealed class AdapterWorkerDirectoryPageClient
     {
         lock (_pendingLock)
         {
-            return !_closed && _pending is not null && frame.RequestId == _requestId &&
+            return !_closed && _pending is not null &&
+                (frame.RequestId == _requestId || _cancelAck is not null && frame.RequestId == _cancelId) &&
                 frame.InstanceId == _instanceId && frame.WorkerSessionId == _sessionId;
         }
     }
@@ -104,13 +139,23 @@ public sealed class AdapterWorkerDirectoryPageClient
         TaskCompletionSource<MirrorPulseWorkerDirectoryPage> completion;
         lock (_pendingLock)
         {
-            if (_closed || _pending is null || frame.RequestId != _requestId ||
+            if (_closed || _pending is null ||
+                (frame.RequestId != _requestId && (_cancelAck is null || frame.RequestId != _cancelId)) ||
                 frame.InstanceId != _instanceId || frame.WorkerSessionId != _sessionId ||
                 !frame.IsResponse || frame.ProtocolVersion != _channel.ProtocolVersion)
             {
                 throw new InvalidDataException("The Worker response has no matching directory request.");
             }
 
+            if (_cancelAck is { } ack && frame.RequestId == _cancelId)
+            {
+                _channel.ValidateResponse(frame, _rootKey);
+                if (frame.MessageType != "CancelAck" || frame.Payload.GetProperty("targetRequestId").GetGuid() != _requestId ||
+                    frame.Payload.GetProperty("status").GetString() is not ("canceled" or "alreadyCompleted") ||
+                    !ack.TrySetResult())
+                    throw new InvalidDataException("The Worker returned an invalid directory cancellation.");
+                return ValueTask.CompletedTask;
+            }
             completion = _pending;
         }
 
@@ -186,6 +231,7 @@ public sealed class AdapterWorkerDirectoryPageClient
         lock (_pendingLock)
         {
             _closed = true;
+            _cancelAck?.TrySetException(new IOException("The Adapter Worker disconnected."));
             _pending?.TrySetException(new IOException("The Adapter Worker disconnected."));
         }
     }
