@@ -49,6 +49,28 @@ function Invoke-InstalledAuthorization($Edition) {
             revision=$instance.configurationRevision; credential=$instance.credentialReferences[0] }
     }
 
+    function Wait-AuthorizationHost {
+        param([int]$ExpectedId = 0)
+        # Restart may return before the namespace has admitted the deployment.
+        # Observe only the replacement process and retain its identity for cleanup.
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        do {
+            $owner = Invoke-EditionCli $Edition @('--no-start','host','status')
+            if ($owner.controlPipeName -cne "$($Edition.Prefix)-control-v1-$sid" -or $owner.processId -le 0 -or
+                ($ExpectedId -and $ExpectedId -ne $owner.processId)) {
+                throw 'The authorization Host identity changed during readiness verification.'
+            }
+            Assert-EditionProcess $Edition $owner.processId 'host\MirrorPulse.Host.exe'
+            $ExpectedId = $Edition.HostId = $owner.processId
+            $evidence.authorization.hostState = $owner.state
+            if ($owner.state -ceq 'Running') { return }
+            if ($owner.state -cnotin @('Starting','Degraded') -or [DateTime]::UtcNow -ge $deadline) {
+                throw 'The authorization Host did not reach Running.'
+            }
+            Start-Sleep -Milliseconds 300
+        } while ($true)
+    }
+
     function Stop-AuthorizationHost {
         $process = Get-Process -Id $Edition.HostId -ErrorAction Stop
         try {
@@ -61,7 +83,7 @@ function Invoke-InstalledAuthorization($Edition) {
     $finished = $false
     try {
         $null = Invoke-EditionCli $Edition @('status')
-        $Edition.HostId = Get-EditionHost $Edition
+        Wait-AuthorizationHost
         $evidence.authorization.phase = 'Verify packaged callback through the CLI'
         $startArguments = @('--json', '--no-start', 'instance', 'auth-start', '--install-id', $receipt.installId,
             '--callback', 'desktop-authorize', '--config', 'account=Synthetic desktop account')
@@ -94,7 +116,8 @@ function Invoke-InstalledAuthorization($Edition) {
         $originalHost = $Edition.HostId
         $restarted = Invoke-EditionCli $Edition @('--no-start','host','restart')
         if ($restarted.processId -eq $originalHost) { throw 'The authorization Host did not restart.' }
-        $Edition.HostId = Get-EditionHost $Edition
+        Wait-AuthorizationHost $restarted.processId
+        $evidence.authorization.phase = 'Read deployment after Host restart'
         $reopened = Read-AuthorizedDeployment
         if ($Edition.HostId -eq $originalHost -or $reopened.id -cne $original.id -or $reopened.rootId -cne $original.rootId -or
             $reopened.revision -cne $original.revision -or $reopened.credential -cne $original.credential) {
@@ -115,7 +138,7 @@ function Invoke-InstalledAuthorization($Edition) {
         if ($LASTEXITCODE -ne 0) { throw 'Could not verify the test credential in Windows Credential Manager.' }
         $evidence.authorization.phase = 'Remove the paused deployment'
         $null = Invoke-EditionCli $Edition @('status')
-        $Edition.HostId = Get-EditionHost $Edition
+        Wait-AuthorizationHost
         $deadline = [DateTime]::UtcNow.AddSeconds(45)
         do {
             $status = Invoke-EditionCli $Edition @('--no-start','status')
@@ -130,8 +153,8 @@ function Invoke-InstalledAuthorization($Edition) {
         } while ($true)
         $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$renewed.id)
         $null = Invoke-EditionCli $Edition @('--no-start','instance','remove','--instance-id',$renewed.id,'--confirm')
-        $null = Invoke-EditionCli $Edition @('--no-start','host','restart')
-        $Edition.HostId = Get-EditionHost $Edition
+        $replacement = Invoke-EditionCli $Edition @('--no-start','host','restart')
+        Wait-AuthorizationHost $replacement.processId
         $removed = Invoke-EditionCli $Edition @('--no-start','adapter','list')
         if ($removed.instances.Count -ne 0 -or $removed.roots.Count -ne 0 -or $removed.installations.Count -ne 1) {
             throw 'The removed deployment was restored after restart or its package was lost.'
@@ -143,8 +166,20 @@ function Invoke-InstalledAuthorization($Edition) {
         $finished = $true
         $evidence.authorization.verified = $true
         $evidence.authorization.phase = 'Complete'
+    } catch {
+        $evidence.authorization.failureLine = $_.InvocationInfo.ScriptLineNumber
+        Write-Warning "Installed authorization failed during $($evidence.authorization.phase) at line $($evidence.authorization.failureLine)."
+        throw
     } finally {
         if (!$finished) {
+            # A failed restart can leave a replacement alive after the original PID exits.
+            if (!$Edition.HostId -or !(Get-Process -Id $Edition.HostId -ErrorAction SilentlyContinue)) {
+                try {
+                    $replacement = Invoke-EditionCli $Edition @('--no-start','host','status')
+                    Assert-EditionProcess $Edition $replacement.processId 'host\MirrorPulse.Host.exe'
+                    $Edition.HostId = $replacement.processId
+                } catch { Write-Warning 'No replacement authorization Host could be verified.' }
+            }
             if ($Edition.HostId -and (Get-Process -Id $Edition.HostId -ErrorAction SilentlyContinue)) {
                 Stop-AuthorizationHost
             }
