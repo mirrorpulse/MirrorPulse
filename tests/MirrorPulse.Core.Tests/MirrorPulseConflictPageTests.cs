@@ -14,6 +14,29 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task ARejectedGroupCannotExposeAPartialChoice()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var first = Record(1, DateTimeOffset.UtcNow, false);
+        var second = Record(2, DateTimeOffset.UtcNow, false);
+        using var trigger = Connection(fixture.Catalog).CreateCommand();
+        trigger.CommandText = """
+            CREATE TEMP TRIGGER reject_second BEFORE INSERT ON upload_conflicts
+            WHEN (SELECT COUNT(*) FROM upload_conflicts) = 1
+            BEGIN SELECT RAISE(ABORT, 'interrupted group'); END;
+            """;
+        await trigger.ExecuteNonQueryAsync();
+        await Assert.ThrowsExactlyAsync<SqliteException>(() =>
+            fixture.Catalog.SaveUploadConflictGroupAsync([first, second], default));
+        Assert.IsEmpty((await fixture.Catalog.ReadPendingConflictPageAsync()).Items);
+        trigger.CommandText = "DROP TRIGGER reject_second;";
+        await trigger.ExecuteNonQueryAsync();
+        await fixture.Catalog.SaveUploadConflictGroupAsync([first, second], default);
+        await fixture.Catalog.SaveUploadConflictGroupAsync([first, second], default);
+        Assert.HasCount(2, (await fixture.Catalog.ReadPendingConflictPageAsync()).Items);
+    }
+
+    [TestMethod]
     public async Task StatusPreviewBoundsBothFamiliesAndRetainsTotalsAndSnoozeFlags()
     {
         await using var fixture = await Fixture.OpenAsync();

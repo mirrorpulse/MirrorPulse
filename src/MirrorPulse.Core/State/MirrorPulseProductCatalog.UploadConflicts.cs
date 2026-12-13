@@ -99,41 +99,50 @@ public sealed partial class MirrorPulseProductCatalog
     }
 
     /// <summary>Persists an upload conflict independently of the CfSharp journal operation.</summary>
-    public async Task SaveUploadConflictAsync(
+    public Task SaveUploadConflictAsync(
         MirrorPulseConflictRecord conflict,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(conflict);
-        if (conflict.Source != MirrorPulseConflictSource.Upload || !conflict.IsPending)
-        {
-            throw new ArgumentException("Only pending upload conflicts can be recorded.", nameof(conflict));
-        }
+        CancellationToken cancellationToken = default) =>
+        SaveUploadConflictGroupAsync([conflict], cancellationToken);
 
+    internal async Task SaveUploadConflictGroupAsync(
+        IReadOnlyList<MirrorPulseConflictRecord> conflicts, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(conflicts);
+        if (conflicts.Count == 0) throw new ArgumentException("An upload group requires a conflict.", nameof(conflicts));
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ThrowIfDisposed();
-            await using SqliteCommand command = _connection.CreateCommand();
-            command.CommandText = """
-                INSERT INTO upload_conflicts
-                    (conflict_id, instance_id, change_id, relative_path, reason,
-                     version_comparison, local_revision, remote_revision, detected_utc, status)
-                VALUES ($id, $instance, $change, $path, $reason,
-                        $comparison, $local, $remote, $detected, $status)
-                ON CONFLICT(conflict_id) DO NOTHING;
-                """;
-            command.Parameters.AddWithValue("$id", conflict.ConflictId.ToString("D"));
-            command.Parameters.AddWithValue("$instance", conflict.InstanceId.ToString());
-            command.Parameters.AddWithValue("$change", conflict.ChangeId);
-            command.Parameters.AddWithValue("$path", conflict.RelativePath);
-            command.Parameters.AddWithValue("$reason", (int)conflict.Reason);
-            command.Parameters.AddWithValue("$comparison", (int)conflict.VersionComparison);
-            command.Parameters.AddWithValue("$local", (object?)conflict.LocalRevision ?? DBNull.Value);
-            command.Parameters.AddWithValue("$remote", (object?)conflict.RemoteRevision ?? DBNull.Value);
-            command.Parameters.AddWithValue("$detected", conflict.DetectedAt.ToString("O",
-                System.Globalization.CultureInfo.InvariantCulture));
-            command.Parameters.AddWithValue("$status", (int)conflict.Status);
-            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            using var transaction = _connection.BeginTransaction();
+            foreach (var conflict in conflicts)
+            {
+                ArgumentNullException.ThrowIfNull(conflict);
+                if (conflict.Source != MirrorPulseConflictSource.Upload || !conflict.IsPending)
+                    throw new ArgumentException("Only pending upload conflicts can be recorded.", nameof(conflicts));
+                await using SqliteCommand command = _connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = """
+                    INSERT INTO upload_conflicts
+                        (conflict_id, instance_id, change_id, relative_path, reason,
+                         version_comparison, local_revision, remote_revision, detected_utc, status)
+                    VALUES ($id, $instance, $change, $path, $reason,
+                            $comparison, $local, $remote, $detected, $status)
+                    ON CONFLICT(conflict_id) DO NOTHING;
+                    """;
+                command.Parameters.AddWithValue("$id", conflict.ConflictId.ToString("D"));
+                command.Parameters.AddWithValue("$instance", conflict.InstanceId.ToString());
+                command.Parameters.AddWithValue("$change", conflict.ChangeId);
+                command.Parameters.AddWithValue("$path", conflict.RelativePath);
+                command.Parameters.AddWithValue("$reason", (int)conflict.Reason);
+                command.Parameters.AddWithValue("$comparison", (int)conflict.VersionComparison);
+                command.Parameters.AddWithValue("$local", (object?)conflict.LocalRevision ?? DBNull.Value);
+                command.Parameters.AddWithValue("$remote", (object?)conflict.RemoteRevision ?? DBNull.Value);
+                command.Parameters.AddWithValue("$detected", conflict.DetectedAt.ToString("O",
+                    System.Globalization.CultureInfo.InvariantCulture));
+                command.Parameters.AddWithValue("$status", (int)conflict.Status);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+            transaction.Commit();
         }
         finally
         {

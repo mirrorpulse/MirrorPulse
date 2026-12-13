@@ -265,17 +265,23 @@ public sealed partial class MirrorPulseJournalUploadPump
                 await _completion.DeferFailedUploadAsync(member.OperationId, DateTimeOffset.UtcNow, token).ConfigureAwait(false);
             return false;
         }
-        Guid entryConflict = Guid.Empty;
+        string conflictPath = _router.ResolveUploadPath(plan.InstanceId, plan.RootKey, plan.FinalPath);
+        var group = new List<MirrorPulseConflictRecord>(plan.Members.Count);
         foreach (var member in plan.Members)
         {
-            string path = _router.ResolveUploadPath(plan.InstanceId, plan.RootKey, plan.FinalPath);
             byte[] epoch = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("MirrorPulse.Coalescing.Conflict.v1/" +
                 rejected[0].Intent.OperationId.ToString("D") + "/" + member.OperationId.ToString("D")));
             var conflict = new MirrorPulseConflictRecord(new Guid(epoch.AsSpan(0, 16)), plan.InstanceId, member.OperationId.ToString("D"),
-                Path.GetRelativePath(_syncRootPath, path).Replace(Path.DirectorySeparatorChar, '/'),
+                Path.GetRelativePath(_syncRootPath, conflictPath).Replace(Path.DirectorySeparatorChar, '/'),
                 MirrorPulseConflictReason.StaleRemoteRevision, MirrorPulseVersionComparison.Diverged, expected, actual, DateTimeOffset.UtcNow);
-            await _catalog.SaveUploadConflictAsync(conflict, token).ConfigureAwait(false);
-            if (entryConflict == Guid.Empty) entryConflict = conflict.ConflictId;
+            group.Add(conflict);
+        }
+        // Clients may decide as soon as the first notification arrives. Publish
+        // the entire rejected epoch before any client can observe one member.
+        await _catalog.SaveUploadConflictGroupAsync(group, token).ConfigureAwait(false);
+        Guid entryConflict = group[0].ConflictId;
+        foreach (var (member, conflict) in plan.Members.Zip(group))
+        {
             _conflicts?.Upsert(conflict);
             if (_notifications is not null)
             {
