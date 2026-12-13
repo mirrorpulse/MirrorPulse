@@ -112,14 +112,18 @@ internal sealed class MirrorPulseRemoteDeleteResolutionCoordinator(CloudFileSyst
 
     internal static void RequireOriginalConflict(MirrorPulseRemoteConflictActionIntent decision, Guid conflictId, CloudRemoteConflict actual)
     {
-        var expected = decision.Conflict;
+        RequireOriginalEpoch(decision.Conflict, conflictId, actual);
+        if (actual.Change.Kind != CloudRemoteChangeKind.Delete)
+            throw new NotSupportedException("This protected conflict boundary requires the separate product lifecycle for non-Delete namespace changes.");
+    }
+
+    internal static void RequireOriginalEpoch(MirrorPulseConflictRecord expected, Guid conflictId, CloudRemoteConflict actual)
+    {
         if (conflictId != expected.ConflictId || actual.Change.ChangeId != expected.ChangeId ||
             actual.Change.RelativePath.Replace('\\', '/') != expected.RelativePath.Replace('\\', '/') ||
             actual.Change.RemoteRevision != expected.RemoteRevision || actual.DetectedAt != expected.DetectedAt ||
             actual.Reason.ToString() != expected.Reason.ToString())
             throw new InvalidDataException("The public SDK conflict differs from the exact admitted product conflict epoch.");
-        if (actual.Change.Kind != CloudRemoteChangeKind.Delete)
-            throw new NotSupportedException("This protected conflict boundary requires the separate product lifecycle for non-Delete namespace changes.");
     }
 
     // This is an owned input digest only. It is never submitted to the SDK or written as SDK progress.

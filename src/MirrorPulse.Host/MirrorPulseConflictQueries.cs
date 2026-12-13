@@ -10,7 +10,8 @@ internal static class MirrorPulseConflictQueries
 {
     internal static async Task<MirrorPulseControlConflictList> ReadAsync(MirrorPulseProductCatalog catalog,
         ConflictListArguments arguments, CancellationToken token, MirrorPulseAdapterTopology? topology = null,
-        MirrorPulseStoragePaths? paths = null)
+        MirrorPulseStoragePaths? paths = null,
+        Func<MirrorPulseConflictRecord, CancellationToken, ValueTask<(bool CanApplyDelete, bool CanCopyRemote)>>? readChoices = null)
     {
         var roots = topology?.Roots.ToLookup(root => root.InstanceId);
         MirrorPulseControlConflict Project(MirrorPulseConflictRecord record)
@@ -61,7 +62,24 @@ internal static class MirrorPulseConflictQueries
         bool upload = conflict.Source == MirrorPulseConflictSource.Upload;
         if (detail.Enabled && pending is not null && latest is not { Terminal: false })
         {
-            if (!upload) actions.AddRange(["KeepLocal", "KeepRemote", "KeepBoth"]);
+            if (!upload)
+            {
+                actions.Add("KeepLocal");
+                if (readChoices is not null)
+                {
+                    try
+                    {
+                        var choices = await readChoices(conflict, token).ConfigureAwait(false);
+                        if (choices.CanApplyDelete) actions.Add("KeepRemote");
+                        if (choices.CanCopyRemote) actions.Add("KeepBoth");
+                    }
+                    catch (Exception error) when (error is IOException or InvalidOperationException or InvalidDataException or UnauthorizedAccessException or KeyNotFoundException)
+                    {
+                        // A missing runtime must not hide the product's retained copies.
+                        actions.Clear();
+                    }
+                }
+            }
             else if (Guid.TryParse(conflict.ChangeId, out var original))
             {
                 bool grouped = await catalog.ReadJournalCoalescingOwnerAsync(original, token).ConfigureAwait(false) is not null;
@@ -105,7 +123,7 @@ internal static class MirrorPulseConflictQueries
             CanCancel = latest?.State == "queued", OperationAction = latest?.Intent.Request.Action.ToString(),
             Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
             Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
-            PreservedSide = actions.Contains("KeepBoth") ? upload ? "Remote" : "Local" : null
+            PreservedSide = actions.Contains("KeepBoth") ? "Remote" : null
         }]);
     }
 }

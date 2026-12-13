@@ -58,6 +58,47 @@ public sealed class MirrorPulseRemoteConflictActions
             (id, cancellationToken) => fileSystem.DismissRemoteConflictAsync(id, cancellationToken), resolveOwned);
     }
 
+    internal async Task<MirrorPulseRemoteConflictActionOutcome> PreserveRemoteAndDismissAsync(
+        ConflictRequestIntent request, Func<CancellationToken, Task<MirrorPulseConflictRemoteSource>> capture,
+        Func<MirrorPulseConflictRemoteSource, CancellationToken, Task<string>> preserve, CancellationToken token)
+    {
+        var conflict = request.Original;
+        var choice = request.Request;
+        if (_dismiss is null || choice.Action != MirrorPulseConflictAction.KeepBoth ||
+            choice.Side != MirrorPulseConflictPreservedSide.Remote || choice.ConflictId != conflict.ConflictId ||
+            conflict.Source != MirrorPulseConflictSource.CfSharpRemote || !conflict.IsPending)
+            throw new NotSupportedException("A remote copy and local winner require a pending remote file decision.");
+        if (choice.Destination is not null) _copies.ValidateExportPath(choice.Destination);
+        var id = choice.CommandId;
+        var existing = await _catalog.ReadRemoteConflictActionIntentAsync(id, token).ConfigureAwait(false);
+        var source = existing?.PreservedRemote ?? await capture(token).ConfigureAwait(false);
+        var intent = new MirrorPulseRemoteConflictActionIntent(2, id, conflict, choice.Action, choice.Side,
+            MirrorPulseRemoteLibraryProvenance.CurrentPackageVersion, MirrorPulseRemoteLibraryProvenance.CurrentSourceCommit)
+        { PreservedRemote = source };
+        var receipt = await _catalog.PrepareRemoteConflictActionAsync(intent, token).ConfigureAwait(false);
+        if (receipt is null) await preserve(source, token).ConfigureAwait(false);
+        await using var copy = await _copies.OpenRemoteDecisionAsync(id, conflict, source, token).ConfigureAwait(false);
+        if (receipt is not null && receipt.PreservedPath != copy.Path)
+            throw new InvalidDataException("The original decision identified another copy.");
+        if (receipt is null && choice.Destination is not null)
+            await _copies.ExportAsync(conflict, choice.Side.Value, copy.Path, choice.Destination, token).ConfigureAwait(false);
+        // Keep the verified copy open against replacement until the public SDK result is durable.
+        var status = receipt is null ? await _dismiss(conflict.ConflictId, token).ConfigureAwait(false)
+            : receipt.Status == MirrorPulseRemoteConflictObservedStatus.Dismissed
+                ? CloudRemoteConflictDismissalStatus.Dismissed : CloudRemoteConflictDismissalStatus.AlreadyDismissed;
+        if (status is not (CloudRemoteConflictDismissalStatus.Dismissed or CloudRemoteConflictDismissalStatus.AlreadyDismissed))
+        {
+            await SaveFailedAsync(id, "keep-both-remote", conflict, token).ConfigureAwait(false);
+            return new(false, false, copy.Path, null, status, id);
+        }
+        if (receipt is null)
+            await _catalog.RecordRemoteConflictActionReceiptAsync(new(intent,
+                status == CloudRemoteConflictDismissalStatus.Dismissed ? MirrorPulseRemoteConflictObservedStatus.Dismissed :
+                    MirrorPulseRemoteConflictObservedStatus.AlreadyDismissed, copy.Path, DateTimeOffset.UtcNow), CancellationToken.None).ConfigureAwait(false);
+        _center.Remove(conflict.ConflictId);
+        return new(true, false, copy.Path, null, status, id);
+    }
+
     public async Task<MirrorPulseRemoteConflictActionOutcome> ApplyAsync(
         Guid commandId,
         MirrorPulseConflictRecord conflict,

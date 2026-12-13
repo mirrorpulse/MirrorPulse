@@ -1267,7 +1267,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
     private Task<MirrorPulseControlConflictList> ReadConflictsAsync(
         ConflictListArguments arguments, CancellationToken cancellationToken) =>
-        MirrorPulseConflictQueries.ReadAsync(_catalog, arguments, cancellationToken, _topology, _paths);
+        MirrorPulseConflictQueries.ReadAsync(_catalog, arguments, cancellationToken, _topology, _paths, _session.ReadRemoteChoicesAsync);
 
     private async Task<MirrorPulseControlOperation> GetOperationAsync(
         OperationIdArguments arguments,
@@ -1449,8 +1449,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     {
         Guid conflictId = intent.Request.ConflictId;
         var action = intent.Request.Action;
-        if (intent.Request.Side is { } requested && requested != (intent.Original.Source == MirrorPulseConflictSource.Upload
-            ? MirrorPulseConflictPreservedSide.Remote : MirrorPulseConflictPreservedSide.Local))
+        if (intent.Original.Source == MirrorPulseConflictSource.Upload && intent.Request.Side == MirrorPulseConflictPreservedSide.Local)
             throw new NotSupportedException("The selected conflict cannot preserve this side.");
         if (intent.Original.Source != MirrorPulseConflictSource.Upload &&
             action is MirrorPulseConflictAction.DeleteRemote or MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.Retry)

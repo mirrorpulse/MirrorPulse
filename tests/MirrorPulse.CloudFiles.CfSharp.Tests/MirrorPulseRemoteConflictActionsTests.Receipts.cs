@@ -10,6 +10,50 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseRemoteConflictActionsTests
 {
     [TestMethod]
+    public async Task PreservedWorkerFileSurvivesRestartAndDismissalWithoutReplacingLocalContent()
+    {
+        using var fixture = new ReceiptFixture();
+        var conflict = Create("Docs/note.txt");
+        var choice = new ConflictRequest(Guid.NewGuid(), conflict.ConflictId, MirrorPulseConflictAction.KeepBoth,
+            MirrorPulseConflictPreservedSide.Remote);
+        var request = new ConflictRequestIntent(choice, conflict);
+        var source = new MirrorPulseConflictRemoteSource(1, conflict.InstanceId.ToString(), "root", "note.txt",
+            "object", "r2", "remote receipt bytes"u8.Length);
+        var copies = new MirrorPulseConflictCopyStore(fixture.Paths);
+        int dismissals = 0;
+        MirrorPulseRemoteConflictActions Service(MirrorPulseProductCatalog store) => new(
+            (_, _, _) => throw new AssertFailedException("The local winner must never be overwritten."), copies, store, new(),
+            (_, _) => { dismissals++; return ValueTask.FromResult(CloudRemoteConflictDismissalStatus.Dismissed); });
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
+        {
+            await catalog.SaveRemoteConflictProjectionAsync(conflict);
+            await catalog.EnqueueConflictRequestAsync(choice);
+            await Assert.ThrowsExactlyAsync<IOException>(() => Service(catalog).PreserveRemoteAndDismissAsync(request,
+                _ => Task.FromResult(source), async (version, token) =>
+                {
+                    await copies.PreserveRemoteDecisionAsync(choice.CommandId, conflict, version, ReceiptFixture.OpenRemote, token);
+                    throw new IOException("Interrupted after preservation.");
+                }, default));
+            Assert.AreEqual(0, dismissals);
+        }
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var actions = Service(reopened);
+        var result = await actions.PreserveRemoteAndDismissAsync(request, _ => throw new AssertFailedException(),
+            (version, token) => copies.PreserveRemoteDecisionAsync(choice.CommandId, conflict, version,
+                _ => throw new AssertFailedException("Cannot reopen the remote source."), token), default);
+        Assert.IsTrue(result.Resolved);
+        Assert.AreEqual("remote receipt bytes", await File.ReadAllTextAsync(result.PreservedPath!));
+        Assert.AreEqual("local receipt bytes", await File.ReadAllTextAsync(Path.Combine(fixture.Paths.SyncRootPath, "Docs", "note.txt")));
+        Assert.AreEqual(result, await actions.PreserveRemoteAndDismissAsync(request, _ => throw new AssertFailedException(),
+            (_, _) => throw new AssertFailedException(), default));
+        Assert.AreEqual(1, dismissals);
+        await File.WriteAllTextAsync(result.PreservedPath!, "changed");
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => actions.PreserveRemoteAndDismissAsync(request,
+            _ => throw new AssertFailedException(), (_, _) => throw new AssertFailedException(), default));
+        Assert.AreEqual(1, dismissals);
+    }
+
+    [TestMethod]
     [DataRow(MirrorPulseConflictAction.KeepLocal, null, false)]
     [DataRow(MirrorPulseConflictAction.KeepLocal, null, true)]
     [DataRow(MirrorPulseConflictAction.KeepRemote, null, false)]

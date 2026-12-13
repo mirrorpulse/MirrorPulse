@@ -8,7 +8,12 @@ namespace MirrorPulse.Core.State;
 /// <summary>Retains the exact product command and conflict epoch before a public SDK decision.</summary>
 public sealed record MirrorPulseRemoteConflictActionIntent(int Version, Guid CommandId,
     MirrorPulseConflictRecord Conflict, MirrorPulseConflictAction Action, MirrorPulseConflictPreservedSide? PreservedSide,
-    string PackageVersion, string PackageSource);
+    string PackageVersion, string PackageSource)
+{
+    // Version 1 payloads are canonical. Omit the new field when reading their original bytes.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public MirrorPulseConflictRemoteSource? PreservedRemote { get; init; }
+}
 
 public enum MirrorPulseRemoteConflictObservedStatus { Applied, AlreadyApplied, Dismissed, AlreadyDismissed }
 
@@ -109,6 +114,20 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    public async Task<MirrorPulseRemoteConflictActionIntent?> ReadRemoteConflictActionIntentAsync(Guid commandId, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            var result = await ReadRemoteConflictActionCoreAsync(commandId, transaction, token).ConfigureAwait(false);
+            transaction.Commit();
+            return result?.Intent;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<MirrorPulseRemoteConflictActionReceipt?> ReadRemoteConflictActionReceiptAsync(Guid commandId,
         CancellationToken token = default)
     {
@@ -162,7 +181,9 @@ public sealed partial class MirrorPulseProductCatalog
 
     private static void ValidateRemoteConflictActionIntent(MirrorPulseRemoteConflictActionIntent intent)
     {
-        if (intent.Version != 1 || intent.CommandId == Guid.Empty || intent.Conflict is not { } conflict ||
+        if (intent.Version is not (1 or 2) || (intent.Version == 2) != (intent.PreservedRemote is not null) ||
+            intent.Version == 2 && (intent.Action != MirrorPulseConflictAction.KeepBoth || intent.PreservedSide != MirrorPulseConflictPreservedSide.Remote) ||
+            intent.CommandId == Guid.Empty || intent.Conflict is not { } conflict ||
             conflict.InstanceId.Value == Guid.Empty || conflict.Source != MirrorPulseConflictSource.CfSharpRemote || !conflict.IsPending ||
             !Enum.IsDefined(conflict.Reason) || !Enum.IsDefined(conflict.VersionComparison) || conflict.DetectedAt == default ||
             intent.Action is not (MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.KeepRemote or MirrorPulseConflictAction.KeepBoth) ||
@@ -172,13 +193,14 @@ public sealed partial class MirrorPulseProductCatalog
             new[] { conflict.ChangeId, conflict.RelativePath, conflict.LocalRevision, conflict.RemoteRevision }.Any(value =>
                 value is not null && (value.Length > 16_384 || value.Contains('\0'))))
             throw new InvalidDataException("The remote command requires its complete original conflict epoch, explicit choice and SDK publication.");
+        intent.PreservedRemote?.Validate(conflict);
     }
 
     private static void ValidateRemoteConflictActionReceipt(MirrorPulseRemoteConflictActionReceipt receipt)
     {
         ArgumentNullException.ThrowIfNull(receipt.Intent); ValidateRemoteConflictActionIntent(receipt.Intent);
         if (!Enum.IsDefined(receipt.Status) || receipt.ObservedAt == default ||
-            (receipt.Intent.Action == MirrorPulseConflictAction.KeepLocal) != (receipt.Status is MirrorPulseRemoteConflictObservedStatus.Dismissed or MirrorPulseRemoteConflictObservedStatus.AlreadyDismissed) ||
+            (receipt.Intent.Action == MirrorPulseConflictAction.KeepLocal || receipt.Intent.Version == 2) != (receipt.Status is MirrorPulseRemoteConflictObservedStatus.Dismissed or MirrorPulseRemoteConflictObservedStatus.AlreadyDismissed) ||
             (receipt.Intent.Action == MirrorPulseConflictAction.KeepBoth) != (receipt.PreservedPath is not null) ||
             receipt.PreservedPath is { } path && (string.IsNullOrWhiteSpace(path) || path.Length > 32_768 || path.Contains('\0') || !Path.IsPathFullyQualified(path)))
             throw new InvalidDataException("The observed SDK return does not match its original decision or retained-copy receipt.");

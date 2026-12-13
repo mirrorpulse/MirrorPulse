@@ -275,6 +275,9 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         ValueTask.FromException<MirrorPulseConflictResolution>(
             new NotSupportedException("This Cloud Files runtime does not resolve upload conflicts."));
 
+    ValueTask<(bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(MirrorPulseConflictRecord conflict,
+        CancellationToken token) => ValueTask.FromResult((false, false));
+
     ValueTask<MirrorPulseRemoteConflictActionOutcome> ApplyRemoteConflictAsync(
         Guid conflictId,
         MirrorPulseConflictAction action,
@@ -2496,6 +2499,62 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             }, cancellationToken).ConfigureAwait(false);
         }
 
+        public ValueTask<(bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
+            MirrorPulseConflictRecord conflict, CancellationToken token) =>
+            WithInstanceLibraryAsync<(bool, bool)>(conflict.InstanceId, async stop =>
+            {
+                if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || _namespaceExecution is null ||
+                    router is null || mayDispatch?.Invoke(conflict.InstanceId) != true) return (false, false);
+                var record = await _namespaceExecution.RunNormalUserOperationAsync(async () =>
+                    await fileSystem.GetRemoteConflictAsync(conflict.ConflictId, stop).ConfigureAwait(false)).ConfigureAwait(false);
+                if (record is null) return (false, false);
+                MirrorPulseRemoteDeleteResolutionCoordinator.RequireOriginalEpoch(conflict, record.ConflictId, record.Conflict);
+                var change = record.Conflict.Change;
+                return (change.Kind == CloudRemoteChangeKind.Delete,
+                    change.Kind is CloudRemoteChangeKind.FileUpsert or CloudRemoteChangeKind.MetadataUpdate &&
+                    change.ItemKind == CloudItemKind.File && change.ItemId.HasValue &&
+                    !string.IsNullOrWhiteSpace(conflict.RemoteRevision) && stats is not null &&
+                    uploads is IMirrorPulseWorkerRangeTransport and IMirrorPulseWorkerDirectoryPageSource);
+            }, token);
+
+        private async Task<MirrorPulseRemoteConflictActionOutcome> PreserveRemoteWinnerCopyAsync(
+            MirrorPulseRemoteConflictActions actions, ConflictRequestIntent intent, CancellationToken token)
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || _namespaceExecution is null || router is null ||
+                stats is null || uploads is not IMirrorPulseWorkerRangeTransport ranges ||
+                uploads is not IMirrorPulseWorkerDirectoryPageSource directories)
+                throw new NotSupportedException("A remote file copy requires a routed Worker.");
+            var conflict = intent.Original;
+            var route = router.ResolvePath(conflict.RelativePath);
+            var root = router.GetRegistration(route.InstanceId, route.RootKey);
+            if (route.InstanceId != conflict.InstanceId || route.RelativePath.Length == 0 ||
+                root.State != RootRegistrationState.Active || mayDispatch?.Invoke(route.InstanceId) != true)
+                throw new InvalidOperationException("The original remote route is unavailable.");
+            var store = new MirrorPulseConflictRemoteCopyStore(new(new MirrorPulseStoragePaths(syncRootPath, dataRootPath)), stats, ranges, directories);
+            return await _namespaceExecution.RunNormalUserOperationAsync(() => actions.PreserveRemoteAndDismissAsync(intent,
+                async stop =>
+                {
+                    if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) throw new PlatformNotSupportedException();
+                    var record = await fileSystem.GetRemoteConflictAsync(conflict.ConflictId, stop).ConfigureAwait(false)
+                        ?? throw new InvalidDataException("The original remote conflict is unavailable.");
+                    MirrorPulseRemoteDeleteResolutionCoordinator.RequireOriginalEpoch(conflict, record.ConflictId, record.Conflict);
+                    var change = record.Conflict.Change;
+                    if (change.Kind is not (CloudRemoteChangeKind.FileUpsert or CloudRemoteChangeKind.MetadataUpdate) ||
+                        change.ItemKind != CloudItemKind.File || change.ItemId is not { } itemId)
+                        throw new NotSupportedException("The remote decision requires an existing file version.");
+                    var source = await store.CaptureSourceAsync(conflict, route.RootKey, route.RelativePath, stop).ConfigureAwait(false);
+                    if (!MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, source.RemoteId, new(itemId, change.RemoteId, change.RemoteRevision)) ||
+                        change.Length is { } length && length != source.Length)
+                        throw new InvalidDataException("The Worker version does not identify the original SDK file.");
+                    return source;
+                }, (source, stop) =>
+                {
+                    if (source.RootKey != route.RootKey || source.RelativePath != route.RelativePath)
+                        throw new InvalidDataException("The retained remote version changed its route.");
+                    return store.PreserveAsync(intent.Request.CommandId, conflict, source, stop);
+                }, token)).ConfigureAwait(false);
+        }
+
         public async ValueTask<MirrorPulseRemoteConflictActionOutcome> ApplyRemoteConflictAsync(
             Guid conflictId,
             MirrorPulseConflictAction action,
@@ -2530,6 +2589,10 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 {
                     MirrorPulseRemoteConflictActions actions = _remoteConflictActions ?? throw new InvalidOperationException(
                         "The remote conflict action service has not started.");
+                    if (action == MirrorPulseConflictAction.KeepBoth && intent?.Request.Side == MirrorPulseConflictPreservedSide.Remote)
+                        return await PreserveRemoteWinnerCopyAsync(actions, intent, cancellationToken).ConfigureAwait(false);
+                    if (action == MirrorPulseConflictAction.KeepBoth && _namespaceExecution is not null)
+                        throw new NotSupportedException("A protected Delete cannot preserve an unverified local file.");
                     return await actions.ApplyAsync(commandId, conflict, action,
                         action == MirrorPulseConflictAction.KeepBoth
                             ? intent?.Request.Side ?? MirrorPulseConflictPreservedSide.Local
@@ -3361,6 +3424,10 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
 
         return _runtime.ApplyUploadConflictAsync(conflictId, action, intent, cancellationToken);
     }
+
+    public ValueTask<(bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
+        MirrorPulseConflictRecord conflict, CancellationToken token) =>
+        _started && _runtime is not null ? _runtime.ReadRemoteChoicesAsync(conflict, token) : ValueTask.FromResult((false, false));
 
     public ValueTask<MirrorPulseRemoteConflictActionOutcome> ApplyRemoteConflictAsync(
         Guid conflictId,
