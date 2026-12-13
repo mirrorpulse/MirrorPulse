@@ -1223,8 +1223,10 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private async Task<MirrorPulseHostStatus> StartAsync(CancellationToken cancellationToken)
     {
-        await EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-        return await _client.StartHostAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
+        // A verified running Host is the result. A second start RPC can race
+        // other simultaneous clients after the readiness observation.
+        return await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<int> WriteControlErrorAsync(

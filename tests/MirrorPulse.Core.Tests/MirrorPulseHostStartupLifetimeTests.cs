@@ -197,6 +197,21 @@ public sealed class MirrorPulseHostStartupLifetimeTests
     }
 
     [TestMethod]
+    public async Task ReadinessRetriesOnlyObservationAfterATransientPipeFailure()
+    {
+        int attempts = 0;
+        await WithStatusPipeAsync(() => Interlocked.Increment(ref attempts) == 1
+            ? throw new IOException()
+            : new("Running", Environment.ProcessId, "fixture", DateTimeOffset.UtcNow, true, true),
+            async client =>
+            {
+                var result = await client.WaitForHostReadyAsync();
+                Assert.AreEqual("Running", result.State);
+                Assert.AreEqual(2, attempts);
+            }, TimeSpan.FromSeconds(5));
+    }
+
+    [TestMethod]
     public async Task ReadinessCancellationDoesNotCancelTheHostInitializationOwner()
     {
         await WithStatusPipeAsync(() => new("Starting", Environment.ProcessId, "fixture", DateTimeOffset.UtcNow, true, true), async client =>

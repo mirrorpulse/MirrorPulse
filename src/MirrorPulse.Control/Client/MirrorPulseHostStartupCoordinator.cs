@@ -117,53 +117,37 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
 
             _startedProcess?.Dispose();
             _startedProcess = process;
-            try
+            // Initialization belongs to the edition once launched. A caller
+            // deadline or Ctrl+C stops only this observer.
+            DateTimeOffset deadline = DateTimeOffset.UtcNow + _options.StartTimeout;
+            while (DateTimeOffset.UtcNow < deadline)
             {
-                DateTimeOffset deadline = DateTimeOffset.UtcNow + _options.StartTimeout;
-                while (DateTimeOffset.UtcNow < deadline)
+                cancellationToken.ThrowIfCancellationRequested();
+                if (process.HasExited)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (process.HasExited)
-                    {
-                        throw new MirrorPulseControlException(
-                            new ControlError(
-                                MirrorPulseControlErrorCodes.HostStartFailed,
-                                "The MirrorPulse Host exited before opening its control channel.",
-                                MirrorPulse.Core.Contracts.ErrorCategory.Native,
-                                retryable: true));
-                    }
-
-                    if (await _locator.IsRunningAsync(
-                            _options.PollInterval, cancellationToken).ConfigureAwait(false))
-                    {
-                        return;
-                    }
-
-                    await Task.Delay(_options.PollInterval, cancellationToken).ConfigureAwait(false);
+                    throw new MirrorPulseControlException(
+                        new ControlError(
+                            MirrorPulseControlErrorCodes.HostStartFailed,
+                            "The MirrorPulse Host exited before opening its control channel.",
+                            MirrorPulse.Core.Contracts.ErrorCategory.Native,
+                            retryable: true));
                 }
 
-                throw new MirrorPulseControlException(
-                    new ControlError(
-                        MirrorPulseControlErrorCodes.HostStartTimeout,
-                        "The MirrorPulse Host did not open its control channel before the startup timeout.",
-                        MirrorPulse.Core.Contracts.ErrorCategory.Network,
-                        retryable: true));
-            }
-            catch
-            {
-                if (!process.HasExited)
+                if (await _locator.IsRunningAsync(
+                        _options.PollInterval, cancellationToken).ConfigureAwait(false))
                 {
-                    try
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                    catch (InvalidOperationException)
-                    {
-                    }
+                    return;
                 }
 
-                throw;
+                await Task.Delay(_options.PollInterval, cancellationToken).ConfigureAwait(false);
             }
+
+            throw new MirrorPulseControlException(
+                new ControlError(
+                    MirrorPulseControlErrorCodes.HostStartTimeout,
+                    "The MirrorPulse Host did not open its control channel before the startup timeout.",
+                    MirrorPulse.Core.Contracts.ErrorCategory.Network,
+                    retryable: true));
         }
         finally
         {
