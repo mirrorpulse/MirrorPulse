@@ -64,9 +64,11 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                 {
                     await using ICloudStateTransaction transaction = await state.OpenStore.BeginTransactionAsync(timeout.Token);
                     CloudItemState? item = await transaction.Items.GetByRelativePathAsync(path.Replace('/', Path.DirectorySeparatorChar), timeout.Token);
-                    IReadOnlyList<CloudOperationJournalEntry> entries = await transaction.Operations.ListAsync(256, timeout.Token);
+                    // A physical write can contribute several originals. The last
+                    // file need not occur in any fixed prefix of the global journal.
+                    var entry = item is null ? null : (await transaction.Operations.ListByItemIdAsync(
+                        item.ItemId, 1, timeout.Token)).SingleOrDefault();
                     await transaction.RollbackAsync(timeout.Token);
-                    CloudOperationJournalEntry? entry = item is null ? null : entries.FirstOrDefault(entry => entry.ItemId == item.ItemId);
                     if (entry is not null) return entry.OperationId;
                     await Task.Delay(20, timeout.Token);
                 }
@@ -129,8 +131,15 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                     Assert.IsNotNull(item);
                     offlineItems.Add(item.ItemId);
                 }
-                originalDeferred = (await retained.Operations.ListAsync(512, timeout.Token))
-                    .Where(entry => entry.ItemId is { } item && offlineItems.Contains(item)).Select(entry => entry.OperationId).ToArray();
+                Assert.HasCount(80, offlineItems);
+                var originals = new List<Guid>();
+                foreach (Guid item in offlineItems)
+                {
+                    var rows = await retained.Operations.ListByItemIdAsync(item, 65, timeout.Token);
+                    Assert.IsTrue(rows.Count is > 0 and <= 64, "Require a complete set of originals for each disabled file.");
+                    originals.AddRange(rows.Select(row => row.OperationId));
+                }
+                originalDeferred = originals.ToArray();
                 Assert.IsGreaterThanOrEqualTo(80, originalDeferred.Length);
                 await retained.RollbackAsync(timeout.Token);
             }

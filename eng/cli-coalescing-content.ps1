@@ -301,7 +301,6 @@ function Invoke-CliCoalescingContentConflict {
     Invoke-CoalescingCli 'queued-status' @('--json','--developer-mode','status')|Out-Null
     [IO.File]::WriteAllBytes($source,$remote)
     Invoke-CoalescingCli 'enable' @('--json','--developer-mode','instance','enable','--instance-id',$InstanceId)|Out-Null
-    Invoke-CoalescingCli 'enabled-restart' @('--json','--developer-mode','host','restart')|Out-Null
     $deadline=[DateTimeOffset]::UtcNow.AddSeconds(30);$conflict=$null
     do {
         $listed=& $InvokeCli @('--json','--developer-mode','conflict','list')
@@ -315,7 +314,16 @@ function Invoke-CliCoalescingContentConflict {
     if($null -eq $conflict -or $conflict.source -cne 'Upload' -or $conflict.reason -cne 'StaleRemoteRevision'){
         throw 'The signed Worker did not expose the expected real conditional journal conflict.'
     }
-    Invoke-CoalescingCli 'conflicts-before-choice' @('--json','--developer-mode','conflict','list')|Out-Null
+    # Restart after the Worker rejection is durable. Interrupting a dispatched
+    # Move before its receipt tests ambiguous execution, not conflict recovery.
+    Invoke-CoalescingCli 'enabled-restart' @('--json','--developer-mode','host','restart')|Out-Null
+    $reopened=Invoke-CoalescingCli 'conflicts-before-choice' @('--json','--developer-mode','conflict','list')
+    $recovered=@($reopened.items|Where-Object {$_.conflictId -ceq $conflict.conflictId -and $_.instanceId -ceq $InstanceId})
+    if($recovered.Count -ne 1 -or $recovered[0].source -cne 'Upload' -or
+        $recovered[0].reason -cne $conflict.reason -or $recovered[0].relativePath -cne $conflict.relativePath -or
+        $recovered[0].localRevision -cne $conflict.localRevision -or $recovered[0].remoteRevision -cne $conflict.remoteRevision){
+        throw 'The enabled Host restart did not retain the exact rejected upload conflict.'
+    }
     Invoke-CoalescingCli 'stop-before-choice' @('--json','--developer-mode','host','stop')|Out-Null
     & $WaitHostStopped
     $pending=& $ReadStoppedAudit $false
