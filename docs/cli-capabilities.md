@@ -12,6 +12,7 @@ multiple independent instances.
 | Moves and transfers | Managed commands cover local file and directory moves and transfers between independent instances. Directory transfers require compatible source and destination Adapters. Transfers between roots of the same instance are unavailable. |
 | Conflicts | List, inspect, defer, and submit a resolution. A submitted decision can remain pending. Some Retry, DeleteLocal, and DeleteRemote paths are incomplete. |
 | Windows integration | The MSIX exposes the `mp` app execution alias. The Windows startup setting is stored without registering a startup task. Pinning and freeing space have no complete CLI command. |
+| Operations | Watch, reconnect and request cancellation with a persistent operation ID. Already published changes remain in effect. |
 | Diagnostics | Export a local archive on request. MirrorPulse does not upload it automatically. |
 
 The capabilities an Adapter offers depend on its package and configured source.

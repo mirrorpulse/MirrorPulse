@@ -39,7 +39,9 @@ entering a credential. A configuration patch preserves omitted fields.
 Global options precede the command. Use `--json` for automation, `--version`
 for the version, and `-h` or `--help` for help. `--developer-mode` allows the
 configured development Host. Official package signature checks still apply.
-The CLI accepts `--timeout SEC`. Host requests use their built-in deadline.
+Use `--timeout SEC` to bound the whole invocation, including startup and observation.
+Generate shell completions with `mp completion powershell` or `mp completion bash`.
+Run `mp --help` for the complete syntax.
 
 | Command | Purpose |
 | --- | --- |
@@ -59,7 +61,7 @@ The CLI accepts `--timeout SEC`. Host requests use their built-in deadline.
 | `mp instance retry --instance-id ID` | Restart a failed Worker or clear its crash quarantine. The deployment must be enabled. |
 | `mp instance select-version --instance-id ID --install-id ID` | Select an installed package version. |
 | `mp conflict list\|show\|snooze\|resolve` | Inspect, defer, or submit a decision. Use `--conflict-id ID` and, for resolve, `--action ACTION` and optional `--preserved-path PATH`. |
-| `mp operation get\|watch\|cancel --operation-id ID` | Read operation state or request cancellation. Watch reads one snapshot. Cancellation records the request without stopping work in progress. |
+| `mp operation get\|watch\|cancel --operation-id ID` | Read operation state or request cancellation. Watch streams transitions. Check the returned state after requesting cancellation. |
 | `mp config` | Read or update settings. Options include `--locale`, `--developer-mode`, `--start-with-windows`, `--enable-installation ID`, and `--sync-root-display-name NAME`. |
 | `mp developer-mode [--developer-mode true\|false]` | Read or change the development setting. |
 | `mp startup [--start-with-windows true\|false]` | Read or change the saved startup preference. |
@@ -119,6 +121,43 @@ it for retries or status queries.
 | `mp namespace protection initializations [--after OPERATION_ID]` | Find saved attempts, including one whose response was lost. |
 | `mp namespace protection captures ROOT_ID [--after MANIFEST_ID]` | List saved tree captures. |
 | `mp namespace protection recover-tree MANIFEST_ID` | Recover one sealed capture. Changes to the tree can require current-tree recovery. |
+
+## Credentials
+
+Use `--field KEY` for a signed password field. Supply exactly one source with
+`--password-prompt`, `--password-stdin`, `--password VALUE`, `--token VALUE` or
+`--credential-ref GUID`. A reference must belong to the same installation,
+field and configuration. The Host creates a separate stored copy. Prefer a
+prompt or standard input to keep values out of shell history.
+
+```powershell
+mp credential set --instance-id ID --revision GUID --field password --password-prompt
+mp credential remove --instance-id ID --revision GUID --field optionalPin
+```
+
+Use the current revision from `mp --json instance list` for each signed form edit.
+Creation and configuration accept the same input sources.
+
+## Background operations
+
+Use `--detach` with Adapter install or update, sync refresh or diagnostics.
+An accepted operation returns exit 11. Keep the operation ID. Pass it back
+with `--operation-id GUID` and the original arguments to retry safely.
+Use `--wait` for the final result. A detached export uses the edition's local
+diagnostics directory. Use synchronous diagnostics for a custom output path.
+
+```powershell
+mp --json diagnostics --detach
+mp --json operation watch --operation-id GUID --cursor 0
+mp operation cancel --operation-id GUID
+mp operation get --operation-id GUID
+```
+
+Watch writes one JSON object per transition. Resume from the last cursor.
+The Host keeps 16 transitions per operation and sets `reset` when earlier
+events have expired. Ctrl+C stops the client. A cancellation request may
+return `too-late` once publication has begun. Check the terminal state before
+assuming work stopped. Interrupted commands remain queryable after restart.
 
 ## JSON output and exit codes
 
