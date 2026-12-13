@@ -170,7 +170,7 @@ function Invoke-CliRootLabelCancellationLifecycle {
         [ordered]@{phase=$phase;disabled=$disabled;preparation=$prepared;restart=$restart;
             cancellation=$cancelled;laterExecution=$later;historicalReplay=$replay;restoredExecution=$restored}
     })
-    Invoke-CancellationCli 'enable' @('instance', 'enable', '--instance-id', $InstanceId) | Out-Null
+    Invoke-CancellationCli 'enable' @('--timeout', '90', 'instance', 'enable', '--instance-id', $InstanceId) | Out-Null
     # Verify that the live selection also survives a fresh Host and native audit.
     $reenabledRestart = Restart-CancellationHost 'restored-restart'
     Read-CancellationState 'restored' $DirectoryName $false $null

@@ -21,8 +21,6 @@ public sealed record ConflictRequestEntry(long Sequence, ConflictRequestIntent I
         Terminal ? State : "pending", PreservedPath, ErrorCode);
 }
 
-public sealed class ConflictChoiceBusyException() : InvalidOperationException("A different operation owns this conflict.");
-
 public sealed partial class MirrorPulseProductCatalog
 {
     // Separate durable admission from the effect-specific user_commands receipts.

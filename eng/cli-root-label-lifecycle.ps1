@@ -198,7 +198,7 @@ function Invoke-CliRootLabelLifecycle {
         $historical.currentTreeAudited -ne $true -or $historical.namespaceReady -ne $false) { throw 'An old public request lost its original receipt or reverted the later Label.' }
     Assert-RootLabelTree 'historical-replay' $caseLabel
     Execute-RootLabel 'restore' $caseLabel $DirectoryName $true | Out-Null
-    Invoke-RootLabelCli 'enable' @('instance', 'enable', '--instance-id', $InstanceId) | Out-Null
+    Invoke-RootLabelCli 'enable' @('--timeout', '90', 'instance', 'enable', '--instance-id', $InstanceId) | Out-Null
     $finalRestart = Restart-RootLabelHost 'restored-restart'
     Read-RootLabelState 'restored' $DirectoryName $false | Out-Null
     Assert-RootLabelTree 'restored' $DirectoryName

@@ -107,7 +107,7 @@ public static class MirrorPulseControlErrorMapper
                 "The current remote batch must settle before preparing the root Label. Retry the preparation.",
                 ErrorCategory.Conflict,
                 retryable: true),
-            MirrorPulse.Core.State.ConflictChoiceBusyException busy => new ControlError(
+            MirrorPulse.Core.Conflicts.ConflictChoiceBusyException busy => new ControlError(
                 "mp.control.conflictChoiceBusy", busy.Message, ErrorCategory.Conflict),
             MirrorPulse.Core.Host.DeploymentRemovalException blocked => new ControlError(
                 MirrorPulseControlErrorCodes.DeploymentRemovalBlocked, blocked.Message, ErrorCategory.Conflict),
