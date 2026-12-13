@@ -14,6 +14,27 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task InvalidPreparationReleasesTheOriginalChoiceWithoutResolvingItsConflict()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.DeleteRemote);
+        await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (_, token) =>
+        {
+            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "deleteremote", original.ConflictId.ToString("D"), "failed"), token);
+            throw new NotSupportedException();
+        }, default);
+        var failed = await executor.SubmitAsync(request, default);
+        Assert.AreEqual("failed", failed.State);
+        Assert.AreEqual("ConflictNotApplicable", failed.ErrorCode);
+        Assert.AreEqual(original, await fixture.Catalog.FindPendingConflictAsync(original.ConflictId));
+        var retry = await fixture.Catalog.EnqueueConflictRequestAsync(request with { CommandId = Guid.NewGuid() });
+        Assert.AreEqual("queued", retry.State);
+        Assert.AreEqual(failed, await executor.SubmitAsync(request, default));
+    }
+
+    [TestMethod]
     public async Task KeepBothLocalArchivePreservesPublicIntentAcrossRemoteWinnerSettlement()
     {
         await using var fixture = await Fixture.OpenAsync();

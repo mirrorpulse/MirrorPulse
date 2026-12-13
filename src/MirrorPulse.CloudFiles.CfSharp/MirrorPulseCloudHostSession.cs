@@ -2589,6 +2589,18 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 {
                     MirrorPulseRemoteConflictActions actions = _remoteConflictActions ?? throw new InvalidOperationException(
                         "The remote conflict action service has not started.");
+                    // Reject unsupported choices before creating an SDK action receipt.
+                    // An admitted Delete retains its own authority if the SDK row has gone.
+                    if (originalDelete is null && action == MirrorPulseConflictAction.KeepRemote && _namespaceExecution is not null)
+                    {
+                        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) throw new PlatformNotSupportedException();
+                        var selected = await _namespaceExecution.RunNormalUserOperationAsync(async () =>
+                            await fileSystem.GetRemoteConflictAsync(conflictId, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+                        if (selected is null) throw new InvalidDataException("The original SDK conflict is unavailable.");
+                        MirrorPulseRemoteDeleteResolutionCoordinator.RequireOriginalEpoch(conflict, selected.ConflictId, selected.Conflict);
+                        if (selected.Conflict.Change.Kind != CloudRemoteChangeKind.Delete)
+                            throw new NotSupportedException("The requested remote change has no protected Delete program.");
+                    }
                     if (action == MirrorPulseConflictAction.KeepBoth && intent?.Request.Side == MirrorPulseConflictPreservedSide.Remote)
                         return await PreserveRemoteWinnerCopyAsync(actions, intent, cancellationToken).ConfigureAwait(false);
                     if (action == MirrorPulseConflictAction.KeepBoth && _namespaceExecution is not null)

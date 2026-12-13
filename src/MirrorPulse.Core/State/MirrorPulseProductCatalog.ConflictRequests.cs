@@ -225,6 +225,36 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    // A failed preparation can be retried with a new choice only if no
+    // effect-specific owner was admitted. A retained program always recovers in place.
+    internal async Task<bool> FailUnownedPreparationAsync(ConflictRequestEntry entry, CancellationToken token)
+    {
+        if (entry.State != "executing" || entry.Intent.Original.Source != MirrorPulseConflictSource.Upload) return false;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var command = _connection.CreateCommand();
+            command.CommandText = """
+                UPDATE conflict_requests SET state='failed',error_code='ConflictNotApplicable'
+                WHERE command_id=$id AND sequence=$seq AND state='executing'
+                  AND EXISTS(SELECT 1 FROM user_commands u WHERE u.command_id=$id AND u.action=$action
+                        AND u.target_id=conflict_requests.conflict_id AND u.state='failed')
+                  AND NOT EXISTS(SELECT 1 FROM conflict_keep_remote_preparations WHERE command_id=$id)
+                  AND NOT EXISTS(SELECT 1 FROM conflict_keep_both WHERE command_id=$id)
+                  AND NOT EXISTS(SELECT 1 FROM conflict_deletions WHERE command_id=$id)
+                  AND NOT EXISTS(SELECT 1 FROM conflict_deletion_retries WHERE command_id=$id)
+                  AND NOT EXISTS(SELECT 1 FROM conflict_local_removals WHERE command_id=$id)
+                  AND NOT EXISTS(SELECT 1 FROM journal_coalescing_retries WHERE command_id=$id);
+                """;
+            command.Parameters.AddWithValue("$id", entry.CommandId.ToString("D"));
+            command.Parameters.AddWithValue("$seq", entry.Sequence);
+            command.Parameters.AddWithValue("$action", entry.ReceiptAction);
+            return await command.ExecuteNonQueryAsync(token).ConfigureAwait(false) == 1;
+        }
+        finally { _gate.Release(); }
+    }
+
     internal async Task<ConflictRequestEntry> AdvanceConflictRequestAsync(ConflictRequestEntry expected, string next,
         string? path, string? error, CancellationToken token)
     {

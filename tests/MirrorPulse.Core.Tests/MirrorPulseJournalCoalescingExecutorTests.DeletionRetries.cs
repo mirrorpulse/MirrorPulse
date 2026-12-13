@@ -82,6 +82,10 @@ public sealed partial class MirrorPulseJournalCoalescingExecutorTests
         await catalog.AdvanceConflictRequestAsync(entry, "executing", null, null, default);
         await catalog.SaveUserCommandAsync(new(command, "deleteremote", selected.ConflictId.ToString("D"), "pending"));
         var first = await catalog.AuthorizeConflictDeletionRetryAsync(command, decision.Intent.CommandId, selected.ConflictId);
+        await catalog.SaveUserCommandAsync(new(command, "deleteremote", selected.ConflictId.ToString("D"), "failed"));
+        Assert.IsFalse(await catalog.FailUnownedPreparationAsync((await catalog.ReadConflictRequestAsync(command))!, default));
+        Assert.AreEqual("executing", (await catalog.ReadConflictRequestAsync(command))!.State);
+        await catalog.SaveUserCommandAsync(new(command, "deleteremote", selected.ConflictId.ToString("D"), "pending"));
         Assert.IsFalse(await catalog.IsCurrentDeletionChoiceAsync(decision.Intent.CommandId, selected, default));
         await RejectDeletionAsync(catalog, fixture, remote, decision, "changed-again");
         var retired = await catalog.ReadConflictRequestAsync(command);

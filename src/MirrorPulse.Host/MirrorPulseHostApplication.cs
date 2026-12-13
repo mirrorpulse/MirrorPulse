@@ -1435,11 +1435,22 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
     private async Task<MirrorPulseAppStatusResponse> SubmitConflictAsync(ConflictResolveArguments arguments, CancellationToken token)
     {
-        if (arguments.PreservedPath is { } destination && (arguments.CommandId is not { } id ||
-            await _catalog.ReadConflictRequestAsync(id, token).ConfigureAwait(false) is null))
-            new MirrorPulseConflictCopyStore(_paths).ValidateExportPath(destination);
-        var request = new ConflictRequest(arguments.CommandId ?? Guid.NewGuid(), arguments.ConflictId, arguments.Action,
-            arguments.PreservedSide, arguments.PreservedPath);
+        var commandId = arguments.CommandId ?? Guid.NewGuid();
+        var side = arguments.PreservedSide;
+        if (arguments.Action == MirrorPulseConflictAction.KeepBoth)
+        {
+            var retained = await _catalog.ReadConflictRequestAsync(commandId, token).ConfigureAwait(false);
+            if (retained is null && arguments.PreservedPath is { } destination)
+                new MirrorPulseConflictCopyStore(_paths).ValidateExportPath(destination);
+            if (side is null)
+            {
+                var conflict = retained?.Intent.Original ?? await _catalog.FindPendingConflictAsync(arguments.ConflictId, token).ConfigureAwait(false);
+                if (conflict?.Source == MirrorPulseConflictSource.CfSharpRemote &&
+                    (retained is null || retained.Intent.Request.Side == MirrorPulseConflictPreservedSide.Remote))
+                    side = MirrorPulseConflictPreservedSide.Remote;
+            }
+        }
+        var request = new ConflictRequest(commandId, arguments.ConflictId, arguments.Action, side, arguments.PreservedPath);
         var command = await _conflictCommands.SubmitAsync(request, token).ConfigureAwait(false);
         return (await ReadStatusAsync(token).ConfigureAwait(false)) with { ConflictCommand = command };
     }

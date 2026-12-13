@@ -113,6 +113,9 @@ public sealed class ConflictCommandExecutor(MirrorPulseProductCatalog catalog,
             {
                 var recorded = await catalog.ReadUserCommandAsync(entry.CommandId, token).ConfigureAwait(false);
                 if (recorded?.State == "resolved") return await UpdateAsync("resolved", null, null).ConfigureAwait(false);
+                if (recorded?.State == "failed" && error is NotSupportedException or ArgumentException or InvalidDataException &&
+                    await catalog.FailUnownedPreparationAsync(entry, token).ConfigureAwait(false))
+                    return (await catalog.ReadConflictRequestAsync(entry.CommandId, token).ConfigureAwait(false))!.Result;
                 if (error is NotSupportedException or ArgumentException or InvalidDataException && recorded is null)
                     return await UpdateAsync("failed", null, "ConflictNotApplicable").ConfigureAwait(false);
                 if (error is ConflictChoiceBusyException && recorded is null)
