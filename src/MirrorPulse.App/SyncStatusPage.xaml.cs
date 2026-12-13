@@ -20,6 +20,26 @@ public sealed partial class SyncStatusPage : Page
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync(requestPoll: true);
 
+    private async void InspectFile_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.IsEnabled = FilePath.IsEnabled = false;
+        Availability.Text = "Checking file…";
+        try
+        {
+            var file = await AppControl.Client.InspectNamespaceMemberAsync(FilePath.Text);
+            Availability.Text = $"{file.RelativePath} · {file.ContentAvailability ?? "Unknown"} · {file.PinState ?? "Unknown"}";
+        }
+        catch (Exception)
+        {
+            Availability.Text = "Could not check availability. Check the file path and Host connection.";
+        }
+        finally
+        {
+            button.IsEnabled = FilePath.IsEnabled = true;
+        }
+    }
+
     private void ConfigureStorageButton_Click(object sender, RoutedEventArgs e) =>
         Frame.Navigate(typeof(InstanceConfigurationPage));
 

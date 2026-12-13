@@ -320,8 +320,16 @@ try {
     $namespaceAudits.Add([ordered]@{phase='NoAdapters';anchorMemberId=$anchor.data.memberId;freshAdmission=$true})
     $script:firstAnchorMember = $anchor.data.memberId
 
-    $install = Invoke-MirrorPulseCli @("--json", "--developer-mode", "adapter", "install", "--package", (Resolve-Path $PackagePath).Path)
-    $installId = $install.data.installedAdapterId
+    $installOperation = [guid]::NewGuid().ToString('D')
+    $installArgs = @('--json', '--developer-mode', 'adapter', 'install', '--package', (Resolve-Path $PackagePath).Path,
+        '--operation-id', $installOperation)
+    $admitted = Invoke-MirrorPulseCli -Arguments ($installArgs + '--detach') -ExpectedExitCode @(11)
+    if ($admitted.data.state -cne 'accepted' -or $admitted.data.operationId -cne $installOperation) {
+        throw 'Install admission must return the caller operation ID.'
+    }
+    $install = Invoke-MirrorPulseCli ($installArgs + '--wait')
+    if ($install.data.state -cne 'completed') { throw 'Background installation did not complete.' }
+    $installId = $install.data.resultReference
     if ([string]::IsNullOrWhiteSpace($installId)) { throw "The CLI install response did not contain an installation ID." }
 
     $instance = Invoke-MirrorPulseCli @("--json", "--developer-mode", "instance", "create",
@@ -330,6 +338,10 @@ try {
     $instanceId = $instance.data.createdInstanceId
     if ([string]::IsNullOrWhiteSpace($instanceId)) { throw "The CLI create response did not contain an instance ID." }
     $createdTopology = Invoke-MirrorPulseCli @('--json', '--no-start', 'adapter', 'list')
+    $installedCount = @($createdTopology.data.installations).Count
+    if (@($createdTopology.data.installations | Where-Object installId -CEQ $installId).Count -ne 1) {
+        throw 'The background receipt must identify exactly one real installation.'
+    }
     $createdRoots = @($createdTopology.data.roots | Where-Object instanceId -eq $instanceId)
     if ($createdRoots.Count -ne 1) { throw 'The synthetic CLI instance requires exactly one configured root.' }
     [ordered]@{schemaVersion=1;instanceId=$instanceId;rootId=$createdRoots[0].rootId
@@ -375,7 +387,14 @@ try {
     }
     Assert-CliNamespaceRoot -Phase InitialRoot -ExpectedState Active
 
-    $refresh = Invoke-MirrorPulseCli @("--json", "--developer-mode", "sync", "refresh", "--force")
+    $replayed = Invoke-MirrorPulseCli ($installArgs + '--wait')
+    $afterReplay = Invoke-MirrorPulseCli @('--json', '--no-start', 'adapter', 'list')
+    if ($replayed.data.resultReference -cne $installId -or @($afterReplay.data.installations).Count -ne $installedCount) {
+        throw 'Replaying the installation after restart duplicated or changed its result.'
+    }
+    $refreshReceipt = Invoke-MirrorPulseCli @('--json', '--developer-mode', 'sync', 'refresh', '--force', '--wait')
+    if ($refreshReceipt.data.state -cne 'completed') { throw 'Background refresh did not complete.' }
+    $refresh = Invoke-MirrorPulseCli @('--json', '--no-start', 'sync', 'status')
     if ($refresh.kind -ne "result") { throw "The CLI refresh response is invalid." }
     $initialInstance = @($refresh.data.instances | Where-Object instanceId -CEQ $instanceId)
     $initialPoll = @($initialInstance.remotePolling | Where-Object rootId -CEQ $registeredRoot.rootId)
@@ -446,6 +465,11 @@ try {
     }
     if ($Regression) {
         $onlineRead = Invoke-CliFixtureProbe -Mode read -Phase Online
+        $resident = Invoke-MirrorPulseCli @('--json', '--no-start', 'namespace', 'member', 'inspect', "$rootDirectory/nested/fixture.txt")
+        if ($resident.data.rootId -cne $registeredRoot.rootId -or $resident.data.contentAvailability -cne 'FullyAvailable' -or
+            [string]::IsNullOrWhiteSpace($resident.data.pinState)) {
+            throw 'File availability did not match the resident fixture in the registered root.'
+        }
         $deadline = [DateTime]::UtcNow.AddSeconds(30)
         do {
             $readStatus = Invoke-MirrorPulseCli @('--json', '--developer-mode', 'status')
@@ -684,12 +708,15 @@ try {
     }
     $exportId = [guid]::NewGuid().ToString('D')
     $exportArgs = @('--json','--no-start','diagnostics','--operation-id',$exportId)
+    $preview = Invoke-MirrorPulseCli ($exportArgs + '--preview')
+    if ($preview.data.operationId -cne $exportId -or $preview.data.includeLogs -or
+        (Test-Path -LiteralPath $preview.data.packagePath)) { throw 'Preview published a file or changed the export request.' }
     $accepted = Invoke-MirrorPulseCli -Arguments ($exportArgs + '--detach') -ExpectedExitCode @(11)
     if ($accepted.data.state -cne 'accepted' -or $accepted.data.operationId -cne $exportId) {
         throw 'The detached export must acknowledge the requested operation before reporting completion.'
     }
     $export = Invoke-MirrorPulseCli ($exportArgs + '--wait')
-    if ($export.data.state -cne 'completed' -or $export.data.operationId -cne $exportId) {
+    if ($export.data.resultReference -cne $preview.data.packagePath -or $export.data.state -cne 'completed' -or $export.data.operationId -cne $exportId) {
         throw 'Waiting must return the original completed export.'
     }
     $zip = [IO.Compression.ZipFile]::OpenRead($export.data.resultReference)

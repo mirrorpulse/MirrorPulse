@@ -82,6 +82,7 @@ public static class MirrorPulseControlCommands
 
     public const string SettingsGet = "settings.get";
     public const string SettingsSet = "settings.set";
+    public const string DiagnosticsPreview = "diagnostics.preview";
     public const string DiagnosticsCollect = "diagnostics.collect";
 
     public static IReadOnlyList<MirrorPulseControlCommandDescriptor> Catalog { get; } =
@@ -158,6 +159,7 @@ public static class MirrorPulseControlCommands
         new(OperationCancel, "operation", true, false),
         new(SettingsGet, "settings", false, false),
         new(SettingsSet, "settings", true, true),
+        new(DiagnosticsPreview, "diagnostics", false, false),
         new(DiagnosticsCollect, "diagnostics", false, false)
     ];
 }

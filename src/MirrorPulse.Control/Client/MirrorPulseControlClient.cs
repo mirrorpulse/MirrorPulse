@@ -103,7 +103,7 @@ public sealed class MirrorPulseControlClient
                 MirrorPulseHostStatus status;
                 try { status = await GetHostStatusAsync(stop.Token).ConfigureAwait(false); }
                 catch (MirrorPulseControlException error) when (error.Error is
-                    { Code: MirrorPulseControlErrorCodes.HostBusy or MirrorPulseControlErrorCodes.HostUnavailable, Retryable: true })
+                { Code: MirrorPulseControlErrorCodes.HostBusy or MirrorPulseControlErrorCodes.HostUnavailable, Retryable: true })
                 {
                     // Concurrent cold starts can occupy every reserved status slot.
                     // Retry only this observation, within the original readiness deadline.
@@ -564,6 +564,11 @@ public sealed class MirrorPulseControlClient
         CancellationToken cancellationToken = default) =>
         SendAsync<MirrorPulseSettingsUpdateArguments, MirrorPulseControlSettings>(
             MirrorPulseControlCommands.SettingsSet, arguments, cancellationToken);
+
+    public Task<DiagnosticsPreview> PreviewDiagnosticsAsync(DiagnosticsPreviewArguments arguments,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<DiagnosticsPreviewArguments, DiagnosticsPreview>(
+            MirrorPulseControlCommands.DiagnosticsPreview, arguments, cancellationToken);
 
     public Task<MirrorPulseControlDiagnosticsResult> CollectDiagnosticsAsync(
         DiagnosticsArguments arguments,

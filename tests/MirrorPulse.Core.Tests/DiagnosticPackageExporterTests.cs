@@ -10,6 +10,32 @@ public sealed class DiagnosticPackageExporterTests
     private static readonly string[] ExpectedEntries = ["diagnostics.jsonl", "logs/mirrorpulse.log"];
 
     [TestMethod]
+    public async Task CancellationAtPublicationRemovesStagedArchiveAndPreservesExistingFile()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var stop = new CancellationTokenSource();
+            string output = Path.Combine(directory.FullName, "snapshot.zip");
+            await File.WriteAllTextAsync(output, "existing");
+            await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+                DiagnosticPackageExporter.ExportAsync(output, [], [], (stage, token) =>
+                {
+                    Assert.IsTrue(File.Exists(stage));
+                    stop.Cancel();
+                    token.ThrowIfCancellationRequested();
+                    return Task.CompletedTask;
+                }, stop.Token));
+            Assert.AreEqual("existing", await File.ReadAllTextAsync(output));
+            Assert.HasCount(1, directory.GetFiles());
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [TestMethod]
     public async Task ExporterCreatesLocalZipWithRedactedDiagnosticProperties()
     {
         var root = Path.Combine(Path.GetTempPath(), $"mirrorpulse-diagnostics-{Guid.NewGuid():N}");

@@ -62,4 +62,43 @@ foreach ($entry in $syntax) {
         if (($actual -join ' ') -cne ($options -join ' ')) { throw "Incorrect completion options for $command." }
     }
 }
+# Keep client entry points paired with the Host contracts exercised by the installed and CLI fixtures.
+function Read-ControlSources([string]$Folder) {
+    (Get-ChildItem -LiteralPath (Join-Path $repositoryRoot "src/$Folder") -Filter '*.cs' -File |
+        ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
+}
+$uiSources = Read-ControlSources 'MirrorPulse.App'
+$cliSources = Read-ControlSources 'MirrorPulse.Cli'
+$clientSources = Read-ControlSources 'MirrorPulse.Control/Client'
+$handlers = (Read-ControlSources 'MirrorPulse.Host') + (Read-ControlSources 'MirrorPulse.Control/Compatibility') +
+    (Read-ControlSources 'MirrorPulse.Control/Dispatch')
+$shared = @{
+    CreateInstance = 'InstanceCreate'
+    ConfigureInstance = 'InstanceConfigure'
+    StartInstanceAuthorization = 'InstanceAuthorizationStart'
+    PollInstanceAuthorization = 'InstanceAuthorizationPoll'
+    CancelInstanceAuthorization = 'InstanceAuthorizationCancel'
+    SelectInstallation = 'InstanceSelectVersion'
+    InspectNamespaceMember = 'NamespaceMemberInspect'
+    ResolveConflict = 'ConflictResolve'
+    StartOperation = 'OperationStart'
+    ObserveOperation = 'OperationWatch'
+    CancelOperation = 'OperationCancel'
+    PreviewDiagnostics = 'DiagnosticsPreview'
+    GetSettings = 'SettingsGet'
+    SetSettings = 'SettingsSet'
+}
+foreach ($entry in $shared.GetEnumerator()) {
+    $method = '\.' + $entry.Key + 'Async\s*\('
+    $contract = 'MirrorPulseControlCommands\.' + $entry.Value + '\b'
+    if ($uiSources -cnotmatch $method -or $cliSources -cnotmatch $method -or
+        $clientSources -cnotmatch $contract -or $handlers -cnotmatch $contract) {
+        throw "Missing shared control path for $($entry.Value)."
+    }
+}
+foreach ($action in 'AdapterInstall','SyncRefresh','DiagnosticsCollect') {
+    $contract = 'MirrorPulseControlCommands\.' + $action + '\b'
+    if ($uiSources -cnotmatch $contract -or $cliSources -cnotmatch $contract -or
+        $handlers -cnotmatch ('case ' + $contract)) { throw "Missing background action $action." }
+}
 Write-Output "Verified $($syntax.Count) commands against built CLI help and both completion scripts."

@@ -112,13 +112,13 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         }
         catch (MirrorPulseControlException exception)
         {
-            return await WriteControlErrorAsync(exception.Error, json, errorWriter, cancellationToken)
+            return await MirrorPulseCliHostOperationsError.WriteAsync(exception.Error, json, errorWriter, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (ArgumentException exception)
+        catch (ArgumentException)
         {
             await MirrorPulseCliOutputFormatter.WriteErrorAsync(
-                MirrorPulseControlExitCodes.Validation, "mp.cli.validation", exception.Message,
+                MirrorPulseControlExitCodes.Validation, "mp.cli.validation", "Invalid command arguments. See mp --help.",
                 json, errorWriter, cancellationToken).ConfigureAwait(false);
             return MirrorPulseControlExitCodes.Validation;
         }
@@ -183,6 +183,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         try
         {
             if (command.Name.ToLowerInvariant() is "sync refresh" or "adapter install" or "adapter update" or "diagnostics" &&
+                !HasFlag(command.Arguments, "preview") &&
                 (HasFlag(command.Arguments, "wait") || HasFlag(command.Arguments, "detach") ||
                     GetOptionalOption(command.Arguments, "operation-id") is not null))
                 return await RunBackgroundAsync(command, json, output, cancellationToken).ConfigureAwait(false);
@@ -261,7 +262,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var inspection = await _client.InspectNamespaceMemberAsync(command.Arguments[0],
                         command.Arguments.Count == 2, cancellationToken).ConfigureAwait(false);
                     result = inspection;
-                    human = $"Member {inspection.MemberId:D} · {inspection.RelativePath} · parent {inspection.ActualParentMemberId:D}";
+                    human = $"Member {inspection.MemberId:D} · {inspection.RelativePath} · parent {inspection.ActualParentMemberId:D} · {inspection.ContentAvailability} · {inspection.PinState}";
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("tree", StringComparison.OrdinalIgnoreCase):
@@ -899,6 +900,16 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                             cancellationToken).ConfigureAwait(false);
                     human = $"Start with Windows: {((MirrorPulseControlSettings)result).StartWithWindows}";
                     break;
+                case ("diagnostics", _) when HasFlag(command.Arguments, "preview"):
+                    var previewId = GetOptionalOption(command.Arguments, "operation-id");
+                    Guid parsedId = Guid.NewGuid();
+                    if (previewId is not null && (!Guid.TryParse(previewId, out parsedId) || parsedId == Guid.Empty))
+                        throw new ArgumentException("An operation ID must be a non-empty GUID.");
+                    var preview = await _client.PreviewDiagnosticsAsync(new(parsedId,
+                        HasFlag(command.Arguments, "include-logs")), cancellationToken).ConfigureAwait(false);
+                    result = preview;
+                    human = $"{preview.Description} {preview.PackagePath} · {preview.OperationId:D}";
+                    break;
                 case ("diagnostics", _):
                     result = await _client.CollectDiagnosticsAsync(new DiagnosticsArguments(
                         HasFlag(command.Arguments, "include-logs"),
@@ -920,15 +931,15 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 result, human, json, output, cancellationToken).ConfigureAwait(false);
             return exitCode;
         }
-        catch (ArgumentException exception)
+        catch (ArgumentException)
         {
             await MirrorPulseCliOutputFormatter.WriteErrorAsync(MirrorPulseControlExitCodes.Validation,
-                MirrorPulseControlErrorCodes.InvalidRequest, exception.Message, json, errorWriter, cancellationToken).ConfigureAwait(false);
+                MirrorPulseControlErrorCodes.InvalidRequest, "Invalid command arguments. See mp --help.", json, errorWriter, cancellationToken).ConfigureAwait(false);
             return MirrorPulseControlExitCodes.Validation;
         }
         catch (MirrorPulseControlException exception)
         {
-            return await WriteControlErrorAsync(exception.Error, json, errorWriter, cancellationToken)
+            return await MirrorPulseCliHostOperationsError.WriteAsync(exception.Error, json, errorWriter, cancellationToken)
                 .ConfigureAwait(false);
         }
     }
@@ -1229,22 +1240,6 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         return await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<int> WriteControlErrorAsync(
-        ControlError error,
-        bool json,
-        TextWriter output,
-        CancellationToken cancellationToken)
-    {
-        int exitCode = MirrorPulseCliExitCodeMapper.From(error);
-        await MirrorPulseCliOutputFormatter.WriteErrorAsync(
-            exitCode,
-            error.Code,
-            error.Message,
-            json,
-            output,
-            cancellationToken).ConfigureAwait(false);
-        return exitCode;
-    }
 }
 
 public static class MirrorPulseCliExitCodeMapper

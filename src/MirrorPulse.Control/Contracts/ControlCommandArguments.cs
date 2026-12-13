@@ -209,7 +209,8 @@ public sealed record NamespaceMemberPrepareMoveArguments(Guid OperationId, Guid 
     Guid TargetParentMemberId, string TargetName) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlNamespaceMemberInspection(Guid MemberId, Guid? ActualParentMemberId,
-    string? RootId, string RelativePath, bool IsDirectory, Guid? NativeItemId, DateTimeOffset ObservedAt);
+    string? RootId, string RelativePath, bool IsDirectory, Guid? NativeItemId, DateTimeOffset ObservedAt,
+    string? ContentAvailability = null, string? PinState = null);
 
 public sealed record MirrorPulseControlNamespaceMemberTreeEntry(Guid MemberId, Guid? ParentMemberId,
     string RelativePath, bool IsDirectory, int Depth);
@@ -387,6 +388,10 @@ public sealed record MirrorPulseControlSettings(
     bool StartWithWindows,
     IReadOnlyList<string> EnabledInstallations,
     string SyncRootDisplayName);
+
+public sealed record DiagnosticsPreviewArguments(Guid OperationId, bool IncludeLogs) : IMirrorPulseControlArguments;
+
+public sealed record DiagnosticsPreview(Guid OperationId, string PackagePath, bool IncludeLogs, string Description);
 
 public sealed record DiagnosticsArguments(
     bool IncludeLogs = false,

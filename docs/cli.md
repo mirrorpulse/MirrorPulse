@@ -140,6 +140,11 @@ Creation and configuration accept the same input sources.
 
 ## Background operations
 
+Run `mp diagnostics --preview` to see the local ZIP destination and contents without writing it.
+Reuse the returned ID with `mp diagnostics --operation-id GUID --wait` and the same log option to export there.
+Check a managed file without downloading it with `mp namespace member inspect RELATIVE_PATH`
+or **Check availability** on the Sync status page.
+
 Use `--detach` with Adapter install or update, sync refresh or diagnostics.
 An accepted operation returns exit 11. Keep the operation ID. Pass it back
 with `--operation-id GUID` and the original arguments to retry safely.

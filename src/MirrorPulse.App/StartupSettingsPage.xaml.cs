@@ -40,12 +40,32 @@ public sealed partial class StartupSettingsPage : Page
         }
     }
 
+    private Guid _nextExport = Guid.NewGuid();
+
+    private async void Preview_Click(object sender, RoutedEventArgs args)
+    {
+        Guid id = _nextExport;
+        bool logs = Logs.IsChecked == true;
+        try
+        {
+            var preview = await AppControl.Client.PreviewDiagnosticsAsync(new(id, logs));
+            if (id == _nextExport && logs == (Logs.IsChecked == true))
+                ExportResult.Text = $"{preview.Description} {preview.PackagePath}";
+        }
+        catch (Exception)
+        {
+            if (id == _nextExport) ExportResult.Text = "Could not preview the diagnostic package.";
+        }
+    }
+
     private async void Export_Click(object sender, RoutedEventArgs args)
     {
         try
         {
+            Guid id = _nextExport;
+            _nextExport = Guid.NewGuid();
             var receipt = await ((App)Application.Current).CurrentWindow.RunOperationAsync(
-                new(Guid.NewGuid(), MirrorPulseControlCommands.DiagnosticsCollect, IncludeLogs: Logs.IsChecked == true),
+                new(id, MirrorPulseControlCommands.DiagnosticsCollect, IncludeLogs: Logs.IsChecked == true),
                 "Exporting diagnostics");
             ExportResult.Text = receipt.ResultReference ?? receipt.State;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(ExportResult,

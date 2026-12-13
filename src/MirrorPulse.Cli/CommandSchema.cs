@@ -51,7 +51,7 @@ internal sealed class CommandSchema
         config [--locale LOCALE] [--developer-mode BOOL] [--start-with-windows BOOL] [--enable-installation ID]... [--sync-root-display-name NAME]
         developer-mode [--developer-mode BOOL]
         startup [--start-with-windows BOOL]
-        diagnostics [--include-logs] [--output FILE] [--operation-id GUID] [--wait] [--detach]
+        diagnostics [--preview] [--include-logs] [--output FILE] [--operation-id GUID] [--wait] [--detach]
         namespace member inspect RELATIVE_PATH [--directory]
         namespace member tree MEMBER_ID
         namespace member prepare-move MEMBER_ID PARENT_ID NAME [--operation-id GUID]
@@ -153,6 +153,7 @@ internal sealed class CommandSchema
         if (sources > 1 || sources > 0 && seen.Contains("--remove-credential") ||
             sources == 0 && (Name == "credential set" || seen.Contains("--field") && Name != "credential remove"))
             return false;
+        if (seen.Contains("--preview") && seen.Overlaps(["--wait", "--detach", "--output"])) return false;
         if (seen.Contains("--wait") && seen.Contains("--detach")) return false;
         if (seen.Contains("--output") && seen.Overlaps(["--wait", "--detach", "--operation-id"])) return false;
         if (Name is "adapter install" or "adapter update")

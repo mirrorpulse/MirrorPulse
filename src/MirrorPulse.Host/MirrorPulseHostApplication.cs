@@ -634,6 +634,15 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             MirrorPulseControlCommands.RootExecuteRename, ExecuteRootRenameAsync);
         dispatcher.Register<RootCancelRenameArguments, MirrorPulseControlRootCancellation>(
             MirrorPulseControlCommands.RootCancelRename, CancelRootRenameAsync);
+        dispatcher.Register<DiagnosticsPreviewArguments, DiagnosticsPreview>(
+            MirrorPulseControlCommands.DiagnosticsPreview, (request, _) =>
+            {
+                if (request.OperationId == Guid.Empty) throw new ArgumentException("An operation ID is required.");
+                return ValueTask.FromResult(new DiagnosticsPreview(request.OperationId,
+                    _catalog.DiagnosticDestination(request.OperationId), request.IncludeLogs,
+                    "Local ZIP only. Host state, process ID, installation and deployment counts." +
+                    (request.IncludeLogs ? " Includes filtered diagnostic logs if available." : " No logs.")));
+            });
         dispatcher.Register<NamespaceMemberInspectArguments, MirrorPulseControlNamespaceMemberInspection>(
             MirrorPulseControlCommands.NamespaceMemberInspect, InspectNamespaceMemberAsync);
         dispatcher.Register<NamespaceMemberTreeArguments, IReadOnlyList<MirrorPulseControlNamespaceMemberTreeEntry>>(
@@ -898,7 +907,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(arguments.RelativePath);
         var member = await _session.InspectNamespaceMemberAsync(arguments.RelativePath, arguments.IsDirectory, cancellationToken).ConfigureAwait(false);
         return new(member.MemberId, member.ActualParentMemberId, member.RootId?.ToString(), member.RelativePath,
-            member.IsDirectory, member.NativeItemId, member.ObservedAt);
+            member.IsDirectory, member.NativeItemId, member.ObservedAt, member.ContentAvailability, member.PinState);
     }
 
     private async ValueTask<IReadOnlyList<MirrorPulseControlNamespaceMemberTreeEntry>> ReadNamespaceMemberTreeAsync(

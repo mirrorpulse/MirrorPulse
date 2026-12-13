@@ -8,7 +8,8 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 /// <summary>A path lookup of native membership; it carries no mutation or tree-readiness authority.</summary>
 public sealed record MirrorPulseNamespaceMemberInspection(Guid MemberId, Guid? ActualParentMemberId,
-    RootId? RootId, string RelativePath, bool IsDirectory, Guid? NativeItemId, DateTimeOffset ObservedAt);
+    RootId? RootId, string RelativePath, bool IsDirectory, Guid? NativeItemId, DateTimeOffset ObservedAt,
+    string? ContentAvailability = null, string? PinState = null);
 
 [SupportedOSPlatform("windows10.0.26100")]
 public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
@@ -51,7 +52,7 @@ public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSyst
                 ? CloudPlaceholderIdentity.Decode(snapshot.PlaceholderIdentity.Span).ItemId : null;
             actor.AssertAccess();
             return new MirrorPulseNamespaceMemberInspection(member.MemberId, parentId, member.RootId, facts.RelativePath,
-                facts.IsDirectory, nativeItemId, facts.ObservedAt);
+                facts.IsDirectory, nativeItemId, facts.ObservedAt, snapshot.ContentAvailability.ToString(), snapshot.PinState.ToString());
         }).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 }
