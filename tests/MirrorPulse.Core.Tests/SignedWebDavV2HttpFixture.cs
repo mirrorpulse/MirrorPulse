@@ -11,7 +11,8 @@ internal sealed class SignedWebDavV2HttpFixture : IAsyncDisposable
 {
     private readonly HttpListener _listener = new();
     private readonly Task _loop;
-    private readonly string? _authorization;
+    private volatile string? _authorization;
+    internal void ChangeExpectedAuthorization(string value) => _authorization = value;
     private bool _disposed;
     public ConcurrentDictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
     public ConcurrentDictionary<string, bool> Directories { get; } = new(StringComparer.Ordinal);

@@ -55,13 +55,18 @@ public static class MirrorPulseCliHostPathResolver
 public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOperations,
     IMirrorPulseCliCommandOperations, IAsyncDisposable
 {
+    private readonly TextReader? _input;
+    private readonly Func<CancellationToken, Task<MirrorPulseCliSecret>>? _prompt;
     private readonly TimeSpan _exitTimeout;
     private readonly MirrorPulseHostStartupCoordinator _startup;
     private readonly MirrorPulseControlClient _client;
 
     public MirrorPulseCliHostOperations(MirrorPulseHostStartupOptions options, MirrorPulseControlClient? client = null,
-        TimeSpan? requestTimeout = null)
+        TimeSpan? requestTimeout = null, TextReader? input = null,
+        Func<CancellationToken, Task<MirrorPulseCliSecret>>? prompt = null)
     {
+        _input = input;
+        _prompt = prompt;
         _exitTimeout = requestTimeout ?? TimeSpan.FromSeconds(30);
         _startup = new MirrorPulseHostStartupCoordinator(options: requestTimeout is { } start
             ? options with { StartTimeout = start } : options);
@@ -614,31 +619,47 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         _ => MirrorPulseControlExitCodes.Pending,
                     };
                     break;
+                case ("credential", "set"):
+                case ("credential", "remove"):
+                    var deploymentId = GetRequiredOption(command.Arguments, "instance-id");
+                    var inventory = await _client.GetAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
+                    var deployment = inventory.Instances.SingleOrDefault(item => item.InstanceId == deploymentId)
+                        ?? throw new ArgumentException("The deployment does not exist.");
+                    bool remove = command.Path[1] == "remove";
+                    var rotation = await ReadCredentialAsync(command.Arguments, true, remove, cancellationToken).ConfigureAwait(false);
+                    result = await _client.ConfigureInstanceAsync(new(deploymentId, deployment.DisplayName,
+                        new Dictionary<string, string>(), new Dictionary<string, string>(), rotation.Secret,
+                        remove && rotation.Fields is null, rotation.Fields, ParseConfigurationRevision(command.Arguments),
+                        InputReference: rotation.Reference), cancellationToken).ConfigureAwait(false);
+                    human = remove ? "Credential removed." : "Credential updated.";
+                    break;
                 case ("instance", "create"):
+                    var creationInput = await ReadCredentialAsync(command.Arguments, false, false, cancellationToken).ConfigureAwait(false);
                     result = await _client.CreateInstanceAsync(new InstanceCreateArguments(
                         GetRequiredOption(command.Arguments, "install-id"),
                         GetRequiredOption(command.Arguments, "name"),
                         ParseMap(command.Arguments, "config"),
                         ParseMap(command.Arguments, "root"),
-                        GetOptionalOption(command.Arguments, "secret"),
+                        creationInput.Secret,
                         !HasFlag(command.Arguments, "disabled"),
-                        ParseSecretFields(command.Arguments, allowRemoval: false),
-                        ParseAuthorizationIds(command.Arguments)), cancellationToken)
+                        creationInput.Fields,
+                        ParseAuthorizationIds(command.Arguments), creationInput.Reference), cancellationToken)
                         .ConfigureAwait(false);
                     human = "Adapter instance created: " +
                         ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).CreatedInstanceId;
                     break;
                 case ("instance", "configure"):
+                    var editInput = await ReadCredentialAsync(command.Arguments, true, false, cancellationToken).ConfigureAwait(false);
                     string instanceId = GetRequiredOption(command.Arguments, "instance-id");
                     result = await _client.ConfigureInstanceAsync(new InstanceConfigureArguments(
                         instanceId,
                         GetRequiredOption(command.Arguments, "name"),
                         ParseMap(command.Arguments, "config"),
                         ParseMap(command.Arguments, "root"),
-                        GetOptionalOption(command.Arguments, "secret"),
+                        editInput.Secret,
                         HasFlag(command.Arguments, "remove-credential"),
-                        ParseSecretFields(command.Arguments, allowRemoval: true),
-                        ParseConfigurationRevision(command.Arguments), ParseAuthorizationIds(command.Arguments)), cancellationToken)
+                        editInput.Fields,
+                        ParseConfigurationRevision(command.Arguments), ParseAuthorizationIds(command.Arguments), editInput.Reference), cancellationToken)
                         .ConfigureAwait(false);
                     human = "Adapter instance configured: " + instanceId;
                     break;
@@ -1081,10 +1102,35 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             int separator = item.IndexOf('=');
             if (separator <= 0)
                 throw new ArgumentException($"The --{option} option requires key=value.");
-            map[item[..separator]] = item[(separator + 1)..];
+            if (!map.TryAdd(item[..separator], item[(separator + 1)..]))
+                throw new ArgumentException("Supply each configuration key only once.");
         }
 
         return map;
+    }
+
+    private async Task<(string? Secret, Dictionary<string, string?>? Fields, CredentialInputReference? Reference)>
+        ReadCredentialAsync(IReadOnlyList<string> args, bool editing, bool remove, CancellationToken token)
+    {
+        var fields = ParseSecretFields(args, editing);
+        string? field = GetOptionalOption(args, "field");
+        if (field is not null && fields?.ContainsKey(field) == true)
+            throw new ArgumentException("Supply each password field only once.");
+        if (GetOptionalOption(args, "credential-ref") is { } reference)
+        {
+            if (!Guid.TryParseExact(reference, "D", out var id) || id == Guid.Empty)
+                throw new ArgumentException("Supply a valid credential reference.");
+            return (null, fields, new(id, field));
+        }
+
+        using var credentials = await MirrorPulseCliCredentialInput.ResolveAsync(args, _input, hiddenPrompt: _prompt, cancellationToken: token)
+            .ConfigureAwait(false);
+        string? value = credentials.Password?.Reveal() ?? credentials.Token?.Reveal() ?? GetOptionalOption(args, "secret");
+        if (field is null) return (value, fields, null);
+        if (!remove && string.IsNullOrEmpty(value)) throw new ArgumentException("A password source is required.");
+        fields ??= new(StringComparer.Ordinal);
+        fields.Add(field, value);
+        return (null, fields, null);
     }
 
     private static Dictionary<string, string?>? ParseSecretFields(

@@ -149,6 +149,24 @@ public sealed class SignedWebDavV2WorkerProcessTests
             await supervisor.DeleteAsync(new(instanceId, "moved.bin", movedRevision, false, Guid.NewGuid(), leftKey), timeout.Token);
             Assert.IsNull(await supervisor.StatAsync(new(instanceId, "moved.bin", leftKey), timeout.Token));
             Assert.IsEmpty(Directory.EnumerateFiles(leftDeployment.TransferCacheDirectory));
+
+            if (installed.Manifest.Presentation is not null)
+            {
+                string rotatedValue = Guid.NewGuid().ToString("N");
+                right.ChangeExpectedAuthorization("Bearer " + rotatedValue);
+                string original = rightDeployment.CredentialBindings!["password"];
+                var changes = new MirrorPulseAdapterInstanceProvisioner(catalog, credentialStore, paths.DataRootPath, supervisor);
+                var updated = await changes.ConfigureAsync(rightDeployment.InstanceId, rightDeployment.DisplayName,
+                    new Dictionary<string, string>(), new Dictionary<string, string>(),
+                    secretFields: new Dictionary<string, string?> { ["password"] = rotatedValue },
+                    expectedRevision: rightDeployment.ConfigurationRevision, cancellationToken: timeout.Token);
+                Assert.AreNotEqual(original, updated.CredentialBindings!["password"]);
+                using var removed = await credentialStore.TryGetAsync(new(original, CredentialKind.Password,
+                    installed.AdapterId.ToString(), CredentialScope.CurrentUser, DateTimeOffset.UtcNow), timeout.Token);
+                Assert.IsNull(removed);
+                Assert.IsNotNull(await supervisor.StatAsync(new(rightDeployment.InstanceId, "same.txt", rightKey), timeout.Token));
+                Assert.IsNotNull(await supervisor.StatAsync(new(instanceId, "same.txt", leftKey), timeout.Token));
+            }
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }

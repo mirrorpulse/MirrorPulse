@@ -281,7 +281,7 @@ public sealed class MirrorPulseLegacyCommandBridge
                         arguments.Secret,
                         arguments.Enabled,
                         arguments.SecretFields,
-                        arguments.AuthorizationIds),
+                        arguments.AuthorizationIds, arguments.InputReference),
                     cancellationToken)));
         }
 

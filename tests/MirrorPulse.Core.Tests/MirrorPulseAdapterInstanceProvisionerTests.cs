@@ -110,6 +110,17 @@ public sealed class MirrorPulseAdapterInstanceProvisionerTests
                 RootLabels = new Dictionary<string, string> { ["files"] = "Work files" },
             });
             Assert.IsEmpty(second.CredentialReferences);
+            var input = new CredentialInputReference(Guid.Parse(first.CredentialReferences.Single()), null);
+            var empty = new Dictionary<string, string>();
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => provisioner.ConfigureWithInputAsync(
+                second.InstanceId, second.DisplayName, empty, empty, null, false, null, null, input, CancellationToken.None));
+            var copied = await provisioner.ConfigureWithInputAsync(second.InstanceId, second.DisplayName,
+                new Dictionary<string, string> { ["mode"] = "fast" }, empty, null, false, null, null, input, CancellationToken.None);
+            Assert.AreNotEqual(input.Id.ToString("D"), copied.CredentialReferences.Single());
+            Assert.AreEqual("password-one", credentials.Read(copied.CredentialReferences.Single()));
+            await provisioner.ConfigureAsync(second.InstanceId, second.DisplayName, empty, empty, removeCredential: true);
+            Assert.AreEqual("password-one", credentials.Read(first.CredentialReferences.Single()));
+            Assert.AreEqual(1, credentials.Count);
             Assert.HasCount(2, (await catalog.ReadAdapterTopologyAsync()).Instances);
 
             Guid revision = patched.ConfigurationRevision!.Value;
@@ -205,6 +216,10 @@ public sealed class MirrorPulseAdapterInstanceProvisionerTests
             Assert.AreEqual("first-password", credentials.Read(passwordReference));
             Assert.AreEqual("first-pin", credentials.Read(pinReference));
 
+            var wrongField = new CredentialInputReference(Guid.Parse(passwordReference), "pin");
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => edits.ConfigureWithInputAsync(
+                created.InstanceId, "Source", noValues, noLabels, null, false, null, reloaded.ConfigurationRevision,
+                wrongField, CancellationToken.None));
             var replacement = new Dictionary<string, string?> { ["password"] = "new-password", ["pin"] = null };
             await Assert.ThrowsExactlyAsync<InvalidDataException>(() => edits.ConfigureAsync(created.InstanceId, "Source",
                 noValues, new Dictionary<string, string> { ["unknown"] = "Invalid root" },

@@ -1247,9 +1247,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await authorization.ConfigureAsync(instanceId, arguments.DisplayName,
+            await authorization.ConfigureWithInputAsync(instanceId, arguments.DisplayName,
                 arguments.Configuration, arguments.RootLabels, arguments.Secret, arguments.RemoveCredential,
-                arguments.SecretFields, arguments.ExpectedConfigurationRevision, arguments.AuthorizationIds, cancellationToken).ConfigureAwait(false);
+                arguments.SecretFields, arguments.ExpectedConfigurationRevision, arguments.AuthorizationIds, arguments.InputReference, cancellationToken).ConfigureAwait(false);
         }
         finally { _deploymentChanges.Release(); }
         return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);

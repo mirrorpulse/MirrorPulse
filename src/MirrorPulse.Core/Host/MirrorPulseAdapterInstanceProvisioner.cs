@@ -48,6 +48,13 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
         InstalledAdapter installation = await _catalog.FindAsync(installId, cancellationToken)
             .ConfigureAwait(false) ?? throw new FileNotFoundException(
                 "The selected Adapter installation is not registered.");
+        if (request.InputReference is { } input)
+        {
+            var current = await _catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
+            var resolved = await ResolveInputAsync(current, installation, input, request.Configuration,
+                request.Secret, request.SecretFields, cancellationToken).ConfigureAwait(false);
+            request = request with { Secret = resolved.Secret, SecretFields = resolved.Fields };
+        }
         string instanceCacheRoot = Path.Combine(_dataRoot, "adapters", "instances", Guid.NewGuid().ToString("D"));
         if (installation.Manifest.Presentation is { } presentation)
         {
@@ -110,7 +117,13 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
         InstanceId instanceId, string displayName, IReadOnlyDictionary<string, string> patch,
         IReadOnlyDictionary<string, string> rootLabels, string? secret = null, bool removeCredential = false,
         IReadOnlyDictionary<string, string?>? secretFields = null, Guid? expectedRevision = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => await ConfigureWithInputAsync(instanceId, displayName, patch,
+            rootLabels, secret, removeCredential, secretFields, expectedRevision, null, cancellationToken).ConfigureAwait(false);
+
+    internal async Task<AdapterInstance> ConfigureWithInputAsync(InstanceId instanceId, string displayName,
+        IReadOnlyDictionary<string, string> patch, IReadOnlyDictionary<string, string> rootLabels,
+        string? secret, bool removeCredential, IReadOnlyDictionary<string, string?>? secretFields, Guid? expectedRevision,
+        CredentialInputReference? input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(patch);
         ArgumentNullException.ThrowIfNull(rootLabels);
@@ -132,6 +145,15 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
             AdapterInstance instance = topology.Instances.SingleOrDefault(item => item.InstanceId == instanceId)
                 ?? throw new FileNotFoundException("The Adapter instance is not installed.");
             InstalledAdapter installation = topology.Installations.Single(item => item.InstallId == instance.InstallId);
+            if (input is not null)
+            {
+                if (removeCredential) throw new InvalidDataException("Conflicting credential changes.");
+                var effective = new Dictionary<string, string>(instance.Configuration, StringComparer.Ordinal);
+                effective.Remove("credentialReference");
+                foreach (var pair in patch) effective[pair.Key] = pair.Value;
+                (secret, secretFields) = await ResolveInputAsync(topology, installation, input, effective,
+                    secret, secretFields, cancellationToken).ConfigureAwait(false);
+            }
             var change = _workers is null ? null : new MirrorPulseProductCatalog.DeploymentChange(instanceId);
 
             async Task<AdapterInstance> ApplyAsync(Task<AdapterInstance> preparation, CancellationToken token)
@@ -281,6 +303,42 @@ public sealed class MirrorPulseAdapterInstanceProvisioner
         }
 
         return pending;
+    }
+
+    // Only the owner Host can resolve a current binding. Copy it to a new
+    // deployment-owned reference so rotating one deployment never revokes another.
+    private async Task<(string? Secret, IReadOnlyDictionary<string, string?>? Fields)> ResolveInputAsync(
+        MirrorPulseAdapterTopology topology, InstalledAdapter installation, CredentialInputReference input,
+        IReadOnlyDictionary<string, string> configuration, string? secret,
+        IReadOnlyDictionary<string, string?>? fields, CancellationToken token)
+    {
+        const string unavailable = "The credential reference is unavailable for this configuration.";
+        if (input.Id == Guid.Empty || secret is not null ||
+            (input.Field is null) != (installation.Manifest.Presentation is null) ||
+            input.Field is { } key && fields?.ContainsKey(key) == true)
+            throw new InvalidDataException(unavailable);
+
+        string id = input.Id.ToString("D");
+        var source = topology.Instances.SingleOrDefault(item => item.InstallId == installation.InstallId &&
+            item.CredentialReferences.Contains(id, StringComparer.Ordinal) &&
+            (input.Field is null ? item.Configuration.GetValueOrDefault("credentialReference") == id :
+                item.CredentialBindings?.GetValueOrDefault(input.Field) == id));
+        if (source is null) throw new InvalidDataException(unavailable);
+        var original = new Dictionary<string, string>(source.Configuration, StringComparer.Ordinal);
+        if (input.Field is null) original.Remove("credentialReference");
+        if (configuration.Count != original.Count || original.Any(pair =>
+            !configuration.TryGetValue(pair.Key, out string? supplied) || supplied != pair.Value))
+            throw new InvalidDataException(unavailable);
+
+        using var stored = await _credentials.TryGetAsync(Reference(id, installation.AdapterId), token).ConfigureAwait(false)
+            ?? throw new InvalidDataException(unavailable);
+        string value = Encoding.UTF8.GetString(stored.Value.Span);
+        if (input.Field is null) return (value, null);
+        var changes = new Dictionary<string, string?>(fields ?? NoSecretChanges, StringComparer.Ordinal)
+        {
+            [input.Field] = value
+        };
+        return (null, changes);
     }
 
     private async Task SaveSecretAsync(CredentialReference reference, string value, CancellationToken cancellationToken)

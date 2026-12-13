@@ -145,7 +145,11 @@ public static class MirrorPulseCliCredentialInput
             if (passwordFromStdin)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string? value = await standardInput.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                // Console.In may wrap a synchronous reader whose ReadLineAsync blocks
+                // before returning a task. Allow the process to exit on Ctrl+C.
+                string? value = await Task.Run(async () =>
+                    await standardInput.ReadLineAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
+                    .WaitAsync(cancellationToken).ConfigureAwait(false);
                 if (value is null)
                 {
                     throw new MirrorPulseCliCredentialException(

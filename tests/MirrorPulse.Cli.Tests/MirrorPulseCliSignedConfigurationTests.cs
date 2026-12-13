@@ -35,6 +35,80 @@ public sealed class MirrorPulseCliSignedConfigurationTests
     }
 
     [TestMethod]
+    [DataRow("--password")]
+    [DataRow("--token")]
+    [DataRow("--password-stdin")]
+    [DataRow("--password-prompt")]
+    [DataRow("--credential-ref")]
+    public async Task CreateEditAndRotateUseTheSamePrivateInput(string source)
+    {
+        string instance = Guid.NewGuid().ToString("D");
+        string install = Guid.NewGuid().ToString("D");
+        string value = Guid.NewGuid().ToString("D");
+        string[] args = source is "--password-stdin" or "--password-prompt" ? [source] : [source, value];
+        var deployment = new MirrorPulseControlInstance("test", install, instance, "Sample",
+            new Dictionary<string, string>(), [], "", "", true, "Enabled", null, default);
+        var dispatcher = new MirrorPulseControlDispatcher();
+        var captured = new List<(string? Secret, CredentialInputReference? Reference)>();
+        dispatcher.Register<ControlEmptyArguments, MirrorPulseControlTopology>(MirrorPulseControlCommands.AdapterList,
+            (_, _) => ValueTask.FromResult(new MirrorPulseControlTopology([], [deployment], [], [])));
+        dispatcher.Register<InstanceCreateArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceCreate,
+            (request, _) =>
+            {
+                captured.Add((request.SecretFields?.GetValueOrDefault("password"), request.InputReference));
+                return ValueTask.FromResult(new MirrorPulseAppStatusResponse(0, 0, [], []));
+            });
+        dispatcher.Register<InstanceConfigureArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceConfigure,
+            (request, _) =>
+            {
+                captured.Add((request.SecretFields?.GetValueOrDefault("password"), request.InputReference));
+                return ValueTask.FromResult(new MirrorPulseAppStatusResponse(0, 0, [], []));
+            });
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        string pipe = "MirrorPulse-form-" + Guid.NewGuid().ToString("N");
+        Task serving = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe).ServeAsync(stop.Token);
+        try
+        {
+            using var input = new StringReader(string.Concat(Enumerable.Repeat(value + "\n", 3)));
+            var client = new MirrorPulseControlClient(new() { PipeName = pipe, ExpectedHostProcessId = Environment.ProcessId });
+            await using var operations = new MirrorPulseCliHostOperations(new(), client, input: input,
+                prompt: _ => Task.FromResult(new MirrorPulseCliSecret(value)));
+            string[][] paths =
+            [
+                ["instance", "create", "--install-id", install, "--name", "Sample"],
+                ["instance", "configure", "--instance-id", instance, "--name", "Sample"],
+                ["credential", "set", "--instance-id", instance]
+            ];
+            foreach (var path in paths)
+            {
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                int exit = await MirrorPulseCliApplication.RunAsync(
+                    ["--no-start", "--json", .. path, "--field", "password", .. args], output, error,
+                    operations, () => true, stop.Token);
+                Assert.AreEqual(0, exit);
+                Assert.IsFalse(output.ToString().Contains(value, StringComparison.Ordinal));
+                Assert.AreEqual(string.Empty, error.ToString());
+            }
+            Assert.HasCount(3, captured);
+            foreach (var entry in captured)
+            {
+                if (source == "--credential-ref")
+                {
+                    Assert.IsNull(entry.Secret);
+                    Assert.AreEqual(new CredentialInputReference(Guid.Parse(value), "password"), entry.Reference);
+                }
+                else
+                {
+                    Assert.IsTrue(entry.Secret == value);
+                    Assert.IsNull(entry.Reference);
+                }
+            }
+        }
+        finally { stop.Cancel(); await serving; }
+    }
+
+    [TestMethod]
     public async Task RetryTargetsOnlyTheRequestedDeployment()
     {
         string id = Guid.NewGuid().ToString("D");

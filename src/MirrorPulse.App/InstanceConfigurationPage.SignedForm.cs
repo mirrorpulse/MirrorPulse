@@ -12,7 +12,7 @@ namespace MirrorPulse.App;
 public sealed partial class InstanceConfigurationPage
 {
     private readonly Dictionary<string, Func<string>> _signedValues = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (PasswordBox Input, CheckBox? Clear)> _signedPasswords = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (PasswordBox Input, CheckBox? Clear, TextBox Reference)> _signedPasswords = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AdapterAuthorizationStatus> _authorizations = new(StringComparer.Ordinal);
     private bool _authorizationRequestRunning;
     private bool _configurationPageActive;
@@ -175,7 +175,16 @@ public sealed partial class InstanceConfigurationPage
             clear = new CheckBox { Content = $"Remove saved value for {control.Label}" };
             panel.Children.Add(clear);
         }
-        _signedPasswords.Add(control.Key!, (input, clear));
+        var reference = new TextBox { Header = "Saved credential ID", MaxLength = 36, PlaceholderText = "Same installation, field and settings" };
+        AutomationProperties.SetAutomationId(reference, $"CredentialReference.{control.Key}");
+        panel.Children.Add(new Expander
+        {
+            Header = "Use a saved credential",
+            Content = reference,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        });
+        _signedPasswords.Add(control.Key!, (input, clear, reference));
         return panel;
     }
 
@@ -256,8 +265,16 @@ public sealed partial class InstanceConfigurationPage
         if (authorizationIds.Length == 0) authorizationIds = null;
         var passwords = new Dictionary<string, string?>(StringComparer.Ordinal);
         var roots = _rootLabels.ToDictionary(pair => pair.Key, pair => pair.Value.Text.Trim(), StringComparer.Ordinal);
-        foreach ((string key, (PasswordBox input, CheckBox? clear)) in _signedPasswords)
+        CredentialInputReference? credential = null;
+        foreach ((string key, (PasswordBox input, CheckBox? clear, TextBox reference)) in _signedPasswords)
         {
+            if (!string.IsNullOrWhiteSpace(reference.Text))
+            {
+                if (input.Password.Length != 0 || clear?.IsChecked is true || credential is not null ||
+                    !Guid.TryParseExact(reference.Text.Trim(), "D", out Guid id) || id == Guid.Empty)
+                    throw new InvalidDataException("Use one saved credential ID per save. Leave that password blank.");
+                credential = new(id, key);
+            }
             if (clear?.IsChecked is true && input.Password.Length != 0)
                 throw new InvalidDataException("Choose either to remove or replace a saved password.");
             if (clear?.IsChecked is true) passwords.Add(key, null);
@@ -268,7 +285,7 @@ public sealed partial class InstanceConfigurationPage
         if (_instance is null)
         {
             var created = await AppControl.Client.CreateInstanceAsync(new InstanceCreateArguments(
-                _installation!.InstallId, name, values, roots, null, StartWithMirrorPulseToggle.IsOn, passwords, authorizationIds));
+                _installation!.InstallId, name, values, roots, null, StartWithMirrorPulseToggle.IsOn, passwords, authorizationIds, credential));
             if (string.IsNullOrWhiteSpace(created.CreatedInstanceId))
                 throw new InvalidDataException("The Host did not return the new instance ID.");
         }
@@ -276,11 +293,15 @@ public sealed partial class InstanceConfigurationPage
         {
             await AppControl.Client.ConfigureInstanceAsync(new InstanceConfigureArguments(_instance.InstanceId,
                 name, values, roots, SecretFields: passwords, ExpectedConfigurationRevision: _instance.ConfigurationRevision,
-                AuthorizationIds: authorizationIds));
+                AuthorizationIds: authorizationIds, InputReference: credential));
         }
 
         _authorizations.Clear();
-        foreach (var input in _signedPasswords.Values) input.Input.Password = string.Empty;
+        foreach (var input in _signedPasswords.Values)
+        {
+            input.Input.Password = string.Empty;
+            input.Reference.Text = string.Empty;
+        }
     }
 
     private Dictionary<string, string> ReadSignedValues() =>

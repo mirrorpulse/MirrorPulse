@@ -147,12 +147,19 @@ public sealed class AdapterAuthorizationCoordinator : IAsyncDisposable
     public async Task ConfigureAsync(InstanceId instanceId, string displayName, IReadOnlyDictionary<string, string> patch,
         IReadOnlyDictionary<string, string> rootLabels, string? secret, bool removeCredential,
         IReadOnlyDictionary<string, string?>? secretFields, Guid? revision, IReadOnlyList<Guid>? authorizations,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        await ConfigureWithInputAsync(instanceId, displayName, patch, rootLabels, secret, removeCredential, secretFields,
+            revision, authorizations, null, cancellationToken).ConfigureAwait(false);
+
+    public async Task ConfigureWithInputAsync(InstanceId instanceId, string displayName, IReadOnlyDictionary<string, string> patch,
+        IReadOnlyDictionary<string, string> rootLabels, string? secret, bool removeCredential,
+        IReadOnlyDictionary<string, string?>? secretFields, Guid? revision, IReadOnlyList<Guid>? authorizations,
+        CredentialInputReference? input, CancellationToken cancellationToken)
     {
         if (authorizations is null or { Count: 0 })
         {
-            await _provisioner.ConfigureAsync(instanceId, displayName, patch, rootLabels, secret, removeCredential,
-                secretFields, revision, cancellationToken).ConfigureAwait(false);
+            await _provisioner.ConfigureWithInputAsync(instanceId, displayName, patch, rootLabels, secret, removeCredential,
+                secretFields, revision, input, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -163,8 +170,8 @@ public sealed class AdapterAuthorizationCoordinator : IAsyncDisposable
             Authorization[] entries = FindCompleted(authorizations, instanceId, revision);
             (var values, var secrets) = ApplyWrites(entries, patch, secretFields);
             using CancellationTokenSource deadline = SaveDeadline(entries, cancellationToken);
-            await _provisioner.ConfigureAsync(instanceId, displayName, values, rootLabels, secret, removeCredential,
-                secrets, revision, deadline.Token).ConfigureAwait(false);
+            await _provisioner.ConfigureWithInputAsync(instanceId, displayName, values, rootLabels, secret, removeCredential,
+                secrets, revision, input, deadline.Token).ConfigureAwait(false);
             MarkSaved(entries);
         }
         finally { _gate.Release(); }

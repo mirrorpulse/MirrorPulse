@@ -272,7 +272,9 @@ public sealed record InstanceCreateArguments(
     [property: MirrorPulseSensitiveData, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyDictionary<string, string?>? SecretFields = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<Guid>? AuthorizationIds = null) : IMirrorPulseControlArguments;
+    IReadOnlyList<Guid>? AuthorizationIds = null,
+    [property: MirrorPulseSensitiveData, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    CredentialInputReference? InputReference = null) : IMirrorPulseControlArguments;
 
 public sealed record InstanceConfigureArguments(
     string InstanceId,
@@ -286,7 +288,9 @@ public sealed record InstanceConfigureArguments(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     Guid? ExpectedConfigurationRevision = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<Guid>? AuthorizationIds = null) : IMirrorPulseControlArguments;
+    IReadOnlyList<Guid>? AuthorizationIds = null,
+    [property: MirrorPulseSensitiveData, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    CredentialInputReference? InputReference = null) : IMirrorPulseControlArguments;
 
 public sealed record InstanceAuthorizationStartArguments(string InstallId, string CallbackId,
     IReadOnlyDictionary<string, string> Configuration, string? InstanceId = null,

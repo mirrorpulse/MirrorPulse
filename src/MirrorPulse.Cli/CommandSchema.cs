@@ -21,8 +21,10 @@ internal sealed class CommandSchema
         adapter remove --adapter-id ID [--install-id ID] [--purge]
         adapter uninstall --adapter-id ID [--install-id ID] [--purge]
         instance list [--search TEXT] [--sort name|version|maintenance]
-        instance create --install-id ID --name NAME [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--secret-field KEY=VALUE]... [--authorization ID]... [--disabled]
-        instance configure --instance-id ID --name NAME [--revision GUID] [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--secret-field KEY=VALUE]... [--clear-secret-field KEY]... [--authorization ID]... [--remove-credential]
+        instance create --install-id ID --name NAME [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY] [--secret-field KEY=VALUE]... [--authorization ID]... [--disabled]
+        instance configure --instance-id ID --name NAME [--revision GUID] [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY] [--secret-field KEY=VALUE]... [--clear-secret-field KEY]... [--authorization ID]... [--remove-credential]
+        credential set --instance-id ID [--revision GUID] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY]
+        credential remove --instance-id ID [--revision GUID] [--field KEY]
         instance auth-start --install-id ID --callback ID [--config KEY=VALUE]... [--instance-id ID] [--revision GUID] [--draft-id ID]
         instance auth-poll AUTHORIZATION_ID
         instance auth-cancel AUTHORIZATION_ID
@@ -146,6 +148,11 @@ internal sealed class CommandSchema
             normalized.Add(value);
         }
         if (_options.Any(item => item.Value.Required && !seen.Contains(item.Key))) return false;
+        int sources = seen.Count(key => key is "--password" or "--password-stdin" or "--password-prompt"
+            or "--token" or "--credential-ref" or "--secret");
+        if (sources > 1 || sources > 0 && seen.Contains("--remove-credential") ||
+            sources == 0 && (Name == "credential set" || seen.Contains("--field") && Name != "credential remove"))
+            return false;
         if (seen.Contains("--wait") && seen.Contains("--detach")) return false;
         if (seen.Contains("--output") && seen.Overlaps(["--wait", "--detach", "--operation-id"])) return false;
         if (Name is "adapter install" or "adapter update")

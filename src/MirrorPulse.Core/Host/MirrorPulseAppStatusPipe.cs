@@ -67,7 +67,10 @@ public sealed record MirrorPulseCreateInstanceRequest(
     string? Secret,
     bool Enabled,
     IReadOnlyDictionary<string, string?>? SecretFields = null,
-    IReadOnlyList<Guid>? AuthorizationIds = null);
+    IReadOnlyList<Guid>? AuthorizationIds = null,
+    CredentialInputReference? InputReference = null);
+
+public sealed record CredentialInputReference(Guid Id, string? Field);
 
 /// <summary>Current-user, bounded request/response channel from WinUI to the owner Host.</summary>
 public sealed class MirrorPulseAppStatusPipe

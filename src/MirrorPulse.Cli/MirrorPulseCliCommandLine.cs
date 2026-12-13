@@ -144,6 +144,9 @@ public static class MirrorPulseCliHelp
 
         Use --wait or --detach for background work. Reuse --operation-id when retrying.
         For install and update, supply either PACKAGE or --package FILE.
+        For signed forms use --field KEY with a single credential source. Use --revision for edits.
+        A saved reference must match the same installation, field and configuration.
+        Use --password-stdin or --password-prompt to avoid exposing values in process arguments.
         Use --output only for synchronous diagnostics. Watch emits one JSON result per event.
         """;
 }
