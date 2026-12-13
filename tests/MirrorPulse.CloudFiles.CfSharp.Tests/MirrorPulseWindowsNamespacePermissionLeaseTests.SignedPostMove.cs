@@ -94,11 +94,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsTrue(MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, "before.bin",
                     CloudPlaceholderIdentity.Decode((await file.InspectAsync(token)).PlaceholderIdentity.Span)));
                 file = await MoveKeepRemoteOriginalAsync(fileSystem, state, catalog, router, role, actor, file, token);
-                var prefix = (await ReadWindowAsync(1)).CompleteWindow!.Where(command => command.ItemId == itemId)
+                var firstEdit = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == itemId, token);
+                var prefix = firstEdit.CompleteWindow!.Where(command => command.ItemId == itemId)
                     .OrderBy(command => command.Sequence).ToArray();
                 Assert.AreEqual(MirrorPulseWorkerChangeKind.Move, prefix[0].Kind);
                 await File.AppendAllTextAsync(file.FullPath, " latest retained local edit", token);
-                var window = await ReadWindowAsync(prefix.Length + 1);
+                var window = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == itemId, token, firstEdit);
                 var plan = MirrorPulseJournalCoalescingPlanner.TryPlan(window.CompleteWindow!, itemId,
                     window.WindowUpperSequence, new HashSet<Guid>());
                 Assert.IsNotNull(plan); Assert.AreEqual(MirrorPulseCoalescedEffect.MoveAndUpdateFile, plan.Effect);
@@ -204,15 +205,6 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     defaultHostProcessDispatchedOriginalEffects = false
                 }));
 
-                async Task<MirrorPulseJournalUploadBatch> ReadWindowAsync(int count)
-                {
-                    while (true)
-                    {
-                        var current = await journal.ReadPendingAsync(token); Assert.IsFalse(current.RequiresFullRescan);
-                        if (current.ReadyCommands.Count(command => command.ItemId == itemId) >= count) return current;
-                        await Task.Delay(25, token);
-                    }
-                }
             }
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths, token);
             Assert.AreEqual("resolved", (await reopened.ReadUserCommandAsync(commandId, token))!.State);

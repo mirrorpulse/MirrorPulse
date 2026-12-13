@@ -72,12 +72,9 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     var file = fileSystem.GetFile("Docs/original.bin"); logicalItem = (await file.InspectAsync(deadline.Token)).ItemId!.Value;
                     var journal = new MirrorPulseJournalUploadSource(feed, router, catalog, _ => true);
                     await File.AppendAllTextAsync(file.FullPath, " first local edit", deadline.Token);
-                    MirrorPulseJournalUploadBatch window;
-                    while (!(window = await journal.ReadPendingAsync(deadline.Token)).ReadyCommands.Any(value => value.ItemId == logicalItem))
-                        await Task.Delay(25, deadline.Token);
+                    var firstEdit = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == logicalItem, deadline.Token);
                     await File.AppendAllTextAsync(file.FullPath, " latest local edit", deadline.Token);
-                    while ((window = await journal.ReadPendingAsync(deadline.Token)).ReadyCommands.Count(value => value.ItemId == logicalItem) < 2)
-                        await Task.Delay(25, deadline.Token);
+                    var window = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == logicalItem, deadline.Token, firstEdit);
                     expectedLocal = await File.ReadAllBytesAsync(file.FullPath, deadline.Token);
                     var binding = await new MirrorPulseNamespaceContentConfirmation(catalog, router, actor, role)
                         .CaptureUploadBindingAsync(file, await file.InspectAsync(deadline.Token), deadline.Token);

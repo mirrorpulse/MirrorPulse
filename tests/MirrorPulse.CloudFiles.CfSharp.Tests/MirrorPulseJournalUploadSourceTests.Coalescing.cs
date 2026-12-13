@@ -125,9 +125,7 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                     (await new MirrorPulseRootPopulationCoordinator(fileSystem, feed).PopulateAsync(router, timeout.Token)).ThrowIfAnyFailed();
                     await File.WriteAllTextAsync(file, "first local edit", timeout.Token);
                     var source = new MirrorPulseJournalUploadSource(feed, router, catalog, _ => true);
-                    MirrorPulseJournalUploadBatch window;
-                    while (!(window = await source.ReadPendingAsync(timeout.Token)).ReadyCommands.Any(command => command.RelativePath == "coalesced.txt"))
-                        await Task.Delay(25, timeout.Token);
+                    var window = await NativeJournalWindow.ObserveAsync(source, command => command.RelativePath == "coalesced.txt", timeout.Token);
                     Guid first = window.ReadyCommands.First(command => command.RelativePath == "coalesced.txt").OperationId;
                     if (prepareOriginal)
                     {
@@ -143,8 +141,7 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                         Assert.AreEqual(MirrorPulseMutationExecutionEvidence.NeverStarted, prepared.ExecutionEvidence);
                     }
                     await File.WriteAllTextAsync(file, "final coalesced bytes", timeout.Token);
-                    while ((window = await source.ReadPendingAsync(timeout.Token)).ReadyCommands.Count(command => command.RelativePath == "coalesced.txt") < 2)
-                        await Task.Delay(25, timeout.Token);
+                    window = await NativeJournalWindow.ObserveAsync(source, command => command.RelativePath == "coalesced.txt", timeout.Token, window);
                     Assert.IsNotNull(window.CompleteWindow); Assert.Contains(first, window.ReadyCommands.Select(command => command.OperationId).ToArray());
                     if (requestRootRescan)
                     {

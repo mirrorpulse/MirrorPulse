@@ -29,15 +29,23 @@ try {
     $env:MP_SIGNED_LOCAL_PACKAGE = $package
     . (Join-Path $PSScriptRoot 'native-test-originals.ps1')
     $method = 'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.SignedLocalKeepRemoteAfterAcknowledgedMovePreservesActualVersionsAndOriginalJournalAcrossOwners'
+    $directoryMethod = 'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.SignedDirectoryDecisionPreservesBothTreesAndReplaysOffline'
     Invoke-NativeTestWithOriginals -Workspace $workspace -SourceSha $source -Suite native -TestAssembly $assembly `
         -ResultsDirectory $results -OutputDirectory (Join-Path $base 'executing-originals') `
         -ExpectedTestAssemblySha256 (Get-FileHash -LiteralPath $assembly).Hash -Action {
-        dotnet test $project -c Release --no-build --no-restore --filter ('FullyQualifiedName=' + $method) --logger trx --results-directory $results
+        dotnet test $project -c Release --no-build --no-restore --filter ('FullyQualifiedName=' + $method + '|FullyQualifiedName=' + $directoryMethod) --logger trx --results-directory $results
         if ($LASTEXITCODE) { throw 'The actual signed post-move case failed; retain the original report.' }
         $reports = @(Get-ChildItem -LiteralPath $results -Filter '*.trx' -File)
         if ($reports.Count -ne 1) { throw 'Require the one original signed post-move report.' }
         [xml]$report = Get-Content -LiteralPath $reports[0].FullName -Raw
         $rows = @($report.TestRun.Results.UnitTestResult)
+        $directoryRows = @($rows | Where-Object testName -CEQ 'SignedDirectoryDecisionPreservesBothTreesAndReplaysOffline')
+        if ($rows.Count -ne 2 -or $directoryRows.Count -ne 1 -or $directoryRows[0].outcome -cne 'Passed' -or
+            [string]$directoryRows[0].Output.StdOut -cnotmatch '(?m)^SignedDirectory ([0-9A-F]{64})\r?$') {
+            throw 'The signed two-tree archive and offline verification must pass.'
+        }
+        $directoryHash = $Matches[1]
+        $rows = @($rows | Where-Object testName -CEQ 'SignedLocalKeepRemoteAfterAcknowledgedMovePreservesActualVersionsAndOriginalJournalAcrossOwners')
         if ($rows.Count -ne 1 -or $rows[0].outcome -cne 'Passed' -or
             $rows[0].testName -cne 'SignedLocalKeepRemoteAfterAcknowledgedMovePreservesActualVersionsAndOriginalJournalAcrossOwners') {
             throw 'The exact signed post-move case must execute without skips.'
@@ -56,7 +64,7 @@ try {
             $facts.packageSha256 -cne (Get-FileHash -LiteralPath $package).Hash -or
             $facts.acceptedMoveRevisionSha256 -cnotmatch '^[A-F0-9]{64}$' -or $facts.selectedRevisionSha256 -cnotmatch '^[A-F0-9]{64}$' -or
             $facts.acceptedMoveRevisionSha256 -ceq $facts.selectedRevisionSha256) { throw 'Actual signed versions, original IDs or package provenance differ.' }
-        [ordered]@{ exitCode = 0; sourceSha = $source; actualPassed = 1; actualSignedWorker = $true
+        [ordered]@{ exitCode = 0; sourceSha = $source; actualPassed = 2; directoryArchiveSha256 = $directoryHash; actualSignedWorker = $true
             fixtureOwnedOriginalEffects = $true; defaultHostProcessDispatchedOriginalEffects = $false
             packageSha256 = $facts.packageSha256; signatureSha256 = (Get-FileHash -LiteralPath ($package + '.signature.json')).Hash
             originalTrxSha256 = (Get-FileHash -LiteralPath $reports[0].FullName).Hash

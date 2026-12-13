@@ -149,15 +149,19 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 file = await MoveKeepRemoteOriginalAsync(fileSystem, state, catalog, router, role, actor, file, token);
             else if (scenario != "create-conflict")
                 await File.AppendAllTextAsync(file.FullPath, " first local edit", token);
-            await ReadEditedWindowAsync(1);
+            var firstEdit = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == itemId, token);
             await File.AppendAllTextAsync(file.FullPath, " latest local edit", token);
-            var window = await ReadEditedWindowAsync(2);
+            var window = await NativeJournalWindow.ObserveAsync(journal, command => command.ItemId == itemId, token, firstEdit);
             var plan = MirrorPulseJournalCoalescingPlanner.TryPlan(window.CompleteWindow!, itemId, window.WindowUpperSequence, new HashSet<Guid>());
             Assert.IsNotNull(plan);
             Assert.AreEqual(scenario == "post-move" ? MirrorPulseCoalescedEffect.MoveAndUpdateFile :
                 scenario == "create-conflict" ? MirrorPulseCoalescedEffect.CreateFile : MirrorPulseCoalescedEffect.UpdateFile, plan.Effect);
-            if (scenario == "create-conflict") Assert.IsGreaterThanOrEqualTo(2, plan.Members.Count);
-            else Assert.HasCount(2, plan.Members);
+            var observed = window.CompleteWindow!.Where(command => command.ItemId == itemId).OrderBy(command => command.Sequence).ToArray();
+            Assert.IsGreaterThanOrEqualTo(2, observed.Length);
+            Assert.AreEqual(scenario == "post-move" ? MirrorPulseWorkerChangeKind.Move :
+                scenario == "create-conflict" ? MirrorPulseWorkerChangeKind.Create : MirrorPulseWorkerChangeKind.ContentUpdate, observed[0].Kind);
+            Assert.IsTrue(observed.Skip(1).All(row => row.Kind == MirrorPulseWorkerChangeKind.ContentUpdate));
+            CollectionAssert.AreEqual(observed.Select(command => command.OperationId).ToArray(), plan.Members.Select(member => member.OperationId).ToArray());
             byte[] local = await File.ReadAllBytesAsync(file.FullPath, token);
             var snapshot = await file.InspectAsync(token);
             if (scenario is "access-journal-qualification")
@@ -886,17 +890,6 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 return true;
             }
 
-            async Task<MirrorPulseJournalUploadBatch> ReadEditedWindowAsync(int expected)
-            {
-                while (true)
-                {
-                    var current = await journal.ReadPendingAsync(token);
-                    Assert.IsFalse(current.RequiresFullRescan);
-                    if (current.ReadyCommands.Count(command => command.ItemId == itemId) >= expected)
-                        return current;
-                    await Task.Delay(25, token);
-                }
-            }
         }
         finally
         {
