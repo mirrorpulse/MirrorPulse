@@ -48,6 +48,8 @@ public sealed partial class StartupSettingsPage : Page
                 new(Guid.NewGuid(), MirrorPulseControlCommands.DiagnosticsCollect, IncludeLogs: Logs.IsChecked == true),
                 "Exporting diagnostics");
             ExportResult.Text = receipt.ResultReference ?? receipt.State;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(ExportResult,
+                $"ExportResult.{receipt.State}.{receipt.OperationId}");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

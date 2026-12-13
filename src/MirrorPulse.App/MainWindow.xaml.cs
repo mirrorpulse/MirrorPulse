@@ -24,17 +24,7 @@ public sealed partial class MainWindow : Window
         AppTitleBar.PaneToggleRequested += (_, _) => Shell.IsPaneOpen = !Shell.IsPaneOpen;
         Shell.DisplayModeChanged += (_, _) => UpdatePane();
         Shell.Loaded += (_, _) => UpdatePane();
-        Shell.ItemInvoked += (_, args) =>
-        {
-            var item = args.InvokedItemContainer;
-            Type page = item == ConflictRoute ? typeof(NotificationsPage) :
-                item == MarketRoute ? typeof(MarketPage) :
-                item == AdaptersRoute ? typeof(InstalledAdaptersPage) :
-                item == SettingsRoute ? typeof(StartupSettingsPage) :
-                item == AboutRoute ? typeof(AboutPage) : typeof(MainPage);
-            if (RootFrame.CurrentSourcePageType != page) RootFrame.Navigate(page);
-            if (Shell.DisplayMode != NavigationViewDisplayMode.Expanded) Shell.IsPaneOpen = false;
-        };
+        Shell.ItemInvoked += (_, args) => OpenRoute(args.InvokedItemContainer);
         RootFrame.Navigated += (_, args) =>
         {
             if (ProductInfo.Edition.DirectAdapterId is not null && RootFrame.BackStack.LastOrDefault()?.SourcePageType == typeof(MainPage))
@@ -59,6 +49,33 @@ public sealed partial class MainWindow : Window
             lifetime.Dispose();
         };
         RootFrame.Navigate(typeof(MainPage));
+    }
+
+    private void Route_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        var item = sender.Key switch
+        {
+            Windows.System.VirtualKey.Number1 => HomeRoute,
+            Windows.System.VirtualKey.Number2 => ConflictRoute,
+            Windows.System.VirtualKey.Number3 => MarketRoute,
+            Windows.System.VirtualKey.Number4 when ProductInfo.Edition.DirectAdapterId is null => AdaptersRoute,
+            Windows.System.VirtualKey.Number5 => SettingsRoute,
+            _ => null
+        };
+        if (item is null) return;
+        OpenRoute(item);
+        args.Handled = true;
+    }
+
+    private void OpenRoute(NavigationViewItemBase item)
+    {
+        Type page = item == ConflictRoute ? typeof(NotificationsPage) :
+            item == MarketRoute ? typeof(MarketPage) :
+            item == AdaptersRoute ? typeof(InstalledAdaptersPage) :
+            item == SettingsRoute ? typeof(StartupSettingsPage) :
+            item == AboutRoute ? typeof(AboutPage) : typeof(MainPage);
+        if (RootFrame.CurrentSourcePageType != page) RootFrame.Navigate(page);
+        if (Shell.DisplayMode != NavigationViewDisplayMode.Expanded) Shell.IsPaneOpen = false;
     }
 
     private void UpdatePane()

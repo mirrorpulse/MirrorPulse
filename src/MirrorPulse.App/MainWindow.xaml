@@ -25,6 +25,11 @@
                         OpenPaneLength="268" ExpandedModeThresholdWidth="940"
                         CompactModeThresholdWidth="640" IsPaneOpen="True">
             <NavigationView.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="Route_Invoked" />
+                <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="Route_Invoked" />
+                <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="Route_Invoked" />
+                <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="Route_Invoked" />
+                <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="Route_Invoked" />
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="Back_Invoked" />
             </NavigationView.KeyboardAccelerators>
             <NavigationView.MenuItems>

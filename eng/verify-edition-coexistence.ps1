@@ -514,6 +514,22 @@ $directProfile
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
     if ($standard.WindowId -eq $custom.WindowId) { throw 'Both application activations returned the same process.' }
     $evidence.concurrentApps = $true
+    if (!$directPackage -and !$VerifyInstalledAuthorization) {
+        $evidence.phase = 'Observe an installed WinUI operation from the CLI'
+        $exportId = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $standard.WindowId
+        if ($LASTEXITCODE -ne 0 -or @($exportId).Count -ne 1) { throw 'Installed navigation verification failed.' }
+        $receipt = Invoke-EditionCli $standard @('--no-start', 'operation', 'get', '--operation-id', $exportId)
+        $expectedName = 'mirrorpulse-' + ([guid]$exportId).ToString('N') + '.zip'
+        $exports = @(foreach ($dataRoot in Get-EditionDataRoots $standard) {
+            $candidate = Join-Path $dataRoot "diagnostics/$expectedName"
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { $candidate }
+        })
+        if ($receipt.operationId -cne $exportId -or $receipt.action -cne 'diagnostics.collect' -or
+            $receipt.state -cne 'completed' -or $exports.Count -ne 1 -or [IO.Path]::GetFileName($receipt.resultReference) -cne $expectedName) {
+            throw 'The CLI could not confirm the exact WinUI export.'
+        }
+        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540 }
+    }
 
     if ($directPackage) {
         $evidence.phase = 'Upgrade the running custom edition'
