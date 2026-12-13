@@ -487,6 +487,16 @@ public sealed class MirrorPulseControlClient
         SendAsync<ConflictListArguments, MirrorPulseControlConflictList>(
             MirrorPulseControlCommands.ConflictList, new(limit, cursor), cancellationToken);
 
+    public async Task<MirrorPulseControlOperation> StartOperationAsync(
+        OperationStartArguments request, CancellationToken token = default)
+    {
+        var receipt = await SendAsync<OperationStartArguments, MirrorPulseControlOperation>(
+            MirrorPulseControlCommands.OperationStart, request, token).ConfigureAwait(false);
+        if (!Guid.TryParse(receipt.OperationId, out Guid id) || id != request.OperationId || receipt.Action != request.Action)
+            throw new InvalidDataException("The Host returned a different operation.");
+        return receipt;
+    }
+
     public Task<MirrorPulseControlOperation> GetOperationAsync(
         string operationId, CancellationToken cancellationToken = default) =>
         SendAsync<OperationIdArguments, MirrorPulseControlOperation>(

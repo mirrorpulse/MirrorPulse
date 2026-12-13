@@ -46,17 +46,19 @@ public sealed partial class MirrorPulseProductCatalog
     }
 
     /// <summary>Verifies and installs an official Adapter with MP's built-in trust anchor.</summary>
+    public Task<InstalledAdapter> InstallSignedAdapterAsync(string packagePath, string signaturePath,
+        string installationRoot, string runtimeIdentifier, CancellationToken cancellationToken = default) =>
+        InstallSignedAdapterAsync(packagePath, signaturePath, installationRoot, runtimeIdentifier,
+            (Guid?)null, null, cancellationToken);
+
     public async Task<InstalledAdapter> InstallSignedAdapterAsync(
-        string packagePath,
-        string signaturePath,
-        string installationRoot,
-        string runtimeIdentifier,
-        CancellationToken cancellationToken = default)
+        string packagePath, string signaturePath, string installationRoot, string runtimeIdentifier,
+        Guid? operationId, Action? beginCommit, CancellationToken cancellationToken)
     {
         using RSA trustedKey = MirrorPulseOfficialAdapterTrust.CreatePublicKey();
         return await InstallSignedAdapterAsync(packagePath, signaturePath, installationRoot,
             runtimeIdentifier, trustedKey, MirrorPulseOfficialAdapterTrust.Signer,
-            cancellationToken).ConfigureAwait(false);
+            null, cancellationToken, operationId, beginCommit).ConfigureAwait(false);
     }
 
     /// <summary>Verifies a signed package, then atomically records its installed payload in the Host catalog.</summary>
@@ -84,18 +86,20 @@ public sealed partial class MirrorPulseProductCatalog
 
     internal async Task<InstalledAdapter> InstallSignedAdapterAsync(
         string packagePath, string signaturePath, string installationRoot, string runtimeIdentifier,
-        RSA trustedKey, string trustedSigner, AdapterUpdateBinding? update, CancellationToken cancellationToken)
+        RSA trustedKey, string trustedSigner, AdapterUpdateBinding? update, CancellationToken cancellationToken,
+        Guid? operationId = null, Action? beginCommit = null)
     {
         SignedProcessAdapterInstallation installation = await SignedProcessAdapterInstaller.InstallAsync(
             packagePath, signaturePath, installationRoot, runtimeIdentifier, trustedKey,
             trustedSigner, update?.Identity, cancellationToken).ConfigureAwait(false);
         try
         {
-            var adapter = new InstalledAdapter(installation.Manifest, InstallId.New(),
+            var adapter = new InstalledAdapter(installation.Manifest, operationId is { } id ? new InstallId(id) : InstallId.New(),
                 installation.InstallationDirectory, installation.PackageSha256,
                 update?.Source ?? AdapterInstallSource.LocalFile, update?.SourceReference ?? Path.GetFullPath(packagePath), true,
                 DateTimeOffset.UtcNow, AdapterLifecycleState.Installed)
             { SignedInventory = installation.SignedInventory };
+            beginCommit?.Invoke();
             await AddInstallationAsync(adapter, update, cancellationToken).ConfigureAwait(false);
             return adapter;
         }

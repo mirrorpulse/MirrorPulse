@@ -177,6 +177,11 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         try
         {
+            if (command.Name.ToLowerInvariant() is "sync refresh" or "adapter install" or "adapter update" or "diagnostics" &&
+                (HasFlag(command.Arguments, "wait") || HasFlag(command.Arguments, "detach") ||
+                    GetOptionalOption(command.Arguments, "operation-id") is not null))
+                return await RunBackgroundAsync(command, json, output, cancellationToken).ConfigureAwait(false);
+
             object result;
             string human;
             int exitCode = MirrorPulseControlExitCodes.Success;
@@ -890,6 +895,36 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             return await WriteControlErrorAsync(exception.Error, json, errorWriter, cancellationToken)
                 .ConfigureAwait(false);
         }
+    }
+
+    private async Task<int> RunBackgroundAsync(MirrorPulseCliCommand command, bool json, TextWriter output,
+        CancellationToken token)
+    {
+        var args = command.Arguments;
+        bool wait = HasFlag(args, "wait");
+        if (wait && HasFlag(args, "detach")) throw new ArgumentException("Choose either --wait or --detach.");
+        string? raw = GetOptionalOption(args, "operation-id");
+        Guid id = Guid.NewGuid();
+        if (raw is not null && (!Guid.TryParse(raw, out id) || id == Guid.Empty))
+            throw new ArgumentException("An operation ID must be a non-empty GUID.");
+        OperationStartArguments request = command.Name.ToLowerInvariant() switch
+        {
+            "sync refresh" => new(id, MirrorPulseControlCommands.SyncRefresh, Force: HasFlag(args, "force")),
+            "diagnostics" when GetOptionalOption(args, "output") is null =>
+                new(id, MirrorPulseControlCommands.DiagnosticsCollect, IncludeLogs: HasFlag(args, "include-logs")),
+            "diagnostics" => throw new ArgumentException("Detached exports use the edition diagnostics directory."),
+            _ => new(id, MirrorPulseControlCommands.AdapterInstall,
+                Path.GetFullPath(GetRequiredValue(args, "package", 0, "Supply a package path.")))
+        };
+        var receipt = await _client.StartOperationAsync(request, token).ConfigureAwait(false);
+        if (wait && !receipt.Terminal)
+        {
+            await foreach (var item in _client.ObserveOperationAsync(id, token: token))
+                receipt = item;
+        }
+        await MirrorPulseCliOutputFormatter.WriteDataAsync(receipt,
+            $"Operation {id:D}: {receipt.State} {receipt.ResultReference}".TrimEnd(), json, output, token).ConfigureAwait(false);
+        return OperationExitCode(receipt);
     }
 
     private static int OperationExitCode(MirrorPulseControlOperation operation) => operation.State switch

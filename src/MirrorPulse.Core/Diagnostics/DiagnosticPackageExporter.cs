@@ -10,11 +10,16 @@ namespace MirrorPulse.Core.Diagnostics;
 /// </summary>
 public sealed class DiagnosticPackageExporter
 {
+    public static Task<string> ExportAsync(string outputPath, IEnumerable<DiagnosticEvent> events,
+        IEnumerable<string> logFiles, CancellationToken cancellationToken = default) =>
+        ExportAsync(outputPath, events, logFiles, null, cancellationToken);
+
     public static async Task<string> ExportAsync(
         string outputPath,
         IEnumerable<DiagnosticEvent> events,
         IEnumerable<string> logFiles,
-        CancellationToken cancellationToken = default)
+        Action? beginCommit,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         ArgumentNullException.ThrowIfNull(events);
@@ -65,7 +70,9 @@ public sealed class DiagnosticPackageExporter
                 }
             }
 
-            File.Move(temporary, output, overwrite: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            beginCommit?.Invoke();
+            File.Move(temporary, output, overwrite: beginCommit is null);
             return output;
         }
         finally

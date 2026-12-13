@@ -346,6 +346,10 @@ public sealed record ConflictResolveArguments(
     Guid? CommandId = null,
     MirrorPulseConflictPreservedSide? PreservedSide = null) : IMirrorPulseControlArguments;
 
+public sealed record OperationStartArguments(Guid OperationId, string Action,
+    [property: MirrorPulseSensitiveData] string? PackagePath = null, bool Force = false,
+    bool IncludeLogs = false) : IMirrorPulseControlArguments;
+
 public sealed record OperationIdArguments(string OperationId, long? After = null) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlOperation(
@@ -355,7 +359,8 @@ public sealed record MirrorPulseControlOperation(
     string State,
     long? Cursor = null,
     bool Reset = false,
-    string? Cancellation = null)
+    string? Cancellation = null,
+    string? ResultReference = null)
 {
     [JsonIgnore]
     public bool Terminal => State is "resolved" or "completed" or "failed" or "superseded" or "cancelled" or "interrupted";

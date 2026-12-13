@@ -88,6 +88,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         _remotePoller = remotePoller;
         _remoteScheduler = remoteScheduler;
         _topology = topology;
+        _background = new(catalog);
         _conflictCommands = new(catalog, DispatchConflictAsync, _shutdown.Token);
     }
 
@@ -146,6 +147,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                     "en-US", false, false, [], ProductInfo.Name);
             catalog = await MirrorPulseProductCatalog.OpenAsync(paths, cancellationToken)
                 .ConfigureAwait(false);
+            await catalog.InterruptBackgroundCommandsAsync(cancellationToken).ConfigureAwait(false);
             await catalog.InstallEditionAdaptersAsync(AppContext.BaseDirectory,
                 Path.Combine(paths.DataRootPath, "adapters", "installed"), GetAdapterRuntimeIdentifier(), cancellationToken)
                 .ConfigureAwait(false);
@@ -557,6 +559,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             (request, cancellationToken) => CreateInstanceAsync(authorization, request, cancellationToken),
             ResolveConflictAsync);
         var dispatcher = new MirrorPulseControlDispatcher();
+        dispatcher.Register<OperationStartArguments, MirrorPulseControlOperation>(
+            MirrorPulseControlCommands.OperationStart, (request, token) => new(StartBackgroundAsync(request, token)));
         new MirrorPulseLegacyCommandBridge(
             ReadStatusAsync,
             SnoozeConflictAsync,
@@ -572,8 +576,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             ReadTopologyAsync,
             ReadSettingsAsync,
             UpdateSettingsAsync,
-            CollectDiagnosticsAsync,
-            RefreshAsync,
+            (request, token) => CollectDiagnosticsAsync(request, null, token),
+            (request, token) => RefreshAsync(request, false, token),
             (instanceId, arguments, cancellationToken) => ConfigureInstanceAsync(authorization, instanceId,
                 arguments, cancellationToken),
             ReadConflictsAsync,
@@ -1080,7 +1084,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
     private async Task<MirrorPulseControlDiagnosticsResult> CollectDiagnosticsAsync(
         DiagnosticsArguments arguments,
-        CancellationToken cancellationToken)
+        Action? beginCommit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         string outputPath = string.IsNullOrWhiteSpace(arguments.OutputPath)
@@ -1114,7 +1118,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             ? Directory.EnumerateFiles(logDirectory, "mirrorpulse.log*").ToArray()
             : [];
         string packagePath = await DiagnosticPackageExporter.ExportAsync(
-            outputPath, events, logs, cancellationToken).ConfigureAwait(false);
+            outputPath, events, logs, beginCommit, cancellationToken).ConfigureAwait(false);
         return new MirrorPulseControlDiagnosticsResult(
             packagePath, DateTimeOffset.UtcNow, arguments.IncludeLogs);
     }
@@ -1194,7 +1198,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
     private async Task<MirrorPulseAppStatusResponse> RefreshAsync(
         SyncRefreshArguments arguments,
-        CancellationToken cancellationToken)
+        bool requireSuccess, CancellationToken cancellationToken)
     {
         MirrorPulseAdapterTopology topology = await _catalog.ReadAdapterTopologyAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -1207,6 +1211,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             try { await _remotePoller.RefreshAsync(instance.InstanceId, arguments.Force, cancellationToken).ConfigureAwait(false); }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or TimeoutException)
             {
+                if (requireSuccess) throw;
                 // The attempted root stores its safe reason and retry time. Return the status
                 // of every deployment, including those that succeeded independently.
             }
@@ -1265,7 +1270,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 entry.Intent.Request.ConflictId.ToString("D"), entry.Result.State);
         MirrorPulseUserCommandRecord record = await _catalog.ReadUserCommandAsync(id, cancellationToken)
             .ConfigureAwait(false) ?? throw new OperationNotFoundException();
-        return new(record.CommandId.ToString("D"), record.Action, record.TargetId, record.State);
+        return BackgroundReceipt(record);
     }
 
     private async Task<MirrorPulseControlOperation> WatchOperationAsync(
@@ -1280,7 +1285,15 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             return current with { Cursor = after };
         }
         var next = page.Events[0];
-        return current with { State = next.State, Cursor = next.Cursor, Reset = page.Reset };
+        if (next.State == "completed" && current.State != "completed")
+            current = await GetOperationAsync(arguments, token).ConfigureAwait(false);
+        return current with
+        {
+            State = next.State,
+            Cursor = next.Cursor,
+            Reset = page.Reset,
+            ResultReference = next.State == "completed" ? current.ResultReference : null
+        };
     }
 
     private async Task<MirrorPulseControlOperation> CancelOperationAsync(
@@ -1293,6 +1306,13 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         {
             var result = await _conflictCommands.CancelAsync(entry, cancellationToken).ConfigureAwait(false);
             return current with { State = result.Result.State };
+        }
+        if (!current.Terminal && current.Action is MirrorPulseControlCommands.AdapterInstall or
+            MirrorPulseControlCommands.SyncRefresh or MirrorPulseControlCommands.DiagnosticsCollect)
+        {
+            string response = await _background.CancelAsync(Guid.Parse(current.OperationId), cancellationToken).ConfigureAwait(false);
+            var latest = await GetOperationAsync(arguments, cancellationToken).ConfigureAwait(false);
+            return latest with { Cancellation = latest.Terminal ? "terminal" : response };
         }
         // A legacy receipt has no live cancellation owner. Never rewrite an effect
         // as cancelled simply because a client asked us to stop it.

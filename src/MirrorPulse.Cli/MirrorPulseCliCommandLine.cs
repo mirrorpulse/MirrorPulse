@@ -220,6 +220,11 @@ public static class MirrorPulseCliHelp
           host status|start|stop|restart Manage the current-user Host.
           sync status                     Inspect synchronization.
           sync refresh [--force]          Request a synchronization pass or retry now.
+          adapter install|update PACKAGE  Install a signed package.
+          diagnostics [--include-logs] [--output FILE]
+          For refresh, install, update and diagnostics without --output:
+            [--wait | --detach] [--operation-id GUID]
+                                         Reuse the ID for retries. Detached work returns exit 11 until complete.
           adapter list|install|update|remove|uninstall
                                          Manage installed Adapters.
           instance list|create|configure|enable|disable|retry|select-version

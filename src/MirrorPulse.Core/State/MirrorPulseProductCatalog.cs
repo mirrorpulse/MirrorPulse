@@ -714,6 +714,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 ON CONFLICT(command_id) DO UPDATE SET state = excluded.state
                 WHERE user_commands.action = excluded.action
                   AND user_commands.target_id = excluded.target_id
+                  AND user_commands.action NOT IN ('adapter.install','sync.refresh','diagnostics.collect')
                   AND (user_commands.state NOT IN ('resolved','superseded','cancelled') OR user_commands.state=excluded.state)
                   AND NOT EXISTS(SELECT 1 FROM remote_conflict_actions a
                     WHERE a.command_id=user_commands.command_id AND

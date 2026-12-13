@@ -75,6 +75,7 @@ public static class MirrorPulseControlCommands
     public const string ConflictResolve = "conflict.resolve";
     public const string ConflictRefreshVersion = "conflict.refreshVersion";
 
+    public const string OperationStart = "operation.start";
     public const string OperationGet = "operation.get";
     public const string OperationWatch = "operation.watch";
     public const string OperationCancel = "operation.cancel";
@@ -151,6 +152,7 @@ public static class MirrorPulseControlCommands
         new(ConflictSnooze, "conflict", true, false),
         new(ConflictResolve, "conflict", true, false),
         new(ConflictRefreshVersion, "conflict", true, false),
+        new(OperationStart, "operation", true, true),
         new(OperationGet, "operation", false, false),
         new(OperationWatch, "operation", false, false),
         new(OperationCancel, "operation", true, false),
