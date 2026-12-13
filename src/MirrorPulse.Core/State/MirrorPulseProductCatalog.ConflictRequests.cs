@@ -149,6 +149,35 @@ public sealed partial class MirrorPulseProductCatalog
         return await reader.ReadAsync(token).ConfigureAwait(false) ? DecodeConflictRequest(reader) : null;
     }
 
+    public async Task<(IReadOnlyList<ConflictRequestEntry> Items, string? NextCursor)> ReadConflictHistoryAsync(
+        int limit, string? cursor, CancellationToken token = default)
+    {
+        if (limit is < 1 or > 1000) throw new ArgumentOutOfRangeException(nameof(limit));
+        long before = long.MaxValue;
+        if (cursor is not null && (cursor.Length is < 3 or > 21 || !cursor.StartsWith("h:", StringComparison.Ordinal) ||
+            !long.TryParse(cursor.AsSpan(2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out before) ||
+            before <= 0 || cursor != FormattableString.Invariant($"h:{before}")))
+            throw new ArgumentException("Invalid operation history cursor.", nameof(cursor));
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var query = _connection.CreateCommand();
+            query.CommandText = ConflictRequestSelect + " WHERE sequence<$before ORDER BY sequence DESC LIMIT $count;";
+            query.Parameters.AddWithValue("$before", before);
+            query.Parameters.AddWithValue("$count", limit + 1);
+            await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+            var rows = new List<ConflictRequestEntry>();
+            while (await reader.ReadAsync(token).ConfigureAwait(false))
+            {
+                if (rows.Count == limit) return (rows, FormattableString.Invariant($"h:{rows[^1].Sequence}"));
+                rows.Add(DecodeConflictRequest(reader));
+            }
+            return (rows, null);
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<ConflictRequestEntry?> ReadLatestConflictRequestAsync(Guid conflictId, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);

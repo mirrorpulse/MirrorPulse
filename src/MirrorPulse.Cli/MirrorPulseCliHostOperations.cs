@@ -716,15 +716,16 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     break;
                 case ("conflict", "list"):
                     var conflictPage = ParseConflictListArguments(command.Arguments);
-                    result = await _client.GetConflictsAsync(conflictPage.Limit, conflictPage.Cursor, cancellationToken).ConfigureAwait(false);
+                    result = await _client.QueryConflictsAsync(conflictPage, cancellationToken).ConfigureAwait(false);
                     human = $"Conflicts: {((MirrorPulseControlConflictList)result).Items.Count}";
                     foreach (var row in ((MirrorPulseControlConflictList)result).Items)
-                        human += $"\n{row.ConflictId}  {row.RootLabel ?? row.InstanceId}  {row.RelativePath}  {row.Source}  {row.Reason}";
+                        human += $"\n{row.ConflictId}  {row.RootLabel ?? row.InstanceId}  {row.RelativePath}  {row.Source}  {row.Reason}" +
+                            (row.Operation is { } op ? $"  {op.CommandId:D}  {row.OperationAction}  {row.Status}" : "");
                     if (((MirrorPulseControlConflictList)result).NextCursor is { } nextConflictCursor) human += $"; next cursor: {nextConflictCursor}";
                     break;
                 case ("conflict", "show"):
                     string conflictId = GetRequiredOption(command.Arguments, "conflict-id");
-                    MirrorPulseControlConflict selected = await FindConflictAsync(conflictId, cancellationToken).ConfigureAwait(false);
+                    MirrorPulseControlConflict selected = await FindConflictAsync(conflictId, cancellationToken, GetOptionalOption(command.Arguments, "operation-id")).ConfigureAwait(false);
                     result = selected;
                     human = $"Conflict {selected.ConflictId}: {selected.RelativePath} ({selected.Source})\n" +
                         $"{selected.InstanceId}  {selected.RootLabel}  {selected.RootId}  {selected.Status}  {selected.Reason}\n" +

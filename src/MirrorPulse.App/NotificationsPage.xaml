@@ -13,6 +13,7 @@
                 <Button Content="Back" Click="Back_Click" />
                 <TextBlock Text="Conflict center" Style="{StaticResource TitleTextBlockStyle}" />
             </StackPanel>
+            <ToggleSwitch x:Name="ShowHistory" OnContent="Operation history" OffContent="Pending conflicts" Toggled="History_Toggled" />
             <TextBox x:Name="Filter" PlaceholderText="Filter this page by path, deployment or source" TextChanged="Filter_Changed" />
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Content="Refresh" Click="Refresh_Click" />

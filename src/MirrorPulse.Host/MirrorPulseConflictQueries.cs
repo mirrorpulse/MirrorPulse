@@ -28,6 +28,20 @@ internal static class MirrorPulseConflictQueries
             };
         }
 
+        if (arguments.History)
+        {
+            if (arguments.ConflictId is not null || arguments.OperationId is not null)
+                throw new ArgumentException("Select either a history page or an individual operation.");
+            var history = await catalog.ReadConflictHistoryAsync(arguments.Limit ?? 100, arguments.Cursor, token).ConfigureAwait(false);
+            return new(history.Items.Select(item => Project(item.Intent.Original) with
+            {
+                Operation = item.Result,
+                Status = item.State,
+                OperationAction = item.Intent.Request.Action.ToString()
+            }).ToArray(), history.NextCursor);
+        }
+        if (arguments.OperationId is not null && arguments.ConflictId is null)
+            throw new ArgumentException("An operation requires its original conflict ID.");
         if (arguments.ConflictId is not { } id)
         {
             var page = await catalog.ReadPendingConflictPageAsync(arguments.Limit ?? 100, arguments.Cursor, token).ConfigureAwait(false);
@@ -35,8 +49,11 @@ internal static class MirrorPulseConflictQueries
         }
         if (id == Guid.Empty || arguments.Cursor is not null || arguments.Limit is not (null or 1))
             throw new ArgumentException("Select a single conflict without a cursor.");
-        var latest = await catalog.ReadLatestConflictRequestAsync(id, token).ConfigureAwait(false);
-        var pending = await catalog.FindPendingConflictAsync(id, token).ConfigureAwait(false);
+        var latest = arguments.OperationId is { } operationId
+            ? await catalog.ReadConflictRequestAsync(operationId, token).ConfigureAwait(false)
+            : await catalog.ReadLatestConflictRequestAsync(id, token).ConfigureAwait(false);
+        if (arguments.OperationId is not null && latest?.Intent.Request.ConflictId != id) return new([]);
+        var pending = arguments.OperationId is null ? await catalog.FindPendingConflictAsync(id, token).ConfigureAwait(false) : null;
         var conflict = pending ?? latest?.Intent.Original;
         if (conflict is null) return new([]);
         var detail = Project(conflict);
@@ -84,7 +101,8 @@ internal static class MirrorPulseConflictQueries
         }
         return new([detail with
         {
-            Status = pending is not null ? "Pending" : latest!.Result.State,
+            Status = pending is not null ? "Pending" : latest!.State,
+            CanCancel = latest?.State == "queued", OperationAction = latest?.Intent.Request.Action.ToString(),
             Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
             Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
             PreservedSide = actions.Contains("KeepBoth") ? upload ? "Remote" : "Local" : null

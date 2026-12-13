@@ -53,13 +53,14 @@ public sealed partial class MirrorPulseCliHostOperations
 
     private static ConflictListArguments ParseConflictListArguments(IReadOnlyList<string> arguments)
     {
-        int? limit = null; string? cursor = null;
+        int? limit = null; string? cursor = null; bool history = false;
         for (int index = 0; index < arguments.Count; index++)
         {
             string option = arguments[index]; int equals = option.IndexOf('=');
             string name = equals < 0 ? option : option[..equals];
+            if (option.Equals("--history", StringComparison.OrdinalIgnoreCase) && !history) { history = true; continue; }
             if (!name.Equals("--limit", StringComparison.OrdinalIgnoreCase) && !name.Equals("--cursor", StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("conflict list accepts only --limit and --cursor.");
+                throw new ArgumentException("conflict list accepts only --history, --limit and --cursor.");
             string value = equals >= 0 ? option[(equals + 1)..] : ++index < arguments.Count ? arguments[index] : string.Empty;
             if (name.Equals("--limit", StringComparison.OrdinalIgnoreCase))
             {
@@ -74,13 +75,23 @@ public sealed partial class MirrorPulseCliHostOperations
                 cursor = value;
             }
         }
-        return new(limit, cursor);
+        return new(limit, cursor, History: history);
     }
 
-    private async Task<MirrorPulseControlConflict> FindConflictAsync(string conflictId, CancellationToken token)
+    private async Task<MirrorPulseControlConflict> FindConflictAsync(string conflictId, CancellationToken token, string? operation = null)
     {
         if (!Guid.TryParse(conflictId, out Guid id) || id == Guid.Empty)
             throw new ArgumentException("The conflict ID is invalid.", nameof(conflictId));
+        if (operation is not null)
+        {
+            if (!Guid.TryParse(operation, out var commandId) || commandId == Guid.Empty)
+                throw new ArgumentException("Invalid operation ID.");
+            var detail = await _client.QueryConflictsAsync(new(1, null, id, OperationId: commandId), token).ConfigureAwait(false);
+            var row = detail.Items.SingleOrDefault();
+            if (row?.Operation?.CommandId != commandId || row.ConflictId != id.ToString("D") || row.Operation.ConflictId != id)
+                throw new FileNotFoundException("The conflict operation was not found.");
+            return row;
+        }
         var cursors = new HashSet<string>(StringComparer.Ordinal); string? cursor = null;
         do
         {

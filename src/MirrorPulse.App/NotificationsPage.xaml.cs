@@ -14,7 +14,7 @@ public sealed partial class NotificationsPage : Page
     private MirrorPulseControlConflict? _selected;
     private ConflictResolveArguments? _unconfirmed;
     private string? _cursor, _next;
-    private Guid? _target;
+    private Guid? _target, _operation;
     private int _generation;
     private bool _busy, _polling;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -43,6 +43,18 @@ public sealed partial class NotificationsPage : Page
         if (Frame.CanGoBack) Frame.GoBack();
     }
 
+    private async void History_Toggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || _busy) return;
+        _history.Clear();
+        _operation = _target = null;
+        _next = _cursor = null;
+        _page = [];
+        FilterPage();
+        Previous.IsEnabled = Next.IsEnabled = false;
+        await LoadAsync(null, null);
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs args) => await LoadAsync(_cursor, _target);
     private async void Next_Click(object sender, RoutedEventArgs args)
     {
@@ -59,6 +71,7 @@ public sealed partial class NotificationsPage : Page
     private async Task LoadAsync(string? cursor, Guid? target)
     {
         if (_busy) return;
+        ShowHistory.IsEnabled = false;
         _timer.Stop();
         int generation = ++_generation;
         _busy = true;
@@ -66,7 +79,7 @@ public sealed partial class NotificationsPage : Page
         Snooze.IsEnabled = false;
         try
         {
-            var page = await AppControl.Client.GetConflictsAsync(40, cursor);
+            var page = await AppControl.Client.QueryConflictsAsync(new(40, cursor, History: ShowHistory.IsOn));
             if (generation != _generation) return;
             _page = page.Items;
             _cursor = cursor;
@@ -82,7 +95,7 @@ public sealed partial class NotificationsPage : Page
             Message.Text = "Could not load this page. Refresh to reconnect.";
             return;
         }
-        finally { _busy = false; }
+        finally { _busy = false; ShowHistory.IsEnabled = true; }
         if (target.HasValue) await ShowAsync(target.Value);
     }
 
@@ -96,7 +109,8 @@ public sealed partial class NotificationsPage : Page
         _visible = _page.Where(row => $"{row.RelativePath} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
             .Contains(Filter.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
         NotificationsList.ItemsSource = _visible.Select(row =>
-            $"{row.RelativePath}   |   {row.RootLabel ?? row.InstanceId}   |   {row.Source}   |   {row.Reason}").ToArray();
+            $"{row.RelativePath}   |   {row.RootLabel ?? row.InstanceId}   |   {row.Source}   |   {row.Reason}" +
+            (row.Operation is null ? "" : $"   |   {row.OperationAction}   {row.Status}")).ToArray();
         CountText.Text = $"{_visible.Length} of {_page.Count}";
         if (_target is null)
         {
@@ -111,6 +125,7 @@ public sealed partial class NotificationsPage : Page
     {
         int index = NotificationsList.SelectedIndex;
         if (_busy || index < 0 || index >= _visible.Length) return;
+        _operation = _visible[index].Operation?.CommandId;
         await ShowAsync(Guid.Parse(_visible[index].ConflictId));
     }
 
@@ -123,10 +138,10 @@ public sealed partial class NotificationsPage : Page
         Snooze.IsEnabled = false;
         try
         {
-            var response = await AppControl.Client.GetConflictAsync(id);
+            var response = await AppControl.Client.QueryConflictsAsync(new(1, null, id, OperationId: _operation));
             if (generation != _generation) return;
             var row = response.Items.SingleOrDefault();
-            if (row is null || row.ConflictId != id.ToString("D"))
+            if (row is null || row.ConflictId != id.ToString("D") || _operation is not null && row.Operation?.CommandId != _operation)
             {
                 _timer.Stop();
                 SelectionTitle.Text = "Conflict unavailable";
@@ -142,13 +157,13 @@ public sealed partial class NotificationsPage : Page
                 Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
             if (row.Operation is { } command)
             {
-                Detail.Text += $"\nOperation {command.CommandId:D}   {command.State}   {command.ErrorCode}";
+                Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {command.ErrorCode}";
                 if (command.PreservedPath is not null) Detail.Text += $"\nSaved to {command.PreservedPath}";
                 if (command.CommandId == _unconfirmed?.CommandId) _unconfirmed = null;
             }
             if (row.Operation?.State == "pending") _timer.Start();
             else _timer.Stop();
-            Cancel.Visibility = row.Operation?.State == "pending" ? Visibility.Visible : Visibility.Collapsed;
+            Cancel.Visibility = row.CanCancel ? Visibility.Visible : Visibility.Collapsed;
             Snooze.IsEnabled = !row.Snoozed && row.Status == "Pending";
             Snooze.Content = row.Snoozed ? "Reminder scheduled" : "Remind me in an hour";
             Choice.ItemsSource = row.Actions ?? [];
@@ -217,14 +232,14 @@ public sealed partial class NotificationsPage : Page
         if (_busy) return;
         _busy = true;
         _timer.Stop();
-        NotificationsList.IsEnabled = false;
+        ShowHistory.IsEnabled = NotificationsList.IsEnabled = false;
         try { await operation(); }
         catch (Exception)
         {
             Message.Text = _unconfirmed is { } request ? $"Check operation {request.CommandId:D} before retrying." :
                 "The action could not be confirmed. Check the current state.";
         }
-        finally { _busy = false; NotificationsList.IsEnabled = true; }
+        finally { _busy = false; ShowHistory.IsEnabled = NotificationsList.IsEnabled = true; }
         if (IsLoaded) await ShowAsync(id);
     }
 }

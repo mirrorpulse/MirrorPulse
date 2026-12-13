@@ -18,7 +18,7 @@ public sealed class MirrorPulseCliConflictPagingOptionsTests
         int calls = 0; var dispatcher = new MirrorPulseControlDispatcher();
         dispatcher.Register<ConflictListArguments, MirrorPulseControlConflictList>(MirrorPulseControlCommands.ConflictList, (arguments, _) =>
         {
-            Assert.AreEqual(7, arguments.Limit); Assert.AreEqual("opaque-original", arguments.Cursor); calls++;
+            Assert.AreEqual(json, arguments.History); Assert.AreEqual(7, arguments.Limit); Assert.AreEqual("opaque-original", arguments.Cursor); calls++;
             return ValueTask.FromResult(new MirrorPulseControlConflictList([], "opaque-next"));
         });
         await WithPipeAsync(dispatcher, async operations =>
@@ -26,6 +26,7 @@ public sealed class MirrorPulseCliConflictPagingOptionsTests
             using var output = new StringWriter(); using var error = new StringWriter();
             string[] prefix = json ? ["--no-start", "--json"] : ["--no-start"];
             string[] arguments = [.. prefix, "conflict", "list", "--limit=7", "--cursor", "opaque-original"];
+            if (json) arguments = [.. arguments, "--history"];
             Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(arguments, output, error, operations, () => true));
             Assert.AreEqual(string.Empty, error.ToString());
             if (json)
@@ -39,6 +40,8 @@ public sealed class MirrorPulseCliConflictPagingOptionsTests
     }
 
     [TestMethod]
+    [DataRow("--history|--history")]
+    [DataRow("--history=true")]
     [DataRow("--limit|0")]
     [DataRow("--limit|1001")]
     [DataRow("--limit|invalid")]

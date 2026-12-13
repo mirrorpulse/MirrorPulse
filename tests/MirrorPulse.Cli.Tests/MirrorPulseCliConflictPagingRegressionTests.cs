@@ -18,6 +18,29 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliConflictPagingRegressionTests
 {
     [TestMethod]
+    public async Task HistoryBindsExactCommandsAndDoesNotShiftAfterConcurrentAdmissions()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var ids = fixture.NewestFirst.Take(3).Select(Guid.Parse).ToArray();
+        var commands = ids.Select(id => new ConflictRequest(Guid.NewGuid(), id, MirrorPulseConflictAction.Retry)).ToArray();
+        foreach (var request in commands.Take(2)) await fixture.Catalog.EnqueueConflictRequestAsync(request);
+        var first = await fixture.Client.QueryConflictsAsync(new(1, History: true));
+        Assert.AreEqual(commands[1].CommandId, first.Items.Single().Operation!.CommandId);
+        Assert.IsNotNull(first.NextCursor);
+        await fixture.Catalog.EnqueueConflictRequestAsync(commands[2]);
+        var last = await fixture.Client.QueryConflictsAsync(new(1, first.NextCursor, History: true));
+        Assert.IsNull(last.NextCursor);
+        Assert.AreEqual(commands[0].CommandId, last.Items.Single().Operation!.CommandId);
+        var exact = await fixture.Client.QueryConflictsAsync(new(1, null, ids[0], OperationId: commands[0].CommandId));
+        Assert.IsTrue(exact.Items.Single().CanCancel);
+        Assert.AreEqual("queued", exact.Items.Single().Status);
+        Assert.IsEmpty(exact.Items.Single().Actions!);
+        Assert.IsEmpty((await fixture.Client.QueryConflictsAsync(new(1, null, ids[1], OperationId: commands[0].CommandId))).Items);
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => fixture.Catalog.ReadConflictHistoryAsync(1, "h:01"));
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => fixture.Catalog.ReadConflictHistoryAsync(1001, null));
+    }
+
+    [TestMethod]
     public async Task ExactLookupShowsVerifiedCopyWithoutAnActiveAdapterOrRemoteSource()
     {
         await using var fixture = await Fixture.OpenAsync();

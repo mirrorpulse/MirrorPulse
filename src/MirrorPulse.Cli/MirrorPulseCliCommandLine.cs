@@ -311,10 +311,11 @@ public static class MirrorPulseCliHelp
                                          Continue one admitted Delete page using its original command.
           namespace birth recover RECOVERY_ID
                                          Retry an already retained staged-file recovery.
-          conflict list [--limit 1..1000] [--cursor CURSOR]
+          conflict list [--history] [--limit 1..1000] [--cursor CURSOR]
           conflict refresh-version --conflict-id GUID --operation-id GUID
                                          Read a bounded pending-conflict page.
-          conflict show|snooze            Inspect or snooze a conflict by ID.
+          conflict show --conflict-id ID [--operation-id GUID]
+          conflict snooze --conflict-id ID
           conflict resolve --conflict-id GUID --action ACTION [--operation-id GUID]
             KeepBoth [--preserved-side local|remote] [--preserved-path FILE]
                                          Reuse the same operation ID when retrying a timed-out choice.
