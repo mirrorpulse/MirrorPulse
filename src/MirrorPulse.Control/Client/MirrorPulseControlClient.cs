@@ -497,6 +497,47 @@ public sealed class MirrorPulseControlClient
         SendAsync<OperationIdArguments, MirrorPulseControlOperation>(
             MirrorPulseControlCommands.OperationWatch, new(operationId), cancellationToken);
 
+    public async IAsyncEnumerable<MirrorPulseControlOperation> ObserveOperationAsync(
+        Guid id, long after = 0,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token = default)
+    {
+        if (id == Guid.Empty || after < 0) throw new ArgumentException("Invalid operation identity or cursor.");
+        int failures = 0;
+        while (true)
+        {
+            MirrorPulseControlOperation update;
+            try
+            {
+                update = await SendAsync<OperationIdArguments, MirrorPulseControlOperation>(
+                    MirrorPulseControlCommands.OperationWatch, new(id.ToString("D"), after), token).ConfigureAwait(false);
+                failures = 0;
+            }
+            catch (MirrorPulseControlException error) when (error.Error.Retryable &&
+                error.Error.Code is MirrorPulseControlErrorCodes.HostUnavailable or MirrorPulseControlErrorCodes.HostBusy
+                    or MirrorPulseControlErrorCodes.RequestTimeout)
+            {
+                if (++failures > 12) throw;
+                await Task.Delay(Math.Min(failures * 200, 2000), token).ConfigureAwait(false);
+                continue;
+            }
+
+            if (!Guid.TryParse(update.OperationId, out Guid returned) || returned != id ||
+                string.IsNullOrWhiteSpace(update.State) || update.Cursor is not { } cursor ||
+                cursor <= 0 || cursor < after || (cursor - after > 1) != update.Reset)
+                throw new InvalidDataException("The operation stream is inconsistent.");
+
+            if (cursor == after)
+            {
+                if (update.Terminal) yield break;
+                await Task.Delay(300, token).ConfigureAwait(false);
+                continue;
+            }
+            after = cursor;
+            yield return update;
+            if (update.Terminal) yield break;
+        }
+    }
+
     public Task<MirrorPulseControlOperation> CancelOperationAsync(
         string operationId, CancellationToken cancellationToken = default) =>
         SendAsync<OperationIdArguments, MirrorPulseControlOperation>(

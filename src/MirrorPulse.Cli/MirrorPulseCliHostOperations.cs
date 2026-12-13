@@ -797,18 +797,32 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 case ("operation", "get"):
                 case ("operation", "watch"):
                     string operationId = GetRequiredOption(command.Arguments, "operation-id");
-                    result = command.Path[1].Equals("watch", StringComparison.OrdinalIgnoreCase)
-                        ? await _client.WatchOperationAsync(operationId, cancellationToken)
-                            .ConfigureAwait(false)
-                        : await _client.GetOperationAsync(operationId, cancellationToken)
-                            .ConfigureAwait(false);
+                    if (command.Path[1].Equals("watch", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!Guid.TryParse(operationId, out var watchId) || watchId == Guid.Empty ||
+                            !long.TryParse(GetOptionalOption(command.Arguments, "cursor") ?? "0",
+                                System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long cursor))
+                            throw new ArgumentException("Supply an operation ID and an optional non-negative cursor.");
+                        await foreach (var observed in _client.ObserveOperationAsync(watchId, cursor, cancellationToken))
+                        {
+                            await MirrorPulseCliOutputFormatter.WriteDataAsync(observed,
+                                $"Operation {watchId:D} [{observed.Cursor}]: {observed.State}" +
+                                (observed.Reset ? " (earlier events expired)" : ""), json, output, cancellationToken).ConfigureAwait(false);
+                            if (observed.Terminal) return OperationExitCode(observed);
+                        }
+                        // The provided cursor already includes the terminal event.
+                        return OperationExitCode(await _client.GetOperationAsync(operationId, cancellationToken).ConfigureAwait(false));
+                    }
+                    result = await _client.GetOperationAsync(operationId, cancellationToken).ConfigureAwait(false);
                     human = $"Operation {operationId}: {((MirrorPulseControlOperation)result).State}";
                     break;
                 case ("operation", "cancel"):
                     operationId = GetRequiredOption(command.Arguments, "operation-id");
                     result = await _client.CancelOperationAsync(operationId, cancellationToken)
                         .ConfigureAwait(false);
-                    human = $"Operation {operationId}: {((MirrorPulseControlOperation)result).State}";
+                    var cancelResponse = (MirrorPulseControlOperation)result;
+                    human = $"Operation {operationId}: {cancelResponse.State} {cancelResponse.Cancellation}".TrimEnd();
+                    if (cancelResponse.Cancellation == "too-late") exitCode = MirrorPulseControlExitCodes.Conflict;
                     break;
                 case ("config", _):
                     if (command.Arguments.Count == 0)
@@ -877,6 +891,14 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 .ConfigureAwait(false);
         }
     }
+
+    private static int OperationExitCode(MirrorPulseControlOperation operation) => operation.State switch
+    {
+        "completed" or "resolved" => MirrorPulseControlExitCodes.Success,
+        "cancelled" => MirrorPulseControlExitCodes.Cancelled,
+        "failed" or "interrupted" or "superseded" => MirrorPulseControlExitCodes.Conflict,
+        _ => MirrorPulseControlExitCodes.Pending
+    };
 
     private static string FormatStatus(MirrorPulse.Core.Host.MirrorPulseAppStatusResponse status) =>
         $"Pending uploads: {status.PendingUploads}; remote conflicts: {status.PendingRemoteConflicts}; " +

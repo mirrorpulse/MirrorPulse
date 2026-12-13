@@ -346,13 +346,20 @@ public sealed record ConflictResolveArguments(
     Guid? CommandId = null,
     MirrorPulseConflictPreservedSide? PreservedSide = null) : IMirrorPulseControlArguments;
 
-public sealed record OperationIdArguments(string OperationId) : IMirrorPulseControlArguments;
+public sealed record OperationIdArguments(string OperationId, long? After = null) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlOperation(
     string OperationId,
     string Action,
     string TargetId,
-    string State);
+    string State,
+    long? Cursor = null,
+    bool Reset = false,
+    string? Cancellation = null)
+{
+    [JsonIgnore]
+    public bool Terminal => State is "resolved" or "completed" or "failed" or "superseded" or "cancelled" or "interrupted";
+}
 
 public sealed record SettingsSetArguments(
     [property: MirrorPulseSensitiveData] IReadOnlyDictionary<string, string> Values) : IMirrorPulseControlArguments;

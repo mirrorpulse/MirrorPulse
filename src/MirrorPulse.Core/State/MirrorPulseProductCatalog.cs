@@ -42,7 +42,7 @@ public sealed record MirrorPulseInstanceRuntimeState(
 /// </summary>
 public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
 {
-    public const long CurrentSchemaVersion = 123;
+    public const long CurrentSchemaVersion = 124;
     private readonly FileStream _owner;
     private readonly SqliteConnection _connection;
     private readonly MirrorPulseEdition _edition;
@@ -581,6 +581,8 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
             }
             if (currentVersion < 123)
                 await CreateConflictRequestsAsync(connection, cancellationToken).ConfigureAwait(false);
+            if (currentVersion < 124)
+                await CreateOperationEventsAsync(connection, cancellationToken).ConfigureAwait(false);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.RecoverySchemaPrepared);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.Completed);
             return catalog;

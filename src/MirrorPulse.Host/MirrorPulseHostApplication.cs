@@ -578,7 +578,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 arguments, cancellationToken),
             ReadConflictsAsync,
             GetOperationAsync,
-            GetOperationAsync,
+            WatchOperationAsync,
             CancelOperationAsync,
             RemoveAdapterAsync,
             ExecuteNamespaceMemberMoveAsync,
@@ -1264,8 +1264,23 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             return new(id.ToString("D"), entry.Intent.Request.Action.ToString().ToLowerInvariant(),
                 entry.Intent.Request.ConflictId.ToString("D"), entry.Result.State);
         MirrorPulseUserCommandRecord record = await _catalog.ReadUserCommandAsync(id, cancellationToken)
-            .ConfigureAwait(false) ?? throw new FileNotFoundException("The operation was not found.");
+            .ConfigureAwait(false) ?? throw new OperationNotFoundException();
         return new(record.CommandId.ToString("D"), record.Action, record.TargetId, record.State);
+    }
+
+    private async Task<MirrorPulseControlOperation> WatchOperationAsync(
+        OperationIdArguments arguments, CancellationToken token)
+    {
+        var current = await GetOperationAsync(arguments, token).ConfigureAwait(false);
+        if (arguments.After is not { } after) return current;
+        var page = await _catalog.ReadOperationEventsAsync(Guid.Parse(current.OperationId), after, token)
+            .ConfigureAwait(false);
+        if (page.Events.Count == 0)
+        {
+            return current with { Cursor = after };
+        }
+        var next = page.Events[0];
+        return current with { State = next.State, Cursor = next.Cursor, Reset = page.Reset };
     }
 
     private async Task<MirrorPulseControlOperation> CancelOperationAsync(
@@ -1279,13 +1294,9 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             var result = await _conflictCommands.CancelAsync(entry, cancellationToken).ConfigureAwait(false);
             return current with { State = result.Result.State };
         }
-        if (current.State is "completed" or "resolved" or "superseded" or "failed" or "cancelled")
-            return current;
-        Guid id = Guid.Parse(current.OperationId);
-        await _catalog.SaveUserCommandAsync(new MirrorPulseUserCommandRecord(
-            id, current.Action, current.TargetId, "cancelled"), cancellationToken)
-            .ConfigureAwait(false);
-        return current with { State = "cancelled" };
+        // A legacy receipt has no live cancellation owner. Never rewrite an effect
+        // as cancelled simply because a client asked us to stop it.
+        return current with { Cancellation = current.Terminal ? "terminal" : "too-late" };
     }
 
     private async Task<MirrorPulseAppStatusResponse> RemoveAdapterAsync(

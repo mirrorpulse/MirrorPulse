@@ -87,6 +87,8 @@ public sealed class MirrorPulseControlDispatcher
     }
 }
 
+public sealed class OperationNotFoundException() : Exception("The operation was not found.");
+
 /// <summary>
 /// Maps implementation exceptions to stable, non-sensitive control errors.
 /// </summary>
@@ -118,6 +120,8 @@ public static class MirrorPulseControlErrorMapper
                 retryable: true),
             MirrorPulse.Core.Host.AdapterConfigurationValidationException validation => new ControlError(
                 MirrorPulseControlErrorCodes.InvalidRequest, validation.Message, ErrorCategory.Validation),
+            OperationNotFoundException => new ControlError(
+                MirrorPulseControlErrorCodes.OperationNotFound, "The operation was not found.", ErrorCategory.Validation),
             OperationCanceledException => new ControlError(
                 MirrorPulseControlErrorCodes.OperationCancelled,
                 "The operation was cancelled.",

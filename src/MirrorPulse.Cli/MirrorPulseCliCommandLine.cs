@@ -319,7 +319,9 @@ public static class MirrorPulseCliHelp
           conflict resolve --conflict-id GUID --action ACTION [--operation-id GUID]
             KeepBoth [--preserved-side local|remote] [--preserved-path FILE]
                                          Reuse the same operation ID when retrying a timed-out choice.
-          operation get|watch|cancel      Inspect long-running operations.
+          operation get|cancel --operation-id GUID
+          operation watch --operation-id GUID [--cursor N]
+                                         Stream changes through completion. JSON writes one result per line.
           config                         Read or update settings.
           developer-mode                 Read or update developer mode.
           startup                        Read or update startup behavior.
