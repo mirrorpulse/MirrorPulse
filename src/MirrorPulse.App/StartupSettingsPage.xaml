@@ -7,12 +7,19 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-        <TextBlock Text="MirrorPulse startup" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="Choose whether MirrorPulse starts when you sign in to Windows." TextWrapping="Wrap" />
-        <ToggleSwitch x:Name="StartWithWindowsToggle" Header="Start MirrorPulse with Windows" Toggled="StartWithWindowsToggle_Toggled" />
+    <ScrollViewer>
+        <StackPanel Spacing="16" Padding="32" MaxWidth="760">
+        <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Text="Choose your sign-in preference. Windows controls whether startup is allowed." TextWrapping="Wrap" />
+        <ToggleSwitch x:Name="StartWithWindowsToggle" IsEnabled="False" Header="Start with Windows" Toggled="StartWithWindowsToggle_Toggled" />
         <TextBlock Text="Cloud Files root" FontWeight="SemiBold" />
-        <TextBlock x:Name="SyncRootNameText" Text="MirrorPulse" />
+        <TextBlock x:Name="SyncRootNameText" Text="Loading…" />
         <InfoBar x:Name="StartupStatusBar" IsOpen="False" Severity="Informational" />
-    </StackPanel>
+            <TextBlock Text="Local diagnostics" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder." TextWrapping="Wrap" />
+            <CheckBox x:Name="Logs" Content="Include filtered diagnostic logs" />
+            <Button Content="Export diagnostics" Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
+            <TextBlock x:Name="ExportResult" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+        </StackPanel>
+    </ScrollViewer>
 </Page>

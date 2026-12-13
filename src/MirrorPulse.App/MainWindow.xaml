@@ -18,18 +18,38 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="MirrorPulse.App">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="Assets/AppIcon.ico" />
-            </TitleBar.IconSource>
-        </TitleBar>
-
-        <!--
-            The Frame hosts pages for your application content. Add your UI to
-            MainPage.xaml rather than here so you can use Page features such as
-            navigation events and the Loaded lifecycle.
-        -->
-        <Frame x:Name="RootFrame" Grid.Row="1" />
+        <TitleBar x:Name="AppTitleBar" IsBackButtonVisible="True" IsBackButtonEnabled="False" />
+        <NavigationView x:Name="Shell" Grid.Row="1" IsBackButtonVisible="Collapsed"
+                        IsPaneToggleButtonVisible="False" IsSettingsVisible="False"
+                        PaneDisplayMode="Auto" IsTitleBarAutoPaddingEnabled="False"
+                        OpenPaneLength="268" ExpandedModeThresholdWidth="940"
+                        CompactModeThresholdWidth="640" IsPaneOpen="True">
+            <NavigationView.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="Back_Invoked" />
+            </NavigationView.KeyboardAccelerators>
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="HomeRoute" Content="Home" Icon="Home" AutomationProperties.AutomationId="ShellHome" />
+                <NavigationViewItem x:Name="ConflictRoute" Content="Conflict center" Icon="Flag" AutomationProperties.AutomationId="ShellConflicts" />
+                <NavigationViewItem x:Name="MarketRoute" Content="Market" Icon="Shop" AutomationProperties.AutomationId="ShellMarket" />
+                <NavigationViewItem x:Name="AdaptersRoute" Content="Adapters" Icon="Folder" AutomationProperties.AutomationId="ShellAdapters" />
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="SettingsRoute" Content="Settings" Icon="Setting" AutomationProperties.AutomationId="ShellSettings" />
+                <NavigationViewItem x:Name="AboutRoute" Content="About" Icon="Help" AutomationProperties.AutomationId="ShellAbout" />
+            </NavigationView.FooterMenuItems>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <InfoBar x:Name="OperationBar" IsOpen="False" IsClosable="False"
+                         AutomationProperties.AutomationId="OperationStatus" AutomationProperties.LiveSetting="Polite">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="CancelOperation" Content="Cancel" Click="CancelOperation_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Frame x:Name="RootFrame" Grid.Row="1" />
+            </Grid>
+        </NavigationView>
     </Grid>
 </Window>
-

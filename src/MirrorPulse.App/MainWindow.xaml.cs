@@ -1,33 +1,141 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Host;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
-
 namespace MirrorPulse.App;
 
-/// <summary>
-/// The application window. This hosts a Frame that displays pages. Add your
-/// UI and logic to MainPage.xaml / MainPage.xaml.cs instead of here so you
-/// can use Page features such as navigation events and the Loaded lifecycle.
-/// </summary>
 public sealed partial class MainWindow : Window
 {
+    private readonly CancellationToken _windowLifetime;
+    private Guid? _operation;
+
     public MainWindow()
     {
         InitializeComponent();
-        Title = ProductInfo.Name;
-        AppTitleBar.Title = ProductInfo.Name;
-
+        Title = AppTitleBar.Title = ProductInfo.Name;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-
         AppWindow.SetIcon("Assets/AppIcon.ico");
-
-        // Navigate the root frame to the main page on startup.
+        if (ProductInfo.Edition.DirectAdapterId is not null) Shell.MenuItems.Remove(AdaptersRoute);
+        AppTitleBar.BackRequested += (_, _) => GoBack();
+        AppTitleBar.PaneToggleRequested += (_, _) => Shell.IsPaneOpen = !Shell.IsPaneOpen;
+        Shell.DisplayModeChanged += (_, _) => UpdatePane();
+        Shell.Loaded += (_, _) => UpdatePane();
+        Shell.ItemInvoked += (_, args) =>
+        {
+            var item = args.InvokedItemContainer;
+            Type page = item == ConflictRoute ? typeof(NotificationsPage) :
+                item == MarketRoute ? typeof(MarketPage) :
+                item == AdaptersRoute ? typeof(InstalledAdaptersPage) :
+                item == SettingsRoute ? typeof(StartupSettingsPage) :
+                item == AboutRoute ? typeof(AboutPage) : typeof(MainPage);
+            if (RootFrame.CurrentSourcePageType != page) RootFrame.Navigate(page);
+            if (Shell.DisplayMode != NavigationViewDisplayMode.Expanded) Shell.IsPaneOpen = false;
+        };
+        RootFrame.Navigated += (_, args) =>
+        {
+            if (ProductInfo.Edition.DirectAdapterId is not null && RootFrame.BackStack.LastOrDefault()?.SourcePageType == typeof(MainPage))
+                RootFrame.BackStack.RemoveAt(RootFrame.BackStack.Count - 1);
+            AppTitleBar.IsBackButtonEnabled = RootFrame.CanGoBack;
+            Shell.SelectedItem = args.Content switch
+            {
+                NotificationsPage => ConflictRoute,
+                MarketPage => MarketRoute,
+                AboutPage => AboutRoute,
+                StartupSettingsPage or DeveloperModePage => SettingsRoute,
+                InstalledAdaptersPage or InstanceConfigurationPage or AdapterInstallPage or AdapterUpdatesPage
+                    when ProductInfo.Edition.DirectAdapterId is null => AdaptersRoute,
+                _ => HomeRoute
+            };
+        };
+        var lifetime = new CancellationTokenSource();
+        _windowLifetime = lifetime.Token;
+        Closed += (_, _) =>
+        {
+            lifetime.Cancel();
+            lifetime.Dispose();
+        };
         RootFrame.Navigate(typeof(MainPage));
+    }
+
+    private void UpdatePane()
+    {
+        bool expanded = Shell.DisplayMode == NavigationViewDisplayMode.Expanded;
+        AppTitleBar.IsPaneToggleButtonVisible = !expanded;
+        Shell.IsPaneOpen = expanded;
+    }
+
+    private void Back_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = RootFrame.CanGoBack;
+        GoBack();
+    }
+
+    private void GoBack()
+    {
+        if (RootFrame.CanGoBack) RootFrame.GoBack();
+    }
+
+    internal async Task<MirrorPulseControlOperation> RunOperationAsync(OperationStartArguments request, string title)
+    {
+        if (_operation.HasValue) throw new InvalidOperationException("Another operation is being observed.");
+        _operation = request.OperationId;
+        OperationBar.Title = title;
+        OperationBar.Message = request.OperationId.ToString("D");
+        OperationBar.Severity = InfoBarSeverity.Informational;
+        OperationBar.IsClosable = false;
+        OperationBar.IsOpen = true;
+        CancelOperation.Visibility = Visibility.Visible;
+        CancelOperation.IsEnabled = false;
+        var token = _windowLifetime;
+        try
+        {
+            var receipt = await AppControl.Client.StartOperationAsync(request, token);
+            CancelOperation.IsEnabled = true;
+            if (!receipt.Terminal)
+            {
+                await foreach (var item in AppControl.Client.ObserveOperationAsync(request.OperationId, token: token))
+                {
+                    receipt = item;
+                    OperationBar.Message = $"{item.State} · {item.OperationId}";
+                }
+            }
+            OperationBar.Message = $"{receipt.State} · {receipt.ResultReference ?? receipt.OperationId}";
+            OperationBar.Severity = receipt.State == "completed" ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
+            return receipt;
+        }
+        catch
+        {
+            OperationBar.Severity = InfoBarSeverity.Warning;
+            OperationBar.Message = $"Could not confirm completion. Check operation {request.OperationId:D}.";
+            throw;
+        }
+        finally
+        {
+            CancelOperation.Visibility = Visibility.Collapsed;
+            OperationBar.IsClosable = true;
+            _operation = null;
+        }
+    }
+
+    private async void CancelOperation_Click(object sender, RoutedEventArgs args)
+    {
+        if (_operation is not { } id) return;
+        CancelOperation.IsEnabled = false;
+        try
+        {
+            var result = await AppControl.Client.CancelOperationAsync(id.ToString("D"), _windowLifetime);
+            if (_operation == id) OperationBar.Message = $"{result.Cancellation ?? result.State} · {id:D}";
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            if (_operation != id) return;
+            OperationBar.Message = "Cancellation could not be confirmed.";
+            CancelOperation.IsEnabled = true;
+        }
     }
 
     public void NavigateToAdapterInstall(string packagePath)

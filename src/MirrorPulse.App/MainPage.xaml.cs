@@ -16,6 +16,7 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        Welcome.Text = $"Welcome to {ProductInfo.Name}";
         if (ProductInfo.Edition.DirectAdapterId is not null)
         {
             GetStartedButton.Content = "Open storage";

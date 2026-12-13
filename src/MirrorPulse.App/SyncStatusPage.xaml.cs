@@ -30,9 +30,11 @@ public sealed partial class SyncStatusPage : Page
     {
         try
         {
-            MirrorPulseAppStatusResponse status = requestPoll
-                ? await AppControl.Client.RefreshAsync(force: true)
-                : await AppControl.Client.GetStatusAsync();
+            if (requestPoll)
+                await ((App)Application.Current).CurrentWindow.RunOperationAsync(
+                    new(Guid.NewGuid(), MirrorPulse.Control.Contracts.MirrorPulseControlCommands.SyncRefresh, Force: true),
+                    "Refreshing storage");
+            MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
             PendingUploadsText.Text = $"Pending uploads: {status.PendingUploads}";
             PendingConflictsText.Text =
                 $"Pending conflicts: {status.PendingRemoteConflicts} remote, " +
