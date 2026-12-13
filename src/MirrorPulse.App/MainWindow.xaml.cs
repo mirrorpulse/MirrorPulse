@@ -112,14 +112,8 @@ public sealed partial class MainWindow : Window
         {
             var receipt = await AppControl.Client.StartOperationAsync(request, token);
             CancelOperation.IsEnabled = true;
-            if (!receipt.Terminal)
-            {
-                await foreach (var item in AppControl.Client.ObserveOperationAsync(request.OperationId, token: token))
-                {
-                    receipt = item;
-                    OperationBar.Message = $"{item.State} · {item.OperationId}";
-                }
-            }
+            receipt = await AppControl.Client.WaitForOperationAsync(receipt,
+                item => OperationBar.Message = $"{item.State} · {item.OperationId}", token);
             OperationBar.Message = $"{receipt.State} · {receipt.ResultReference ?? receipt.OperationId}";
             OperationBar.Severity = receipt.State == "completed" ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
             return receipt;

@@ -43,6 +43,22 @@ try {
         Start-Sleep -Milliseconds 100
     }
     if ($window.Current.BoundingRectangle.Width -gt 640) { throw 'Narrow navigation was not exercised.' }
+    # Exercise the actual accelerators on the installed app in compact mode.
+    Add-Type -AssemblyName System.Windows.Forms
+    function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut) {
+        $control = Wait-NavigationControl $ControlId
+        $control.SetFocus()
+        $deadline = [DateTime]::UtcNow.AddSeconds(5)
+        while (-not $control.Current.HasKeyboardFocus -and [DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 100
+        }
+        if (-not $control.Current.HasKeyboardFocus -or $element::FocusedElement.Current.ProcessId -ne $ProcessId) {
+            throw "Keyboard focus is outside the expected installed control $ControlId."
+        }
+        [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
+    }
+    Invoke-NavigationShortcut 'ExportDiagnostics' '^1'
+    Invoke-NavigationShortcut 'GetStarted' '%{LEFT}'
     Invoke-NavigationControl 'ExportDiagnostics'
     $until = [DateTime]::UtcNow.AddSeconds(45)
     do {

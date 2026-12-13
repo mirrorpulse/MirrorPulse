@@ -13,10 +13,12 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliConflictOutcomeTests
 {
     [TestMethod]
-    [DataRow("pending", 11)]
-    [DataRow("resolved", 0)]
-    [DataRow("failed", 7)]
-    public async Task CliReportsActualHostCommandStateThroughCurrentUserPipe(string state, int expectedExit)
+    [DataRow("pending", 11, false)]
+    [DataRow("resolved", 0, true)]
+    [DataRow("failed", 7, true)]
+    [DataRow("resolved", 0, false)]
+    [DataRow("failed", 7, false)]
+    public async Task CliReportsActualHostCommandStateThroughCurrentUserPipe(string state, int expectedExit, bool wait)
     {
         Guid conflictId = Guid.NewGuid();
         Guid commandId = Guid.NewGuid();
@@ -28,7 +30,26 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 Assert.AreEqual(conflictId, arguments.ConflictId);
                 Assert.AreEqual(commandId, arguments.CommandId);
                 return ValueTask.FromResult(new MirrorPulseAppStatusResponse(1, 1, [], [],
-                    ConflictCommand: new MirrorPulseConflictCommandResult(commandId, conflictId, state)));
+                    ConflictCommand: new MirrorPulseConflictCommandResult(commandId, conflictId, wait ? "pending" : state)));
+            });
+        int reads = 0;
+        dispatcher.Register<OperationIdArguments, MirrorPulseControlOperation>(MirrorPulseControlCommands.OperationWatch,
+            (request, _) =>
+            {
+                Assert.AreEqual(commandId.ToString("D"), request.OperationId);
+                return ValueTask.FromResult(new MirrorPulseControlOperation(request.OperationId, "Retry",
+                    conflictId.ToString("D"), request.After == 0 ? "pending" : state, request.After + 1));
+            });
+        dispatcher.Register<ConflictListArguments, MirrorPulseControlConflictList>(MirrorPulseControlCommands.ConflictList,
+            (request, _) =>
+            {
+                Assert.AreEqual(commandId, request.OperationId);
+                Assert.AreEqual(conflictId, request.ConflictId);
+                reads++;
+                var row = new MirrorPulseControlConflict(conflictId.ToString("D"), "instance", "item", "changed",
+                    state, "remote", null, null, DateTimeOffset.UnixEpoch)
+                { Operation = new(commandId, conflictId, state) };
+                return ValueTask.FromResult(new MirrorPulseControlConflictList([row], null));
             });
         using var shutdown = new CancellationTokenSource();
         var server = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe);
@@ -44,6 +65,7 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 string[] arguments = json
                     ? ["--no-start", "--json", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")]
                     : ["--no-start", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")];
+                if (wait) arguments = [.. arguments, "--wait"];
                 int exit = await MirrorPulseCliApplication.RunAsync(arguments, output, error, hostOperations: operations, isPlatformSupported: () => true);
                 Assert.AreEqual(expectedExit, exit);
                 Assert.AreEqual(string.Empty, error.ToString());
@@ -57,6 +79,7 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 }
                 else if (state != "resolved") StringAssert.Contains(output.ToString(), commandId.ToString("D"));
             }
+            Assert.AreEqual(wait ? 2 : 0, reads);
         }
         finally { shutdown.Cancel(); await serve; }
     }

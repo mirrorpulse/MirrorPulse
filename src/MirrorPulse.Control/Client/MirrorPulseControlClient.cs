@@ -190,7 +190,7 @@ public sealed class MirrorPulseControlClient
 
             if (!response.Succeeded)
             {
-                throw new MirrorPulseControlException(response.Error!, request.RequestId);
+                throw new MirrorPulseControlException(MirrorPulseControlErrorCodes.ForClient(response.Error!), request.RequestId);
             }
 
             return response;
@@ -496,6 +496,24 @@ public sealed class MirrorPulseControlClient
         if (!Guid.TryParse(receipt.OperationId, out Guid id) || id != request.OperationId || receipt.Action != request.Action)
             throw new InvalidDataException("The Host returned a different operation.");
         return receipt;
+    }
+
+    /// <summary>Wait for the admitted command without submitting a second mutation.</summary>
+    public async Task<MirrorPulseControlOperation> WaitForOperationAsync(MirrorPulseControlOperation receipt,
+        Action<MirrorPulseControlOperation>? progress = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        if (!Guid.TryParse(receipt.OperationId, out var id) || id == Guid.Empty)
+            throw new InvalidDataException("Missing operation ID.");
+        if (receipt.Terminal) return receipt;
+        await foreach (var item in ObserveOperationAsync(id, token: token))
+        {
+            if (item.Action != receipt.Action || item.TargetId != receipt.TargetId)
+                throw new InvalidDataException("The operation changed during observation.");
+            progress?.Invoke(item);
+            if (item.Terminal) return item;
+        }
+        throw new InvalidDataException("The Host did not return a terminal result.");
     }
 
     public Task<MirrorPulseControlOperation> GetOperationAsync(

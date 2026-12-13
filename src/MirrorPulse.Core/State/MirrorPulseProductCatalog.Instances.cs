@@ -131,7 +131,7 @@ public sealed partial class MirrorPulseProductCatalog
                 {
                     if (pair.First.DirectoryName != pair.Second.DirectoryName &&
                         await RequiresProtectedRootRenameAsync(pair.First, transaction, cancellationToken).ConfigureAwait(false))
-                        throw new AdapterConfigurationValidationException("Rename an existing MirrorPulse folder with the protected root rename command.");
+                        throw AdapterConfigurationValidationException.ProtectedRename();
                 }
             }
 
@@ -141,7 +141,7 @@ public sealed partial class MirrorPulseProductCatalog
             if (change is not null)
             {
                 if (!current.Roots.SequenceEqual(roots))
-                    throw new AdapterConfigurationValidationException("Rename an existing folder using the protected rename command.");
+                    throw AdapterConfigurationValidationException.ProtectedRename();
                 change.Prepare(payload!, next);
                 return updated;
             }

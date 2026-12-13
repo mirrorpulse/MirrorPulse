@@ -201,7 +201,7 @@ public sealed partial class InstanceConfigurationPage : Page
         try
         {
             if (_savedLabels.Any(label => _rootLabels[label.Key].Text.Trim() != label.Value))
-                throw new InvalidDataException("Apply the folder rename separately or restore the original folder name before saving.");
+                throw new InvalidDataException(AdapterConfigurationValidationException.ProtectedRenameMessage);
 
             if (_installation.Form?.Presentation is not null)
             {
@@ -329,5 +329,6 @@ public sealed partial class InstanceConfigurationPage : Page
         ConfigurationStatusBar.Message = message;
         AutomationProperties.SetName(ConfigurationStatusBar, message);
         ConfigurationStatusBar.IsOpen = true;
+        ConfigurationStatusBar.StartBringIntoView();
     }
 }

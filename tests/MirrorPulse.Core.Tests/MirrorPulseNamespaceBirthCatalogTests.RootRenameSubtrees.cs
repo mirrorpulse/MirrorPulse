@@ -40,6 +40,9 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
                 secretFields: new Dictionary<string, string?> { ["token"] = "replacement" },
                 expectedRevision: beforeRegistration.ConfigurationRevision));
         StringAssert.Contains(rejected.Message, "protected root rename command");
+        var response = MirrorPulse.Control.Dispatch.MirrorPulseControlErrorMapper.FromException(rejected);
+        Assert.AreEqual(MirrorPulse.Control.Contracts.MirrorPulseControlErrorCodes.ProtectedRootRenameRequired, response.Code);
+        Assert.AreEqual(rejected.Message, MirrorPulse.Control.Contracts.MirrorPulseControlErrorCodes.ForClient(response).Message);
         MirrorPulseAdapterTopology retained = await catalog.ReadAdapterTopologyAsync();
         Assert.AreEqual(root, retained.Roots.Single());
         AdapterInstance instance = retained.Instances.Single();

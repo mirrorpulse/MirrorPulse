@@ -110,7 +110,7 @@ public static class MirrorPulseControlErrorMapper
                 ErrorCategory.Conflict,
                 retryable: true),
             MirrorPulse.Core.Conflicts.ConflictChoiceBusyException busy => new ControlError(
-                "mp.control.conflictChoiceBusy", busy.Message, ErrorCategory.Conflict),
+                MirrorPulseControlErrorCodes.ConflictChoiceBusy, busy.Message, ErrorCategory.Conflict),
             MirrorPulse.Core.Host.DeploymentRemovalException blocked => new ControlError(
                 MirrorPulseControlErrorCodes.DeploymentRemovalBlocked, blocked.Message, ErrorCategory.Conflict),
             MirrorPulse.Core.Host.AdapterConfigurationRevisionException => new ControlError(
@@ -118,6 +118,9 @@ public static class MirrorPulseControlErrorMapper
                 "The Adapter configuration changed. Reload it before saving.",
                 ErrorCategory.Conflict,
                 retryable: true),
+            MirrorPulse.Core.Host.AdapterConfigurationValidationException { RequiresProtectedRename: true } => new ControlError(
+                MirrorPulseControlErrorCodes.ProtectedRootRenameRequired,
+                MirrorPulse.Core.Host.AdapterConfigurationValidationException.ProtectedRenameMessage, ErrorCategory.Validation),
             MirrorPulse.Core.Host.AdapterConfigurationValidationException validation => new ControlError(
                 MirrorPulseControlErrorCodes.InvalidRequest, validation.Message, ErrorCategory.Validation),
             OperationNotFoundException => new ControlError(

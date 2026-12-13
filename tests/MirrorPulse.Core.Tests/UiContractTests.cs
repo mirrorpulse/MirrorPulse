@@ -9,7 +9,7 @@ public sealed class UiContractTests
         var appRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
         var pages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["MainPage.xaml"] = ["Welcome to MirrorPulse", "GetStartedButton"],
+            ["MainPage.xaml"] = ["x:Name=\"Welcome\"", "GetStartedButton", "Conflicts_Click"],
             ["InstalledAdaptersPage.xaml"] = ["InstalledAdaptersList", "EmptyStateText"],
             ["AdapterInstallPage.xaml"] = [".mpadapter", "InstallButton"],
             ["InstanceConfigurationPage.xaml"] = ["SourcePathTextBox", "RootLabelsPanel", "SecretBox"],
