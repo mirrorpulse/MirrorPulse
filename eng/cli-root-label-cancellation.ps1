@@ -100,8 +100,8 @@ function Invoke-CliRootLabelCancellationLifecycle {
     function Execute-CancellationLabel([string]$Phase, [string]$SourceName, [string]$TargetName, [bool]$Disabled) {
         $prepared = Prepare-CancellationLabel $Phase $SourceName $TargetName
         $arguments = @('--json', '--developer-mode', '--no-start', 'root', 'execute-rename', $prepared.operationId)
-        $response = & $InvokeCli $arguments @(0, 3)
-        if ($response.kind -ceq 'error' -and $response.exitCode -eq 3 -and $response.code -ceq 'mp.control.requestTimeout') {
+        $response = & $InvokeCli $arguments @(0, 4)
+        if ($response.kind -ceq 'error' -and $response.exitCode -eq 4 -and $response.code -ceq 'mp.control.requestTimeout') {
             Save-CancellationOriginal ($Phase + '-execution-timeout') $response
             $budget = [Diagnostics.Stopwatch]::StartNew()
             do {

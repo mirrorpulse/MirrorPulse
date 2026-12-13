@@ -142,7 +142,7 @@ function Assert-CliRootLabelCancellationEvidence {
                 $timeout = Read-CancellationEnvelope ($executionPhase + '-timeout')
                 $observed = @(Read-CancellationOriginal ($executionPhase + '-observed-roots') |
                     Where-Object { $_.root.rootId -ceq $Evidence.rootId })
-                if ($timeout.kind -cne 'error' -or $timeout.exitCode -ne 3 -or $timeout.code -cne 'mp.control.requestTimeout' -or
+                if ($timeout.kind -cne 'error' -or $timeout.exitCode -ne 4 -or $timeout.code -cne 'mp.control.requestTimeout' -or
                     $observed.Count -ne 1 -or $null -ne $observed[0].pendingRename -or
                     $observed[0].root.directoryName -cne $target -or $observed[0].root.label -cne $target) {
                     throw 'A Label receipt obtained by replay requires the original timeout and observed committed destination.'

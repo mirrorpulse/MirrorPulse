@@ -8,9 +8,9 @@ function Wait-CliRootLabelHostStart {
                 Set-Content -LiteralPath (Join-Path $OriginalsDirectory ($Phase + '-' + $Suffix + '.json')) -Encoding utf8
         }
     }
-    $start = & $InvokeCli @('--json', '--no-start', 'host', 'start') @(0, 3)
+    $start = & $InvokeCli @('--json', '--no-start', 'host', 'start') @(0, 4)
     Save-LabelStartOriginal 'start' $start
-    $timedOut = $start.kind -ceq 'error' -and $start.exitCode -eq 3 -and $start.code -ceq 'mp.control.requestTimeout'
+    $timedOut = $start.kind -ceq 'error' -and $start.exitCode -eq 4 -and $start.code -ceq 'mp.control.requestTimeout'
     if (-not $timedOut -and ($start.kind -cne 'result' -or $start.data.processId -le 0)) {
         throw 'The single Host start command did not return a process or a request timeout.'
     }
@@ -52,7 +52,7 @@ function Assert-CliRootLabelHostStartOriginal {
     }
     $start = Read-LabelStartOriginal 'start'
     if ($start.kind -ceq 'result' -and $null -ne $start.data) { return }
-    if ($start.kind -cne 'error' -or $start.exitCode -ne 3 -or $start.code -cne 'mp.control.requestTimeout') {
+    if ($start.kind -cne 'error' -or $start.exitCode -ne 4 -or $start.code -cne 'mp.control.requestTimeout') {
         throw 'Only the original startup request timeout can be resolved by observing the same Host.'
     }
     $starting = Read-LabelStartOriginal 'starting'

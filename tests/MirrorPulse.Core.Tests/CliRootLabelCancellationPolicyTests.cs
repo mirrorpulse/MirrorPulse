@@ -37,6 +37,7 @@ public sealed class CliRootLabelCancellationPolicyTests
     [DataRow("timeout-missing-host")]
     [DataRow("timeout-replaced-host")]
     [DataRow("timeout-host-not-ready")]
+    [DataRow("wrong-timeout-code")]
     [DataRow("resolved-execution-timeout")]
     [DataRow("execution-timeout-missing-observation")]
     [DataRow("execution-timeout-uncommitted")]
@@ -104,7 +105,7 @@ public sealed class CliRootLabelCancellationPolicyTests
                 case "timeout-replaced-host":
                 case "timeout-host-not-ready":
                     await File.WriteAllTextAsync(Path.Combine(directory, "restored-restart-start.json"),
-                        """{"kind":"error","exitCode":3,"code":"mp.control.requestTimeout"}""");
+                        """{"kind":"error","exitCode":4,"code":"mp.control.requestTimeout"}""");
                     if (damage != "timeout-missing-host")
                     {
                         int observed = damage == "timeout-replaced-host" ? 606 : 505;
@@ -114,11 +115,15 @@ public sealed class CliRootLabelCancellationPolicyTests
                     ChangeOriginal(directory, "restored-restart-after",
                         node => node["state"] = damage == "timeout-host-not-ready" ? "Starting" : "Running");
                     break;
+                case "wrong-timeout-code":
                 case "resolved-execution-timeout":
                 case "execution-timeout-missing-observation":
                 case "execution-timeout-uncommitted":
                     await File.WriteAllTextAsync(Path.Combine(directory, "disabled-restore-execution-timeout.json"),
-                        """{"kind":"error","exitCode":3,"code":"mp.control.requestTimeout"}""");
+                        """{"kind":"error","exitCode":4,"code":"mp.control.requestTimeout"}""");
+                    if (damage == "wrong-timeout-code")
+                        await File.WriteAllTextAsync(Path.Combine(directory, "disabled-restore-execution-timeout.json"),
+                            """{"kind":"error","exitCode":3,"code":"mp.control.requestTimeout"}""");
                     if (damage != "execution-timeout-missing-observation")
                     {
                         File.Copy(Path.Combine(directory, "disabled-restore-roots.json"),
