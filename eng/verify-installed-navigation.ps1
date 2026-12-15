@@ -6,11 +6,21 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $process = Get-Process -Id $ProcessId
 try {
-    if ($process.ProcessName -cne 'MirrorPulse.App' -or $process.MainWindowHandle -eq [IntPtr]::Zero) {
-        throw 'Navigation requires an installed application window.'
-    }
-    $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
-    if ($window.Current.ProcessId -ne $ProcessId) { throw 'Unexpected application owner.' }
+    if ($process.ProcessName -cne 'MirrorPulse.App') { throw 'Unexpected application process.' }
+    # File activation can expose a transient window before the WinUI provider is ready.
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        $process.Refresh()
+        if ($process.HasExited) { throw 'Activated application exited before navigation.' }
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            try {
+                $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+                if ($window -and $window.Current.ProcessId -eq $ProcessId) { break }
+            } catch [System.Windows.Automation.ElementNotAvailableException] { }
+        }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'Unexpected application owner.' }
+        Start-Sleep -Milliseconds 150
+    } while ($true)
     $tree = [System.Windows.Automation.TreeScope]::Descendants
     $element = [System.Windows.Automation.AutomationElement]
     function Wait-NavigationControl([string]$Id) {

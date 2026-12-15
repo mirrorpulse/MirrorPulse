@@ -446,6 +446,10 @@ $directProfile
         $directInstallId = $installations[0].installId
         $source = Join-Path $scratch 'direct-source'
         New-Item -ItemType Directory -Path $source | Out-Null
+        $leaf = 'edition-file.txt'
+        $content = 'Signed Local edition fixture'
+        $sourceFile = Join-Path $source $leaf
+        [IO.File]::WriteAllText($sourceFile, $content)
         $custom.WindowId = Start-EditionWindow $custom
         $directName = 'Direct Local'
         $directLabel = 'Direct Local folder'
@@ -576,6 +580,37 @@ $directProfile
         Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
         $evidence.phase = 'Verify the direct root across disable and reenable'
         $originalBinding = (Invoke-EditionCli $custom @('--no-start', 'adapter', 'list')).roots[0]
+        $relative = "$directLabel/$leaf"
+        $rootPath = Join-Path $user $custom.Prefix
+        $managed = Join-Path $rootPath $relative
+        $evidence.phase = 'Verify the signed file under the deployment label'
+        $null = Invoke-EditionCli $custom @('--no-start','sync','refresh','--force','--wait')
+        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        while (!(Test-Path -LiteralPath $managed -PathType Leaf)) {
+            if ([DateTime]::UtcNow -gt $deadline) { throw 'Missing file under the deployment label.' }
+            Start-Sleep -Milliseconds 500
+        }
+        if ($originalBinding.directoryName -cne $directLabel -or (Test-Path -LiteralPath (Join-Path $rootPath $leaf)) -or
+            (Test-Path -LiteralPath (Join-Path (Join-Path $user $standard.Prefix) $relative)) -or
+            [IO.File]::ReadAllText($managed) -cne $content) { throw 'The file did not resolve exclusively under its label.' }
+        $inspect = @('--no-start','namespace','member','inspect',$relative)
+        $resident = Invoke-EditionCli $custom $inspect
+        if (!$resident.memberId -or !$resident.nativeItemId) { throw 'Missing file identity.' }
+        $evidence.directLocal.availability = @{}
+        foreach ($action in 'free-space','pin') {
+            $operationId = [guid]::NewGuid().ToString('D')
+            $change = Invoke-EditionCli $custom @('--no-start','sync',$action,'--path',$relative,'--wait','--operation-id',$operationId)
+            $actual = Invoke-EditionCli $custom $inspect
+            $availability = if ($action -eq 'pin') { 'FullyAvailable' } else { 'OnlineOnly' }
+            $pin = if ($action -eq 'pin') { 'Pinned' } else { 'Unpinned' }
+            if ($change.state -cne 'completed' -or $change.operationId -cne $operationId -or
+                $actual.memberId -cne $resident.memberId -or $actual.nativeItemId -cne $resident.nativeItemId -or
+                $actual.contentAvailability -cne $availability -or $actual.pinState -cne $pin) {
+                throw "Unexpected native file state after $action."
+            }
+            $evidence.directLocal.availability[$action] = @{ content=$availability; pin=$pin }
+        }
+        $evidence.phase = 'Verify pinned bytes across disable and reenable'
         foreach ($enabled in @($false, $true)) {
             $action = if ($enabled) { 'enable' } else { 'disable' }
             $expectedRootState = if ($enabled) { 'Active' } else { 'Disabled' }
@@ -587,7 +622,9 @@ $directProfile
                 $binding.uniquenessKey -cne $originalBinding.uniquenessKey -or (Get-EditionHost $standard) -ne $standard.HostId) {
                 throw 'Changing the direct deployment state changed its stable route or the standard edition.'
             }
+            if ([IO.File]::ReadAllText($managed) -cne $content) { throw "Pinned bytes changed after $action." }
             $evidence.directLocal[$action + 'Binding'] = @{
+                pinnedBytesVerified=$true
                 rootId=$binding.rootId;directoryName=$binding.directoryName;state=$binding.state;hostProcessId=$custom.HostId
             }
         }
@@ -664,7 +701,8 @@ $directProfile
         Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
         if ((Assert-EditionIcon $custom) -cne $evidence.icons.custom -or
             (Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Upgrade changed the edition icons.' }
-        $evidence.directLocal.upgrade = @{ previousVersion=$previousVersion.ToString(); installedVersion=$nextVersion.ToString()
+        if ([IO.File]::ReadAllText($managed) -cne $content) { throw 'Upgrade changed pinned bytes.' }
+        $evidence.directLocal.upgrade = @{ pinnedBytesVerified=$true; previousVersion=$previousVersion.ToString(); installedVersion=$nextVersion.ToString()
             packageSha256=$upgradeHash; retainedDeployment=$true; standardStillRunning=$true }
     }
 
@@ -678,6 +716,7 @@ $directProfile
     }
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
     if ((Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Uninstall changed the standard icon.' }
+    if ($directPackage -and [IO.File]::ReadAllText($sourceFile) -cne $content) { throw 'Uninstall changed source bytes.' }
     $evidence.standardStillRunningAfterCustomUninstall = $true
     if ($VerifyInstalledAuthorization) {
         $evidence.phase = 'Installed WinUI authorization'
