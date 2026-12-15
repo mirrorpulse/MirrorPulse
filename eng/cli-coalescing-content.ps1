@@ -298,7 +298,24 @@ function Invoke-CliCoalescingContentConflict {
         $secondObserved=Wait-CoalescingEdit 'second' $firstOriginals $secondWrittenAt $latest $firstCount $firstWitness.originalOperationIds
         $secondOriginals=$secondObserved.snapshot;$secondWitness=$secondObserved.witness
     }
-    Invoke-CoalescingCli 'queued-status' @('--json','--developer-mode','status')|Out-Null
+    # Reading the last edit stopped the Host. Let its disabled startup scan
+    # settle before changing the backend and enabling dispatch. Otherwise the
+    # scan can observe an enabled route before the Worker is connected.
+    $queued=Confirm-CoalescingDisabled 'queued-status'
+    $deadline=[DateTimeOffset]::UtcNow.AddSeconds(30)
+    $quiet=[Diagnostics.Stopwatch]::StartNew()
+    do {
+        Start-Sleep -Milliseconds 200
+        $current=Confirm-CoalescingDisabled 'pre-enable-status'
+        if($current.pendingUploads -ne $queued.pendingUploads -or $current.pendingUploads -lt 1){
+            $quiet.Restart()
+        }
+        $queued=$current
+        if($quiet.ElapsedMilliseconds -ge 1500){break}
+    }while([DateTimeOffset]::UtcNow -lt $deadline)
+    if($quiet.ElapsedMilliseconds -lt 1500 -or $queued.pendingUploads -lt 1){
+        throw 'The disabled Host did not retain a stable pending queue before re-enabling dispatch.'
+    }
     [IO.File]::WriteAllBytes($source,$remote)
     Invoke-CoalescingCli 'enable' @('--json','--developer-mode','instance','enable','--instance-id',$InstanceId)|Out-Null
     $deadline=[DateTimeOffset]::UtcNow.AddSeconds(30);$conflict=$null
