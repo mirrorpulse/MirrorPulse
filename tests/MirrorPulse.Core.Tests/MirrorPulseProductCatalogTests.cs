@@ -246,6 +246,8 @@ public sealed class MirrorPulseProductCatalogTests
 
         try
         {
+            var refreshId = Guid.NewGuid();
+            var refreshDigest = new string('E', 64);
             MirrorPulseAdapterTopology beforeOpen = await MirrorPulseProductCatalog
                 .ReadAdapterTopologySnapshotAsync(paths);
             Assert.IsEmpty(beforeOpen.Installations);
@@ -271,9 +273,41 @@ public sealed class MirrorPulseProductCatalogTests
                     instanceId, secondInstallId);
                 Assert.AreEqual(secondInstallId, switched.Instances[0].InstallId);
                 Assert.AreEqual(instanceId, switched.Roots[0].InstanceId);
+                Assert.IsTrue(await catalog.AdmitBackgroundCommandAsync(refreshId, "sync.refresh", refreshDigest, default));
+                await catalog.TransitionBackgroundCommandAsync(refreshId, "accepted", "running");
+            }
+
+            // Recreate the S10 catalog shape. S11 additions are idempotent even
+            // for installations that already have the same schema version.
+            var options = new SqliteConnectionStringBuilder
+            {
+                DataSource = paths.ProductCatalogDatabasePath,
+                Mode = SqliteOpenMode.ReadWrite,
+                Pooling = false
+            };
+            await using (var original = new SqliteConnection(options.ConnectionString))
+            {
+                await original.OpenAsync();
+                await using var command = original.CreateCommand();
+                command.CommandText = "DROP TABLE pending_installation_cleanup; DROP INDEX blocked_local_order;";
+                await command.ExecuteNonQueryAsync();
+            }
+
+            await using (var upgraded = await MirrorPulseProductCatalog.OpenAsync(paths))
+            {
+                Assert.AreEqual(0, await upgraded.RecoverInstallationCleanupAsync(Path.Combine(root, "installed")));
+                await upgraded.InterruptBackgroundCommandsAsync(default);
+                var events = await upgraded.ReadOperationEventsAsync(refreshId, 1);
+                Assert.IsFalse(events.Reset);
+                CollectionAssert.AreEqual(new long[] { 2, 3 }, events.Events.Select(row => row.Cursor).ToArray());
+                Assert.AreEqual("running", events.Events[0].State);
+                Assert.AreEqual("interrupted", events.Events[1].State);
             }
 
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths);
+            await reopened.InterruptBackgroundCommandsAsync(default);
+            Assert.IsFalse(await reopened.AdmitBackgroundCommandAsync(refreshId, "sync.refresh", refreshDigest, default));
+            Assert.IsEmpty((await reopened.ReadOperationEventsAsync(refreshId, 3)).Events);
             MirrorPulseAdapterTopology restored = await reopened.ReadAdapterTopologyAsync();
             MirrorPulseAdapterTopology snapshot = await MirrorPulseProductCatalog.ReadAdapterTopologySnapshotAsync(paths);
             Assert.HasCount(2, restored.Installations);
