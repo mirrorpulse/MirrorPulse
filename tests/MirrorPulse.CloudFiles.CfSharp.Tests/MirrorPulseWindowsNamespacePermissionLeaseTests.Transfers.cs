@@ -543,6 +543,14 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         var unchanged = (await catalog.ReadNamespaceTransferAsync(operation, deadline.Token))!;
                         Assert.IsNull(unchanged.CopyStartedAt); Assert.AreEqual(prepared.JournalClaim, unchanged.JournalClaim);
                     }
+                    // Mapping an empty file requires a nonzero capacity and extends
+                    // the fixture. Undo only that deliberate change after the view closes.
+                    if (bytes.Length == 0)
+                    {
+                        Assert.AreEqual(1L, new FileInfo(sourcePath).Length);
+                        await File.WriteAllBytesAsync(sourcePath, bytes, deadline.Token);
+                        Assert.AreEqual(prepared.Plan.Length, new FileInfo(sourcePath).Length);
+                    }
                     if (localOnlyBackendScenario == "occupied-before-copy")
                     {
                         Assert.IsNull(prepared.Plan.SourceRemoteRevision);

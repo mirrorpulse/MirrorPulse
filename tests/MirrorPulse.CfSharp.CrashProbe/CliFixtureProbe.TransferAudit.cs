@@ -35,14 +35,21 @@ public static partial class CliFixtureProbe
             var operations = fixture.Marker.TransferOperationIds;
             if (operations is not { Count: 2 } || operations.Any(id => id == Guid.Empty) || operations.Distinct().Count() != 2)
                 throw new InvalidDataException("The stopped transfer oracle requires two distinct original command IDs.");
-            if ((await fixture.Catalog.ReadNamespaceDispatchFencedRootsAsync()).Count != 0)
+            var fenced = await fixture.Catalog.ReadNamespaceDispatchFencedRootsAsync();
+            if (fenced.Count != 0)
+            {
+                stage = "TransferReceiptsOutstandingFence";
+                var pending = await fixture.Catalog.ReadNamespacePendingOperationsAsync(fenced[0]);
+                if (pending.Count != 0) stage += pending[0].Kind.ToString();
                 throw new InvalidDataException("An unfinished namespace owner cannot be reported as completed transfers.");
+            }
             var receipts = new List<CliTransferFixtureReceipt>();
             bool singleRoot = fixture.Marker.SchemaVersion is 2 or 3;
             foreach (Guid operation in operations)
             {
                 var copy = await fixture.Catalog.ReadNamespaceTransferAsync(operation)
                     ?? throw new InvalidDataException("The original transfer command lost its retained plan.");
+                stage = receipts.Count == 0 ? "TransferReceiptsForward" : "TransferReceiptsReverse";
                 var retirement = await fixture.Catalog.ReadNamespaceRetirementAsync(copy.Plan.DeleteOperationId);
                 var plan = copy.Plan;
                 var source = fixture.Inventory.Roots.SingleOrDefault(root => root.RootId == plan.SourceRoute.RootId);
@@ -60,6 +67,7 @@ public static partial class CliFixtureProbe
                     plan.Source.Identity.ItemId is not { } sourceItem || sourceItem == copy.TargetPublication.ItemId ||
                     copy.TargetPublication.MemberId == plan.Source.Context.Member.MemberId)
                     throw new InvalidDataException("A complete CLI transfer requires its original accepted copy, distinct publication, source retirement and actual completion receipt.");
+                stage = "TransferReceiptsAcknowledgement";
                 int originalCount = copy.JournalClaim.Members.Count;
                 if ((originalCount != 0) != (copy.Acknowledgement.Kind == MirrorPulseTransferAcknowledgementKind.OriginalJournal))
                     throw new InvalidDataException("An empty command cannot claim acknowledgement of captured original notifications.");
