@@ -12,7 +12,10 @@ namespace MirrorPulse.Core.Tests;
 public sealed class AdapterWorkerReadRangeClientTests
 {
     [TestMethod]
-    public async Task SdkWorkerRangeFrameHydratesTheRequestedBytes()
+    [DataRow(3L)]
+    [DataRow(4294967291L)]
+    [DataRow(8589934579L)]
+    public async Task SdkWorkerRangeFrameHydratesTheRequestedBytes(long offset)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         string pipeName = $"mirrorpulse-range-test-{Guid.NewGuid():N}";
@@ -28,13 +31,13 @@ public sealed class AdapterWorkerReadRangeClientTests
         var host = new AdapterWorkerReadRangeClient(server, instanceId, sessionId);
         byte[] content = Encoding.UTF8.GetBytes("range-content");
         var request = new MirrorPulseWorkerReadRangeRequest(instanceId, "notes.txt",
-            ReadOnlyMemory<byte>.Empty, 3, content.Length);
+            ReadOnlyMemory<byte>.Empty, offset, content.Length);
 
         Task<Stream> pending = host.ReadRangeAsync(request, timeout.Token).AsTask();
         AdapterControlFrame command = await worker.ReadAsync(timeout.Token);
         Assert.AreEqual("ReadRange", command.MessageType);
         Assert.AreEqual("notes.txt", command.Payload.GetProperty("path").GetString());
-        Assert.AreEqual(3L, command.Payload.GetProperty("offset").GetInt64());
+        Assert.AreEqual(offset, command.Payload.GetProperty("offset").GetInt64());
         Assert.IsFalse(command.Payload.TryGetProperty("expectedRevision", out _));
         Guid streamId = Guid.NewGuid();
         Task<byte[]> responseBytes = LengthPrefixedFrameReader.ReadAsync(server, timeout.Token).AsTask();
@@ -43,7 +46,7 @@ public sealed class AdapterWorkerReadRangeClientTests
         ControlFrameEnvelope response = ControlFrameJsonCodec.Decode(await responseBytes);
         Task handling = host.HandleResponseAsync(response, timeout.Token).AsTask();
         await worker.SendChunkAsync(new AdapterBinaryChunk(command.RequestId, instanceId.Value,
-            sessionId.Value, streamId, 3, content, true), timeout.Token);
+            sessionId.Value, streamId, offset, content, true), timeout.Token);
         await handling;
 
         await using Stream result = await pending;
@@ -51,6 +54,18 @@ public sealed class AdapterWorkerReadRangeClientTests
         await result.ReadExactlyAsync(received);
         CollectionAssert.AreEqual(content, received);
         host.Close();
+    }
+
+    [TestMethod]
+    public async Task OverflowingRangeNeverReachesTheWorker()
+    {
+        var instance = InstanceId.New();
+        using var pipe = new MemoryStream();
+        var client = new AdapterWorkerReadRangeClient(pipe, instance, WorkerSessionId.New());
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
+            client.ReadRangeAsync(new(instance, "large.bin", default, long.MaxValue - 1, 2)).AsTask());
+        Assert.AreEqual(0L, pipe.Length);
+        client.Close();
     }
 
     [TestMethod]

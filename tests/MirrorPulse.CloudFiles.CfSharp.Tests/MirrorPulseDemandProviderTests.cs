@@ -153,6 +153,61 @@ public sealed class MirrorPulseDemandProviderTests
         Assert.AreEqual(1, transport.DisposedStreams);
     }
 
+    [TestMethod]
+    public async Task EightGiBHydrationKeepsLongOffsetsAndReleasesCanceledChunks()
+    {
+        const long size = 8L << 30;
+        const long boundary = 4L << 30;
+        var instance = InstanceId.New();
+        var transport = new VirtualFile();
+        var provider = new MirrorPulseDemandProvider([instance], transport);
+        byte[] identity = MirrorPulsePlaceholderIdentity.Create(instance, "large").Encode();
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
+            provider.OpenReadAsync("large.bin", identity, size, size - 1, 2).AsTask());
+        await using Stream file = await provider.OpenReadAsync("large.bin", identity, size, 0, size);
+        Assert.AreEqual(size, file.Length);
+        var buffer = new byte[(1 << 20) + 37];
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        foreach (long offset in new[] { boundary - 17, boundary + 33, size - buffer.Length })
+        {
+            file.Seek(offset, SeekOrigin.Begin);
+            await file.ReadExactlyAsync(buffer);
+            for (int i = 0; i < buffer.Length; i++)
+                if (buffer[i] != (byte)((offset + i) % 251)) Assert.Fail($"Wrong byte at {offset + i}.");
+        }
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Assert.IsTrue(bytes is >= 0 and < 8388608, $"Three reads allocated {bytes} bytes.");
+        Assert.AreEqual(0, await file.ReadAsync(buffer));
+        Assert.AreEqual(6, transport.Disposals);
+        file.Seek(-19, SeekOrigin.End);
+        using var cancellation = new CancellationTokenSource();
+        transport.CancelWhenOpened = cancellation;
+        await Assert.ThrowsAsync<OperationCanceledException>(() => file.ReadAsync(buffer, cancellation.Token).AsTask());
+        Assert.AreEqual(size - 19, file.Position);
+        Assert.AreEqual(7, transport.Disposals);
+        transport.CancelWhenOpened = null;
+        Assert.AreEqual(19, await file.ReadAsync(buffer));
+        Assert.AreEqual(8, transport.Disposals);
+        Console.WriteLine($"VirtualBytes={size} MaxChunk={transport.Largest} AllocatedBytes={bytes}");
+    }
+
+    private sealed class VirtualFile : IMirrorPulseWorkerRangeTransport
+    {
+        public int Disposals { get; private set; }
+        public long Largest { get; private set; }
+        public CancellationTokenSource? CancelWhenOpened { get; set; }
+
+        public ValueTask<Stream> ReadRangeAsync(MirrorPulseWorkerReadRangeRequest request, CancellationToken cancellationToken)
+        {
+            Assert.IsTrue(request.Length is > 0 and <= 1048576);
+            Largest = Math.Max(Largest, request.Length);
+            var content = new byte[checked((int)request.Length)];
+            for (int i = 0; i < content.Length; i++) content[i] = (byte)((request.Offset + i) % 251);
+            CancelWhenOpened?.Cancel();
+            return ValueTask.FromResult<Stream>(new RecordingStream(content, () => Disposals++));
+        }
+    }
+
     private sealed class RecordingRangeTransport(byte[] content) : IMirrorPulseWorkerRangeTransport
     {
         public List<MirrorPulseWorkerReadRangeRequest> Requests { get; } = [];
@@ -169,6 +224,62 @@ public sealed class MirrorPulseDemandProviderTests
             int count = Truncate ? Math.Min(2, checked((int)request.Length)) : checked((int)request.Length);
             byte[] bytes = content.AsSpan(checked((int)request.Offset), count).ToArray();
             return ValueTask.FromResult<Stream>(new RecordingStream(bytes, () => DisposedStreams++));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public async Task LargeDirectoryStreamsWithinPageAndQueryBudgets(int count)
+    {
+        var instance = InstanceId.New();
+        var pages = new GeneratedPages(count);
+        var provider = new MirrorPulseDemandProvider([instance], new RecordingRangeTransport([]), pages);
+        byte[] identity = MirrorPulsePlaceholderIdentity.Create(instance, "large-directory").Encode();
+        string? cursor = null;
+        int visited = 0;
+        long maximum = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var page = await provider.FetchChildrenAsync("Folder", identity, cursor);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.IsTrue(allocated is >= 0 and < 4194304, $"Page allocation exceeded budget at {visited}: {allocated}");
+            maximum = Math.Max(maximum, allocated);
+            Assert.AreEqual(Math.Min(count - visited, 128), page.Children.Count);
+            foreach (var child in page.Children)
+            {
+                Assert.AreEqual($"f{visited:D6}", child.Name);
+                visited++;
+            }
+            cursor = page.ContinuationToken;
+            Assert.AreEqual(visited == count, cursor is null);
+        } while (cursor is not null);
+        Assert.AreEqual(count, visited);
+        Assert.AreEqual((count + 127) / 128, pages.Queries);
+        Console.WriteLine($"OS={Environment.OSVersion} Arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture} " +
+            $"Runtime={Environment.Version} Items={visited} Queries={pages.Queries} PageLimit=128 MaxPageBytes={maximum} ElapsedMs={clock.ElapsedMilliseconds}");
+    }
+
+    private sealed class GeneratedPages(int count) : IMirrorPulseDirectoryPageSource
+    {
+        public int Queries { get; private set; }
+
+        public ValueTask<CloudRemoteDirectoryPage> ReadPageAsync(InstanceId instanceId, string normalizedPath,
+            ReadOnlyMemory<byte> continuationCursor, int pageSize, CancellationToken cancellationToken)
+        {
+            Assert.AreEqual(128, pageSize);
+            int offset = continuationCursor.IsEmpty ? 0 : BitConverter.ToInt32(continuationCursor.Span);
+            Assert.AreEqual(Queries * pageSize, offset);
+            Queries++;
+            int end = Math.Min(offset + pageSize, count);
+            var entries = new CloudRemoteDirectoryEntry[end - offset];
+            for (int i = offset; i < end; i++)
+                entries[i - offset] = new($"remote-{i}", "v1", CloudItemKind.File, $"Folder/f{i:D6}", length: 37);
+            return ValueTask.FromResult(end == count
+                ? new CloudRemoteDirectoryPage(entries)
+                : new CloudRemoteDirectoryPage(entries, BitConverter.GetBytes(end), isComplete: false));
         }
     }
 

@@ -83,7 +83,7 @@ public sealed class AdapterWorkerReadRangeClient
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.InstanceId != _instanceId || request.Offset < 0 ||
-            request.Length is < 1 or > MaximumRangeBytes)
+            request.Length is < 1 or > MaximumRangeBytes || request.Offset > long.MaxValue - request.Length)
         {
             throw new ArgumentOutOfRangeException(nameof(request), "The Worker range or instance is invalid.");
         }
