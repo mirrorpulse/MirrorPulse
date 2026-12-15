@@ -600,6 +600,14 @@ try {
             throw "The offline local edit was not retained in the upload journal."
         }
         Write-Host "Offline journal grew from $pendingBeforeWrite to $($queuedStatus.data.pendingUploads) pending upload(s)."
+        foreach ($mode in '--preview','--confirm') {
+            $blocked = Invoke-MirrorPulseCli @('--json','--no-start','instance','remove',
+                '--instance-id',$instanceId,$mode) -ExpectedExitCode @(7)
+            if ($blocked.kind -cne 'error' -or $blocked.code -cne 'mp.control.deploymentRemovalBlocked') {
+                throw "Removal $mode did not identify the pending upload."
+            }
+        }
+
         # Prove persistence while dispatch is still disabled. Restarting immediately after enable
         # races the Worker's first create and turns this check into an ambiguous in-flight mutation.
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "restart") | Out-Null

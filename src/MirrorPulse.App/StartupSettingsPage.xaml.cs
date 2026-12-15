@@ -32,8 +32,19 @@ public sealed partial class StartupSettingsPage : Page
         AdapterLanguage.IsEnabled = Appearance.IsEnabled = false;
         try
         {
+            bool startupWriteFailed = false;
             if (value.HasValue)
-                await AppControl.Client.SetSettingsAsync(new(StartWithWindows: value));
+            {
+                try
+                {
+                    await AppControl.Client.SetSettingsAsync(new(StartWithWindows: value));
+                }
+                catch (Exception error) when (error is not OutOfMemoryException)
+                {
+                    // Windows policy can change while the page is open. Read back without retrying the write.
+                    startupWriteFailed = true;
+                }
+            }
             if (apply)
                 await AppControl.Client.SetSettingsAsync(new(Locale: AdapterLanguage.Text, Theme: (string)Appearance.SelectedItem));
             var settings = await AppControl.Client.GetSettingsAsync();
@@ -58,10 +69,16 @@ public sealed partial class StartupSettingsPage : Page
                 "Unavailable" => "Startup is only available for an installed edition.",
                 _ => $"Windows sign-in task: {settings.StartupState}"
             };
+            if (startupWriteFailed && settings.StartWithWindows != value)
+            {
+                StartupStatusBar.Severity = InfoBarSeverity.Warning;
+                StartupStatusBar.Message = "Startup was not changed. " + StartupStatusBar.Message;
+            }
             StartupStatusBar.IsOpen = true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            if (value.HasValue) StartWithWindowsToggle.IsOn = !value.Value;
             StartupStatusBar.Severity = InfoBarSeverity.Warning;
             StartupStatusBar.Message = apply
                 ? "Could not confirm preferences. Check the language code and retry."

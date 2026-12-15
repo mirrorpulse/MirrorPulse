@@ -67,9 +67,10 @@ public sealed partial class MainWindow : Window
         Starting.IsActive = false;
         Starting.Visibility = Visibility.Collapsed;
         Shell.IsEnabled = true;
-        RootFrame.Navigate(typeof(MainPage));
         return true;
     }
+
+    internal void NavigateHome() => RootFrame.Navigate(typeof(MainPage));
 
     internal void ApplyTheme(string theme)
     {

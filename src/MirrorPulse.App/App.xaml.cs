@@ -88,25 +88,36 @@ public partial class App : Application
 #endif
         _window = new MainWindow();
         _window.Activate();
-        if (!await _window.StartAsync()) return;
+        // Read the launch payload on the activation callback before yielding to Host startup.
         AppActivationArguments activation = Microsoft.Windows.AppLifecycle.AppInstance
             .GetCurrent().GetActivatedEventArgs();
+        string? packagePath = null;
+        Guid? destination = null;
         if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is IProtocolActivatedEventArgs protocol &&
             ConflictNavigation.TryRead(protocol.Uri, out var conflictId))
         {
-            _shownNotifications.Add(conflictId.ToString("D"));
-            _window.NavigateToConflict(conflictId);
+            destination = conflictId;
         }
-        else if (activation.Kind == ExtendedActivationKind.File &&
-            activation.Data is IFileActivatedEventArgs files)
+        else if (activation.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
         {
-            string? packagePath = files.Files.Select(file => file.Path).FirstOrDefault(path =>
+            packagePath = files.Files.Select(file => file.Path).FirstOrDefault(path =>
                 string.Equals(System.IO.Path.GetExtension(path), ".mpadapter",
                     StringComparison.OrdinalIgnoreCase));
-            if (packagePath is not null)
-            {
-                _window.NavigateToAdapterInstall(packagePath);
-            }
+        }
+
+        if (!await _window.StartAsync()) return;
+        if (destination is Guid id)
+        {
+            _shownNotifications.Add(id.ToString("D"));
+            _window.NavigateToConflict(id);
+        }
+        else if (packagePath is not null)
+        {
+            _window.NavigateToAdapterInstall(packagePath);
+        }
+        else
+        {
+            _window.NavigateHome();
         }
         _notificationTimer = _window.DispatcherQueue.CreateTimer();
         _notificationTimer.Interval = TimeSpan.FromSeconds(2);
