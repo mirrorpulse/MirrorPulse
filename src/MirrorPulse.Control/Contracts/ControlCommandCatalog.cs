@@ -68,6 +68,7 @@ public static class MirrorPulseControlCommands
     public const string NamespaceMemberPrepareMove = "namespace.member.prepareMove";
     public const string NamespaceBirthRecover = "namespace.birth.recover";
 
+    public const string SyncBlocked = "sync.blocked";
     public const string SyncStatus = "sync.status";
     public const string PinFile = "sync.pin";
     public const string FreeSpace = "sync.free-space";
@@ -149,6 +150,7 @@ public static class MirrorPulseControlCommands
         new(NamespaceMemberTree, "namespace", false, false),
         new(NamespaceMemberPrepareMove, "namespace", true, false),
         new(NamespaceBirthRecover, "namespace", true, false),
+        new(SyncBlocked, "sync", false, false),
         new(SyncStatus, "sync", false, false),
         new(SyncRefresh, "sync", true, false),
         new(ConflictList, "conflict", false, false),

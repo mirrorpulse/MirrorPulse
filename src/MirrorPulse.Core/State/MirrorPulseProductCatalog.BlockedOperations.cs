@@ -14,6 +14,8 @@ public enum MirrorPulseLocalOperationBlockReason
 public sealed record MirrorPulseBlockedLocalOperation(Guid OperationId, InstanceId? InstanceId,
     string RelativePath, MirrorPulseLocalOperationBlockReason Reason, DateTimeOffset ObservedAt);
 
+public sealed record BlockedOperationPage(IReadOnlyList<MirrorPulseBlockedLocalOperation> Items, long Total, string? NextCursor);
+
 public sealed partial class MirrorPulseProductCatalog
 {
     public async Task SaveBlockedLocalOperationAsync(MirrorPulseBlockedLocalOperation operation,
@@ -53,19 +55,66 @@ public sealed partial class MirrorPulseProductCatalog
     public async Task<IReadOnlyList<MirrorPulseBlockedLocalOperation>> ReadBlockedLocalOperationsAsync(
         CancellationToken cancellationToken = default)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var rows = new List<MirrorPulseBlockedLocalOperation>();
+        string? after = null;
+        do
+        {
+            var page = await ReadBlockedPageAsync(100, after, cancellationToken).ConfigureAwait(false);
+            rows.AddRange(page.Items);
+            after = page.NextCursor;
+        } while (after is not null);
+        return rows.AsReadOnly();
+    }
+
+    public async Task<BlockedOperationPage> ReadBlockedPageAsync(int limit, string? cursor, CancellationToken token)
+    {
+        if (limit is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(limit));
+        string observed = string.Empty, key = string.Empty;
+        if (cursor is not null)
+        {
+            if (cursor.Length != 51 ||
+                !long.TryParse(cursor.AsSpan(0, 19), NumberStyles.None, CultureInfo.InvariantCulture, out long ticks) ||
+                ticks > DateTimeOffset.MaxValue.Ticks || !Guid.TryParseExact(cursor.AsSpan(19), "N", out Guid id) || id == Guid.Empty)
+                throw new ArgumentException("Invalid blocked operation cursor.", nameof(cursor));
+            observed = new DateTimeOffset(ticks, TimeSpan.Zero).ToString("O", CultureInfo.InvariantCulture);
+            key = id.ToString("D");
+        }
+        await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             ThrowIfDisposed();
-            await using var command = _connection.CreateCommand();
-            command.CommandText = "SELECT operation_id, instance_id, relative_path, reason, observed_utc FROM blocked_local_operations ORDER BY observed_utc, operation_id;";
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            var result = new List<MirrorPulseBlockedLocalOperation>();
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                result.Add(new(Guid.Parse(reader.GetString(0)), reader.IsDBNull(1) ? null : InstanceId.Parse(reader.GetString(1)),
-                    reader.GetString(2), (MirrorPulseLocalOperationBlockReason)reader.GetInt32(3),
-                    DateTimeOffset.Parse(reader.GetString(4), CultureInfo.InvariantCulture)));
-            return result.AsReadOnly();
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            using var command = _connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "SELECT COUNT(*) FROM blocked_local_operations;";
+            long total = Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture);
+            command.CommandText = """
+                SELECT operation_id, instance_id, relative_path, reason, observed_utc FROM blocked_local_operations
+                WHERE (observed_utc, operation_id) > ($after, $key)
+                ORDER BY observed_utc, operation_id LIMIT $take;
+                """;
+            command.Parameters.AddWithValue("$after", observed);
+            command.Parameters.AddWithValue("$key", key);
+            command.Parameters.AddWithValue("$take", limit + 1);
+            var result = new List<MirrorPulseBlockedLocalOperation>(limit);
+            string? next = null;
+            await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                {
+                    if (result.Count == limit)
+                    {
+                        var last = result[^1];
+                        next = last.ObservedAt.UtcTicks.ToString("D19", CultureInfo.InvariantCulture) + last.OperationId.ToString("N");
+                        break;
+                    }
+                    result.Add(new(Guid.Parse(reader.GetString(0)), reader.IsDBNull(1) ? null : InstanceId.Parse(reader.GetString(1)),
+                        reader.GetString(2), (MirrorPulseLocalOperationBlockReason)reader.GetInt32(3),
+                        DateTimeOffset.Parse(reader.GetString(4), CultureInfo.InvariantCulture)));
+                }
+            }
+            transaction.Commit();
+            return new(result.AsReadOnly(), total, next);
         }
         finally { _gate.Release(); }
     }

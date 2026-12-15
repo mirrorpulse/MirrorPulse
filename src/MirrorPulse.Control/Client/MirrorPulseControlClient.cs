@@ -250,6 +250,11 @@ public sealed class MirrorPulseControlClient
             System.Text.Encoding.UTF8.GetBytes(data.GetRawText()));
     }
 
+    public Task<ControlBlockedPage> GetBlockedOperationsAsync(BlockedPageArguments request,
+        CancellationToken token = default) =>
+        SendAsync<BlockedPageArguments, ControlBlockedPage>(
+            MirrorPulseControlCommands.SyncBlocked, request, token);
+
     public Task<MirrorPulseAppStatusResponse> GetStatusAsync(CancellationToken cancellationToken = default) =>
         SendAsync<ControlEmptyArguments, MirrorPulseAppStatusResponse>(
             MirrorPulseControlCommands.SyncStatus, new(), cancellationToken);

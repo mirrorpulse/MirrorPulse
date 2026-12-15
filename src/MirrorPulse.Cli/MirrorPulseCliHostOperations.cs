@@ -201,6 +201,18 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     result = await _client.GetStatusAsync(cancellationToken).ConfigureAwait(false);
                     human = FormatStatus((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result);
                     break;
+                case ("sync", "blocked"):
+                    if (!int.TryParse(GetOptionalOption(command.Arguments, "limit") ?? "50",
+                            System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int blockedLimit) ||
+                        blockedLimit is < 1 or > 100)
+                        throw new ArgumentException("The page size must be between 1 and 100.");
+                    var blockedPage = await _client.GetBlockedOperationsAsync(
+                        new(blockedLimit, GetOptionalOption(command.Arguments, "cursor")), cancellationToken).ConfigureAwait(false);
+                    result = blockedPage;
+                    human = $"Blocked operations: {blockedPage.Total}" +
+                        string.Concat(blockedPage.Items.Select(row => Environment.NewLine + $"{row.OperationId:D} · {row.Reason} · {row.RelativePath}")) +
+                        (blockedPage.NextCursor is { } nextBlocked ? Environment.NewLine + $"Next cursor: {nextBlocked}" : string.Empty);
+                    break;
                 case ("sync", "refresh"):
                     result = await _client.RefreshAsync(HasFlag(command.Arguments, "force"), cancellationToken)
                         .ConfigureAwait(false);
@@ -984,6 +996,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private static string FormatStatus(MirrorPulse.Core.Host.MirrorPulseAppStatusResponse status) =>
         $"Pending uploads: {status.PendingUploads}; remote conflicts: {status.PendingRemoteConflicts}; " +
+        $"blocked operations: {status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0}; " +
         $"upload conflicts: {status.PendingUploadConflicts}; instances: {status.Instances.Count}; " +
         $"needs attention: {status.Instances.Count(item => AdapterDeploymentGroup.RequiresAttention(item.Deployment, item.HealthIssues))}" +
         FormatDeployments(status.Instances.Select(item => (item.DisplayName, item.Deployment))) +

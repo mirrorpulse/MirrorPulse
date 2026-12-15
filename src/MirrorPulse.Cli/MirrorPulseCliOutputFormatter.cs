@@ -110,6 +110,7 @@ public static class MirrorPulseCliOutputFormatter
             };
             PageMetadata? page = value switch
             {
+                ControlBlockedPage blocked => new(blocked.Items.Count, blocked.NextCursor),
                 MirrorPulseControlConflictList conflicts => new(conflicts.Items.Count, conflicts.NextCursor),
                 MirrorPulseControlRemoteDeletePage deletes => new(deletes.Entries.Count, deletes.NextCommandId?.ToString("D")),
                 MirrorPulseControlRemoteRetirementPage retirements => new(retirements.Entries.Count, retirements.NextOperationId?.ToString("D")),

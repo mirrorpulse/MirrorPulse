@@ -18,6 +18,11 @@ public sealed class MirrorPulseSensitiveDataAttribute : Attribute;
 
 public sealed record ControlEmptyArguments : IMirrorPulseControlArguments;
 
+public sealed record BlockedOperationItem(Guid OperationId, string RelativePath, string Reason);
+public sealed record ControlBlockedPage(IReadOnlyList<BlockedOperationItem> Items, long Total, string? NextCursor);
+
+public sealed record BlockedPageArguments(int Limit = 50, string? Cursor = null) : IMirrorPulseControlArguments;
+
 public sealed record SyncRefreshArguments(bool Force = false) : IMirrorPulseControlArguments;
 
 public sealed record HostLifecycleArguments(bool Force = false) : IMirrorPulseControlArguments;

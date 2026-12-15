@@ -45,6 +45,7 @@ Run `mp --help` for the complete syntax.
 
 | Command | Purpose |
 | --- | --- |
+| `mp sync blocked [--limit N] [--cursor CURSOR]` | Review local operations that need attention. Status includes the first 50. Use the next cursor to continue, with 1–100 rows per page. |
 | `mp sync pin --path RELATIVE_PATH`, `mp sync free-space --path RELATIVE_PATH` | Keep one file offline or release its local data. Use `--wait` to confirm completion or `--detach` to observe the operation later. Reuse `--operation-id GUID` only for the same request. |
 | `mp status`, `mp sync status`, `mp sync refresh [--force]` | Inspect work or request a synchronization pass. Use `--force` to retry immediately during backoff. |
 | `mp host status\|start\|stop\|restart` | Inspect or control the current user's Host. |

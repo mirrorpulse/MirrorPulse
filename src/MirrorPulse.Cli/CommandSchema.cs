@@ -14,6 +14,7 @@ internal sealed class CommandSchema
         host stop
         host restart
         sync status
+        sync blocked [--limit N] [--cursor CURSOR]
         sync pin --path RELATIVE_PATH [--operation-id GUID] [--wait] [--detach]
         sync free-space --path RELATIVE_PATH [--operation-id GUID] [--wait] [--detach]
         sync refresh [--force] [--operation-id GUID] [--wait] [--detach]

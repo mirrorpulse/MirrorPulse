@@ -61,8 +61,41 @@ public sealed partial class SyncStatusPage : Page
     private void NotificationsButton_Click(object sender, RoutedEventArgs e) =>
         Frame.Navigate(typeof(NotificationsPage));
 
+    private long _statusRequest;
+    private string? _nextBlocked;
+
+    private void ShowBlocked(ControlBlockedPage page)
+    {
+        _nextBlocked = page.NextCursor;
+        BlockedPanel.Visibility = page.Total == 0 ? Visibility.Collapsed : Visibility.Visible;
+        BlockedTitle.Text = $"Blocked local operations · {page.Total}";
+        BlockedRows.Text = string.Join(Environment.NewLine, page.Items.Select(item => $"{item.RelativePath} · {item.Reason}"));
+        NextBlocked.IsEnabled = true;
+        NextBlocked.Visibility = _nextBlocked is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void NextBlocked_Click(object sender, RoutedEventArgs args)
+    {
+        if (_nextBlocked is not { } cursor) return;
+        long version = _statusRequest;
+        NextBlocked.IsEnabled = false;
+        try
+        {
+            var page = await AppControl.Client.GetBlockedOperationsAsync(new(Cursor: cursor));
+            if (version == _statusRequest) ShowBlocked(page);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (version != _statusRequest) return;
+            NextBlocked.IsEnabled = true;
+            StatusMessageText.Text = "Could not read the next page. Retry or refresh.";
+        }
+    }
+
     private async Task RefreshAsync(bool requestPoll = false)
     {
+        long version = ++_statusRequest;
+        BlockedPanel.Visibility = Visibility.Collapsed;
         try
         {
             if (requestPoll)
@@ -70,6 +103,11 @@ public sealed partial class SyncStatusPage : Page
                     new(Guid.NewGuid(), MirrorPulse.Control.Contracts.MirrorPulseControlCommands.SyncRefresh, Force: true),
                     "Refreshing storage");
             MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
+            if (version != _statusRequest) return;
+            ShowBlocked(new(status.BlockedLocalOperations?.Select(row =>
+                new BlockedOperationItem(row.OperationId, row.RelativePath, row.Reason.ToString())).ToArray() ?? [],
+                status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0,
+                status.BlockedOperationCursor));
             PendingUploadsText.Text = $"Pending uploads: {status.PendingUploads}";
             PendingConflictsText.Text =
                 $"Pending conflicts: {status.PendingRemoteConflicts} remote, " +
@@ -109,9 +147,9 @@ public sealed partial class SyncStatusPage : Page
                 ? "No Adapter instances are configured."
                 : "Cursor values are shown as fingerprints to keep opaque tokens private.";
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            StatusMessageText.Text = $"Could not read sync status: {exception.Message}";
+            if (version == _statusRequest) StatusMessageText.Text = "Unable to read sync status. Check the Host and refresh.";
         }
     }
 

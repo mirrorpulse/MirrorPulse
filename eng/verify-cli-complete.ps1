@@ -85,6 +85,7 @@ $shared = @{
     WaitForOperation = 'OperationWatch'
     CancelOperation = 'OperationCancel'
     PreviewDiagnostics = 'DiagnosticsPreview'
+    GetBlockedOperations = 'SyncBlocked'
     GetSettings = 'SettingsGet'
     SetSettings = 'SettingsSet'
 }

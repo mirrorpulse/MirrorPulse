@@ -175,6 +175,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                         reason INTEGER NOT NULL,
                         observed_utc TEXT NOT NULL
                     );
+                    CREATE INDEX IF NOT EXISTS blocked_local_order ON blocked_local_operations(observed_utc, operation_id);
                     CREATE TABLE IF NOT EXISTS mutation_intents (
                         operation_id TEXT PRIMARY KEY,
                         payload BLOB NOT NULL,

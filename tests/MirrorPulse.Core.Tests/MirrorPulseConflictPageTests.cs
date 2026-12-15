@@ -14,6 +14,38 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task BlockedOperationsPageThroughEqualTimestampsAfterTheCursorRowIsCleared()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        using var seed = Connection(fixture.Catalog).CreateCommand();
+        seed.CommandText = """
+            WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<10000)
+            INSERT INTO blocked_local_operations(operation_id, relative_path, reason, observed_utc)
+            SELECT printf('00000000-0000-0000-0000-%012d',i), 'folder/file', 0,
+                '2026-12-15T00:00:00.0000000+00:00' FROM n;
+            """;
+        await seed.ExecuteNonQueryAsync();
+        var first = await fixture.Catalog.ReadBlockedPageAsync(50, null, default);
+        Assert.AreEqual(10000L, first.Total);
+        Assert.HasCount(50, first.Items);
+        Assert.IsNotNull(first.NextCursor);
+        await fixture.Catalog.ClearBlockedLocalOperationAsync(first.Items[^1].OperationId);
+        var seen = first.Items.Select(item => item.OperationId).ToHashSet();
+        string? cursor = first.NextCursor;
+        while (cursor is not null)
+        {
+            var page = await fixture.Catalog.ReadBlockedPageAsync(100, cursor, default);
+            Assert.AreEqual(9999L, page.Total);
+            Assert.IsTrue(page.Items.Count is > 0 and <= 100);
+            foreach (var row in page.Items) Assert.IsTrue(seen.Add(row.OperationId));
+            cursor = page.NextCursor;
+        }
+        Assert.HasCount(10000, seen);
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => fixture.Catalog.ReadBlockedPageAsync(1, "invalid", default));
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => fixture.Catalog.ReadBlockedPageAsync(101, null, default));
+    }
+
+    [TestMethod]
     public async Task ARejectedGroupCannotExposeAPartialChoice()
     {
         await using var fixture = await Fixture.OpenAsync();
