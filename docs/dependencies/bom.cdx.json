@@ -6,8 +6,8 @@
     {
       "type": "library",
       "name": "CfSharp.Native",
-      "version": "0.1.0-preview.19",
-      "purl": "pkg:nuget/CfSharp.Native@0.1.0-preview.19",
+      "version": "0.1.0-preview.20",
+      "purl": "pkg:nuget/CfSharp.Native@0.1.0-preview.20",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -15,16 +15,16 @@
       ],
       "hashes": [
         {
-          "content": "9347df7ab3f5295b82cd3be4080a8d839de30531c44be0eb9e473e5e1f5073fc8e017167e5be2b185028818201b6fc3a4e573f90889398db642a7bd07721caa8",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "7c43f2d9e3715a50f0efa1849fe37bf3f325c09d417801dfd47528f12674bfea2ad86adc6836c54990253355fa140706281fe7fa630e444a6949cb88c3ba2e72"
         }
       ]
     },
     {
       "type": "library",
       "name": "CfSharp.Storage.Sqlite",
-      "version": "0.1.0-preview.19",
-      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@0.1.0-preview.19",
+      "version": "0.1.0-preview.20",
+      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@0.1.0-preview.20",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -32,16 +32,16 @@
       ],
       "hashes": [
         {
-          "content": "11fe29d5c2a1c8876b733f353ae7767d5861a89995038fd969a888060ef6d277ed691f477210e76b32d3e4ce3b5269d3ecf1f28387d42a974387f71148e194a0",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "07c58f1a54f250ec378c6d8d8fe708bc3507bf55e6f5fe9a962969d9b4da31413d8b92331f88b7b21fc454d27d671e9c1de98583b7f239b9200aadf3bf130f86"
         }
       ]
     },
     {
       "type": "library",
       "name": "CfSharp",
-      "version": "0.1.0-preview.19",
-      "purl": "pkg:nuget/CfSharp@0.1.0-preview.19",
+      "version": "0.1.0-preview.20",
+      "purl": "pkg:nuget/CfSharp@0.1.0-preview.20",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -49,16 +49,16 @@
       ],
       "hashes": [
         {
-          "content": "6381c20d41e2060fe6704f7a725f34260e34fca64a4521692ac425474c3d9dbbd3a417495189c032e7ca6b2d719ace61cff915a17d96fc157cc4a04ffdb92ab8",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "5ec274b0962ee6633547c696f0e19c4eb8a7af96dfb1692ac794ca64c2f8a77b007773695c51906608172005ab7d0d29ea4a726749642394f8bbfd19192de379"
         }
       ]
     },
     {
       "type": "library",
       "name": "Microsoft.AspNetCore.App.Runtime.win-arm64",
-      "version": "10.0.12",
-      "purl": "pkg:nuget/Microsoft.AspNetCore.App.Runtime.win-arm64@10.0.12",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.App.Runtime.win-arm64@10.0.16",
       "licenses": [
         {
           "expression": "MIT"
@@ -66,16 +66,16 @@
       ],
       "hashes": [
         {
-          "content": "3e0bd382313a89ce4940a98179399277c87444742f9cbf3d732b01a99eb6b5fd3966ac03d197d59f02b642a43c992f91c76395439602b95646753502e3a6a0b5",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "bcf739afec68d5b62c088d1c7dbc4d74a46405ad725c363dd3b3ade9cc66a5b42ec43b313b35f18a75fab9ba6c022ebadb595b9ffc8175e29a686dd30649130c"
         }
       ]
     },
     {
       "type": "library",
       "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
-      "version": "10.0.12",
-      "purl": "pkg:nuget/Microsoft.AspNetCore.App.Runtime.win-x64@10.0.12",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.App.Runtime.win-x64@10.0.16",
       "licenses": [
         {
           "expression": "MIT"
@@ -83,8 +83,8 @@
       ],
       "hashes": [
         {
-          "content": "9fca92913dca9245d2a6ef5453be3cc3311bac3c0b3890a4386c58d03fedbd63b051751b4b6a9193989c606d92ba447bfa2d5e3bc605e2c3a5fa2bdba218513c",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "08c7076496a032763811b821b16dc65e81a3e4d55bc6a12928045258f5e7168c99028806ac7b136f474947a8b0244524874d82e43aa1a8dbb5adbd68679eb99f"
         }
       ]
     },
@@ -100,8 +100,8 @@
       ],
       "hashes": [
         {
-          "content": "e598d1fcb9f07b8682103bd40ef77b7860c9206dbb2696724cfda63fc8abddeac610e7f79df9006f9eaa7f0e2bbe034c2934c51e84b69ea8e579ad4b51025ed7",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "e598d1fcb9f07b8682103bd40ef77b7860c9206dbb2696724cfda63fc8abddeac610e7f79df9006f9eaa7f0e2bbe034c2934c51e84b69ea8e579ad4b51025ed7"
         }
       ]
     },
@@ -117,16 +117,16 @@
       ],
       "hashes": [
         {
-          "content": "40647233e9827c755652a500634f734a39909b5b3b9bb811bf7abc7f062b687faf503c5078c348be0e1c438662952c582d65c3dfbfb377ad85a87dd745b9ed7f",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "40647233e9827c755652a500634f734a39909b5b3b9bb811bf7abc7f062b687faf503c5078c348be0e1c438662952c582d65c3dfbfb377ad85a87dd745b9ed7f"
         }
       ]
     },
     {
       "type": "library",
       "name": "Microsoft.NETCore.App.Runtime.win-arm64",
-      "version": "10.0.12",
-      "purl": "pkg:nuget/Microsoft.NETCore.App.Runtime.win-arm64@10.0.12",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.NETCore.App.Runtime.win-arm64@10.0.16",
       "licenses": [
         {
           "expression": "MIT"
@@ -134,16 +134,16 @@
       ],
       "hashes": [
         {
-          "content": "b9c3af665938fe5f0dd8d8424405ab5f40d7e3f741142f541606552c039be345b3a2496d2c16cd61b948a67f2d7f3eea916b10853ab4f0a61ae6fc07da40223e",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "0513df0402dfec2d3f6eed0a7d57fd6c30b94d251cc7ea0bcb7b81ad220a3d0eede84ef3032520100cac348e8ce716ae4dda8faad4d14731df0ebd48c50b06c6"
         }
       ]
     },
     {
       "type": "library",
       "name": "Microsoft.NETCore.App.Runtime.win-x64",
-      "version": "10.0.12",
-      "purl": "pkg:nuget/Microsoft.NETCore.App.Runtime.win-x64@10.0.12",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.NETCore.App.Runtime.win-x64@10.0.16",
       "licenses": [
         {
           "expression": "MIT"
@@ -151,8 +151,8 @@
       ],
       "hashes": [
         {
-          "content": "39afcb222032eabebe2c7fa51a37c491c6b0f456796ad7888431971b8eef4f689caee5454260398ce0ffafe491c565891b35e73afc67585a3e4c4bde995710ee",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "827548a84efcc434130d8be0b4f997783df862f3133ac344df53059a76130370be5ad7d6f3d64e75a35a4ac038e2ae5d289c3112dc72d562a0561250985c56f4"
         }
       ]
     },
@@ -164,15 +164,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77",
-            "name": "NuGet declared file license: LICENSE.txt"
+            "name": "NuGet declared file license: LICENSE.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77"
           }
         }
       ],
       "hashes": [
         {
-          "content": "0a9abb1068228e208dd258354654d9b99711933ca8fd4494f5c1093123e1e851b83cb8e64c4a49e4d2ae26a434e8e36755501109c4cb7f7d488e3845254ac0a7",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "0a9abb1068228e208dd258354654d9b99711933ca8fd4494f5c1093123e1e851b83cb8e64c4a49e4d2ae26a434e8e36755501109c4cb7f7d488e3845254ac0a7"
         }
       ]
     },
@@ -184,15 +184,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103"
           }
         }
       ],
       "hashes": [
         {
-          "content": "c73a4bf9a2a11753e904f61fd58b005f6f4d7a58df12ebb511d7c05dcd7dc864776f51c78550db96b9152ee58fd10d7962eac6d3ab8edce2562c711e7e640b22",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "c73a4bf9a2a11753e904f61fd58b005f6f4d7a58df12ebb511d7c05dcd7dc864776f51c78550db96b9152ee58fd10d7962eac6d3ab8edce2562c711e7e640b22"
         }
       ]
     },
@@ -204,15 +204,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.MSIX/1.7.251221100",
-            "name": "NuGet declared file license: sdk_license.txt"
+            "name": "NuGet declared file license: sdk_license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.MSIX/1.7.251221100"
           }
         }
       ],
       "hashes": [
         {
-          "content": "dce1098e60ef3d01fae3da7bded693b769f801e63d74c83f81a0dd647419878c4e39302375fbb3baec3617149e76942e3fd3db922ec5346a04d663389237f433",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "dce1098e60ef3d01fae3da7bded693b769f801e63d74c83f81a0dd647419878c4e39302375fbb3baec3617149e76942e3fd3db922ec5346a04d663389237f433"
         }
       ]
     },
@@ -228,8 +228,8 @@
       ],
       "hashes": [
         {
-          "content": "2c278f56cdb377ec9c2eed77b045e9ae12500bcf71d02f30fa4f97f9afc9aae495fc4520985a6e554fb18e93e020465451ac03269fb146e2a5574a9a984727fd",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "2c278f56cdb377ec9c2eed77b045e9ae12500bcf71d02f30fa4f97f9afc9aae495fc4520985a6e554fb18e93e020465451ac03269fb146e2a5574a9a984727fd"
         }
       ]
     },
@@ -241,15 +241,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654",
-            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL"
+            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL",
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654"
           }
         }
       ],
       "hashes": [
         {
-          "content": "9177406c9f55bb580585e56982a77116a6da9a5a689c855e5449e7908ceebcb91c686ad03a827069949172b87020281cd54642a0f504e055992b11d64d6e2cdd",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "9177406c9f55bb580585e56982a77116a6da9a5a689c855e5449e7908ceebcb91c686ad03a827069949172b87020281cd54642a0f504e055992b11d64d6e2cdd"
         }
       ]
     },
@@ -261,15 +261,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231",
-            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL"
+            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL",
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231"
           }
         }
       ],
       "hashes": [
         {
-          "content": "7e327450dc134a1f8d2f16e69b011a4e353f70df856314745da9d6a866795f5203bf40773335e2214fc41533f26f7ceaec62c7b86b875760b3007043120d3d37",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "7e327450dc134a1f8d2f16e69b011a4e353f70df856314745da9d6a866795f5203bf40773335e2214fc41533f26f7ceaec62c7b86b875760b3007043120d3d37"
         }
       ]
     },
@@ -281,15 +281,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "b869672755278063235736cbb8adff5f314fa62c8bcb8c91c15f950b3811d0bfdc77944677d1d7c379e22ddeecfd9261ca778ee6792902ab496c988895cf242d",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "b869672755278063235736cbb8adff5f314fa62c8bcb8c91c15f950b3811d0bfdc77944677d1d7c379e22ddeecfd9261ca778ee6792902ab496c988895cf242d"
         }
       ]
     },
@@ -301,15 +301,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "574e55d13cfc6be122c69be7877fca308c9b991d13a850d04f097b07b61036641740505c5b904df51966bd426193c9918eb7fe20209ea801c81d252cf03082cf",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "574e55d13cfc6be122c69be7877fca308c9b991d13a850d04f097b07b61036641740505c5b904df51966bd426193c9918eb7fe20209ea801c81d252cf03082cf"
         }
       ]
     },
@@ -321,15 +321,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "200937518053c1d5213572a15c0e7d17155285fa8a1250d4030f263d8fd37f89a354c890827cc13f8f83428fd2cecb3f36f14e87f5893f8d8468d873d9dcc50f",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "200937518053c1d5213572a15c0e7d17155285fa8a1250d4030f263d8fd37f89a354c890827cc13f8f83428fd2cecb3f36f14e87f5893f8d8468d873d9dcc50f"
         }
       ]
     },
@@ -341,15 +341,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "a410994417ad3493ed3adf9c9abe26ca95fd490ec898e1c645197fb7714c526b2791c8a54d9f9b1cb55cd9fb788e8e638a815b9887a29891ad4e47b2b706b545",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "a410994417ad3493ed3adf9c9abe26ca95fd490ec898e1c645197fb7714c526b2791c8a54d9f9b1cb55cd9fb788e8e638a815b9887a29891ad4e47b2b706b545"
         }
       ]
     },
@@ -361,15 +361,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "7d2d92e400bc5278cd64b6cf40ae46fc97634e30bac012c786906e222ac1e199b43dd01f40c53ab6a229ccb6e5f713b0f03e6755c3497ccfbe63c27f056430d5",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "7d2d92e400bc5278cd64b6cf40ae46fc97634e30bac012c786906e222ac1e199b43dd01f40c53ab6a229ccb6e5f713b0f03e6755c3497ccfbe63c27f056430d5"
         }
       ]
     },
@@ -381,15 +381,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "c41ff69094dc6757117578451b57b0e9a2e109e2989140c40b00aa5f981e5a8348a711a53baab19b6b1b3b63d4954cc1dc0a51d4c35187220d888b8dc23dc768",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "c41ff69094dc6757117578451b57b0e9a2e109e2989140c40b00aa5f981e5a8348a711a53baab19b6b1b3b63d4954cc1dc0a51d4c35187220d888b8dc23dc768"
         }
       ]
     },
@@ -401,15 +401,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "9bc721700a687019ac629a9b05655c3ca6be8d41bc5d921578a5afa8ee627fcd1b1809d8f6871cea30d8e0e37633443ebffca689219665965425bcf8f067371e",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "9bc721700a687019ac629a9b05655c3ca6be8d41bc5d921578a5afa8ee627fcd1b1809d8f6871cea30d8e0e37633443ebffca689219665965425bcf8f067371e"
         }
       ]
     },
@@ -421,15 +421,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "c4501533ac517105b1ab6078cca6b9b2b6f6695b1f2975c40f5c919ccac783a625754944a3ce7339b660bd5e406793405987b67a849ad69e39f5e16313686dbb",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "c4501533ac517105b1ab6078cca6b9b2b6f6695b1f2975c40f5c919ccac783a625754944a3ce7339b660bd5e406793405987b67a849ad69e39f5e16313686dbb"
         }
       ]
     },
@@ -441,15 +441,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "ed5d3d1b99995e95192829e1e4f7ab89aa579d24c6efd5c2fd068400d8682f1df5c9f1f6e8198aaa9135013e7ffc52d2484d16eca300630b05440acc0c45a321",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "ed5d3d1b99995e95192829e1e4f7ab89aa579d24c6efd5c2fd068400d8682f1df5c9f1f6e8198aaa9135013e7ffc52d2484d16eca300630b05440acc0c45a321"
         }
       ]
     },
@@ -461,15 +461,15 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "4d61c3d1966bffa39a1e6078cc975427f8620a9521a181ab32719d4a406c6b9e10fe3218e484b10777782eae05458df2fe0e01eb5236e0666034245d5830e3b2",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "4d61c3d1966bffa39a1e6078cc975427f8620a9521a181ab32719d4a406c6b9e10fe3218e484b10777782eae05458df2fe0e01eb5236e0666034245d5830e3b2"
         }
       ]
     },
@@ -481,23 +481,23 @@
       "licenses": [
         {
           "license": {
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2",
-            "name": "NuGet declared file license: license.txt"
+            "name": "NuGet declared file license: license.txt",
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2"
           }
         }
       ],
       "hashes": [
         {
-          "content": "0e9319fa80c97915c755cf4cb0616548818aa4c50d9b6ccc098da00942d08bffdcf3b2eb50fa9e51fb3e1f8b5a853d5b09f02eac5a96bd223b3d3d3e448f3dff",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "0e9319fa80c97915c755cf4cb0616548818aa4c50d9b6ccc098da00942d08bffdcf3b2eb50fa9e51fb3e1f8b5a853d5b09f02eac5a96bd223b3d3d3e448f3dff"
         }
       ]
     },
     {
       "type": "library",
       "name": "Microsoft.WindowsDesktop.App.Runtime.win-arm64",
-      "version": "10.0.12",
-      "purl": "pkg:nuget/Microsoft.WindowsDesktop.App.Runtime.win-arm64@10.0.12",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.WindowsDesktop.App.Runtime.win-arm64@10.0.16",
       "licenses": [
         {
           "expression": "MIT"
@@ -505,16 +505,16 @@
       ],
       "hashes": [
         {
-          "content": "0ea951310180df265bc7afa094b53e9875c5be913e4d04908c82b3b9be2f21f9aea891ab8622851284358bae5f0cd348b0335b46126a4bd482ec8cae0e1a4c4f",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "fddf7ffc3eed6a99a6e13f779643ae29229cd0eb74ce4ba6d4afbe5e27abfdab05c8aee82b3a6c24adfbc3533a0055328c274c3d545cc0ab32384c114e0fe3a5"
         }
       ]
     },
     {
       "type": "library",
       "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-      "version": "10.0.12",
-      "purl": "pkg:nuget/Microsoft.WindowsDesktop.App.Runtime.win-x64@10.0.12",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.WindowsDesktop.App.Runtime.win-x64@10.0.16",
       "licenses": [
         {
           "expression": "MIT"
@@ -522,8 +522,8 @@
       ],
       "hashes": [
         {
-          "content": "05e188fca4c105c6b8a5dbaed677dfeb556f640c25cd5c2a366a3e795a93dba96db0026c42c17ffc308f26cb30f9f5e9011abe150ee954a89079de6282ff0a61",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "ca9794a2501cc6ecc2f5bc99ec0ab7bb9fcf91801f29999c177b3fe9ac1bf83ee7de67cfbec6392193a89df1aef37bd258d5472eb3b515b8f004eb924f67131d"
         }
       ]
     },
@@ -539,8 +539,8 @@
       ],
       "hashes": [
         {
-          "content": "74898b3a065b7258e8b3b7a33fc770586755aaf7243490babbdf00de72a3d79211645f5a2fa398245beea38084231228d7530c1f0f72572b5eb69494b9943ff5",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "74898b3a065b7258e8b3b7a33fc770586755aaf7243490babbdf00de72a3d79211645f5a2fa398245beea38084231228d7530c1f0f72572b5eb69494b9943ff5"
         }
       ]
     },
@@ -556,8 +556,8 @@
       ],
       "hashes": [
         {
-          "content": "b1e7faaaedc7b8a76e5ce83bdcb3afaaa68cd7c589f781d5c0285618c96c8055bfe16ef6b6aa4c86c3cf7559100a5d581c3af17ee6237f266914c6450a105d8a",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "b1e7faaaedc7b8a76e5ce83bdcb3afaaa68cd7c589f781d5c0285618c96c8055bfe16ef6b6aa4c86c3cf7559100a5d581c3af17ee6237f266914c6450a105d8a"
         }
       ]
     },
@@ -573,8 +573,8 @@
       ],
       "hashes": [
         {
-          "content": "0cd8e19fb092ed60e7067adc211fba88a2d66602233318ffd579cf335dc8b9d146935223ab8d409bd7c14e26b22aeff37c80524ad6eebafc807ab67c8d43f175",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "0cd8e19fb092ed60e7067adc211fba88a2d66602233318ffd579cf335dc8b9d146935223ab8d409bd7c14e26b22aeff37c80524ad6eebafc807ab67c8d43f175"
         }
       ]
     },
@@ -590,8 +590,8 @@
       ],
       "hashes": [
         {
-          "content": "daf6cf72b2f4d33d41c4029897db8600f8435dd04f03e7fc74d34569159b8e58db997efe57ea6634b32d3def254e245d23393ae82b849bea1bd3a8e89651123d",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "daf6cf72b2f4d33d41c4029897db8600f8435dd04f03e7fc74d34569159b8e58db997efe57ea6634b32d3def254e245d23393ae82b849bea1bd3a8e89651123d"
         }
       ]
     },
@@ -607,8 +607,8 @@
       ],
       "hashes": [
         {
-          "content": "c3d74c078d2045e30bccec5f083baf8d48544ee488f78e374361f1ae9f125bfbc81a1eaa3fc4e390e4d9f69e7d987e74369cd033b177861a7c300076a72f4da3",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "c3d74c078d2045e30bccec5f083baf8d48544ee488f78e374361f1ae9f125bfbc81a1eaa3fc4e390e4d9f69e7d987e74369cd033b177861a7c300076a72f4da3"
         }
       ]
     },
@@ -624,8 +624,8 @@
       ],
       "hashes": [
         {
-          "content": "adace58eeed48082d0fd56fb0685b5451ff120404373c627ab4b1193be0aa4b0476b2dd031925f80af25cb8204ce52656c562508ec6974f6bb0cd05461a62d23",
-          "alg": "SHA-512"
+          "alg": "SHA-512",
+          "content": "adace58eeed48082d0fd56fb0685b5451ff120404373c627ab4b1193be0aa4b0476b2dd031925f80af25cb8204ce52656c562508ec6974f6bb0cd05461a62d23"
         }
       ]
     }

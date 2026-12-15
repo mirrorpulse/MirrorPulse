@@ -4,20 +4,20 @@
     "net10.0-windows10.0.26100": {
       "CfSharp": {
         "type": "Direct",
-        "requested": "[0.1.0-preview.19, )",
-        "resolved": "0.1.0-preview.19",
-        "contentHash": "5wrDuTFXPZgongqzEl+oFkSytqPnr6KH6XKVnvsUiwhtk7LD9ajxY3jK7inXc3qa57YWT68xEsM0wBY4TIVzpA==",
+        "requested": "[0.1.0-preview.20, )",
+        "resolved": "0.1.0-preview.20",
+        "contentHash": "VodfeN2zslIkgIQlhczpcTTaa7zECHT+5XDRfcsBcPP4UbibHHAsq7IJVUHPrpK3Zb5Jy+td1bILRSFA9louFw==",
         "dependencies": {
-          "CfSharp.Native": "0.1.0-preview.19"
+          "CfSharp.Native": "0.1.0-preview.20"
         }
       },
       "CfSharp.Storage.Sqlite": {
         "type": "Direct",
-        "requested": "[0.1.0-preview.19, )",
-        "resolved": "0.1.0-preview.19",
-        "contentHash": "haKd83Qz/seS/uSNWGu/+l67Imf93N0SmScXxOvcHdCfXPuxJnaz9+ElqX3VDowPrhjxcmBaoKb9CURl0bGppA==",
+        "requested": "[0.1.0-preview.20, )",
+        "resolved": "0.1.0-preview.20",
+        "contentHash": "N7vEd75WmqFzBX8slEpPRPtppIRpu1wjKLXv9vwfX/QBttdtoiONGFFMaCcaQ6AvEyODk4OJ1Zz0wyolGkOwqA==",
         "dependencies": {
-          "CfSharp": "0.1.0-preview.19",
+          "CfSharp": "0.1.0-preview.20",
           "Microsoft.Data.Sqlite": "8.0.31"
         }
       },
@@ -29,8 +29,8 @@
       },
       "CfSharp.Native": {
         "type": "Transitive",
-        "resolved": "0.1.0-preview.19",
-        "contentHash": "a18MWBM9bOcnRFi5lJm5eXd4gK2HgWsuAP3pjTzh8rw/AoA71dkyMR3t46X1ihzmNHNZk2yFdN40SKWhOrtNRw=="
+        "resolved": "0.1.0-preview.20",
+        "contentHash": "MObaRtCx3lBTVcw2RXLwt+uNHv7Y+3aZej+d7MoXynvQdE6QalZ4Q6tk2Bop+N1D47ngg/2b19F0EAU9Dz+DUw=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",

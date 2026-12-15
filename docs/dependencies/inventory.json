@@ -4,78 +4,78 @@
   "packages": [
     {
       "id": "CfSharp.Native",
-      "version": "0.1.0-preview.19",
+      "version": "0.1.0-preview.20",
       "kind": "restored",
-      "sha512": "k0fferP1KVuCzTvkCAqNg53jBTHES+Drnkc+Xh9Qc/yOAXFn5b4rGFAogYIBtvw6Tlc/kIiTmNtkKnvQdyHKqA==",
-      "nugetContentHash": "a18MWBM9bOcnRFi5lJm5eXd4gK2HgWsuAP3pjTzh8rw/AoA71dkyMR3t46X1ihzmNHNZk2yFdN40SKWhOrtNRw==",
+      "sha512": "fEPy2eNxWlDw76GEn+N78/MlwJ1BeAHf1HUo8SZ0v+oq2GrcaDbFSZAlM1X6FAcGKB/n+mMOREppScuIw7oucg==",
+      "nugetContentHash": "MObaRtCx3lBTVcw2RXLwt+uNHv7Y+3aZej+d7MoXynvQdE6QalZ4Q6tk2Bop+N1D47ngg/2b19F0EAU9Dz+DUw==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/6d1bce2018d30cbdd5eaa08705d81204e2fd303c/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/f1d835589d66a999532a0977394fad97cb46521d/LICENSE",
       "noticeFiles": [
-        "CfSharp.Native.0.1.0-preview.19.LICENSE.txt",
-        "CfSharp.Native.0.1.0-preview.19.NOTICE"
+        "CfSharp.Native.0.1.0-preview.20.LICENSE.txt",
+        "CfSharp.Native.0.1.0-preview.20.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp.Native/0.1.0-preview.19"
+      "source": "https://www.nuget.org/packages/CfSharp.Native/0.1.0-preview.20"
     },
     {
       "id": "CfSharp.Storage.Sqlite",
-      "version": "0.1.0-preview.19",
+      "version": "0.1.0-preview.20",
       "kind": "restored",
-      "sha512": "Ef4p1cKhyIdrcz81Oud2fVhhqJmVA4/ZaaiIBg720nftaR9HchDnazLT5M47UmnT7PHyg4fUKpdDh/cRSOGUoA==",
-      "nugetContentHash": "haKd83Qz/seS/uSNWGu/+l67Imf93N0SmScXxOvcHdCfXPuxJnaz9+ElqX3VDowPrhjxcmBaoKb9CURl0bGppA==",
+      "sha512": "B8WPGlTyUOw3jG2Nj+cIvDUHv1Xm9f6alilp2bTaMUE9i5IzH4i3sh/EVNJ9Zx6cHemFg7fyObkgCq3zvxMPhg==",
+      "nugetContentHash": "N7vEd75WmqFzBX8slEpPRPtppIRpu1wjKLXv9vwfX/QBttdtoiONGFFMaCcaQ6AvEyODk4OJ1Zz0wyolGkOwqA==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/6d1bce2018d30cbdd5eaa08705d81204e2fd303c/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/f1d835589d66a999532a0977394fad97cb46521d/LICENSE",
       "noticeFiles": [
-        "CfSharp.Storage.Sqlite.0.1.0-preview.19.LICENSE.txt",
-        "CfSharp.Storage.Sqlite.0.1.0-preview.19.NOTICE"
+        "CfSharp.Storage.Sqlite.0.1.0-preview.20.LICENSE.txt",
+        "CfSharp.Storage.Sqlite.0.1.0-preview.20.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp.Storage.Sqlite/0.1.0-preview.19"
+      "source": "https://www.nuget.org/packages/CfSharp.Storage.Sqlite/0.1.0-preview.20"
     },
     {
       "id": "CfSharp",
-      "version": "0.1.0-preview.19",
+      "version": "0.1.0-preview.20",
       "kind": "restored",
-      "sha512": "Y4HCDUHiBg/mcE96cl80Jg40/KZKRSFpKsQlR0w9nbvTpBdJUYnAMufKay1xms5hz/kVoX2W/BV8xKBP/bkquA==",
-      "nugetContentHash": "5wrDuTFXPZgongqzEl+oFkSytqPnr6KH6XKVnvsUiwhtk7LD9ajxY3jK7inXc3qa57YWT68xEsM0wBY4TIVzpA==",
+      "sha512": "XsJ0sJYu5mM1R8aW8OGcTrinr5bfsWkqx5TKZML4p3sAd3NpXFGQZggXIAWrfQ0p6kpyZ0lkI5T4u/0ZGS3jeQ==",
+      "nugetContentHash": "VodfeN2zslIkgIQlhczpcTTaa7zECHT+5XDRfcsBcPP4UbibHHAsq7IJVUHPrpK3Zb5Jy+td1bILRSFA9louFw==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/6d1bce2018d30cbdd5eaa08705d81204e2fd303c/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/f1d835589d66a999532a0977394fad97cb46521d/LICENSE",
       "noticeFiles": [
-        "CfSharp.0.1.0-preview.19.LICENSE.txt",
-        "CfSharp.0.1.0-preview.19.NOTICE"
+        "CfSharp.0.1.0-preview.20.LICENSE.txt",
+        "CfSharp.0.1.0-preview.20.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp/0.1.0-preview.19"
+      "source": "https://www.nuget.org/packages/CfSharp/0.1.0-preview.20"
     },
     {
       "id": "Microsoft.AspNetCore.App.Runtime.win-arm64",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "kind": "sdk-download",
-      "sha512": "PgvTgjE6ic5JQKmBeTmSd8h0RHQvnL89cysBqZ62tf05ZqwD0ZfVnwK2QqQ8mS+Rx2OVQ5YCuVZGdTUC46agtQ==",
-      "nugetContentHash": "QlZRVxHv5TfVNf5KbNYQaS9JICXN1srDeK1+fk9nbt4U97hqHb3G8SIT1ZJ+EKoXitDRc1+WCyt9JMwJ5DE+ww==",
+      "sha512": "vPc5r+xo1bYsCI0cfbxNdKRkBa1yXDY907Ot6cxmpbQuxDsxOzXxinX6ubpsAi6621lbn/yBdeKaaG3TBkkTDA==",
+      "nugetContentHash": "0r5lB93H97/FM5SImkBUlYybjcfrHhtd7eGd4yq3H0v+Bt/sNuLUDAgRlSqpwC73n1wPHQ38NKgZ5Kj2ONZk9g==",
       "licenseType": "expression",
       "license": "MIT",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.AspNetCore.App.Runtime.win-arm64.10.0.12.LICENSE.txt",
-        "Microsoft.AspNetCore.App.Runtime.win-arm64.10.0.12.THIRD-PARTY-NOTICES.TXT"
+        "Microsoft.AspNetCore.App.Runtime.win-arm64.10.0.16.LICENSE.txt",
+        "Microsoft.AspNetCore.App.Runtime.win-arm64.10.0.16.THIRD-PARTY-NOTICES.TXT"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.AspNetCore.App.Runtime.win-arm64/10.0.12"
+      "source": "https://www.nuget.org/packages/Microsoft.AspNetCore.App.Runtime.win-arm64/10.0.16"
     },
     {
       "id": "Microsoft.AspNetCore.App.Runtime.win-x64",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "kind": "sdk-download",
-      "sha512": "n8qSkT3KkkXSpu9UU748wzEbrDwLOJCkOGxY0D/tvWOwUXUbS2qRk5icYG2SukR7+i1eO8YF4sOl+ivbohhRPA==",
-      "nugetContentHash": "W017+ITNnqIsYwmtQllvLTKbEDA86hEsrHCgLVoHutuhngNEFacJHEHoHrcOUZXDS11fcpeZ+3vc09Ugg3npAQ==",
+      "sha512": "CMcHZJagMnY4EbghsW3GXoGj5NVbxqEpKARSWPXnFoyZAogGrHsTb0dJR6iwJEUkh02C5DqhqNu1rb1oZ565nw==",
+      "nugetContentHash": "NLxXwj8/keXZFufdOjj73TIj4Cz13TBuDu/O9hfKwGPhhx0spqloxScGToFvc80iW5ZBSFG2j6ZIqpEK7Nma1w==",
       "licenseType": "expression",
       "license": "MIT",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.AspNetCore.App.Runtime.win-x64.10.0.12.LICENSE.txt",
-        "Microsoft.AspNetCore.App.Runtime.win-x64.10.0.12.THIRD-PARTY-NOTICES.TXT"
+        "Microsoft.AspNetCore.App.Runtime.win-x64.10.0.16.LICENSE.txt",
+        "Microsoft.AspNetCore.App.Runtime.win-x64.10.0.16.THIRD-PARTY-NOTICES.TXT"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.AspNetCore.App.Runtime.win-x64/10.0.12"
+      "source": "https://www.nuget.org/packages/Microsoft.AspNetCore.App.Runtime.win-x64/10.0.16"
     },
     {
       "id": "Microsoft.Data.Sqlite.Core",
@@ -107,33 +107,33 @@
     },
     {
       "id": "Microsoft.NETCore.App.Runtime.win-arm64",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "kind": "sdk-download",
-      "sha512": "ucOvZlk4/l8N2NhCRAWrX0DX4/dBFC9UFgZVLAOb40WzokltLBbNYblIpn8tfz7qkWsQhTq08KYa5vwH2kAiPg==",
-      "nugetContentHash": "n5OK0qtevujcVa4LgJ032WzkugNAvAGYbNMXGIYLwrt9g6+mVpiR6pI8Nm//cCJBZH5E73xjUu3glm5ZsPgAXQ==",
+      "sha512": "BRPfBALf7C0/bu0KfVf9bDC5TSUcx+oLy3uBrSIKPQ7t6E7zAyUgEAysNI6M5xauTdqPqtTRRzHfDr1IxQsGxg==",
+      "nugetContentHash": "g8mXWxxmGZm2Wk2qmjth+R0VWR6NxJpq+9UXjegSIjJS43uXv5fdshHbDZrq9ykZi0d54mqMQCIXHZf1g/vZPA==",
       "licenseType": "expression",
       "license": "MIT",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.NETCore.App.Runtime.win-arm64.10.0.12.LICENSE.TXT",
-        "Microsoft.NETCore.App.Runtime.win-arm64.10.0.12.THIRD-PARTY-NOTICES.TXT"
+        "Microsoft.NETCore.App.Runtime.win-arm64.10.0.16.LICENSE.TXT",
+        "Microsoft.NETCore.App.Runtime.win-arm64.10.0.16.THIRD-PARTY-NOTICES.TXT"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-arm64/10.0.12"
+      "source": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-arm64/10.0.16"
     },
     {
       "id": "Microsoft.NETCore.App.Runtime.win-x64",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "kind": "sdk-download",
-      "sha512": "Oa/LIiAy6r6+LH+lGjfEkcaw9FZ5ateIhDGXG47vT2icruVFQmA5jOD/r+SRxWWJGzXnOvxnWFo+TEvemVcQ7g==",
-      "nugetContentHash": "H3eh1w8Yevp6yO2+R3zbOPfwJ1vs2c/5PKa1ez7igGCF8EIycnzZr8gTjeVBAKjCPbyGuOdMSazLUnNqMsfTkw==",
+      "sha512": "gnVIqE78xDQTDYvgtPmXeD34YvMTOsNE31MFmnYTA3C+WtfW89ZOdaNaSsA44q5dKJwxEtxy1WKgVhJQmFxW9A==",
+      "nugetContentHash": "WtGHIv6W+EzhrYGCJbbIricSp/67LL28w/sX9GdPx39i39+kuRESaRaJAhBu/2KtOQxF0S7uWDI3KEuaTPlmcA==",
       "licenseType": "expression",
       "license": "MIT",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.NETCore.App.Runtime.win-x64.10.0.12.LICENSE.TXT",
-        "Microsoft.NETCore.App.Runtime.win-x64.10.0.12.THIRD-PARTY-NOTICES.TXT"
+        "Microsoft.NETCore.App.Runtime.win-x64.10.0.16.LICENSE.TXT",
+        "Microsoft.NETCore.App.Runtime.win-x64.10.0.16.THIRD-PARTY-NOTICES.TXT"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.12"
+      "source": "https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.16"
     },
     {
       "id": "Microsoft.Web.WebView2",
@@ -377,31 +377,31 @@
     },
     {
       "id": "Microsoft.WindowsDesktop.App.Runtime.win-arm64",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "kind": "sdk-download",
-      "sha512": "DqlRMQGA3yZbx6+glLU+mHXFvpE+TQSQjIKzub4vIfmuqJGrhiKFEoQ1i65fDNNIsDNbRhJqS9SC7IyuDhpMTw==",
-      "nugetContentHash": "FwjwSaW8ohL4kVuk6lIPjXqm+ZQ0jbcpnZFbxJj6AhR+ePMtQu2ZFhOUoTQtCQxl13vMc363WoNdiWH/A+WOrg==",
+      "sha512": "/d9//D7tapmm4T93lkOuKSKc0Ot0zkum1K++Xier/asFyK7oKzpsJK37w1M6AFUyjCdMPVRcwKsyOEwRTg/jpQ==",
+      "nugetContentHash": "tkGZ39DwHwS4iD9h93QE2mG9doERkx6egoZkZLYpQMTTVgPcpW2SiQkTEGCD33xUa49mp5mgdHE6FwbysQa7SA==",
       "licenseType": "expression",
       "license": "MIT",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsDesktop.App.Runtime.win-arm64.10.0.12.LICENSE"
+        "Microsoft.WindowsDesktop.App.Runtime.win-arm64.10.0.16.LICENSE"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsDesktop.App.Runtime.win-arm64/10.0.12"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsDesktop.App.Runtime.win-arm64/10.0.16"
     },
     {
       "id": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-      "version": "10.0.12",
+      "version": "10.0.16",
       "kind": "sdk-download",
-      "sha512": "BeGI/KTBBca4pduu1nff61VvZAwlzVwqNmo+eVqT26ltsAJsQsF//DCPJssw+fXpARq+FQ7pVKiQed5igv8KYQ==",
-      "nugetContentHash": "VsVtDEmt6l3gyhSs1G6B2u5BJoW2a7p9S4Kllui9YZv8jEwnlfpxpcZm9U3Wuc29zvw7iQ7bwddsc36KvGtwwg==",
+      "sha512": "ypeUolAcxuzC9byZ7Aq3u5/PkYAfKZmcF3s/6awb+D7n3mfPvsY5IZOonfGu83vSWNVHLrO1FbjwBOuST2cTHQ==",
+      "nugetContentHash": "eqQ7EBZmLiOzrxvFZYFP+VU9rscAKP1vRd2cmW9XcCRlupQp6QI+sbYOiP/cCM/Q9DqKfEAS6ZwNIhHUHQAbrw==",
       "licenseType": "expression",
       "license": "MIT",
       "licenseTextSource": null,
       "noticeFiles": [
-        "Microsoft.WindowsDesktop.App.Runtime.win-x64.10.0.12.LICENSE"
+        "Microsoft.WindowsDesktop.App.Runtime.win-x64.10.0.16.LICENSE"
       ],
-      "source": "https://www.nuget.org/packages/Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.12"
+      "source": "https://www.nuget.org/packages/Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.16"
     },
     {
       "id": "MirrorPulse.Adapter.Sdk",
