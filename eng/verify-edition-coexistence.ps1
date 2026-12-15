@@ -523,6 +523,26 @@ $directProfile
         $restarted.state -cnotin @('Running','Degraded') -or (Get-Process -Id $firstCustomHost -ErrorAction SilentlyContinue)) {
         throw 'The restart did not drain the original custom Host and return a ready replacement.'
     }
+    Assert-EditionProcess $custom $restarted.processId 'host\MirrorPulse.Host.exe'
+    $custom.HostId = $restarted.processId
+    if ($directPackage) {
+        # The control plane can accept queries before the deployment is admitted.
+        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        do {
+            $current = Invoke-EditionCli $custom @('--no-start','host','status')
+            if ($current.processId -ne $custom.HostId) { throw 'The restarted Host changed identity.' }
+            if ($current.state -ceq 'Running') { break }
+            $view = @(Invoke-EditionCli $custom @('--no-start','root','list') | Where-Object { $_.root.rootId -ceq $directRootId })
+            $status = Invoke-EditionCli $custom @('--no-start','status')
+            $evidence.restartObservation = @{
+                state=$current.state; namespaceReady=$view.namespaceReady; recoveryCode=$view.namespaceRecoveryCode
+                backgroundFailureCount=@($status.backgroundFailures | Where-Object { $_ }).Count
+                workerPhase=$status.instances.phase; workerError=$status.instances.lastErrorCode
+            }
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'The restarted Host did not reach Running.' }
+            Start-Sleep -Milliseconds 500
+        } while ($true)
+    }
     $custom.HostId = Get-EditionHost $custom
     if ($custom.HostId -ne $restarted.processId -or (Get-EditionHost $standard) -ne $standard.HostId -or
         (Invoke-EditionCli $custom @('config')).locale -cne $updated -or (Invoke-EditionCli $custom @('config')).theme -cne 'Dark' -or (Invoke-ShellCheck $custom) -cne 'Present') {
@@ -762,6 +782,9 @@ $directProfile
     $evidence.phase = 'Complete'
     $evidence.verified = $true
 } catch {
+    $evidence.failure = @{ line=$_.InvocationInfo.ScriptLineNumber; type=$_.Exception.GetType().Name
+        hresult=$_.Exception.GetBaseException().HResult }
+    Write-Warning "Edition failure in $($evidence.phase) at line $($evidence.failure.line)."
     if ($hostAttempt -and $edition.Installed) {
         try {
             $roots = @(Get-EditionDataRoots $edition)
@@ -776,7 +799,7 @@ $directProfile
         try {
             $installed = if ($edition.InstallAttempted) { Get-AppxPackage -Name $edition.PackageName -PackageTypeFilter Main }
             if ($installed) {
-                if (-not $edition.HostId -and $hostAttempt) {
+                if (!$edition.HostId -or !(Get-Process -Id $edition.HostId -ErrorAction SilentlyContinue)) {
                     try {
                         $owner = Invoke-EditionCli $edition @('--no-start', 'host', 'status')
                         Assert-EditionProcess $edition $owner.processId 'host\MirrorPulse.Host.exe'
@@ -801,5 +824,5 @@ $directProfile
     $evidence.cleanedUp = -not $cleanupFailed
     if ($cleanupFailed) { $evidence.verified = $false }
     $evidence | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath $EvidencePath -Encoding utf8
-    if ($cleanupFailed) { throw 'The edition coexistence fixture was not fully uninstalled.' }
+    if ($cleanupFailed -and !$evidence.failure) { throw 'The edition coexistence fixture was not fully uninstalled.' }
 }
