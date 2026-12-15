@@ -4,14 +4,23 @@ namespace MirrorPulse.App;
 
 internal static class AppControl
 {
+    private static readonly string InstalledHost = Path.Combine(AppContext.BaseDirectory, "host", "MirrorPulse.Host.exe");
+
+    public static async Task EnsureReadyAsync(CancellationToken token)
+    {
+        if (!File.Exists(InstalledHost)) return;
+        await using var startup = new MirrorPulseHostStartupCoordinator(options: new() { InstalledHostPath = InstalledHost });
+        await startup.EnsureStartedAsync(token).ConfigureAwait(false);
+        await Client.WaitForHostReadyAsync(token).ConfigureAwait(false);
+    }
+
     public static MirrorPulseControlClient Client { get; } = CreateClient();
 
     private static MirrorPulseControlClient CreateClient()
     {
-        string installedHost = Path.Combine(AppContext.BaseDirectory, "host", "MirrorPulse.Host.exe");
         return new MirrorPulseControlClient(new()
         {
-            GetExpectedHostExecutablePath = File.Exists(installedHost) ? () => installedHost : null,
+            GetExpectedHostExecutablePath = File.Exists(InstalledHost) ? () => InstalledHost : null,
         });
     }
 }

@@ -56,5 +56,6 @@
                 <Frame x:Name="RootFrame" Grid.Row="1" />
             </Grid>
         </NavigationView>
+        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="Starting storage" />
     </Grid>
 </Window>

@@ -184,7 +184,7 @@ Successful data commands write a JSON object with `schemaVersion: "1"`,
 use the `help` and `version` kinds.
 
 Opt in to `--json=2` for `payloadType` and `payloadVersion` on results.
-Operation results include `terminal`. Paged conflicts, remote deletions and
+Operation results include `terminal`. Paged blocked operations, conflicts, remote deletions and
 remote retirements include `page.count`, `page.hasMore` and, when present,
 `page.nextCursor`. The original `data` shape remains available.
 Use `conflict resolve --wait` to wait for the original decision to settle.

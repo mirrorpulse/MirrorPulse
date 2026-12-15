@@ -378,8 +378,24 @@ $directProfile
     if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or
         (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or
         (Get-EditionHost $custom) -ne $custom.HostId) { throw 'Disconnect did not isolate the empty edition.' }
-    $null = Invoke-EditionCli $standard @('host','start')
+    $coldApp = Start-EditionWindow $standard
+    $deadline = [DateTime]::UtcNow.AddSeconds(45)
+    while ((Invoke-ShellCheck $standard) -cne 'Present') {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Opening the installed app did not restore its Host.' }
+        Start-Sleep -Milliseconds 300
+    }
+    do {
+        $starting = Invoke-EditionCli $standard @('--no-start', 'host', 'status')
+        if ($starting.state -cne 'Starting') { break }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
     $standard.HostId = Get-EditionHost $standard
+    $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
+    try {
+        if (!$coldWindow.CloseMainWindow() -or !$coldWindow.WaitForExit(20000)) { throw 'The cold app did not close.' }
+    } finally { $coldWindow.Dispose() }
+    if ((Get-EditionHost $standard) -ne $standard.HostId) { throw 'Closing WinUI stopped the background Host.' }
+    $evidence.winUiColdStart = $true
     $restored = Invoke-EditionCli $standard @('config')
     if ((Invoke-ShellCheck $standard) -cne 'Present' -or $restored.locale -cne 'zh-CN' -or $restored.theme -cne 'Light') {
         throw 'Reconnection failed to preserve the edition settings.'

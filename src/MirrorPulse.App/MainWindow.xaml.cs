@@ -48,31 +48,31 @@ public sealed partial class MainWindow : Window
             lifetime.Cancel();
             lifetime.Dispose();
         };
-        RootFrame.Navigate(typeof(MainPage));
-        Activated += LoadTheme;
+        Shell.IsEnabled = false;
     }
 
-    private int _themeRevision;
-
-    private async void LoadTheme(object sender, WindowActivatedEventArgs args)
+    internal async Task<bool> StartAsync()
     {
-        Activated -= LoadTheme;
-        int revision = _themeRevision;
         try
         {
+            await AppControl.EnsureReadyAsync(_windowLifetime);
             var settings = await AppControl.Client.GetSettingsAsync(_windowLifetime);
-            if (!_windowLifetime.IsCancellationRequested && revision == _themeRevision)
-                ApplyTheme(settings.Theme);
+            if (!_windowLifetime.IsCancellationRequested) ApplyTheme(settings.Theme);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            // Keep the system theme until the Host is reachable from Settings.
+            // Keep the activation destination available during a transient Host outage.
         }
+        if (_windowLifetime.IsCancellationRequested) return false;
+        Starting.IsActive = false;
+        Starting.Visibility = Visibility.Collapsed;
+        Shell.IsEnabled = true;
+        RootFrame.Navigate(typeof(MainPage));
+        return true;
     }
 
     internal void ApplyTheme(string theme)
     {
-        _themeRevision++;
         ((FrameworkElement)Content).RequestedTheme = theme switch
         {
             "Light" => ElementTheme.Light,

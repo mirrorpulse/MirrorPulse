@@ -53,7 +53,7 @@ public partial class App : Application
     /// Invoked when the application is launched.
     /// </summary>
     /// <param name="args">Details about the launch request and process.</param>
-    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
 #if MIRRORPULSE_SHELL_PROBE
         MirrorPulsePackagedShellProbeProgress.RecordFromEnvironment(MirrorPulsePackagedShellProbeStage.AppLaunched);
@@ -88,6 +88,7 @@ public partial class App : Application
 #endif
         _window = new MainWindow();
         _window.Activate();
+        if (!await _window.StartAsync()) return;
         AppActivationArguments activation = Microsoft.Windows.AppLifecycle.AppInstance
             .GetCurrent().GetActivatedEventArgs();
         if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is IProtocolActivatedEventArgs protocol &&

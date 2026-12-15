@@ -24,7 +24,7 @@ public sealed partial class MainPage : Page
 
     private void Conflicts_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(NotificationsPage));
     private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
-    private async void Reload_Click(object sender, RoutedEventArgs args) => await LoadAsync();
+    private async void Reload_Click(object sender, RoutedEventArgs args) => await LoadAsync(reconnect: true);
 
     private async void GetStartedButton_Click(object sender, RoutedEventArgs e)
     {
@@ -32,7 +32,7 @@ public sealed partial class MainPage : Page
         else Frame.Navigate(typeof(InstalledAdaptersPage));
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool reconnect = false)
     {
         _load?.Cancel();
         using var request = new CancellationTokenSource();
@@ -45,6 +45,7 @@ public sealed partial class MainPage : Page
         GetStartedButton.IsEnabled = !Direct;
         try
         {
+            if (reconnect) await AppControl.EnsureReadyAsync(request.Token);
             if (Direct)
             {
                 var topology = await AppControl.Client.GetAdapterTopologyAsync(request.Token);
