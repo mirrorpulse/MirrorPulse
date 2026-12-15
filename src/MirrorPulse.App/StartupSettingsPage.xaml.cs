@@ -75,6 +75,46 @@ public sealed partial class StartupSettingsPage : Page
         }
     }
 
+    private async void Reset_Click(object sender, RoutedEventArgs args) => await MaintainAsync(false);
+
+    private async void Disconnect_Click(object sender, RoutedEventArgs args) => await MaintainAsync(true);
+
+    private async Task MaintainAsync(bool disconnect)
+    {
+        if (!IsEnabled) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = disconnect ? "Disconnect this empty sync folder?" : "Reset language and theme?",
+            Content = disconnect
+                ? "Turn off sign-in startup first. The folder must be empty with no deployments or pending work. This edition will close. Reopen it to restore registration. Installed packages and settings stay on this PC."
+                : "Restore English Adapter resources and the system theme. Sign-in startup, files, deployments and credentials will stay unchanged.",
+            PrimaryButtonText = disconnect ? "Disconnect" : "Reset",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        IsEnabled = false;
+        try
+        {
+            var result = await AppControl.Client.SetSettingsAsync(new(ResetPreferences: !disconnect,
+                UnregisterEmptyRoot: disconnect, Confirmed: true));
+            if (disconnect && result.UnregisteredHostProcessId.HasValue)
+                ((App)Application.Current).CurrentWindow.Close();
+            else
+                await LoadSettingsAsync(null);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            StartupStatusBar.Severity = InfoBarSeverity.Warning;
+            StartupStatusBar.Message = disconnect
+                ? "Disconnect was not confirmed. Check sign-in startup, pending work and the contents of this edition’s folder."
+                : "Could not confirm the reset. Reopen Settings to check the current preferences.";
+            StartupStatusBar.IsOpen = true;
+        }
+        finally { IsEnabled = true; }
+    }
+
     private Guid _nextExport = Guid.NewGuid();
 
     private async void Preview_Click(object sender, RoutedEventArgs args)

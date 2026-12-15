@@ -353,6 +353,23 @@ $directProfile
     }
     $hostAttempt = $null
     if ($standard.HostId -eq $custom.HostId) { throw 'Both CLI aliases route to the same Host.' }
+    $evidence.phase = 'Empty edition disconnect and recovery'
+    $null = Invoke-EditionCli $standard @('config','--locale','zh-CN','--theme','Light')
+    $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
+    if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or
+        (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or
+        (Get-EditionHost $custom) -ne $custom.HostId) { throw 'Disconnect did not isolate the empty edition.' }
+    $null = Invoke-EditionCli $standard @('host','start')
+    $standard.HostId = Get-EditionHost $standard
+    $restored = Invoke-EditionCli $standard @('config')
+    if ((Invoke-ShellCheck $standard) -cne 'Present' -or $restored.locale -cne 'zh-CN' -or $restored.theme -cne 'Light') {
+        throw 'Reconnection failed to preserve the edition settings.'
+    }
+    $reset = Invoke-EditionCli $standard @('config','--reset-preferences','--confirm')
+    if ($reset.locale -cne 'en-US' -or $reset.theme -cne 'System' -or (Get-EditionHost $custom) -ne $custom.HostId) {
+        throw 'Preference reset affected another edition or did not restore defaults.'
+    }
+    $evidence.emptyRootReconnected = $true
     if ($directPackage) {
         $evidence.phase = 'Configure the signed direct Local bundle'
         $embedded = Join-Path $custom.Installed.InstallLocation "host/edition-adapters/adapter.$localAdapterId.mpadapter"
@@ -390,6 +407,11 @@ $directProfile
             throw 'The signed single-root deployment was not saved independently in the custom edition.'
         }
         $directRootId = $customTopology.roots[0].rootId
+        $null = & $custom.AliasPath --json --no-start config --unregister-empty-root --confirm 2>&1
+        if ($LASTEXITCODE -eq 0 -or (Get-EditionHost $custom) -ne $custom.HostId -or
+            (Invoke-ShellCheck $custom) -cne 'Present') {
+            throw 'A connected deployment must prevent unregistering this edition.'
+        }
     }
     $evidence.phase = 'Independent configuration'
     $standardBefore = (Invoke-EditionCli $standard @('config')).locale

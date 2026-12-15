@@ -183,6 +183,15 @@ public static class MirrorPulseShellSyncRootRegistrar
         }
     }
 
+    internal static void RequireAbsent(MirrorPulseShellRegistrationProfile profile)
+    {
+        EnsureSupported();
+        if (StorageProviderSyncRootManager.GetCurrentSyncRoots().Any(root =>
+            string.Equals(root.Id, profile.RegistrationId, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(root.Path?.Path, profile.SyncRootPath, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Windows still reports the edition registration.");
+    }
+
     public static void Unregister(MirrorPulseShellRegistrationProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);

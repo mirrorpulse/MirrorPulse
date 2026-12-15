@@ -386,7 +386,10 @@ public sealed record MirrorPulseSettingsUpdateArguments(
     bool? StartWithWindows = null,
     IReadOnlyList<string>? EnabledInstallations = null,
     string? SyncRootDisplayName = null,
-    string? Theme = null) : IMirrorPulseControlArguments;
+    string? Theme = null,
+    bool ResetPreferences = false,
+    bool UnregisterEmptyRoot = false,
+    bool Confirmed = false) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlSettings(
     int SchemaVersion,
@@ -398,7 +401,8 @@ public sealed record MirrorPulseControlSettings(
     string StartupState = "Unavailable",
     string Theme = "System",
     long UploadBudgetBytes = 0,
-    long MinimumFreeBytes = 0);
+    long MinimumFreeBytes = 0,
+    int? UnregisteredHostProcessId = null);
 
 public sealed record DiagnosticsPreviewArguments(Guid OperationId, bool IncludeLogs) : IMirrorPulseControlArguments;
 

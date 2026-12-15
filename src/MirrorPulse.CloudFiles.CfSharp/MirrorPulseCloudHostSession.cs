@@ -3513,6 +3513,28 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         lock (_sessionDisposal) return new(_sessionDisposeTask ??= DisposeSessionCoreAsync());
     }
 
+    [SupportedOSPlatform("windows10.0.26100")]
+    public void RequireEmptyOwnedRoot()
+    {
+        _owner.EnsureHeld();
+        MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);
+        if (Directory.EnumerateFileSystemEntries(_profile.SyncRootPath).Any())
+            throw new InvalidOperationException("Only an empty sync folder can be disconnected.");
+    }
+
+    [SupportedOSPlatform("windows10.0.26100")]
+    public async ValueTask DisconnectEmptyRootAsync()
+    {
+        RequireEmptyOwnedRoot();
+        _started = false;
+        if (_runtime is not null) await _runtime.DisposeAsync().ConfigureAwait(false);
+        _runtime = null;
+        // Recheck after callback drainage, while both edition ownership leases are held.
+        RequireEmptyOwnedRoot();
+        _registration.UnregisterForRemoval(_definition, _profile);
+        MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+    }
+
     private async Task DisposeSessionCoreAsync()
     {
         _disposed = true;

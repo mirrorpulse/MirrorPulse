@@ -891,9 +891,17 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         result = await _client.SetSettingsAsync(new MirrorPulseSettingsUpdateArguments(
                             GetOptionalOption(command.Arguments, "locale"),
                             StartWithWindows: ParseNullableBool(command.Arguments, "start-with-windows"),
-                            Theme: GetOptionalOption(command.Arguments, "theme")),
+                            Theme: GetOptionalOption(command.Arguments, "theme"),
+                            ResetPreferences: HasFlag(command.Arguments, "reset-preferences"),
+                            UnregisterEmptyRoot: HasFlag(command.Arguments, "unregister-empty-root"),
+                            Confirmed: HasFlag(command.Arguments, "confirm")),
                             cancellationToken).ConfigureAwait(false);
-                        human = FormatSettings((MirrorPulseControlSettings)result);
+                        if (((MirrorPulseControlSettings)result).UnregisteredHostProcessId is int stoppedHost)
+                        {
+                            await WaitForHostExitAsync(stoppedHost, cancellationToken).ConfigureAwait(false);
+                            human = "Disconnected the empty edition. Starting the Host again restores registration.";
+                        }
+                        else human = FormatSettings((MirrorPulseControlSettings)result);
                     }
                     break;
                 case ("developer-mode", _):

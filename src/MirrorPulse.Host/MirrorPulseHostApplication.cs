@@ -1049,6 +1049,15 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         await _settingsChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (update.ResetPreferences || update.UnregisterEmptyRoot || update.Confirmed)
+            {
+                if (update == new MirrorPulseSettingsUpdateArguments(ResetPreferences: true, Confirmed: true))
+                    return await SaveLocalSettingsAsync(new(Locale: "en-US", Theme: "System"), cancellationToken).ConfigureAwait(false);
+                if (update == new MirrorPulseSettingsUpdateArguments(UnregisterEmptyRoot: true, Confirmed: true))
+                    return await UnregisterEmptyRootAsync(cancellationToken).ConfigureAwait(false);
+                throw new ArgumentException("Confirm a single maintenance action separately.", nameof(update));
+            }
+
             if (update.StartWithWindows.HasValue)
             {
                 if (update != new MirrorPulseSettingsUpdateArguments(StartWithWindows: update.StartWithWindows))
@@ -1060,6 +1069,34 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             return await SaveLocalSettingsAsync(update, cancellationToken).ConfigureAwait(false);
         }
         finally { _settingsChanges.Release(); }
+    }
+
+    private async Task<MirrorPulseControlSettings> UnregisterEmptyRootAsync(CancellationToken token)
+    {
+        await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            var settings = await ReadSettingsAsync(token).ConfigureAwait(false);
+            var topology = await _catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
+            var status = await ReadStatusAsync(token).ConfigureAwait(false);
+            if (!IsRunning || settings.StartupState == "Unavailable" || settings.StartWithWindows ||
+                topology.Instances.Count != 0 || topology.Roots.Count != 0 ||
+                status.PendingUploads != 0 || status.PendingRemoteConflicts != 0 ||
+                status.PendingUploadConflicts != 0 || status.BlockedOperationCount != 0 || status.BackgroundFailures is not null)
+                throw new InvalidOperationException("Disable sign-in startup and clear deployments and pending work before disconnecting an empty edition.");
+
+            _hostLease.EnsureHeld();
+            _session.RequireEmptyOwnedRoot();
+            token.ThrowIfCancellationRequested();
+            _state = MirrorPulseLifecycleState.Stopping;
+            try
+            {
+                await _session.DisconnectEmptyRootAsync().ConfigureAwait(false);
+                return settings with { UnregisteredHostProcessId = Environment.ProcessId };
+            }
+            finally { _ = CancelAfterResponseAsync(); }
+        }
+        finally { _deploymentChanges.Release(); }
     }
 
     private async Task<MirrorPulseControlSettings> SaveLocalSettingsAsync(

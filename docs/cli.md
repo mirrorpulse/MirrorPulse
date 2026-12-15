@@ -65,6 +65,8 @@ Run `mp --help` for the complete syntax.
 | `mp conflict list\|show\|snooze\|resolve` | Inspect, defer, or submit a decision. Use `--conflict-id ID` and, for resolve, `--action ACTION` and optional `--preserved-path PATH`. |
 | `mp operation get\|watch\|cancel --operation-id ID` | Read operation state or request cancellation. Watch streams transitions. Check the returned state after requesting cancellation. |
 | `mp config` | Set Adapter resource language with `--locale` and appearance with `--theme System\|Light\|Dark`. Reopen the app after CLI theme changes. Inspect upload budget and disk reserve in bytes. Change `--start-with-windows` separately. Use deployment commands for enablement and names. |
+| `mp config --reset-preferences --confirm` | Restore English Adapter resources and the system theme in this edition. Deployments, credentials and sign-in startup are preserved. |
+| `mp config --unregister-empty-root --confirm` | Disconnect an installed edition with sign-in startup off, no deployments, no pending work and an empty sync folder. Stops its Host. Starting it again restores registration with retained settings. |
 | `mp developer-mode` | Inspect the edition’s package trust policy. The global development Host option does not permit unsigned installation. |
 | `mp startup [--start-with-windows true\|false]` | Read or change the installed edition’s Windows sign-in task separately. The returned startupState reflects Windows policy and user overrides. Unpackaged hosts report Unavailable. |
 | `mp diagnostics [--include-logs] [--output PATH]` | Export a local diagnostic archive. |
