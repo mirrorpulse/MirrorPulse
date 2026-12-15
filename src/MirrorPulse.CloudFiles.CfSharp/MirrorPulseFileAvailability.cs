@@ -36,6 +36,9 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
                 throw new InvalidDataException("The selected placeholder binding changed.");
 
             Stage = AvailabilityStage.Identity;
+            var identity = await catalog.ReadNamespaceMemberIdentityAsync(member.MemberId, token).ConfigureAwait(false);
+            if (identity.ItemId != itemId || identity.RemoteId != before.RemoteId)
+                throw new InvalidDataException("The retained member identity does not match this placeholder.");
             var route = router.Resolve(file.FullPath, before.PlaceholderIdentity.Span);
             if (route.InstanceId != root.InstanceId || route.RootKey != root.UniquenessKey)
                 throw new InvalidDataException("The selected deployment changed.");
@@ -109,7 +112,9 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
         var saved = await transaction.Items.GetByItemIdAsync(itemId, token).ConfigureAwait(false);
         if (saved is null || saved.IsTombstone) throw new InvalidOperationException("Missing live file record.");
         Stage = AvailabilityStage.OfficialBinding;
-        if (saved.LocalFileId != before.LocalFileId) throw new InvalidOperationException("The local file binding changed.");
+        // Remote births may precede the SDK's first local ID observation. The live
+        // handle, registered volume/root/file tuple and retained identity were checked above.
+        RequireMatchingFileId(saved.LocalFileId, before.LocalFileId);
         Stage = AvailabilityStage.OfficialPath;
         if (!SamePath(saved.RelativePath, facts.RelativePath)) throw new InvalidOperationException("The file moved.");
         Stage = AvailabilityStage.OfficialRevision;
@@ -123,6 +128,12 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
         if ((await transaction.Conflicts.ListAsync(token).ConfigureAwait(false)).Any(row => row.ItemId == itemId || row.ItemId is null))
             throw new InvalidOperationException("The file is protected by a remote conflict.");
         await transaction.RollbackAsync(token).ConfigureAwait(false);
+    }
+
+    internal static void RequireMatchingFileId(long? persisted, long? observed)
+    {
+        if (observed is null || persisted is not null && persisted != observed)
+            throw new InvalidOperationException("The local file binding changed.");
     }
 
     private static bool SamePath(string left, string right) =>

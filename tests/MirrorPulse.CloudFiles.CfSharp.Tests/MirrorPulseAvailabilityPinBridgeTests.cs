@@ -10,6 +10,17 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseAvailabilityPinBridgeTests
 {
     [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
+    public void UnobservedBirthIdStillRequiresALiveIdAndRejectsAnyRecordedMismatch()
+    {
+        MirrorPulseFileAvailability.RequireMatchingFileId(null, 5);
+        MirrorPulseFileAvailability.RequireMatchingFileId(5, 5);
+        Assert.ThrowsExactly<InvalidOperationException>(() => MirrorPulseFileAvailability.RequireMatchingFileId(6, 5));
+        Assert.ThrowsExactly<InvalidOperationException>(() => MirrorPulseFileAvailability.RequireMatchingFileId(null, null));
+        Assert.ThrowsExactly<InvalidOperationException>(() => MirrorPulseFileAvailability.RequireMatchingFileId(5, null));
+    }
+
+    [TestMethod]
     public async Task ApplyForwardsAvailabilityThenPinPolicy()
     {
         var operations = new RecordingOperations();
