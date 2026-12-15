@@ -10,13 +10,14 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
             <TextBlock Text="Install an Adapter" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="Choose a .mpadapter package to install for the current user." TextWrapping="Wrap" />
-            <TextBox x:Name="PackagePathTextBox" Header="Adapter package" PlaceholderText="C:\Path\to\Adapter.mpadapter" />
+            <TextBlock x:Name="EditionNotice" Text="Select a signed .mpadapter package." TextWrapping="Wrap" />
+            <TextBox x:Name="PackagePathTextBox" AutomationProperties.AutomationId="PackagePathTextBox" Header="Adapter package" PlaceholderText="C:\Path\to\Adapter.mpadapter" />
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="BrowseButton" Content="Browse" Click="BrowseButton_Click" />
-                <Button x:Name="InstallButton" Content="Install" Click="InstallButton_Click" />
-                <Button Content="Cancel" Click="CancelButton_Click" />
+                <Button x:Name="InstallButton" AutomationProperties.AutomationId="InstallButton" Content="Install" Click="InstallButton_Click" />
+                <Button x:Name="Dismiss" AutomationProperties.AutomationId="CancelInstall" Content="Cancel" Click="CancelButton_Click" />
             </StackPanel>
+            <TextBlock x:Name="InstallResult" TextWrapping="Wrap" />
             <InfoBar x:Name="InstallStatusBar" IsOpen="False" Severity="Informational" />
         </StackPanel>
     </ScrollViewer>

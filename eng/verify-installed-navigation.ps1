@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][int]$ProcessId)
+param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath,
+    [ValidateSet('Reject','Cancel')][string]$InstallMode)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -30,6 +31,27 @@ try {
         } else {
             $control.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         }
+    }
+
+    if ($PackagePath) {
+        $box = Wait-NavigationControl 'PackagePathTextBox'
+        if ($box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ine $PackagePath) {
+            throw 'Activated package did not reach this edition.'
+        }
+        if ($InstallMode -ceq 'Reject') {
+            Invoke-NavigationControl 'InstallButton'
+            $null = Wait-NavigationControl 'InstallResult.failed'
+        }
+        Invoke-NavigationControl 'CancelInstall'
+        $until = [DateTime]::UtcNow.AddSeconds(10)
+        $condition = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'CancelInstall')
+        while ($window.FindFirst($tree, $condition)) {
+            if ([DateTime]::UtcNow -gt $until) { throw 'Cancel did not dismiss the install page.' }
+            Start-Sleep -Milliseconds 100
+        }
+        $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        if (!$process.WaitForExit(15000)) { throw 'File activation window did not close.' }
+        return
     }
 
     $resize = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)

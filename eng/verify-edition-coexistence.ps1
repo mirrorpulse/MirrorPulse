@@ -188,8 +188,8 @@ function Get-EditionHost($Edition) {
     $hostStatus.processId
 }
 
-function Start-EditionWindow($Edition) {
-    $processId = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
+function Start-EditionWindow($Edition, [string]$PackagePath) {
+    $processId = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App', $PackagePath)
     Assert-EditionProcess $Edition $processId 'MirrorPulse.App.exe'
     $process = [Diagnostics.Process]::GetProcessById($processId)
     try {
@@ -255,15 +255,36 @@ namespace MirrorPulse {
     internal interface IApplicationActivationManager {
         void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string applicationId,
             [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint processId);
+        void ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string applicationId, IntPtr items,
+            [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint processId);
     }
 
     public static class EditionActivation {
-        public static int Start(string applicationId) {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, PreserveSig = false)]
+        static extern void SHCreateItemFromParsingName(string path, IntPtr context, ref Guid iid, out IntPtr item);
+        [DllImport("shell32.dll", ExactSpelling = true, PreserveSig = false)]
+        static extern void SHCreateShellItemArrayFromShellItem(IntPtr item, ref Guid iid, out IntPtr items);
+
+        public static int Start(string applicationId, string packagePath) {
             var type = Type.GetTypeFromCLSID(new Guid("45ba127d-10a8-46ea-8ab7-56ea9078943c"), true);
             var manager = (IApplicationActivationManager)Activator.CreateInstance(type);
             try {
                 uint processId;
-                manager.ActivateApplication(applicationId, null, 0, out processId);
+                if (String.IsNullOrEmpty(packagePath)) {
+                    manager.ActivateApplication(applicationId, null, 0, out processId);
+                } else {
+                    Guid shellItem = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe");
+                    Guid shellArray = new Guid("b63ea76d-1f85-456f-a19c-48159efa858b");
+                    IntPtr item = IntPtr.Zero, items = IntPtr.Zero;
+                    try {
+                        SHCreateItemFromParsingName(packagePath, IntPtr.Zero, ref shellItem, out item);
+                        SHCreateShellItemArrayFromShellItem(item, ref shellArray, out items);
+                        manager.ActivateForFile(applicationId, items, "open", out processId);
+                    } finally {
+                        if (items != IntPtr.Zero) Marshal.Release(items);
+                        if (item != IntPtr.Zero) Marshal.Release(item);
+                    }
+                }
                 return checked((int)processId);
             } finally { Marshal.ReleaseComObject(manager); }
         }
@@ -370,6 +391,28 @@ $directProfile
         throw 'Preference reset affected another edition or did not restore defaults.'
     }
     $evidence.emptyRootReconnected = $true
+    $evidence.phase = 'Edition file activation'
+    $sample = Join-Path $scratch 'unsigned test.mpadapter'
+    if ($directPackage) {
+        Copy-Item -LiteralPath $DirectLocalPackagePath -Destination $sample
+        $archive = [IO.Compression.ZipFile]::Open($sample, [IO.Compression.ZipArchiveMode]::Update)
+        try {
+            $signature = $archive.GetEntry('META-INF/mirrorpulse/signature.json')
+            if ($signature) { $signature.Delete() }
+        } finally { $archive.Dispose() }
+    } else {
+        [IO.Compression.ZipFile]::Open($sample, [IO.Compression.ZipArchiveMode]::Create).Dispose()
+    }
+    foreach ($target in $editions) {
+        $before = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
+        $fileApp = Start-EditionWindow $target $sample
+        $mode = if ($target.Name -ceq $standard.Name) { 'Reject' } else { 'Cancel' }
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $fileApp -PackagePath $sample -InstallMode $mode
+        if ($LASTEXITCODE -ne 0) { throw "File activation failed for $($target.Name)." }
+        $after = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
+        if (($before -join ',') -cne ($after -join ',')) { throw 'File activation changed installed packages.' }
+    }
+    $evidence.packageActivation = @{ rejectedUnsigned=$true; cancelled=$true; bothEditions=$true }
     if ($directPackage) {
         $evidence.phase = 'Configure the signed direct Local bundle'
         $embedded = Join-Path $custom.Installed.InstallLocation "host/edition-adapters/adapter.$localAdapterId.mpadapter"

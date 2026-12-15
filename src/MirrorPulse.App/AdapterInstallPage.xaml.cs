@@ -15,6 +15,7 @@ public sealed partial class AdapterInstallPage : Page
     public AdapterInstallPage()
     {
         InitializeComponent();
+        EditionNotice.Text = $"Install a signed package in {ProductInfo.Name}. Other editions will stay unchanged.";
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -62,7 +63,10 @@ public sealed partial class AdapterInstallPage : Page
             return;
         }
 
-        InstallButton.IsEnabled = false;
+        InstallButton.IsEnabled = BrowseButton.IsEnabled = Dismiss.IsEnabled = PackagePathTextBox.IsEnabled = false;
+        InstallStatusBar.IsOpen = false;
+        InstallResult.Text = "";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(InstallResult, "Installing");
         try
         {
             var result = await ((App)Application.Current).CurrentWindow.RunOperationAsync(
@@ -71,8 +75,10 @@ public sealed partial class AdapterInstallPage : Page
             if (!ReferenceEquals(Frame?.Content, this)) return;
             if (result.State != "completed")
             {
-                InstallStatusBar.Severity = InfoBarSeverity.Warning;
-                InstallStatusBar.Message = $"Installation {result.State}.";
+                InstallResult.Text = result.State == "cancelled"
+                    ? "Installation cancelled."
+                    : "Package not installed. Check the package and its publisher signature.";
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(InstallResult, $"InstallResult.{result.State}");
                 return;
             }
             if (string.IsNullOrWhiteSpace(result.ResultReference))
@@ -90,7 +96,7 @@ public sealed partial class AdapterInstallPage : Page
         }
         finally
         {
-            InstallButton.IsEnabled = true;
+            InstallButton.IsEnabled = BrowseButton.IsEnabled = Dismiss.IsEnabled = PackagePathTextBox.IsEnabled = true;
         }
     }
 }
