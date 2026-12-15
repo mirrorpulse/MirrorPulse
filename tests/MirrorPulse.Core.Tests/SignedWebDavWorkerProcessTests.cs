@@ -164,7 +164,9 @@ public sealed class SignedWebDavWorkerProcessTests
                     uploadBytes, cancelledBytes.LongLength, cancelledOperation, RootKey: rootKey), callerCancellation.Token).AsTask();
                 await heldReply.Committed.Task.WaitAsync(timeout.Token);
                 callerCancellation.Cancel();
-                await Assert.ThrowsAsync<OperationCanceledException>(async () => await upload);
+                // The final frame was sent, but neither a revision nor a confirmed
+                // cancellation reached the Host. Reconciliation is mandatory.
+                await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(async () => await upload);
                 while (supervisor.IsConnected(instance.InstanceId)) await Task.Delay(50, timeout.Token);
             }
             finally
