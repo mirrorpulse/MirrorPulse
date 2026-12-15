@@ -11,7 +11,7 @@ try {
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     do {
         $process.Refresh()
-        if ($process.HasExited) { throw 'Activated application exited before navigation.' }
+        if ($process.HasExited) { throw "Application exited before navigation with code $($process.ExitCode)." }
         if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
             try {
                 $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
@@ -39,7 +39,11 @@ try {
         if ($control.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
             $pattern.Invoke()
         } else {
-            $control.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            try {
+                $control.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            } catch {
+                throw "Selection failed for $Id. Process exited: $($process.HasExited). $($_.Exception.Message)"
+            }
         }
     }
 

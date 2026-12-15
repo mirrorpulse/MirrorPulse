@@ -105,17 +105,14 @@ public partial class App : Application
                     StringComparison.OrdinalIgnoreCase));
         }
 
+        if (packagePath is not null) _window.NavigateToAdapterInstall(packagePath);
         if (!await _window.StartAsync()) return;
         if (destination is Guid id)
         {
             _shownNotifications.Add(id.ToString("D"));
             _window.NavigateToConflict(id);
         }
-        else if (packagePath is not null)
-        {
-            _window.NavigateToAdapterInstall(packagePath);
-        }
-        else
+        else if (packagePath is null)
         {
             _window.NavigateHome();
         }
