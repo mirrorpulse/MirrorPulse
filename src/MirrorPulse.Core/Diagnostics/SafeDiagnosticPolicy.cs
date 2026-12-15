@@ -7,6 +7,13 @@ using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Core.Diagnostics;
 
+public enum AvailabilityStage
+{
+    Admission, Membership, Binding, Identity, Recovery, Synchronization, ModifiedBytes,
+    Mutation, CatalogConflict, OfficialItem, OfficialBinding, OfficialPath, OfficialRevision,
+    Journal, OfficialConflict, Revalidation, NativeChange, Confirmation
+}
+
 public sealed record SafeLogEntry(int SchemaVersion, Guid DiagnosticId, DateTimeOffset OccurredAt,
     string Level, string Category, string Code, string Message, IReadOnlyDictionary<string, string> Fields);
 public sealed record SafeDiagnosticData(string Code, string Message, string Severity);
@@ -18,6 +25,7 @@ public static class SafeDiagnosticPolicy
 {
     private static readonly Dictionary<string, string> Messages = new(StringComparer.Ordinal)
     {
+        ["AvailabilityFailed"] = "The file availability change could not be confirmed.",
         ["HostStartupFailed"] = "The Host could not start.",
         ["NamespaceAnchorOwnerMismatch"] = "The sync-root anchor owner does not match the current Host user.",
         ["NamespaceAnchorBindingMismatch"] = "The sync-root anchor does not satisfy the required native binding policy.",
@@ -145,6 +153,7 @@ public static class SafeDiagnosticPolicy
                 "transferMemberRecoveryStep" => Enum.TryParse(value, out MirrorPulseTransferMemberRecoveryStep memberStep) &&
                     Enum.IsDefined(memberStep) && value == memberStep.ToString() ? value : null,
                 "transferFailureKind" => value is "Native" or "Disposed" or "InvalidData" or "InvalidOperation" or "Authorization" or "Cancelled" or "IO" or "Argument" or "Other" ? value : null,
+                "availabilityStage" => Enum.TryParse(value, out AvailabilityStage stage) && Enum.IsDefined(stage) && value == stage.ToString() ? value : null,
                 "journalReadStage" => Enum.TryParse(value, out MirrorPulseJournalReadStage journalStage) && Enum.IsDefined(journalStage) && value == journalStage.ToString() ? value : null,
                 "journalReadFailureKind" => value is "Native" or "Disposed" or "InvalidData" or "InvalidOperation" or "Authorization" or "Cancelled" or "IO" or "Argument" or "Other" ? value : null,
                 "rootLabelFailureBoundary" => Enum.TryParse(value, out MirrorPulseRootLabelFailureBoundary rootLabelBoundary) && Enum.IsDefined(rootLabelBoundary) && value == rootLabelBoundary.ToString() ? value : null,

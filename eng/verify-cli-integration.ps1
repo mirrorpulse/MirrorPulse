@@ -483,7 +483,18 @@ try {
         $availabilityPath = "$rootDirectory/nested/fixture.txt"
         foreach ($action in 'free-space', 'pin') {
             $operationId = [guid]::NewGuid().ToString('D')
-            $change = Invoke-MirrorPulseCli @('--json', '--no-start', 'sync', $action, '--path', $availabilityPath, '--wait', '--operation-id', $operationId)
+            $change = Invoke-MirrorPulseCli @('--json', '--no-start', 'sync', $action, '--path', $availabilityPath, '--wait', '--operation-id', $operationId) -ExpectedExitCode @(0,7)
+            if ($change.data.state -cne 'completed') {
+                $log = Join-Path $dataRoot 'logs/availability/mirrorpulse.log'
+                if (Test-Path -LiteralPath $log) {
+                    $entry = Get-Content -LiteralPath $log -Tail 1 | ConvertFrom-Json
+                    if ($entry.Fields.operationId -ceq $operationId -and $entry.Fields.availabilityStage -cmatch '^[A-Za-z]+$' -and
+                        $entry.Fields.hresult -cmatch '^[0-9A-F]{8}$') {
+                        Write-Host "Availability stage $($entry.Fields.availabilityStage) HRESULT $($entry.Fields.hresult)"
+                    }
+                }
+                throw "The signed Worker did not complete $action."
+            }
             $actual = Invoke-MirrorPulseCli @('--json', '--no-start', 'namespace', 'member', 'inspect', $availabilityPath)
             $expectedContent = if ($action -eq 'pin') { 'FullyAvailable' } else { 'OnlineOnly' }
             $expectedPin = if ($action -eq 'pin') { 'Pinned' } else { 'Unpinned' }

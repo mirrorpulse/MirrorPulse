@@ -1,5 +1,6 @@
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Diagnostics;
 using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 
@@ -35,8 +36,23 @@ public sealed partial class MirrorPulseHostApplication
                      !path.Contains(':') && !path.Replace('\\', '/').Split('/').Any(segment =>
                          string.IsNullOrWhiteSpace(segment) || segment is "." or ".." || segment.EndsWith('.') || segment.EndsWith(' ')):
                 intent = path;
-                execute = run => _session.ChangeFileAvailabilityAsync(path, request.Action == MirrorPulseControlCommands.PinFile,
-                    run.BeginCommit, run.Token).AsTask();
+                execute = async run =>
+                {
+                    try
+                    {
+                        await _session.ChangeFileAvailabilityAsync(path, request.Action == MirrorPulseControlCommands.PinFile,
+                            run.BeginCommit, run.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+                    {
+                        var stage = error.Data["MirrorPulse.AvailabilityStage"] is AvailabilityStage value ? value : AvailabilityStage.Admission;
+                        using var log = new LocalRollingLogWriter(Path.Combine(_paths.DataRootPath, "logs", "availability"));
+                        await log.WriteAsync(new(LogLevel.Warning, "sync", "AvailabilityFailed", DateTimeOffset.UtcNow,
+                            [new("operationId", id.ToString("D")), new("availabilityStage", stage.ToString()),
+                             new("hresult", error.GetBaseException().HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture))]), CancellationToken.None).ConfigureAwait(false);
+                        throw;
+                    }
+                };
                 break;
             case MirrorPulseControlCommands.AdapterInstall when !request.Force && !request.IncludeLogs &&
                 request.PackagePath is { } source && Path.IsPathFullyQualified(source) &&

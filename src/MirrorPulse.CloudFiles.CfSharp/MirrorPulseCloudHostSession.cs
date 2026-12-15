@@ -1592,8 +1592,16 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             // Hydration calls back into the Worker. Never reserve its instance scheduler while waiting for data.
             ValueTask<bool> Apply(CancellationToken token) =>
                 service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token);
-            if (pin) await WithCurrentLibraryAsync(Apply, cancellationToken).ConfigureAwait(false);
-            else await WithInstanceLibraryAsync(root.InstanceId, Apply, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (pin) await WithCurrentLibraryAsync(Apply, cancellationToken).ConfigureAwait(false);
+                else await WithInstanceLibraryAsync(root.InstanceId, Apply, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+            {
+                error.Data["MirrorPulse.AvailabilityStage"] = service.Stage;
+                throw;
+            }
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
