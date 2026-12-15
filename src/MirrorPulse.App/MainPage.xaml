@@ -9,17 +9,27 @@
     mc:Ignorable="d">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="760" HorizontalAlignment="Center" Spacing="20" Padding="32,48">
-            <TextBlock x:Name="Welcome" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="Connect your storage adapters and keep your files available in one Cloud Files location." TextWrapping="Wrap" />
-            <InfoBar IsOpen="True" Severity="Informational" Title="Your data stays local" Message="MirrorPulse does not collect usage data or upload diagnostics." />
-            <StackPanel Orientation="Horizontal" Spacing="12">
+        <StackPanel MaxWidth="880" Spacing="16" Padding="24,28">
+            <TextBlock x:Name="Welcome" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
+            <ProgressBar x:Name="HomeProgress" IsIndeterminate="True" AutomationProperties.Name="Reading storage status" />
+            <TextBlock x:Name="StartupStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="GetStartedButton" Content="Get started" Click="GetStartedButton_Click"
-                        AutomationProperties.AutomationId="GetStarted" />
-                <Button Content="Conflict center" Click="Conflicts_Click" />
-                <TextBlock x:Name="StartupStatusText" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="GetStarted" />
+                <Button x:Name="Reload" Content="Refresh" Click="Reload_Click" AutomationProperties.AutomationId="HomeRefresh" />
             </StackPanel>
+            <StackPanel x:Name="Overview" Visibility="Collapsed" Spacing="12">
+                <TextBlock Text="Synchronization" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock x:Name="Counts" TextWrapping="Wrap" AutomationProperties.AutomationId="HomeCounts" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Sync details" Click="Sync_Click" AutomationProperties.AutomationId="HomeSync" />
+                    <Button Content="Conflict center" Click="Conflicts_Click" />
+                </StackPanel>
+                <InfoBar x:Name="Attention" Severity="Warning" IsClosable="False" Title="Needs attention" />
+                <StackPanel x:Name="Deployments" Spacing="8" />
+            </StackPanel>
+            <InfoBar IsOpen="True" Severity="Informational" Title="Your data stays local"
+                     Message="Usage data and diagnostics are not uploaded automatically." />
         </StackPanel>
     </ScrollViewer>
 </Page>
-

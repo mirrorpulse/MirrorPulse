@@ -58,6 +58,10 @@ try {
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
     }
     Invoke-NavigationShortcut 'ExportDiagnostics' '^1'
+    $counts = Wait-NavigationControl 'HomeCounts'
+    if ($counts.Current.Name -cnotmatch '^\d+ pending uploads\s+\u00b7\s+\d+ remote conflicts\s+\u00b7\s+\d+ upload conflicts$') {
+        throw 'The installed home page did not expose the Host counts.'
+    }
     Invoke-NavigationShortcut 'GetStarted' '%{LEFT}'
     Invoke-NavigationControl 'ExportDiagnostics'
     $until = [DateTime]::UtcNow.AddSeconds(45)

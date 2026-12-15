@@ -980,7 +980,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private static string FormatStatus(MirrorPulse.Core.Host.MirrorPulseAppStatusResponse status) =>
         $"Pending uploads: {status.PendingUploads}; remote conflicts: {status.PendingRemoteConflicts}; " +
-        $"instances: {status.Instances.Count}" + FormatDeployments(status.Instances.Select(item => (item.DisplayName, item.Deployment))) +
+        $"upload conflicts: {status.PendingUploadConflicts}; instances: {status.Instances.Count}; " +
+        $"needs attention: {status.Instances.Count(item => AdapterDeploymentGroup.RequiresAttention(item.Deployment, item.HealthIssues))}" +
+        FormatDeployments(status.Instances.Select(item => (item.DisplayName, item.Deployment))) +
         (status.BackgroundFailures is { Count: > 0 } errors ? Environment.NewLine + string.Join(", ", errors) : string.Empty) +
         FormatHealth(status.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues))) +
         string.Concat(status.Instances.SelectMany(instance => (instance.RemotePolling ?? []).Select(poll =>

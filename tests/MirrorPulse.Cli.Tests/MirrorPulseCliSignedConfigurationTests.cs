@@ -10,6 +10,26 @@ namespace MirrorPulse.Cli.Tests;
 [TestClass]
 public sealed class MirrorPulseCliSignedConfigurationTests
 {
+    [TestMethod]
+    public void MaintenanceSeparatesExplicitDisableFromUnhealthyDeployments()
+    {
+        var disabled = new MirrorPulseDeploymentRuntime(MirrorPulseDeploymentDesiredState.Disabled,
+            Guid.NewGuid().ToString(), "1.0.0", null, MirrorPulseDeploymentEffectiveState.Stopped,
+            null, null, null, null, MirrorPulseDeploymentStateReason.Disabled);
+        Assert.IsFalse(AdapterDeploymentGroup.RequiresAttention(disabled, []));
+        Assert.IsFalse(AdapterDeploymentGroup.RequiresAttention(null, null));
+        Assert.IsTrue(AdapterDeploymentGroup.RequiresAttention(disabled,
+            [new(MirrorPulse.Adapter.Sdk.AdapterHealthReason.ExpiredCredential)]));
+        Assert.IsTrue(AdapterDeploymentGroup.RequiresAttention(disabled with
+        {
+            Reason = MirrorPulseDeploymentStateReason.ConfigurationRequired
+        }, null));
+        Assert.IsTrue(AdapterDeploymentGroup.RequiresAttention(disabled with
+        {
+            EffectiveState = MirrorPulseDeploymentEffectiveState.Quarantined
+        }, []));
+    }
+
     private sealed class BlockingInput : TextReader
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

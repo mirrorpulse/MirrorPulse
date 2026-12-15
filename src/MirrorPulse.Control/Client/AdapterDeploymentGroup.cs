@@ -10,8 +10,13 @@ public enum AdapterGroupSort { Name, Version, Maintenance }
 public sealed record AdapterDeploymentGroup(string AdapterId, string Title,
     MirrorPulseControlInstallation[] Versions, MirrorPulseControlInstance[] Deployments)
 {
-    public bool NeedsAttention => Deployments.Any(item => item.HealthIssues is { Count: > 0 } ||
-        item.Deployment?.EffectiveState is MirrorPulseDeploymentEffectiveState.Failed or MirrorPulseDeploymentEffectiveState.Quarantined);
+    public bool NeedsAttention => Deployments.Any(item =>
+        RequiresAttention(item.Deployment, item.HealthIssues));
+
+    public static bool RequiresAttention(MirrorPulseDeploymentRuntime? deployment,
+        IReadOnlyList<MirrorPulseAdapterHealthIssue>? issues) =>
+        issues is { Count: > 0 } || deployment?.Reason == MirrorPulseDeploymentStateReason.ConfigurationRequired ||
+        deployment?.EffectiveState is MirrorPulseDeploymentEffectiveState.Failed or MirrorPulseDeploymentEffectiveState.Quarantined;
 
     public static AdapterDeploymentGroup[] Read(MirrorPulseControlTopology topology, string? search, AdapterGroupSort sort)
     {
