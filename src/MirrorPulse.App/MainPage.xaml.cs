@@ -1,8 +1,8 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
-using MirrorPulse.Core;
+using Microsoft.UI.Xaml.Controls;
 using MirrorPulse.Control.Client;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Host;
 
