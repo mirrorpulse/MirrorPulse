@@ -32,6 +32,8 @@
     <WindowsAppSDKDeploymentManagerAutoInitializeOptions_None>true</WindowsAppSDKDeploymentManagerAutoInitializeOptions_None>
   </PropertyGroup>
   <ItemGroup>
+    <None Remove="Assets\**\*" />
+    <Content Remove="Assets\**\*" />
     <_EditionAsset Include="SplashScreen.scale-200.png;LockScreenLogo.scale-200.png;Square150x150Logo.scale-200.png;Square44x44Logo.scale-200.png;Square44x44Logo.targetsize-24_altform-unplated.png;Square44x44Logo.targetsize-48_altform-lightunplated.png;StoreLogo.png;AppIcon.ico;Wide310x150Logo.scale-200.png" />
     <Content Include="@(_EditionAsset->'$(_EditionAssetRoot)\%(Identity)')" Link="Assets\%(Filename)%(Extension)" />
   </ItemGroup>
