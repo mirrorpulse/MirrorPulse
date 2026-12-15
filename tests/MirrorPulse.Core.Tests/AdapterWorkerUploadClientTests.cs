@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using MirrorPulse.Adapter.Sdk;
+using MirrorPulse.Core.Caching;
 using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Host;
@@ -12,6 +13,46 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class AdapterWorkerUploadClientTests
 {
+    [TestMethod]
+    public async Task OverBudgetUploadSendsNothingAndCancellationReleasesTheWholeReservation()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string pipeName = $"mirrorpulse-upload-budget-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        Task connection = server.WaitForConnectionAsync(timeout.Token);
+        await using var pipe = await AdapterNamedPipeClient.ConnectAsync(pipeName, TimeSpan.FromSeconds(10), timeout.Token);
+        await connection;
+        InstanceId instance = InstanceId.New();
+        WorkerSessionId session = WorkerSessionId.New();
+        var worker = new AdapterControlChannel(pipe, instance.Value, session.Value);
+        var channel = new AdapterWorkerReadRangeClient(server, instance, session);
+        var budget = new TransferCacheBudget(4, 2, _ => 6);
+        var upload = new AdapterWorkerUploadClient(channel, instance, session)
+        {
+            ReserveCache = (id, length) => budget.Reserve(instance, session, id, "cache", length)
+        };
+        byte[] content = [1, 2, 3, 4, 5];
+        await using var source = new MemoryStream(content, writable: false);
+        var rejected = await Assert.ThrowsExactlyAsync<AdapterWorkerOperationException>(() =>
+            upload.UploadAsync(new(instance, "large.bin", null, source, 5, Guid.NewGuid()), timeout.Token).AsTask());
+        Assert.AreEqual("CacheBudgetExceeded", rejected.FailureCode);
+        Assert.AreEqual(0L, source.Position);
+
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var id = Guid.NewGuid();
+        var pending = upload.UploadAsync(new(instance, "small.bin", null, source, 4, id), cancel.Token).AsTask();
+        var first = await worker.ReadAsync(timeout.Token);
+        Assert.AreEqual(id, first.RequestId);
+        Assert.ThrowsExactly<AdapterWorkerOperationException>(() => budget.Reserve(instance, session, Guid.NewGuid(), "cache", 1));
+        await cancel.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await pending);
+        using var returned = budget.Reserve(instance, session, id, "cache", 4);
+        Assert.AreEqual(0L, source.Position);
+        CollectionAssert.AreEqual(content, source.ToArray());
+        upload.Close();
+    }
+
     [TestMethod]
     [DataRow(0)]
     [DataRow(14)]
