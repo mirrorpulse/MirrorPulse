@@ -35,6 +35,7 @@
     <XmlPoke XmlInputPath="$(_EditionAppxManifest)" Namespaces="$(_EditionAppxNamespaces)" Query="//uap:VisualElements/@Description" Value="$(MirrorPulseEditionName)" />
     <XmlPoke XmlInputPath="$(_EditionAppxManifest)" Namespaces="$(_EditionAppxNamespaces)" Query="//uap3:Extension[@Category='windows.appExecutionAlias']/@Executable" Value="$(MirrorPulseEditionCommand).exe" />
     <XmlPoke XmlInputPath="$(_EditionAppxManifest)" Namespaces="$(_EditionAppxNamespaces)" Query="//uap:Protocol/@Name" Value="mirrorpulse-$(MirrorPulseEditionId)" />
+    <XmlPoke XmlInputPath="$(_EditionAppxManifest)" Namespaces="$(_EditionAppxNamespaces)" Query="//desktop:StartupTask/@DisplayName" Value="$(MirrorPulseEditionName)" />
     <XmlPoke XmlInputPath="$(_EditionAppxManifest)" Namespaces="$(_EditionAppxNamespaces)" Query="//desktop:ExecutionAlias/@Alias" Value="$(MirrorPulseEditionCommand).exe" />
   </Target>
 </Project>

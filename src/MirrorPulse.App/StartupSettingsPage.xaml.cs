@@ -27,10 +27,17 @@ public sealed partial class StartupSettingsPage : Page
             var settings = await AppControl.Client.GetSettingsAsync();
             StartWithWindowsToggle.IsOn = settings.StartWithWindows;
             SyncRootNameText.Text = settings.SyncRootDisplayName;
-            StartWithWindowsToggle.IsEnabled = true;
+            StartWithWindowsToggle.IsEnabled = settings.StartupState is "Enabled" or "Disabled";
             StartupStatusBar.Severity = InfoBarSeverity.Informational;
-            StartupStatusBar.Message = "Sign-in preference saved.";
-            StartupStatusBar.IsOpen = value.HasValue && settings.StartWithWindows == value;
+            StartupStatusBar.Message = settings.StartupState switch
+            {
+                "DisabledByUser" => "To allow startup again, open Windows Settings > Apps > Startup.",
+                "DisabledByPolicy" => "Startup is disabled by your organization.",
+                "EnabledByPolicy" => "Startup is required by your organization.",
+                "Unavailable" => "Startup is only available for an installed edition.",
+                _ => $"Windows sign-in task: {settings.StartupState}"
+            };
+            StartupStatusBar.IsOpen = true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

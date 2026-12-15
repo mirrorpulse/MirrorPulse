@@ -401,6 +401,24 @@ $directProfile
         throw 'A configuration write did not stay within the selected edition.'
     }
     $evidence.configurationIsolated = $true
+    $evidence.phase = 'Independent Windows startup tasks'
+    if ((Invoke-EditionCli $standard @('startup')).startupState -cne 'Disabled' -or
+        (Invoke-EditionCli $custom @('startup')).startupState -cne 'Disabled') {
+        throw 'Both clean installations must start with an opt-in Windows task.'
+    }
+    try {
+        $enabled = Invoke-EditionCli $custom @('startup','--start-with-windows','true')
+        if (-not $enabled.startWithWindows -or $enabled.startupState -cne 'Enabled' -or
+            (Invoke-EditionCli $standard @('startup')).startupState -cne 'Disabled') {
+            throw 'The custom sign-in task did not enable independently.'
+        }
+    } finally {
+        $disabled = Invoke-EditionCli $custom @('startup','--start-with-windows','false')
+        if ($disabled.startWithWindows -or $disabled.startupState -cne 'Disabled') {
+            throw 'Windows did not confirm the sign-in task was disabled.'
+        }
+    }
+    $evidence.startupIsolated = $true
     $firstCustomHost = $custom.HostId
     $evidence.phase = 'Custom restart'
     $workerStart = [DateTimeOffset]::UtcNow

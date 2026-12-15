@@ -912,7 +912,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         : await _client.SetSettingsAsync(new MirrorPulseSettingsUpdateArguments(
                             StartWithWindows: ParseRequiredBool(command.Arguments, "start-with-windows")),
                             cancellationToken).ConfigureAwait(false);
-                    human = $"Start with Windows: {((MirrorPulseControlSettings)result).StartWithWindows}";
+                    human = $"Start with Windows: {((MirrorPulseControlSettings)result).StartWithWindows} ({((MirrorPulseControlSettings)result).StartupState})";
                     break;
                 case ("diagnostics", _) when HasFlag(command.Arguments, "preview"):
                     var previewId = GetOptionalOption(command.Arguments, "operation-id");
@@ -1053,7 +1053,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private static string FormatSettings(MirrorPulseControlSettings settings) =>
         $"Locale: {settings.Locale}; developer mode: {settings.DeveloperMode}; " +
-        $"start with Windows: {settings.StartWithWindows}";
+        $"start with Windows: {settings.StartWithWindows} ({settings.StartupState})";
 
     private static string GetRequiredValue(
         IReadOnlyList<string> arguments,

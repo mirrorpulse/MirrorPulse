@@ -393,7 +393,8 @@ public sealed record MirrorPulseControlSettings(
     bool DeveloperMode,
     bool StartWithWindows,
     IReadOnlyList<string> EnabledInstallations,
-    string SyncRootDisplayName);
+    string SyncRootDisplayName,
+    string StartupState = "Unavailable");
 
 public sealed record DiagnosticsPreviewArguments(Guid OperationId, bool IncludeLogs) : IMirrorPulseControlArguments;
 

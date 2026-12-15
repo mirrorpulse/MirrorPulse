@@ -53,6 +53,9 @@
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="mirrorpulse-standard" />
         </uap:Extension>
+        <desktop:Extension Category="windows.startupTask" Executable="host\MirrorPulse.Host.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="MirrorPulseStartup" Enabled="false" DisplayName="MirrorPulse" />
+        </desktop:Extension>
         <desktop3:Extension Category="windows.cloudFiles">
           <desktop3:CloudFiles IconResource="Assets\StoreLogo.png" />
         </desktop3:Extension>

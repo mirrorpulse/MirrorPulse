@@ -27,7 +27,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 {
     private readonly MirrorPulseStoragePaths _paths;
     private readonly MirrorPulseConfigurationStore _configurationStore;
-    private MirrorPulseConfiguration _configuration;
+    private readonly SemaphoreSlim _settingsChanges = new(1, 1);
+    private volatile MirrorPulseConfiguration _configuration;
     private readonly MirrorPulseHostLease _hostLease;
     private readonly MirrorPulseProductCatalog _catalog;
     private readonly MirrorPulseConflictCenter _conflictCenter;
@@ -520,11 +521,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         return issues.Count == 0 ? null : issues;
     }
 
-    public Task<MirrorPulseControlSettings> ReadSettingsAsync(
+    public async Task<MirrorPulseControlSettings> ReadSettingsAsync(
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(ToControlSettings(_configuration));
+        return ToControlSettings(_configuration, await EditionStartup.ReadAsync().ConfigureAwait(false));
     }
 
     public async Task<IReadOnlyList<MirrorPulseControlRootStatus>> ReadRootsAsync(CancellationToken cancellationToken = default)
@@ -1043,6 +1044,25 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(update);
+        await _settingsChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (update.StartWithWindows.HasValue)
+            {
+                if (update != new MirrorPulseSettingsUpdateArguments(StartWithWindows: update.StartWithWindows))
+                    throw new ArgumentException("Change the Windows startup task separately from local settings.", nameof(update));
+                var state = await EditionStartup.ReadAsync(update.StartWithWindows).ConfigureAwait(false);
+                return ToControlSettings(_configuration, state);
+            }
+
+            return await SaveLocalSettingsAsync(update, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _settingsChanges.Release(); }
+    }
+
+    private async Task<MirrorPulseControlSettings> SaveLocalSettingsAsync(
+        MirrorPulseSettingsUpdateArguments update, CancellationToken cancellationToken)
+    {
         string locale = update.Locale ?? _configuration.Locale;
         if (!LocaleCode.TryParse(locale, out LocaleCode parsedLocale))
         {
@@ -1093,12 +1113,12 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             MirrorPulseConfiguration.CurrentSchemaVersion,
             parsedLocale.Value,
             update.DeveloperMode ?? _configuration.DeveloperMode,
-            update.StartWithWindows ?? _configuration.StartWithWindows,
+            false,
             enabledInstallations,
             displayName.Trim());
         await _configurationStore.SaveAsync(next, cancellationToken).ConfigureAwait(false);
         _configuration = next;
-        return ToControlSettings(next);
+        return await ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<MirrorPulseControlDiagnosticsResult> CollectDiagnosticsAsync(
@@ -1142,11 +1162,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             packagePath, DateTimeOffset.UtcNow, arguments.IncludeLogs);
     }
 
-    private static MirrorPulseControlSettings ToControlSettings(MirrorPulseConfiguration configuration) =>
+    private static MirrorPulseControlSettings ToControlSettings(MirrorPulseConfiguration configuration, Windows.ApplicationModel.StartupTaskState? startup) =>
         new(configuration.SchemaVersion, configuration.Locale, configuration.DeveloperMode,
-            configuration.StartWithWindows,
+            EditionStartup.IsEnabled(startup),
             configuration.EnabledInstallations.Select(installId => installId.ToString()).ToArray(),
-            configuration.SyncRootDisplayName);
+            configuration.SyncRootDisplayName, startup?.ToString() ?? "Unavailable");
 
     private Task<MirrorPulseHostStatus> StopRequestedAsync(
         HostLifecycleArguments arguments,

@@ -66,7 +66,7 @@ Run `mp --help` for the complete syntax.
 | `mp operation get\|watch\|cancel --operation-id ID` | Read operation state or request cancellation. Watch streams transitions. Check the returned state after requesting cancellation. |
 | `mp config` | Read or update settings. Options include `--locale`, `--developer-mode`, `--start-with-windows`, `--enable-installation ID`, and `--sync-root-display-name NAME`. |
 | `mp developer-mode [--developer-mode true\|false]` | Read or change the development setting. |
-| `mp startup [--start-with-windows true\|false]` | Read or change the saved startup preference. |
+| `mp startup [--start-with-windows true\|false]` | Read or change the installed edition’s Windows sign-in task separately. The returned startupState reflects Windows policy and user overrides. Unpackaged hosts report Unavailable. |
 | `mp diagnostics [--include-logs] [--output PATH]` | Export a local diagnostic archive. |
 
 Conflict actions include `KeepLocal`, `KeepRemote`, `KeepBoth`, `Retry`,
