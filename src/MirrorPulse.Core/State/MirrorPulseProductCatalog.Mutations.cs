@@ -85,6 +85,18 @@ public sealed partial class MirrorPulseProductCatalog
 
     public async Task<IReadOnlyList<MirrorPulseMutationRecord>> ReadIncompleteMutationsAsync(CancellationToken cancellationToken = default)
     {
+        var values = new List<MirrorPulseMutationRecord>();
+        await AnyIncompleteMutationAsync(row =>
+        {
+            values.Add(row);
+            return false;
+        }, cancellationToken).ConfigureAwait(false);
+        return values.AsReadOnly();
+    }
+
+    internal async Task<bool> AnyIncompleteMutationAsync(
+        Func<MirrorPulseMutationRecord, bool> matches, CancellationToken cancellationToken)
+    {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -100,12 +112,14 @@ public sealed partial class MirrorPulseProductCatalog
             command.Parameters.AddWithValue("$acknowledged", (int)MirrorPulseMutationState.Acknowledged);
             command.Parameters.AddWithValue("$superseded", (int)MirrorPulseMutationState.Superseded);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            var values = new List<MirrorPulseMutationRecord>();
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                values.Add(DecodeMutation(Guid.Parse(reader.GetString(0)), (byte[])reader[1], reader.GetInt32(2),
+            {
+                var mutation = DecodeMutation(Guid.Parse(reader.GetString(0)), (byte[])reader[1], reader.GetInt32(2),
                     reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7)));
-            return values.AsReadOnly();
+                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7));
+                if (matches(mutation)) return true;
+            }
+            return false;
         }
         finally { _gate.Release(); }
     }

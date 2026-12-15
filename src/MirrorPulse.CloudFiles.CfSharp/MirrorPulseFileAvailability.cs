@@ -80,7 +80,10 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
     }
 
     private static bool Clean(CloudItemSnapshot snapshot) =>
-        snapshot.SynchronizationState == CloudSynchronizationState.InSync && snapshot.ModifiedDataSize == 0;
+        IsClean(snapshot.SynchronizationState, snapshot.ModifiedDataSize);
+
+    internal static bool IsClean(CloudSynchronizationState state, long? modifiedBytes) =>
+        state == CloudSynchronizationState.InSync && modifiedBytes == 0;
 
     private async Task RequireReleasableAsync(ICloudStateStore store, RootRegistration root, MirrorPulseRoutedItem route,
         MirrorPulseNamespacePermissionObject facts, CloudItemSnapshot before, Guid itemId, CancellationToken token)
@@ -90,13 +93,13 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
         if (!Clean(before)) throw new InvalidOperationException("The file contains unconfirmed local changes.");
         bool Matches(string? path) => path is not null && (SamePath(path, facts.RelativePath) || SamePath(path, route.RelativePath));
         Stage = AvailabilityStage.Mutation;
-        foreach (var mutation in await catalog.ReadIncompleteMutationsAsync(token).ConfigureAwait(false))
+        if (await catalog.AnyIncompleteMutationAsync(mutation =>
         {
             var intent = mutation.Intent;
-            if (intent.InstanceId == root.InstanceId && (intent.JournalItemId == itemId ||
-                intent.UploadBinding?.LocalObject == facts.LocalObject || Matches(intent.RelativePath) || Matches(intent.PreviousRelativePath)))
-                throw new InvalidOperationException("A pending mutation protects this file.");
-        }
+            return intent.InstanceId == root.InstanceId && (intent.JournalItemId == itemId ||
+                intent.UploadBinding?.LocalObject == facts.LocalObject || Matches(intent.RelativePath) || Matches(intent.PreviousRelativePath));
+        }, token).ConfigureAwait(false))
+            throw new InvalidOperationException("A pending mutation protects this file.");
         Stage = AvailabilityStage.CatalogConflict;
         string? cursor = null;
         do

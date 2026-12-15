@@ -728,6 +728,13 @@ try {
         } while ($true)
         if ($null -eq $conflict) { throw "The local/remote race did not create a CLI-visible conflict." }
         $conflictId = $conflict.conflictId
+        $protected = Invoke-MirrorPulseCli @('--json', '--no-start', 'sync', 'free-space', '--path',
+            "$rootDirectory/cli-roundtrip.txt", '--wait') -ExpectedExitCode @(7)
+        if ($protected.data.state -cne 'failed' -or [IO.File]::ReadAllText($remoteFile) -cne 'local-conflict' -or
+            [IO.File]::ReadAllText($roundTrip) -cne 'remote-conflict') {
+            throw 'File release must refuse the unresolved conflict and preserve both original versions.'
+        }
+        Write-Host 'Verified free-space refusal with both conflicting versions intact.'
     }
 
     # The coalescing oracle deliberately returns with the Host stopped.

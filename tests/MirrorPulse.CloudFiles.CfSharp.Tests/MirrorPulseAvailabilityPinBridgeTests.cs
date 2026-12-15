@@ -11,6 +11,17 @@ public sealed class MirrorPulseAvailabilityPinBridgeTests
 {
     [TestMethod]
     [SupportedOSPlatform("windows10.0.26100")]
+    public void ReleaseRequiresPositiveSynchronizationAndKnownZeroModifiedBytes()
+    {
+        Assert.IsTrue(MirrorPulseFileAvailability.IsClean(CloudSynchronizationState.InSync, 0));
+        Assert.IsFalse(MirrorPulseFileAvailability.IsClean(CloudSynchronizationState.InSync, 1));
+        Assert.IsFalse(MirrorPulseFileAvailability.IsClean(CloudSynchronizationState.InSync, null));
+        Assert.IsFalse(MirrorPulseFileAvailability.IsClean(CloudSynchronizationState.NotInSync, 0));
+        Assert.IsFalse(MirrorPulseFileAvailability.IsClean(default, 0));
+    }
+
+    [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
     public void UnobservedBirthIdStillRequiresALiveIdAndRejectsAnyRecordedMismatch()
     {
         MirrorPulseFileAvailability.RequireMatchingFileId(null, 5);

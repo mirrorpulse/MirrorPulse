@@ -38,6 +38,9 @@ public sealed class MirrorPulseMutationExecutionEvidenceTests
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths);
             MirrorPulseMutationRecord restored = (await reopened.ReadMutationAsync(intent.OperationId))!;
             Assert.AreEqual(outcome, restored.State);
+            Assert.AreEqual(outcome != MirrorPulseMutationState.Acknowledged,
+                await reopened.AnyIncompleteMutationAsync(row => row.Intent.OperationId == intent.OperationId, CancellationToken.None));
+            Assert.IsFalse(await reopened.AnyIncompleteMutationAsync(row => row.Intent.InstanceId != intent.InstanceId, CancellationToken.None));
             Assert.AreEqual(MirrorPulseMutationExecutionEvidence.Started, restored.ExecutionEvidence);
             Assert.AreEqual(restored, await reopened.PrepareMutationAsync(intent));
             if (outcome != MirrorPulseMutationState.Acknowledged)
