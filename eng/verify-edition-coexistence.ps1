@@ -450,6 +450,11 @@ $directProfile
         $content = 'Signed Local edition fixture'
         $sourceFile = Join-Path $source $leaf
         [IO.File]::WriteAllText($sourceFile, $content)
+        . (Join-Path $PSScriptRoot 'installed-media.ps1')
+        Add-Type -Path (Join-Path $PSScriptRoot 'InstalledMediaReads.cs')
+        $mediaNames = @(New-InstalledMedia $source)
+        $mediaHashes = @{}
+        foreach ($name in $mediaNames) { $mediaHashes[$name] = (Get-FileHash -LiteralPath (Join-Path $source $name)).Hash }
         $custom.WindowId = Start-EditionWindow $custom
         $directName = 'Direct Local'
         $directLabel = 'Direct Local folder'
@@ -610,6 +615,23 @@ $directProfile
             }
             $evidence.directLocal.availability[$action] = @{ content=$availability; pin=$pin }
         }
+        $evidence.phase = 'Concurrent installed range reads'
+        $mediaRoot = Join-Path $rootPath $directLabel
+        try {
+            $records = [MirrorPulse.Acceptance.InstalledMediaReads]::Check($source, $mediaRoot, $mediaNames)
+            foreach ($record in $records) {
+                if ($record.Sha256 -cne $mediaHashes[$record.Name]) { throw 'Media source changed during hydration.' }
+            }
+            $evidence.directLocal.media = $records
+            Assert-ResidentMedia $records $source $mediaRoot
+            $evidence.directLocal.secondReadWithoutSource = $true
+        } catch {
+            $evidence.directLocal.mediaFailure = @{
+                hresult=$_.Exception.GetBaseException().HResult
+                worker=Get-EditionWorkerFailure $custom $directInstanceId $workerStart
+            }
+            throw
+        }
         $evidence.phase = 'Verify pinned bytes across disable and reenable'
         foreach ($enabled in @($false, $true)) {
             $action = if ($enabled) { 'enable' } else { 'disable' }
@@ -623,7 +645,9 @@ $directProfile
                 throw 'Changing the direct deployment state changed its stable route or the standard edition.'
             }
             if ([IO.File]::ReadAllText($managed) -cne $content) { throw "Pinned bytes changed after $action." }
+            Assert-ResidentMedia $records $source $mediaRoot
             $evidence.directLocal[$action + 'Binding'] = @{
+                residentMediaCount=$records.Count
                 pinnedBytesVerified=$true
                 rootId=$binding.rootId;directoryName=$binding.directoryName;state=$binding.state;hostProcessId=$custom.HostId
             }
