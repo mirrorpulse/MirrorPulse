@@ -395,8 +395,10 @@ $directProfile
     $standardBefore = (Invoke-EditionCli $standard @('config')).locale
     $customBefore = (Invoke-EditionCli $custom @('config')).locale
     $updated = if ($customBefore -ceq 'zh-CN') { 'en-US' } else { 'zh-CN' }
-    $null = Invoke-EditionCli $custom @('config', '--locale', $updated)
+    $null = Invoke-EditionCli $custom @('config', '--locale', $updated, '--theme', 'Dark')
     if ((Invoke-EditionCli $custom @('config')).locale -cne $updated -or
+        (Invoke-EditionCli $custom @('config')).theme -cne 'Dark' -or
+        (Invoke-EditionCli $standard @('config')).theme -cne 'System' -or
         (Invoke-EditionCli $standard @('config')).locale -cne $standardBefore) {
         throw 'A configuration write did not stay within the selected edition.'
     }
@@ -429,7 +431,7 @@ $directProfile
     }
     $custom.HostId = Get-EditionHost $custom
     if ($custom.HostId -ne $restarted.processId -or (Get-EditionHost $standard) -ne $standard.HostId -or
-        (Invoke-EditionCli $custom @('config')).locale -cne $updated -or (Invoke-ShellCheck $custom) -cne 'Present') {
+        (Invoke-EditionCli $custom @('config')).locale -cne $updated -or (Invoke-EditionCli $custom @('config')).theme -cne 'Dark' -or (Invoke-ShellCheck $custom) -cne 'Present') {
         throw 'Restart did not preserve the custom configuration independently of the standard Host.'
     }
     $evidence.customRestartIsolated = $true

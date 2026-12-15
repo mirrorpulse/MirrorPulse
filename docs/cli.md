@@ -64,8 +64,8 @@ Run `mp --help` for the complete syntax.
 | `mp instance select-version --instance-id ID --install-id ID` | Select an installed package version. |
 | `mp conflict list\|show\|snooze\|resolve` | Inspect, defer, or submit a decision. Use `--conflict-id ID` and, for resolve, `--action ACTION` and optional `--preserved-path PATH`. |
 | `mp operation get\|watch\|cancel --operation-id ID` | Read operation state or request cancellation. Watch streams transitions. Check the returned state after requesting cancellation. |
-| `mp config` | Read or update settings. Options include `--locale`, `--developer-mode`, `--start-with-windows`, `--enable-installation ID`, and `--sync-root-display-name NAME`. |
-| `mp developer-mode [--developer-mode true\|false]` | Read or change the development setting. |
+| `mp config` | Set Adapter resource language with `--locale` and appearance with `--theme System\|Light\|Dark`. Reopen the app after CLI theme changes. Inspect upload budget and disk reserve in bytes. Change `--start-with-windows` separately. Use deployment commands for enablement and names. |
+| `mp developer-mode` | Inspect the edition’s package trust policy. The global development Host option does not permit unsigned installation. |
 | `mp startup [--start-with-windows true\|false]` | Read or change the installed edition’s Windows sign-in task separately. The returned startupState reflects Windows policy and user overrides. Unpackaged hosts report Unavailable. |
 | `mp diagnostics [--include-logs] [--output PATH]` | Export a local diagnostic archive. |
 

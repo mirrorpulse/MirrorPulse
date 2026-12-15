@@ -43,7 +43,7 @@ public sealed class MirrorPulseConfigurationStore
             configuration.DeveloperMode,
             configuration.StartWithWindows,
             configuration.EnabledInstallations.Select(installation => installation.ToString()).ToArray(),
-            configuration.SyncRootDisplayName);
+            configuration.SyncRootDisplayName, configuration.Theme);
 
         try
         {
@@ -87,7 +87,7 @@ public sealed class MirrorPulseConfigurationStore
                 document.DeveloperMode,
                 document.StartWithWindows,
                 installations,
-                document.SyncRootDisplayName);
+                document.SyncRootDisplayName, document.Theme);
         }
         catch (JsonException exception)
         {
@@ -109,5 +109,6 @@ public sealed class MirrorPulseConfigurationStore
         bool DeveloperMode,
         bool StartWithWindows,
         string[] EnabledInstallations,
-        string SyncRootDisplayName);
+        string SyncRootDisplayName,
+        string Theme = "System");
 }

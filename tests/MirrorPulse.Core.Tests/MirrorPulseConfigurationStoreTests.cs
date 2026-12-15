@@ -20,13 +20,16 @@ public sealed class MirrorPulseConfigurationStoreTests
                 "zh-CN",
                 true,
                 false,
-                new[] { installation });
+                new[] { installation }, theme: "Dark");
 
             await store.SaveAsync(configuration);
             var loaded = await store.LoadAsync();
 
             Assert.IsNotNull(loaded);
             Assert.AreEqual(configuration.Locale, loaded.Locale);
+            Assert.AreEqual("Dark", loaded.Theme);
+            Assert.ThrowsExactly<ArgumentException>(() =>
+                new MirrorPulseConfiguration(1, "en-US", false, false, [], theme: "Unsupported"));
             Assert.AreEqual(configuration.DeveloperMode, loaded.DeveloperMode);
             Assert.AreEqual(installation, loaded.EnabledInstallations.Single());
             Assert.IsFalse(Directory.EnumerateFiles(root, "*.tmp").Any());

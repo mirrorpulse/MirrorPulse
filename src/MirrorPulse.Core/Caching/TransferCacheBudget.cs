@@ -3,8 +3,15 @@ using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.Core.Caching;
 
+public static class TransferCacheDefaults
+{
+    public const long MaximumBytes = 32L << 30;
+    public const long MinimumFreeBytes = 256L << 20;
+}
+
 /// <summary>Reserves staging space before the first upload frame, across all deployments of this Host.</summary>
-internal sealed class TransferCacheBudget(long maximumBytes = 32L << 30, long minimumFreeBytes = 256L << 20,
+internal sealed class TransferCacheBudget(long maximumBytes = TransferCacheDefaults.MaximumBytes,
+    long minimumFreeBytes = TransferCacheDefaults.MinimumFreeBytes,
     Func<string, long>? readFreeBytes = null)
 {
     private readonly HashSet<(InstanceId, WorkerSessionId, Guid)> _live = [];

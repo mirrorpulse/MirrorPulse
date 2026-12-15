@@ -9,9 +9,9 @@
 
     <StackPanel Spacing="16" Padding="32" MaxWidth="760">
         <TextBlock Text="Developer mode" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="Allow development packages to be installed for the current user." TextWrapping="Wrap" />
-        <ToggleSwitch x:Name="DeveloperModeToggle" Header="Enable developer mode" Toggled="DeveloperModeToggle_Toggled" />
-        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="Unsigned Adapters" Message="Unsigned .mpadapter packages are accepted only while developer mode is enabled." />
+        <TextBlock Text="Package trust is enforced by this edition." TextWrapping="Wrap" />
+        <ToggleSwitch x:Name="DeveloperModeToggle" Header="Allow unsigned packages" IsEnabled="False" />
+        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="Unsigned Adapters" Message="Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter." />
         <TextBlock x:Name="DeveloperModeStatusText" TextWrapping="Wrap" />
     </StackPanel>
 </Page>

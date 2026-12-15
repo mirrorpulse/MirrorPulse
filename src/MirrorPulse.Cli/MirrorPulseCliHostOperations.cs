@@ -890,21 +890,15 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     {
                         result = await _client.SetSettingsAsync(new MirrorPulseSettingsUpdateArguments(
                             GetOptionalOption(command.Arguments, "locale"),
-                            ParseNullableBool(command.Arguments, "developer-mode"),
-                            ParseNullableBool(command.Arguments, "start-with-windows"),
-                            GetOptionValues(command.Arguments, "enable-installation"),
-                            GetOptionalOption(command.Arguments, "sync-root-display-name")),
+                            StartWithWindows: ParseNullableBool(command.Arguments, "start-with-windows"),
+                            Theme: GetOptionalOption(command.Arguments, "theme")),
                             cancellationToken).ConfigureAwait(false);
                         human = FormatSettings((MirrorPulseControlSettings)result);
                     }
                     break;
                 case ("developer-mode", _):
-                    result = command.Arguments.Count == 0
-                        ? await _client.GetSettingsAsync(cancellationToken).ConfigureAwait(false)
-                        : await _client.SetSettingsAsync(new MirrorPulseSettingsUpdateArguments(
-                            DeveloperMode: ParseRequiredBool(command.Arguments, "developer-mode")),
-                            cancellationToken).ConfigureAwait(false);
-                    human = $"Developer mode: {((MirrorPulseControlSettings)result).DeveloperMode}";
+                    result = await _client.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
+                    human = "Unsigned Adapter installation is disabled.";
                     break;
                 case ("startup", _):
                     result = command.Arguments.Count == 0
@@ -1052,7 +1046,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     }
 
     private static string FormatSettings(MirrorPulseControlSettings settings) =>
-        $"Locale: {settings.Locale}; developer mode: {settings.DeveloperMode}; " +
+        $"Adapter language: {settings.Locale}, theme: {settings.Theme} (reopen the app after CLI changes), " +
+        $"upload budget: {settings.UploadBudgetBytes} bytes, disk reserve: {settings.MinimumFreeBytes} bytes, " +
         $"start with Windows: {settings.StartWithWindows} ({settings.StartupState})";
 
     private static string GetRequiredValue(
@@ -1112,22 +1107,6 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         bool.TryParse(value, out bool parsed)
             ? parsed
             : throw new ArgumentException($"The --{name} value must be true or false.");
-
-    private static List<string>? GetOptionValues(
-        IReadOnlyList<string> arguments, string name)
-    {
-        var values = new List<string>();
-        for (int index = 0; index < arguments.Count; index++)
-        {
-            if (!arguments[index].Equals("--" + name, StringComparison.OrdinalIgnoreCase))
-                continue;
-            if (++index >= arguments.Count || string.IsNullOrWhiteSpace(arguments[index]))
-                throw new ArgumentException($"The --{name} option requires a value.");
-            values.Add(arguments[index]);
-        }
-
-        return values.Count == 0 ? null : values;
-    }
 
     private static Dictionary<string, string> ParseMap(
         IReadOnlyList<string> arguments, string option)

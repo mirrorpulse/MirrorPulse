@@ -15,7 +15,8 @@ public sealed record MirrorPulseConfiguration
         bool developerMode,
         bool startWithWindows,
         IReadOnlyList<InstallId> enabledInstallations,
-        string syncRootDisplayName = "MirrorPulse")
+        string syncRootDisplayName = "MirrorPulse",
+        string theme = "System")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(locale);
         ArgumentNullException.ThrowIfNull(enabledInstallations);
@@ -25,6 +26,8 @@ public sealed record MirrorPulseConfiguration
             throw new ArgumentException("Enabled installations must be unique.", nameof(enabledInstallations));
         }
 
+        Theme = theme is "System" or "Light" or "Dark" ? theme
+            : throw new ArgumentException("Choose System, Light or Dark.", nameof(theme));
         SchemaVersion = schemaVersion;
         Locale = locale;
         DeveloperMode = developerMode;
@@ -34,6 +37,8 @@ public sealed record MirrorPulseConfiguration
     }
 
     public int SchemaVersion { get; }
+
+    public string Theme { get; }
 
     public string Locale { get; }
 

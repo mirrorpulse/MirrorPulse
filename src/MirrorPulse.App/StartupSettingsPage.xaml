@@ -10,11 +10,22 @@
     <ScrollViewer>
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
             <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBox x:Name="AdapterLanguage" Header="Adapter language (for example, en-US)" MaxLength="64" />
+            <ComboBox x:Name="Appearance" Header="App theme">
+                <x:String>System</x:String>
+                <x:String>Light</x:String>
+                <x:String>Dark</x:String>
+            </ComboBox>
+            <Button x:Name="SavePreferences" Content="Apply preferences" IsEnabled="False" Click="Apply_Click" />
             <TextBlock Text="Choose your sign-in preference. Windows controls whether startup is allowed." TextWrapping="Wrap" />
             <ToggleSwitch x:Name="StartWithWindowsToggle" IsEnabled="False" Header="Start with Windows" Toggled="StartWithWindowsToggle_Toggled" />
-            <TextBlock Text="Cloud Files root" FontWeight="SemiBold" />
+            <TextBlock Text="Edition" FontWeight="SemiBold" />
             <TextBlock x:Name="SyncRootNameText" Text="Loading…" />
             <InfoBar x:Name="StartupStatusBar" IsOpen="False" Severity="Informational" />
+            <TextBlock Text="File availability and upload cache" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock x:Name="CacheSummary" TextWrapping="Wrap" />
+            <Button Content="Sync status and offline files" Click="Sync_Click" />
+            <Button Content="Adapter package trust" Click="Trust_Click" />
             <TextBlock Text="Local diagnostics" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock Text="The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder." TextWrapping="Wrap" />
             <CheckBox x:Name="Logs" Content="Include filtered diagnostic logs" />

@@ -17,14 +17,35 @@ public sealed partial class StartupSettingsPage : Page
         if (StartWithWindowsToggle.IsEnabled) await LoadSettingsAsync(StartWithWindowsToggle.IsOn);
     }
 
-    private async Task LoadSettingsAsync(bool? value)
+    private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
+
+    private void Trust_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(DeveloperModePage));
+
+    private async void Apply_Click(object sender, RoutedEventArgs args) =>
+        await LoadSettingsAsync(null, apply: true);
+
+    private async Task LoadSettingsAsync(bool? value, bool apply = false)
     {
+        SavePreferences.IsEnabled = false;
         StartWithWindowsToggle.IsEnabled = false;
+        bool editable = !value.HasValue;
+        AdapterLanguage.IsEnabled = Appearance.IsEnabled = false;
         try
         {
             if (value.HasValue)
                 await AppControl.Client.SetSettingsAsync(new(StartWithWindows: value));
+            if (apply)
+                await AppControl.Client.SetSettingsAsync(new(Locale: AdapterLanguage.Text, Theme: (string)Appearance.SelectedItem));
             var settings = await AppControl.Client.GetSettingsAsync();
+            if (editable)
+            {
+                AdapterLanguage.Text = settings.Locale;
+                Appearance.SelectedItem = settings.Theme;
+                ((App)Application.Current).CurrentWindow.ApplyTheme(settings.Theme);
+            }
+
+            CacheSummary.Text = $"Uploads share a {settings.UploadBudgetBytes >> 30} GiB limit and leave " +
+                $"{settings.MinimumFreeBytes >> 20} MiB free on disk. Temporary files are reclaimed after transfer.";
             StartWithWindowsToggle.IsOn = settings.StartWithWindows;
             SyncRootNameText.Text = settings.SyncRootDisplayName;
             StartWithWindowsToggle.IsEnabled = settings.StartupState is "Enabled" or "Disabled";
@@ -42,8 +63,15 @@ public sealed partial class StartupSettingsPage : Page
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             StartupStatusBar.Severity = InfoBarSeverity.Warning;
-            StartupStatusBar.Message = "Unable to verify the Host settings. Reopen Settings to retry.";
+            StartupStatusBar.Message = apply
+                ? "Could not confirm preferences. Check the language code and retry."
+                : "Unable to verify the Host settings. Reopen Settings to retry.";
             StartupStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            AdapterLanguage.IsEnabled = Appearance.IsEnabled = true;
+            SavePreferences.IsEnabled = Appearance.SelectedItem is not null;
         }
     }
 

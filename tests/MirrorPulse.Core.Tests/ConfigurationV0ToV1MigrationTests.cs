@@ -21,6 +21,7 @@ public sealed class ConfigurationV0ToV1MigrationTests
             Assert.IsNotNull(loaded);
             Assert.AreEqual(MirrorPulseConfiguration.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.AreEqual("MirrorPulse", loaded.SyncRootDisplayName);
+            Assert.AreEqual("System", loaded.Theme);
         }
         finally
         {

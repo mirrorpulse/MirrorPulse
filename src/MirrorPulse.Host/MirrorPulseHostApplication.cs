@@ -1069,53 +1069,17 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             throw new ArgumentException("The locale is invalid.", nameof(update));
         }
 
-        IReadOnlyList<InstallId> enabledInstallations;
-        if (update.EnabledInstallations is null)
-        {
-            enabledInstallations = _configuration.EnabledInstallations;
-        }
-        else
-        {
-            var parsed = new List<InstallId>(update.EnabledInstallations.Count);
-            foreach (string value in update.EnabledInstallations)
-            {
-                if (!InstallId.TryParse(value, out InstallId installId))
-                {
-                    throw new ArgumentException("Enabled installation IDs must be valid.", nameof(update));
-                }
-
-                parsed.Add(installId);
-            }
-
-            if (parsed.Distinct().Count() != parsed.Count)
-            {
-                throw new ArgumentException("Enabled installation IDs must be unique.", nameof(update));
-            }
-
-            MirrorPulseAdapterTopology topology = await _catalog.ReadAdapterTopologyAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (parsed.Any(id => topology.Installations.All(installation => installation.InstallId != id)))
-            {
-                throw new ArgumentException("Every enabled installation must be installed.", nameof(update));
-            }
-
-            enabledInstallations = parsed;
-        }
-
-        string displayName = update.SyncRootDisplayName ?? _configuration.SyncRootDisplayName;
-        if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > 128 ||
-            displayName.Any(character => character < ' '))
-        {
-            throw new ArgumentException("The sync-root display name is invalid.", nameof(update));
-        }
+        if (update.EnabledInstallations is not null || update.SyncRootDisplayName is not null || update.DeveloperMode.HasValue)
+            throw new ArgumentException("Use deployment commands for startup and root names. Package trust is managed by the edition.", nameof(update));
 
         var next = new MirrorPulseConfiguration(
             MirrorPulseConfiguration.CurrentSchemaVersion,
             parsedLocale.Value,
-            update.DeveloperMode ?? _configuration.DeveloperMode,
+            _configuration.DeveloperMode,
             false,
-            enabledInstallations,
-            displayName.Trim());
+            _configuration.EnabledInstallations,
+            _configuration.SyncRootDisplayName,
+            update.Theme ?? _configuration.Theme);
         await _configurationStore.SaveAsync(next, cancellationToken).ConfigureAwait(false);
         _configuration = next;
         return await ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
@@ -1163,10 +1127,10 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     }
 
     private static MirrorPulseControlSettings ToControlSettings(MirrorPulseConfiguration configuration, Windows.ApplicationModel.StartupTaskState? startup) =>
-        new(configuration.SchemaVersion, configuration.Locale, configuration.DeveloperMode,
-            EditionStartup.IsEnabled(startup),
-            configuration.EnabledInstallations.Select(installId => installId.ToString()).ToArray(),
-            configuration.SyncRootDisplayName, startup?.ToString() ?? "Unavailable");
+        new(configuration.SchemaVersion, configuration.Locale, false,
+            EditionStartup.IsEnabled(startup), [], ProductInfo.Name, startup?.ToString() ?? "Unavailable",
+            configuration.Theme, MirrorPulse.Core.Caching.TransferCacheDefaults.MaximumBytes,
+            MirrorPulse.Core.Caching.TransferCacheDefaults.MinimumFreeBytes);
 
     private Task<MirrorPulseHostStatus> StopRequestedAsync(
         HostLifecycleArguments arguments,

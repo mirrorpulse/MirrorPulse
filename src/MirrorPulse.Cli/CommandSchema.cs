@@ -51,8 +51,8 @@ internal sealed class CommandSchema
         operation get --operation-id GUID
         operation cancel --operation-id GUID
         operation watch --operation-id GUID [--cursor N]
-        config [--locale LOCALE] [--developer-mode BOOL] [--start-with-windows BOOL] [--enable-installation ID]... [--sync-root-display-name NAME]
-        developer-mode [--developer-mode BOOL]
+        config [--locale LOCALE] [--theme THEME] [--start-with-windows BOOL]
+        developer-mode
         startup [--start-with-windows BOOL]
         diagnostics [--preview] [--include-logs] [--output FILE] [--operation-id GUID] [--wait] [--detach]
         namespace member inspect RELATIVE_PATH [--directory]
