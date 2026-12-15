@@ -1,0 +1,109 @@
+# Called only inside the disposable, package-identity-verified Windows ARM64 installation.
+function Get-SoakCacheUsage($Edition) {
+    $roots = @(foreach ($dataRoot in Get-EditionDataRoots $Edition) {
+        $path = Join-Path $dataRoot 'adapters/instances'
+        if (Test-Path -LiteralPath $path -PathType Container) { $path }
+    })
+    if (!$roots.Count) { throw 'No installed deployment cache found.' }
+    $files = @(Get-ChildItem -LiteralPath $roots -File -Recurse -Force -ErrorAction Stop)
+    $bytes = [long](($files | Measure-Object Length -Sum).Sum)
+    if ($bytes -gt 64MB -or $files.Count -gt 128) { throw 'Quiescent session storage exceeded the fixture budget.' }
+    @{ bytes=$bytes; files=$files.Count }
+}
+
+function Wait-SoakState($Edition, [string]$Id, [bool]$Online, [bool]$Queued) {
+    $limit = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $state = Invoke-EditionCli $Edition @('--no-start', 'status')
+        $instance = @($state.instances | Where-Object instanceId -CEQ $Id)
+        if ($instance.Count -ne 1 -or $state.pendingUploadConflicts -ne 0 -or $state.pendingRemoteConflicts -ne 0) {
+            throw 'Soak lost the deployment or reported unexpected conflicts.'
+        }
+        if ($instance[0].enabled -eq $Online -and [bool]$instance[0].workerConnected -eq $Online -and
+            $null -ne $state.pendingUploads -and ($state.pendingUploads -gt 0) -eq $Queued) {
+            return $state.pendingUploads
+        }
+        Start-Sleep -Milliseconds 750
+    } while ($limit.Elapsed.TotalSeconds -lt 90)
+    throw "Soak state timeout. Online=$Online Queued=$Queued Pending=$($state.pendingUploads)"
+}
+
+function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, [string]$Origin, $Media, [string]$Report) {
+    if ($env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'ARM64' -or $env:GITHUB_ACTIONS -cne 'true' -or
+        $Edition.Fixture -cne 'custom' -or !$Id -or $Media.Count -ne 5) { throw 'Invalid soak environment.' }
+    $null = Wait-SoakState $Edition $Id $true $false
+    $baseline = Get-SoakCacheUsage $Edition
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $manifest = [ordered]@{
+        schemaVersion=1; sourceSha=$sourceSha; runId=$env:GITHUB_RUN_ID; attempt=$env:GITHUB_RUN_ATTEMPT
+        startedUtc=[DateTimeOffset]::UtcNow; hostPackage=$Edition.Installed.PackageFullName
+        adapterSha256=$DirectLocalPackageSha256; architecture=$env:RUNNER_ARCH; minimumSeconds=7200
+        baseline=$baseline; cycles=[Collections.Generic.List[object]]::new(); verified=$false
+    }
+    function Save-SoakCheckpoint([string]$Phase) {
+        $manifest.phase = $Phase
+        $manifest.elapsedSeconds = [math]::Floor($timer.Elapsed.TotalSeconds)
+        [IO.File]::WriteAllText("$Report.tmp", ($manifest | ConvertTo-Json -Depth 7))
+        [IO.File]::Move("$Report.tmp", $Report, $true)
+    }
+    $hashes = @{}
+    Save-SoakCheckpoint 'Ready'
+    do {
+        $cycle = $manifest.cycles.Count + 1
+        $start = $timer.Elapsed.TotalSeconds
+        $name = "soak-$cycle.txt"
+        $file = Join-Path $Directory $name
+        $remote = Join-Path $Origin $name
+        $sample = [ordered]@{ number=$cycle; startedSeconds=$start; oldHost=$Edition.HostId; crash=($cycle % 2 -eq 1) }
+        $manifest.cycles.Add($sample)
+        $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$Id)
+        $null = Wait-SoakState $Edition $Id $false $false
+        [IO.File]::WriteAllText($file, "Offline change $cycle for $sourceSha")
+        $hashes[$name] = (Get-FileHash -LiteralPath $file).Hash
+        $sample.sha256 = $hashes[$name]
+        $sample.beforeRestart = Wait-SoakState $Edition $Id $false $true
+        Save-SoakCheckpoint 'Offline change committed'
+        if ($sample.crash) {
+            $process = [Diagnostics.Process]::GetProcessById($Edition.HostId)
+            try {
+                if ((Get-EditionHost $Edition) -ne $process.Id -or $process.HasExited) { throw 'Unexpected soak Host identity.' }
+                $process.Kill()
+                if (!$process.WaitForExit(15000)) { throw 'The test Host did not exit.' }
+            } finally { $process.Dispose() }
+            $null = Invoke-EditionCli $Edition @('host','start')
+        } else {
+            $null = Invoke-EditionCli $Edition @('host','restart')
+        }
+        $Edition.HostId = Get-EditionHost $Edition
+        $sample.newHost = $Edition.HostId
+        $sample.afterRestart = Wait-SoakState $Edition $Id $false $true
+        if ($sample.newHost -eq $sample.oldHost -or (Test-Path -LiteralPath $remote) -or
+            (Get-FileHash -LiteralPath $file).Hash -cne $sample.sha256) { throw 'Offline change did not survive restart.' }
+        Assert-ResidentMedia $Media $Origin $Directory
+        Save-SoakCheckpoint 'Restart verified'
+        $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Id)
+        $sample.afterRecovery = Wait-SoakState $Edition $Id $true $false
+        foreach ($item in $hashes.Keys) {
+            foreach ($folder in $Directory,$Origin) {
+                if ((Get-FileHash -LiteralPath (Join-Path $folder $item)).Hash -cne $hashes[$item]) {
+                    throw "Recovered content changed for $item."
+                }
+            }
+        }
+        $sample.cache = Get-SoakCacheUsage $Edition
+        if ($sample.cache.bytes -gt $baseline.bytes + 8MB -or $sample.cache.files -gt $baseline.files + 8) {
+            throw 'Session storage did not return to its steady state.'
+        }
+        if ((Get-EditionHost $Peer) -ne $Peer.HostId) { throw 'Soak disturbed the other edition.' }
+        $sample.completedSeconds = $timer.Elapsed.TotalSeconds
+        Save-SoakCheckpoint 'Recovered'
+        Write-Host "Soak cycle $cycle recovered at $($manifest.elapsedSeconds) seconds."
+        $delay = [math]::Min($start + 120, 7200) - $timer.Elapsed.TotalSeconds
+        if ($delay -gt 0) { Start-Sleep -Seconds $delay }
+    } while ($timer.Elapsed.TotalSeconds -lt 7200)
+    $null = Wait-SoakState $Edition $Id $true $false
+    if ($manifest.cycles.Count -lt 30) { throw 'Too few completed fault cycles.' }
+    $manifest.verified = $true
+    Save-SoakCheckpoint 'Complete'
+    @{ cycles=$manifest.cycles.Count; elapsedSeconds=$manifest.elapsedSeconds; verified=$true }
+}

@@ -4,6 +4,7 @@ param(
     [ValidateSet('X64', 'Arm64')][string]$ExpectedArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString(),
     [string]$DirectLocalPackagePath,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$DirectLocalPackageSha256,
+    [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization
 )
 
@@ -21,6 +22,9 @@ $runtime = 'win-' + $architecture.ToLowerInvariant()
 $localAdapterId = 'com.mirrorpulse.adapter.local'
 if ([bool]$DirectLocalPackagePath -xor [bool]$DirectLocalPackageSha256) {
     throw 'A direct Local edition requires both the published package path and its SHA256.'
+}
+if ($RunInstalledSoak -and (!$DirectLocalPackagePath -or $VerifyInstalledAuthorization)) {
+    throw 'The installed soak needs the signed direct Local test configuration.'
 }
 $directPackage = $null
 $directManifest = $null
@@ -652,6 +656,13 @@ $directProfile
                 rootId=$binding.rootId;directoryName=$binding.directoryName;state=$binding.state;hostProcessId=$custom.HostId
             }
         }
+    }
+
+    if ($RunInstalledSoak) {
+        $evidence.phase = 'Two-hour signed Local recovery soak'
+        . (Join-Path $PSScriptRoot 'installed-soak.ps1')
+        $report = Join-Path (Split-Path -Parent $EvidencePath) 'installed-soak.json'
+        $evidence.soak = Invoke-InstalledSoak $custom $standard $directInstanceId $mediaRoot $source $records $report
     }
 
     if (!$directPackage -and !$VerifyInstalledAuthorization) {

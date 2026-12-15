@@ -1,0 +1,21 @@
+name: Installed two-hour ARM64 recovery soak
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/installed-soak.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installed-soak-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  soak:
+    uses: ./.github/workflows/edition-coexistence.yml
+    with:
+      verify_signed_direct_local: true
+      run_installed_soak: true

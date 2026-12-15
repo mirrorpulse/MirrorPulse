@@ -3,6 +3,9 @@ name: Installed edition coexistence
 on:
   workflow_call:
     inputs:
+      run_installed_soak:
+        type: boolean
+        default: false
       verify_signed_direct_local:
         type: boolean
         default: false
@@ -52,7 +55,7 @@ permissions:
 jobs:
   installed-arm64:
     runs-on: windows-11-arm
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.run_installed_soak && 165 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -76,6 +79,7 @@ jobs:
       - name: Build, install and verify both editions in one account
         shell: pwsh
         env:
+          RUN_INSTALLED_SOAK: ${{ inputs.run_installed_soak }}
           VERIFY_SIGNED_DIRECT_LOCAL: ${{ inputs.verify_signed_direct_local }}
           VERIFY_INSTALLED_AUTHORIZATION: ${{ inputs.verify_installed_authorization }}
         run: |
@@ -91,6 +95,7 @@ jobs:
           if ($env:VERIFY_INSTALLED_AUTHORIZATION -ceq 'true') {
             $arguments.VerifyInstalledAuthorization = $true
           }
+          if ($env:RUN_INSTALLED_SOAK -ceq 'true') { $arguments.RunInstalledSoak = $true }
           ./eng/verify-edition-coexistence.ps1 @arguments
       - name: Retain edition coexistence observations
         if: always()
@@ -99,5 +104,6 @@ jobs:
           name: edition-coexistence-arm64
           path: |
             artifacts/edition-coexistence.json
+            artifacts/installed-soak.json
             artifacts/official-adapter-releases.json
           if-no-files-found: warn
