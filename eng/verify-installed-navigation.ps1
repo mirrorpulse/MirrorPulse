@@ -57,6 +57,14 @@ try {
     $resize = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
     $resize.Resize(1100, 740)
     $null = Wait-NavigationControl 'ShellAdapters'
+    Invoke-NavigationControl 'ShellMarket'
+    if ((Wait-NavigationControl 'MarketPreview').Current.Name -cne 'Coming soon') { throw 'Market preview did not load.' }
+    Invoke-NavigationControl 'ShellAbout'
+    if ((Wait-NavigationControl 'AboutTeam').Current.Name -cne 'MirrorPulse Team' -or
+        (Wait-NavigationControl 'AboutProduct').Current.Name -cne 'MirrorPulse' -or
+        (Wait-NavigationControl 'AboutPackage').Current.Name -notlike '0B72358D-6DC9-479D-8C28-F0232B42A0B3*') {
+        throw 'The About page did not identify the installed standard edition.'
+    }
     Invoke-NavigationControl 'ShellSettings'
     $null = Wait-NavigationControl 'ExportDiagnostics'
     $resize.Resize(540, 700)

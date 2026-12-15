@@ -95,6 +95,13 @@ public sealed partial class SyncStatusPage : Page
     private async Task RefreshAsync(bool requestPoll = false)
     {
         long version = ++_statusRequest;
+        StatusLoading.Visibility = Visibility.Visible;
+        Refresh.IsEnabled = false;
+        OfflineNotice.IsOpen = false;
+        InstanceStatusList.ItemsSource = null;
+        PendingUploadsText.Text = "Pending uploads: —";
+        PendingConflictsText.Text = "Pending conflicts: —";
+        StatusMessageText.Text = "Reading sync status…";
         BlockedPanel.Visibility = Visibility.Collapsed;
         try
         {
@@ -104,6 +111,7 @@ public sealed partial class SyncStatusPage : Page
                     "Refreshing storage");
             MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
             if (version != _statusRequest) return;
+            if (status.Error is not null) throw new InvalidOperationException();
             ShowBlocked(new(status.BlockedLocalOperations?.Select(row =>
                 new BlockedOperationItem(row.OperationId, row.RelativePath, row.Reason.ToString())).ToArray() ?? [],
                 status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0,
@@ -150,6 +158,14 @@ public sealed partial class SyncStatusPage : Page
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             if (version == _statusRequest) StatusMessageText.Text = "Unable to read sync status. Check the Host and refresh.";
+        }
+        finally
+        {
+            if (version == _statusRequest)
+            {
+                StatusLoading.Visibility = Visibility.Collapsed;
+                Refresh.IsEnabled = true;
+            }
         }
     }
 

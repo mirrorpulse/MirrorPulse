@@ -14,7 +14,8 @@
                      Title="Some Adapters are offline" IsClosable="False" />
             <TextBlock x:Name="PendingUploadsText" Text="Pending uploads: —" />
             <TextBlock x:Name="PendingConflictsText" Text="Pending remote conflicts: —" />
-            <Button Content="Refresh" Click="RefreshButton_Click" HorizontalAlignment="Left" />
+            <ProgressBar x:Name="StatusLoading" IsIndeterminate="True" AutomationProperties.Name="Reading sync status" />
+            <Button x:Name="Refresh" Content="Refresh" Click="RefreshButton_Click" HorizontalAlignment="Left" />
             <Button x:Name="ConfigureStorageButton" Content="Configure storage" Click="ConfigureStorageButton_Click"
                     HorizontalAlignment="Left" Visibility="Collapsed" AutomationProperties.AutomationId="DirectConfigureStorage" />
             <Button Content="Conflict center" Click="NotificationsButton_Click" HorizontalAlignment="Left" />
@@ -30,7 +31,13 @@
                 <TextBlock x:Name="BlockedRows" TextWrapping="Wrap" />
                 <Button x:Name="NextBlocked" Content="Next page" Click="NextBlocked_Click" AutomationProperties.AutomationId="NextBlocked" />
             </StackPanel>
-            <ListView x:Name="InstanceStatusList" SelectionMode="None" />
+            <ListView x:Name="InstanceStatusList" SelectionMode="None" MaxHeight="420">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6" IsTextSelectionEnabled="True" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
             <TextBlock x:Name="StatusMessageText" TextWrapping="Wrap" Opacity="0.75" />
         </StackPanel>
     </ScrollViewer>
