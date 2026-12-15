@@ -229,6 +229,10 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                         transfer_total INTEGER NULL,
                         transfer_updated_utc TEXT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS pending_installation_cleanup (
+                        install_id TEXT PRIMARY KEY,
+                        payload TEXT NOT NULL
+                    );
                     CREATE TABLE IF NOT EXISTS adapter_topology (
                         id INTEGER PRIMARY KEY CHECK (id = 1),
                         payload TEXT NOT NULL

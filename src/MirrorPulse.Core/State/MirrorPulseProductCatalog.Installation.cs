@@ -33,10 +33,20 @@ public sealed partial class MirrorPulseProductCatalog
                 current.Instances, current.Roots);
             ValidateTopology(next);
             await ValidateManagedRootNamesAsync(next, cancellationToken).ConfigureAwait(false);
+            using var transaction = _connection.BeginTransaction();
             await using SqliteCommand update = _connection.CreateCommand();
-            update.CommandText = "UPDATE adapter_topology SET payload = $payload WHERE id = 1;";
+            update.Transaction = transaction;
+            update.CommandText = "UPDATE adapter_topology SET payload = $payload WHERE id = 1 AND payload = $previous;";
+            update.Parameters.AddWithValue("$previous", payload!);
             update.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(next, TopologyJsonOptions));
+            if (await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+                throw new InvalidOperationException("The installation inventory changed during removal.");
+            update.Parameters.Clear();
+            update.CommandText = "INSERT INTO pending_installation_cleanup(install_id, payload) VALUES ($id, $installation);";
+            update.Parameters.AddWithValue("$id", installId.ToString());
+            update.Parameters.AddWithValue("$installation", JsonSerializer.Serialize(installation, TopologyJsonOptions));
             await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            transaction.Commit();
             return installation;
         }
         finally

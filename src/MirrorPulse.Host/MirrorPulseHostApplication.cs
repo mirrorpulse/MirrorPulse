@@ -149,6 +149,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             catalog = await MirrorPulseProductCatalog.OpenAsync(paths, cancellationToken)
                 .ConfigureAwait(false);
             await catalog.InterruptBackgroundCommandsAsync(cancellationToken).ConfigureAwait(false);
+            await catalog.RecoverInstallationCleanupAsync(Path.Combine(paths.DataRootPath, "adapters", "installed"),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             await catalog.InstallEditionAdaptersAsync(AppContext.BaseDirectory,
                 Path.Combine(paths.DataRootPath, "adapters", "installed"), GetAdapterRuntimeIdentifier(), cancellationToken)
                 .ConfigureAwait(false);
@@ -1350,18 +1352,28 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             throw new ArgumentException("The Adapter or installation ID is invalid.", nameof(arguments));
         }
 
-        InstalledAdapter installation = topology.Installations.SingleOrDefault(item => item.InstallId == installId)
-            ?? throw new FileNotFoundException("The selected Adapter installation is not registered.");
-        if (topology.Instances.Any(instance => instance.InstallId == installId))
-            throw new InvalidOperationException("The Adapter installation is still referenced by an instance.");
-        _catalog.EnsureEditionCanRemoveInstallation(topology, installId);
-        var pathProvider = new CurrentUserAdapterPathProvider(
-            Path.Combine(_paths.DataRootPath, "adapters", "installed"));
-        var uninstall = new AdapterUninstallService(pathProvider,
-            new AdapterActivationPointerStore(pathProvider));
-        await uninstall.UninstallAsync(installation, cancellationToken).ConfigureAwait(false);
-        await _catalog.RemoveInstallationAsync(installId, cancellationToken).ConfigureAwait(false);
-        return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
+        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (arguments.Purge)
+                throw new ArgumentException("Package removal cannot purge deployment data.", nameof(arguments));
+            var selected = topology.Installations.SingleOrDefault(item => item.InstallId == installId)
+                ?? throw new FileNotFoundException("The selected installation is not registered.");
+            if (arguments.InstallId is not null &&
+                (!AdapterId.TryParse(arguments.AdapterId, out var requested) || requested != selected.AdapterId))
+                throw new ArgumentException("The installation belongs to another Adapter.", nameof(arguments));
+            if (_workers.IsInstallationInUse(installId))
+                throw new InvalidOperationException("Stop the Worker using this version before removing it.");
+
+            await _catalog.RemoveInstallationAsync(installId, cancellationToken).ConfigureAwait(false);
+            _topology = await _catalog.ReadAdapterTopologyAsync(CancellationToken.None).ConfigureAwait(false);
+            int pending = await _catalog.RecoverInstallationCleanupAsync(
+                Path.Combine(_paths.DataRootPath, "adapters", "installed"), installId, CancellationToken.None).ConfigureAwait(false);
+            if (pending != 0)
+                throw new IOException("The installation was removed. Locked files will be cleaned at the next Host startup.");
+        }
+        finally { _deploymentChanges.Release(); }
+        return await ReadStatusAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     private Task? _reminderLoop;

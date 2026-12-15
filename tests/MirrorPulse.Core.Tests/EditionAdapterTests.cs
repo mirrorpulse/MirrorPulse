@@ -34,6 +34,7 @@ public sealed class EditionAdapterTests
             var edition = new MirrorPulseEdition("example", "Example Drive", Guid.NewGuid(), BundledId, direct);
             using RSA signer = RSA.Create(2048);
             InstallId importId;
+            string directory;
             await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(paths, edition))
             {
                 Task ImportAsync() => catalog.InstallEditionAdaptersAsync(host, installed, "win-x64", signer, Signer);
@@ -48,6 +49,7 @@ public sealed class EditionAdapterTests
                 await ImportAsync();
                 InstalledAdapter import = (await catalog.ReadAdapterTopologyAsync()).Installations.Single();
                 importId = import.InstallId;
+                directory = import.InstallationDirectory;
                 Assert.AreEqual(AdapterInstallSource.EditionBundle, import.Source);
                 Assert.AreEqual(edition.Id, import.SourceReference);
                 Assert.IsTrue(import.IsSigned);
@@ -69,6 +71,20 @@ public sealed class EditionAdapterTests
             }
 
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths, edition);
+            Assert.IsTrue(Directory.Exists(directory));
+            if (!direct)
+            {
+                string busy = Path.Combine(directory, "busy");
+                await using (File.Open(busy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    Assert.AreEqual(1, await reopened.RecoverInstallationCleanupAsync(installed));
+                    Assert.IsTrue(File.Exists(busy));
+                }
+            }
+
+            Assert.AreEqual(0, await reopened.RecoverInstallationCleanupAsync(installed));
+            Assert.AreEqual(0, await reopened.RecoverInstallationCleanupAsync(installed));
+            Assert.AreEqual(direct, Directory.Exists(directory));
             await reopened.InstallEditionAdaptersAsync(host, installed, "win-x64", signer, Signer);
             var topology = await reopened.ReadAdapterTopologyAsync();
             if (direct)

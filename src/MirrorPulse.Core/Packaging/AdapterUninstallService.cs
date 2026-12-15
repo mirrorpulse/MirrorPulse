@@ -22,6 +22,27 @@ public sealed class AdapterUninstallService
         _activation = activation;
     }
 
+    // The signed installer promotes a random staging directory to a direct
+    // child of the edition installation root. It never uses an active pointer.
+    internal void RemoveCommittedPayload(InstalledAdapter installation, CancellationToken token)
+    {
+        string path = Path.GetFullPath(installation.InstallationDirectory);
+        string leaf = Path.GetFileName(path);
+        if (!installation.IsSigned || !Guid.TryParseExact(leaf, "N", out var id) || id == Guid.Empty ||
+            !string.Equals(path, Path.Combine(_paths.RootDirectory, id.ToString("N")), StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The cleanup record is outside the signed installation layout.");
+
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            if (((File.GetAttributes(_paths.RootDirectory) | File.GetAttributes(path)) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Cannot clean an installation through a redirected directory.");
+            Directory.Delete(path, recursive: true);
+        }
+        catch (FileNotFoundException) when (!Directory.Exists(path)) { }
+        catch (DirectoryNotFoundException) when (!Directory.Exists(path)) { }
+    }
+
     public async Task<AdapterUninstallResult> UninstallAsync(
         InstalledAdapter installedAdapter,
         CancellationToken cancellationToken = default)
@@ -37,6 +58,7 @@ public sealed class AdapterUninstallService
             throw new ArgumentException("The installed Adapter path is outside the managed installation layout.", nameof(installedAdapter));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var removed = Directory.Exists(actual);
         if (removed)
         {

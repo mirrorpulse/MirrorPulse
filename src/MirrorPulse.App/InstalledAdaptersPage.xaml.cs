@@ -69,7 +69,12 @@ public sealed partial class InstalledAdaptersPage : Page
             var versions = VersionList(group, 0, "Version for new deployment");
             var create = ActionButton("New deployment", "AdapterInstanceCreate", () =>
                 Frame.Navigate(typeof(InstanceConfigurationPage), group.Versions[versions.SelectedIndex].InstallId));
-            content.Children.Add(Row(versions, create));
+            var uninstall = ActionButton("Uninstall", "AdapterVersionUninstall", async () =>
+            {
+                if (versions.SelectedIndex >= 0)
+                    await ConfirmUninstallAsync(group, group.Versions[versions.SelectedIndex]);
+            });
+            content.Children.Add(Row(versions, create, uninstall));
             foreach (var instance in group.Deployments)
                 content.Children.Add(Deployment(group, instance));
 
@@ -150,6 +155,32 @@ public sealed partial class InstalledAdaptersPage : Page
             panel.Children.Add(Row(choices, apply));
         }
         return panel;
+    }
+
+    private async Task ConfirmUninstallAsync(AdapterDeploymentGroup group, MirrorPulseControlInstallation selected)
+    {
+        if (group.Deployments.Any(item => item.InstallId == selected.InstallId ||
+            item.Deployment?.EffectiveInstallId == selected.InstallId))
+        {
+            ShowNotice("Move deployments to another version and stop any remaining Workers first.", InfoBarSeverity.Warning);
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = $"Uninstall {group.Title} {selected.Version}?",
+            Content = $"Only installation {selected.InstallId} will be removed. Other versions and remote files will stay in place.",
+            PrimaryButtonText = "Uninstall",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        await RunAsync(async () =>
+        {
+            await AppControl.Client.RemoveAdapterAsync(group.AdapterId, selected.InstallId);
+            return "Adapter version uninstalled.";
+        });
     }
 
     private async Task ConfirmRemovalAsync(MirrorPulseControlInstance item)

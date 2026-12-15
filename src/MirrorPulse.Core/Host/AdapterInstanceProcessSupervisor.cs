@@ -172,6 +172,9 @@ public sealed partial class AdapterInstanceProcessSupervisor :
             throw new AdapterWorkerOperationException("Offline");
 
     /// <summary>Observes the live negotiated Worker after its Connected frame, independently of journal/progress status.</summary>
+    public bool IsInstallationInUse(InstallId id) =>
+        _ready.Values.Any(worker => worker.Connection.InstallId == id);
+
     public bool IsConnected(InstanceId instanceId) => ReadConnection(instanceId) is not null;
 
     public MirrorPulseWorkerConnection? ReadConnection(InstanceId instanceId) =>

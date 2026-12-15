@@ -51,7 +51,7 @@ Run `mp --help` for the complete syntax.
 | `mp host status\|start\|stop\|restart` | Inspect or control the current user's Host. |
 | `mp adapter list` | List packages, versions, and instances. |
 | `mp adapter install PACKAGE`, `mp adapter update PACKAGE` | Install a signed file or add a newer version. |
-| `mp adapter remove --adapter-id ID [--install-id ID] [--purge]` | Remove an unused installation. `uninstall` is an alias. |
+| `mp adapter remove --adapter-id ID [--install-id ID]` | Remove one unused installation. Referenced or running versions are refused. If a file is locked after removal, the Host retries cleanup at startup. `uninstall` is an alias. |
 | `mp instance list` | List Adapter instances and their roots. |
 | `mp instance create --install-id ID --name NAME [--config k=v] [--root k=v] [--disabled]` | Connect a source. For a signed setup form, include `--secret-field KEY=VALUE` or `--authorization ID` when the Adapter requires it. |
 | `mp instance configure --instance-id ID --name NAME [--config k=v] [--root k=v]` | Update the instance. For a signed form, also pass `--revision GUID` from `mp --json instance list`. |
