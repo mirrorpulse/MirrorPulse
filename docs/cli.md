@@ -45,6 +45,7 @@ Run `mp --help` for the complete syntax.
 
 | Command | Purpose |
 | --- | --- |
+| `mp sync pin --path RELATIVE_PATH`, `mp sync free-space --path RELATIVE_PATH` | Keep one file offline or release its local data. Use `--wait` to confirm completion or `--detach` to observe the operation later. Reuse `--operation-id GUID` only for the same request. |
 | `mp status`, `mp sync status`, `mp sync refresh [--force]` | Inspect work or request a synchronization pass. Use `--force` to retry immediately during backoff. |
 | `mp host status\|start\|stop\|restart` | Inspect or control the current user's Host. |
 | `mp adapter list` | List packages, versions, and instances. |
@@ -144,6 +145,13 @@ Run `mp diagnostics --preview` to see the local ZIP destination and contents wit
 Reuse the returned ID with `mp diagnostics --operation-id GUID --wait` and the same log option to export there.
 Check a managed file without downloading it with `mp namespace member inspect RELATIVE_PATH`
 or **Check availability** on the Sync status page.
+Choose **Always keep on this device** or **Free up space** there, or run
+`mp sync pin --path "Storage/report.pdf" --wait` or
+`mp sync free-space --path "Storage/report.pdf" --wait`.
+Use a path relative to this edition's sync folder. The deployment must be active.
+Wait for edits to upload and resolve conflicts before freeing space. Once Windows
+starts the native change, cancellation may be too late. Inspect the file again
+if a change fails, since Windows may have applied only part of it.
 
 Use `--detach` with Adapter install or update, sync refresh or diagnostics.
 An accepted operation returns exit 11. Keep the operation ID. Pass it back

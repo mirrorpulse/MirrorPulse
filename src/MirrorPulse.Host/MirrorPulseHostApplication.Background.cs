@@ -25,8 +25,19 @@ public sealed partial class MirrorPulseHostApplication
         Guid id = request.OperationId;
         Func<BackgroundCommandRegistry.Execution, Task> execute;
         string intent;
+        if (request.RelativePath is not null && request.Action is not (MirrorPulseControlCommands.PinFile or MirrorPulseControlCommands.FreeSpace))
+            throw new ArgumentException("This action does not accept a file path.");
         switch (request.Action)
         {
+            case MirrorPulseControlCommands.PinFile or MirrorPulseControlCommands.FreeSpace
+                when !request.Force && !request.IncludeLogs && request.PackagePath is null &&
+                     request.RelativePath is { Length: > 0 and <= 32767 } path && !Path.IsPathRooted(path) &&
+                     !path.Contains(':') && !path.Replace('\\', '/').Split('/').Any(segment =>
+                         string.IsNullOrWhiteSpace(segment) || segment is "." or ".." || segment.EndsWith('.') || segment.EndsWith(' ')):
+                intent = path;
+                execute = run => _session.ChangeFileAvailabilityAsync(path, request.Action == MirrorPulseControlCommands.PinFile,
+                    run.BeginCommit, run.Token).AsTask();
+                break;
             case MirrorPulseControlCommands.AdapterInstall when !request.Force && !request.IncludeLogs &&
                 request.PackagePath is { } source && Path.IsPathFullyQualified(source) &&
                 string.Equals(Path.GetExtension(source), ".mpadapter", StringComparison.OrdinalIgnoreCase):

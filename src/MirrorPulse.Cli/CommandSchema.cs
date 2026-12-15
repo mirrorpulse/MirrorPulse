@@ -14,6 +14,8 @@ internal sealed class CommandSchema
         host stop
         host restart
         sync status
+        sync pin --path RELATIVE_PATH [--operation-id GUID] [--wait] [--detach]
+        sync free-space --path RELATIVE_PATH [--operation-id GUID] [--wait] [--detach]
         sync refresh [--force] [--operation-id GUID] [--wait] [--detach]
         adapter list [--search TEXT] [--sort name|version|maintenance]
         adapter install [PACKAGE] [--package FILE] [--operation-id GUID] [--wait] [--detach]

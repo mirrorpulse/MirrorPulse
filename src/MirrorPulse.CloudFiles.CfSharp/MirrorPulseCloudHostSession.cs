@@ -143,6 +143,10 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
             new NotSupportedException("This Cloud Files runtime does not read import status."));
 
     [SupportedOSPlatform("windows10.0.26100")]
+    ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken) =>
+        ValueTask.FromException(new NotSupportedException("This runtime cannot change file availability."));
+
+    [SupportedOSPlatform("windows10.0.26100")]
     ValueTask<MirrorPulseNamespaceMemberInspection> InspectNamespaceMemberAsync(string relativePath,
         bool isDirectory, CancellationToken cancellationToken) =>
         ValueTask.FromException<MirrorPulseNamespaceMemberInspection>(
@@ -1572,6 +1576,24 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         {
             if (catalog is null) throw new NotSupportedException("Replacement status requires the Host catalog.");
             return new(catalog.ReadNamespaceReplacementStatusAsync(operationId, cancellationToken));
+        }
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        public async ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken)
+        {
+            if (router is null || catalog is null || _namespaceExecution is null || _namespaceActor is null ||
+                mayDispatch is null || namespaceWork is null)
+                throw new NotSupportedException("Availability requires the active namespace boundary.");
+            var file = fileSystem.GetFile(relativePath);
+            var route = router.ResolveCurrentPath(file.FullPath);
+            var root = router.GetRegistration(route.InstanceId, route.RootKey);
+            using var admission = namespaceWork.Enter([root.RootId]);
+            var service = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch);
+            // Hydration calls back into the Worker. Never reserve its instance scheduler while waiting for data.
+            ValueTask<bool> Apply(CancellationToken token) =>
+                service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token);
+            if (pin) await WithCurrentLibraryAsync(Apply, cancellationToken).ConfigureAwait(false);
+            else await WithInstanceLibraryAsync(root.InstanceId, Apply, cancellationToken).ConfigureAwait(false);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
@@ -3149,6 +3171,13 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     {
         if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files Host session has not started.");
         return _runtime.ReadNamespaceImportStatusAsync(operationId, cancellationToken);
+    }
+
+    [SupportedOSPlatform("windows10.0.26100")]
+    public ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken)
+    {
+        if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files Host session has not started.");
+        return _runtime.ChangeFileAvailabilityAsync(relativePath, pin, beginCommit, cancellationToken);
     }
 
     [SupportedOSPlatform("windows10.0.26100")]

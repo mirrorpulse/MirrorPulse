@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Host;
 
@@ -20,15 +21,28 @@ public sealed partial class SyncStatusPage : Page
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync(requestPoll: true);
 
-    private async void InspectFile_Click(object sender, RoutedEventArgs e)
+    private async void InspectFile_Click(object sender, RoutedEventArgs e) => await AvailabilityAsync(null);
+    private async void PinFile_Click(object sender, RoutedEventArgs e) => await AvailabilityAsync(MirrorPulseControlCommands.PinFile);
+    private async void FreeSpace_Click(object sender, RoutedEventArgs e) => await AvailabilityAsync(MirrorPulseControlCommands.FreeSpace);
+
+    private async Task AvailabilityAsync(string? action)
     {
-        var button = (Button)sender;
-        button.IsEnabled = FilePath.IsEnabled = false;
+        FilePath.IsEnabled = false;
+        foreach (var button in FileActions.Children.OfType<Button>()) button.IsEnabled = false;
         Availability.Text = "Checking file…";
         try
         {
+            string result = string.Empty;
+            if (action is not null)
+            {
+                var receipt = await ((App)Application.Current).CurrentWindow.RunOperationAsync(
+                    new(Guid.NewGuid(), action, RelativePath: FilePath.Text),
+                    action == MirrorPulseControlCommands.PinFile ? "Keeping file offline" : "Freeing space");
+                result = receipt.State == "failed"
+                    ? "Change declined. Check for pending edits, conflicts or a disabled Adapter. " : receipt.State + " · ";
+            }
             var file = await AppControl.Client.InspectNamespaceMemberAsync(FilePath.Text);
-            Availability.Text = $"{file.RelativePath} · {file.ContentAvailability ?? "Unknown"} · {file.PinState ?? "Unknown"}";
+            Availability.Text = $"{result}{file.RelativePath} · {file.ContentAvailability ?? "Unknown"} · {file.PinState ?? "Unknown"}";
         }
         catch (Exception)
         {
@@ -36,7 +50,8 @@ public sealed partial class SyncStatusPage : Page
         }
         finally
         {
-            button.IsEnabled = FilePath.IsEnabled = true;
+            FilePath.IsEnabled = true;
+            foreach (var button in FileActions.Children.OfType<Button>()) button.IsEnabled = true;
         }
     }
 

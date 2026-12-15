@@ -69,6 +69,8 @@ public static class MirrorPulseControlCommands
     public const string NamespaceBirthRecover = "namespace.birth.recover";
 
     public const string SyncStatus = "sync.status";
+    public const string PinFile = "sync.pin";
+    public const string FreeSpace = "sync.free-space";
     public const string SyncRefresh = "sync.refresh";
     public const string ConflictList = "conflict.list";
     public const string ConflictSnooze = "conflict.snooze";

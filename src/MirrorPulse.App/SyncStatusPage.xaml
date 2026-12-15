@@ -18,9 +18,13 @@
             <Button x:Name="ConfigureStorageButton" Content="Configure storage" Click="ConfigureStorageButton_Click"
                     HorizontalAlignment="Left" Visibility="Collapsed" AutomationProperties.AutomationId="DirectConfigureStorage" />
             <Button Content="Conflict center" Click="NotificationsButton_Click" HorizontalAlignment="Left" />
-            <TextBox x:Name="FilePath" Header="File path relative to the sync folder" />
-            <Button Content="Check availability" Click="InspectFile_Click" />
-            <TextBlock x:Name="Availability" TextWrapping="Wrap" />
+            <TextBox x:Name="FilePath" AutomationProperties.AutomationId="AvailabilityPath" Header="File path relative to the sync folder" />
+            <StackPanel x:Name="FileActions" Spacing="8">
+                <Button Content="Check availability" Click="InspectFile_Click" AutomationProperties.AutomationId="CheckAvailability" />
+                <Button Content="Always keep on this device" Click="PinFile_Click" AutomationProperties.AutomationId="PinFile" />
+                <Button Content="Free up space" Click="FreeSpace_Click" AutomationProperties.AutomationId="FreeSpace" />
+            </StackPanel>
+            <TextBlock x:Name="Availability" AutomationProperties.AutomationId="AvailabilityState" TextWrapping="Wrap" />
             <ListView x:Name="InstanceStatusList" SelectionMode="None" />
             <TextBlock x:Name="StatusMessageText" TextWrapping="Wrap" Opacity="0.75" />
         </StackPanel>

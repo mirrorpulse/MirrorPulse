@@ -353,7 +353,8 @@ public sealed record ConflictResolveArguments(
 
 public sealed record OperationStartArguments(Guid OperationId, string Action,
     [property: MirrorPulseSensitiveData] string? PackagePath = null, bool Force = false,
-    bool IncludeLogs = false) : IMirrorPulseControlArguments;
+    bool IncludeLogs = false,
+    [property: MirrorPulseSensitiveData] string? RelativePath = null) : IMirrorPulseControlArguments;
 
 public sealed record OperationIdArguments(string OperationId, long? After = null) : IMirrorPulseControlArguments;
 

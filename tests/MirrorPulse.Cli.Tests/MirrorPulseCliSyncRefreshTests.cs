@@ -11,6 +11,42 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliSyncRefreshTests
 {
     [TestMethod]
+    [DataRow("pin", MirrorPulseControlCommands.PinFile)]
+    [DataRow("free-space", MirrorPulseControlCommands.FreeSpace)]
+    public async Task FileAvailabilityUsesTheSharedDurableCommand(string verb, string action)
+    {
+        string pipe = "MirrorPulse-file-availability-" + Guid.NewGuid().ToString("N");
+        var dispatcher = new MirrorPulseControlDispatcher();
+        var observed = new TaskCompletionSource<OperationStartArguments>(TaskCreationOptions.RunContinuationsAsynchronously);
+        dispatcher.Register<OperationStartArguments, MirrorPulseControlOperation>(MirrorPulseControlCommands.OperationStart, (request, _) =>
+        {
+            observed.TrySetResult(request);
+            return ValueTask.FromResult(new MirrorPulseControlOperation(request.OperationId.ToString("D"),
+                request.Action, "digest", "completed"));
+        });
+        using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var server = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe);
+        Task serving = server.ServeAsync(shutdown.Token);
+        var client = new MirrorPulseControlClient(new() { PipeName = pipe, ExpectedHostProcessId = Environment.ProcessId });
+        await using var operations = new MirrorPulseCliHostOperations(new MirrorPulseHostStartupOptions(), client);
+        try
+        {
+            Guid id = Guid.NewGuid();
+            const string path = "Storage/Private document.txt";
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            int exit = await MirrorPulseCliApplication.RunAsync(
+                ["--json", "--no-start", "sync", verb, "--path", path, "--operation-id", id.ToString("D"), "--wait"],
+                output, error, hostOperations: operations, isPlatformSupported: () => true, cancellationToken: shutdown.Token);
+            Assert.AreEqual(0, exit, error.ToString());
+            Assert.AreEqual(new OperationStartArguments(id, action, RelativePath: path), await observed.Task.WaitAsync(shutdown.Token));
+            StringAssert.Contains(output.ToString(), id.ToString("D"));
+            Assert.IsFalse(output.ToString().Contains(path, StringComparison.Ordinal));
+        }
+        finally { await shutdown.CancelAsync(); await serving; }
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task SyncRefreshSendsTheRetryChoiceAndShowsTheRootStatus(bool force)

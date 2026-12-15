@@ -182,6 +182,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         try
         {
+            if (command.Name.ToLowerInvariant() is "sync pin" or "sync free-space")
+                return await RunBackgroundAsync(command, json, output, cancellationToken).ConfigureAwait(false);
             if (command.Name.ToLowerInvariant() is "sync refresh" or "adapter install" or "adapter update" or "diagnostics" &&
                 !HasFlag(command.Arguments, "preview") &&
                 (HasFlag(command.Arguments, "wait") || HasFlag(command.Arguments, "detach") ||
@@ -956,6 +958,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             throw new ArgumentException("An operation ID must be a non-empty GUID.");
         OperationStartArguments request = command.Name.ToLowerInvariant() switch
         {
+            "sync pin" => new(id, MirrorPulseControlCommands.PinFile, RelativePath: GetOptionalOption(args, "path")),
+            "sync free-space" => new(id, MirrorPulseControlCommands.FreeSpace, RelativePath: GetOptionalOption(args, "path")),
             "sync refresh" => new(id, MirrorPulseControlCommands.SyncRefresh, Force: HasFlag(args, "force")),
             "diagnostics" when GetOptionalOption(args, "output") is null =>
                 new(id, MirrorPulseControlCommands.DiagnosticsCollect, IncludeLogs: HasFlag(args, "include-logs")),

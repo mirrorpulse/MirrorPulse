@@ -96,9 +96,9 @@ foreach ($entry in $shared.GetEnumerator()) {
         throw "Missing shared control path for $($entry.Value)."
     }
 }
-foreach ($action in 'AdapterInstall','SyncRefresh','DiagnosticsCollect') {
+foreach ($action in 'AdapterInstall','SyncRefresh','DiagnosticsCollect','PinFile','FreeSpace') {
     $contract = 'MirrorPulseControlCommands\.' + $action + '\b'
     if ($uiSources -cnotmatch $contract -or $cliSources -cnotmatch $contract -or
-        $handlers -cnotmatch ('case ' + $contract)) { throw "Missing background action $action." }
+        $handlers -cnotmatch ('case (?:MirrorPulseControlCommands\.PinFile or )?' + $contract)) { throw "Missing background action $action." }
 }
 Write-Output "Verified $($syntax.Count) commands against built CLI help and both completion scripts."

@@ -8,6 +8,51 @@ namespace MirrorPulse.Core.Tests;
 public sealed class BackgroundCommandTests
 {
     [TestMethod]
+    [DataRow("sync.pin")]
+    [DataRow("sync.free-space")]
+    public async Task AvailabilityCancellationCannotUndoAnAdmittedNativeEffect(string action)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        string root = Directory.CreateTempSubdirectory("mp-availability-").FullName;
+        try
+        {
+            var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "state"));
+            Guid id = Guid.NewGuid();
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int calls = 0;
+            async Task Change(BackgroundCommandRegistry.Execution run)
+            {
+                run.BeginCommit();
+                Interlocked.Increment(ref calls);
+                entered.SetResult();
+                await release.Task.WaitAsync(timeout.Token);
+            }
+            const string file = "Storage/private-file";
+            await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(paths))
+            await using (var registry = new BackgroundCommandRegistry(catalog))
+            {
+                var accepted = await registry.StartAsync(id, action, file, Change, timeout.Token);
+                Assert.AreEqual(64, accepted.TargetId.Length);
+                await entered.Task.WaitAsync(timeout.Token);
+                try
+                {
+                    Assert.AreEqual("too-late", await registry.CancelAsync(id, timeout.Token));
+                    await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+                        registry.StartAsync(id, action, "Storage/other", Change, timeout.Token));
+                }
+                finally { release.TrySetResult(); }
+            }
+            await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths);
+            await reopened.InterruptBackgroundCommandsAsync(timeout.Token);
+            await using var restarted = new BackgroundCommandRegistry(reopened);
+            Assert.AreEqual("completed", (await restarted.StartAsync(id, action, file, Change, timeout.Token)).State);
+            Assert.AreEqual(1, calls);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
     public async Task TwoClientsShareOneOwnerAndCancellationReachesTheLiveStream()
     {
         using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(20));

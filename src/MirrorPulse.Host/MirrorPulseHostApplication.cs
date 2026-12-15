@@ -1317,7 +1317,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             return current with { State = result.Result.State };
         }
         if (!current.Terminal && current.Action is MirrorPulseControlCommands.AdapterInstall or
-            MirrorPulseControlCommands.SyncRefresh or MirrorPulseControlCommands.DiagnosticsCollect)
+            MirrorPulseControlCommands.SyncRefresh or MirrorPulseControlCommands.DiagnosticsCollect or
+            MirrorPulseControlCommands.PinFile or MirrorPulseControlCommands.FreeSpace)
         {
             string response = await _background.CancelAsync(Guid.Parse(current.OperationId), cancellationToken).ConfigureAwait(false);
             var latest = await GetOperationAsync(arguments, cancellationToken).ConfigureAwait(false);

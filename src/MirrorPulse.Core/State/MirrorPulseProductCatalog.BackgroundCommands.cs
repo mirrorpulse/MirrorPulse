@@ -43,7 +43,7 @@ public sealed partial class MirrorPulseProductCatalog
             command.Parameters.Clear();
             command.CommandText = """
                 UPDATE user_commands SET state='interrupted'
-                WHERE action IN ('adapter.install','sync.refresh','diagnostics.collect')
+                WHERE action IN ('adapter.install','sync.refresh','diagnostics.collect','sync.pin','sync.free-space')
                   AND state IN ('accepted','running','committing');
                 """;
             await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
@@ -78,7 +78,7 @@ public sealed partial class MirrorPulseProductCatalog
 
     internal async Task<bool> AdmitBackgroundCommandAsync(Guid id, string action, string digest, CancellationToken token)
     {
-        if (id == Guid.Empty || action is not ("adapter.install" or "sync.refresh" or "diagnostics.collect") ||
+        if (id == Guid.Empty || action is not ("adapter.install" or "sync.refresh" or "diagnostics.collect" or "sync.pin" or "sync.free-space") ||
             digest.Length != 64 || !digest.All(char.IsAsciiHexDigit))
             throw new ArgumentException("Invalid background command identity.");
         await _gate.WaitAsync(token).ConfigureAwait(false);
@@ -115,7 +115,7 @@ public sealed partial class MirrorPulseProductCatalog
             await using var command = _connection.CreateCommand();
             command.CommandText = """
                 UPDATE user_commands SET state=$next WHERE command_id=$id AND (state=$expected OR (action='adapter.install' AND state='completed' AND $next='completed'))
-                    AND action IN ('adapter.install','sync.refresh','diagnostics.collect');
+                    AND action IN ('adapter.install','sync.refresh','diagnostics.collect','sync.pin','sync.free-space');
                 """;
             command.Parameters.AddWithValue("$id", id.ToString("D"));
             command.Parameters.AddWithValue("$next", next);

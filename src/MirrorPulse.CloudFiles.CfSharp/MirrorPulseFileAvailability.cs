@@ -1,0 +1,106 @@
+using System.Runtime.Versioning;
+using CfSharp;
+using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.State;
+using MirrorPulse.Core.Sync;
+
+namespace MirrorPulse.CloudFiles.CfSharp;
+
+[SupportedOSPlatform("windows10.0.26100")]
+internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog catalog, MirrorPulseRootRouter router,
+    MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor, Func<InstanceId, bool> mayDispatch)
+{
+    public ValueTask<bool> ChangeAsync(CloudFile file, RootRegistration root, ICloudStateStore store, bool pin,
+        Action beginCommit, CancellationToken cancellationToken) =>
+        actor.RunAsync(async token => await execution.RunNormalUserOperationAsync(async () =>
+        {
+            actor.AssertAccess();
+            RequireActive(root);
+            await using var lease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(file, router, token)
+                .ConfigureAwait(false);
+            var facts = await lease.InspectAsync(token).ConfigureAwait(false);
+            var member = await catalog.ReadNamespaceMemberByBindingAsync(facts.LocalObject, token).ConfigureAwait(false);
+            if (facts.IsDirectory || facts.LinkCount != 1 || facts.RootId != root.RootId || member is null ||
+                member.IsDirectory || member.RootId != root.RootId || member.OwnerSid != facts.OwnerSid)
+                throw new InvalidDataException("Availability requires a registered single-link file.");
+
+            var before = await file.InspectAsync(token).ConfigureAwait(false);
+            if (!before.Exists || before.IsTombstone || !before.IsPlaceholder || before.ItemId is not { } itemId ||
+                before.LocalBinding is not { } binding || before.PlaceholderIdentity.IsEmpty ||
+                facts.LocalObject != new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId))
+                throw new InvalidDataException("The selected placeholder binding changed.");
+
+            var route = router.Resolve(file.FullPath, before.PlaceholderIdentity.Span);
+            if (route.InstanceId != root.InstanceId || route.RootKey != root.UniquenessKey)
+                throw new InvalidDataException("The selected deployment changed.");
+            await router.RequireCurrentCallbackAsync(route, before.PlaceholderIdentity, token).ConfigureAwait(false);
+            if ((await catalog.ReadNamespaceDispatchFencedRootsAsync(token).ConfigureAwait(false)).Contains(root.RootId))
+                throw new InvalidOperationException("The deployment is recovering a namespace operation.");
+            if (!pin)
+                await RequireReleasableAsync(store, root, route, facts, before, itemId, token).ConfigureAwait(false);
+
+            var current = await file.InspectAsync(token).ConfigureAwait(false);
+            if (current.LocalBinding != before.LocalBinding || current.IsTombstone ||
+                !current.PlaceholderIdentity.Span.SequenceEqual(before.PlaceholderIdentity.Span) ||
+                current.Length != before.Length || current.LastWriteTime != before.LastWriteTime ||
+                !pin && !Clean(current))
+                throw new InvalidOperationException("The file changed during availability checks.");
+            RequireActive(root);
+            token.ThrowIfCancellationRequested();
+            // CfSharp can change the pin before its synchronous content step. Do not
+            // report cancellation after a native substep may already have committed.
+            beginCommit();
+            var change = await file.SetAvailabilityAsync(pin ? CloudAvailabilityTarget.AlwaysAvailable :
+                CloudAvailabilityTarget.OnlineOnly, CancellationToken.None).ConfigureAwait(false);
+            var after = change.Snapshot;
+            if (after.LocalBinding != before.LocalBinding || after.ItemId != itemId ||
+                after.ContentAvailability != (pin ? CloudContentAvailability.FullyAvailable : CloudContentAvailability.OnlineOnly) ||
+                after.PinState != (pin ? CloudPinState.Pinned : CloudPinState.Unpinned))
+                throw new IOException("Windows did not confirm the requested availability.");
+            return true;
+        }).ConfigureAwait(false), cancellationToken);
+
+    private void RequireActive(RootRegistration root)
+    {
+        if (root.State != RootRegistrationState.Active || router.FindRegistration(root.RootId) != root || !mayDispatch(root.InstanceId))
+            throw new InvalidOperationException("Availability requires an enabled deployment.");
+    }
+
+    private static bool Clean(CloudItemSnapshot snapshot) =>
+        snapshot.SynchronizationState == CloudSynchronizationState.InSync && snapshot.ModifiedDataSize == 0;
+
+    private async Task RequireReleasableAsync(ICloudStateStore store, RootRegistration root, MirrorPulseRoutedItem route,
+        MirrorPulseNamespacePermissionObject facts, CloudItemSnapshot before, Guid itemId, CancellationToken token)
+    {
+        if (!Clean(before)) throw new InvalidOperationException("The file contains unconfirmed local changes.");
+        bool Matches(string? path) => path is not null && (SamePath(path, facts.RelativePath) || SamePath(path, route.RelativePath));
+        foreach (var mutation in await catalog.ReadIncompleteMutationsAsync(token).ConfigureAwait(false))
+        {
+            var intent = mutation.Intent;
+            if (intent.InstanceId == root.InstanceId && (intent.JournalItemId == itemId ||
+                intent.UploadBinding?.LocalObject == facts.LocalObject || Matches(intent.RelativePath) || Matches(intent.PreviousRelativePath)))
+                throw new InvalidOperationException("A pending mutation protects this file.");
+        }
+        string? cursor = null;
+        do
+        {
+            var page = await catalog.ReadPendingConflictPageAsync(100, cursor, token).ConfigureAwait(false);
+            if (page.Items.Any(row => row.InstanceId == root.InstanceId && Matches(row.RelativePath)))
+                throw new InvalidOperationException("A conflict protects this file.");
+            cursor = page.NextCursor;
+        } while (cursor is not null);
+
+        await using var transaction = await store.BeginTransactionAsync(token).ConfigureAwait(false);
+        var saved = await transaction.Items.GetByItemIdAsync(itemId, token).ConfigureAwait(false);
+        if (saved is null || saved.IsTombstone || saved.LocalFileId != before.LocalFileId ||
+            !SamePath(saved.RelativePath, facts.RelativePath) || saved.RemoteId != before.RemoteId ||
+            !MirrorPulseJournalContentPolicy.IsAcceptedObservation(before, root, saved.RemoteRevision) ||
+            (await transaction.Operations.ListByItemIdAsync(itemId, 1, token).ConfigureAwait(false)).Count != 0 ||
+            (await transaction.Conflicts.ListAsync(token).ConfigureAwait(false)).Any(row => row.ItemId == itemId || row.ItemId is null))
+            throw new InvalidOperationException("The file does not have a clean acknowledged remote revision.");
+        await transaction.RollbackAsync(token).ConfigureAwait(false);
+    }
+
+    private static bool SamePath(string left, string right) =>
+        string.Equals(left.Replace('\\', '/'), right.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
+}

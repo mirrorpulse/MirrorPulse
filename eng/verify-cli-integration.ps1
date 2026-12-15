@@ -480,6 +480,20 @@ try {
             Write-MirrorPulseUploadDiagnostics
             throw 'Read-only hydration left pending uploads.'
         }
+        $availabilityPath = "$rootDirectory/nested/fixture.txt"
+        foreach ($action in 'free-space', 'pin') {
+            $operationId = [guid]::NewGuid().ToString('D')
+            $change = Invoke-MirrorPulseCli @('--json', '--no-start', 'sync', $action, '--path', $availabilityPath, '--wait', '--operation-id', $operationId)
+            $actual = Invoke-MirrorPulseCli @('--json', '--no-start', 'namespace', 'member', 'inspect', $availabilityPath)
+            $expectedContent = if ($action -eq 'pin') { 'FullyAvailable' } else { 'OnlineOnly' }
+            $expectedPin = if ($action -eq 'pin') { 'Pinned' } else { 'Unpinned' }
+            if ($change.data.state -cne 'completed' -or $change.data.operationId -cne $operationId -or
+                $actual.data.memberId -cne $resident.data.memberId -or $actual.data.nativeItemId -cne $resident.data.nativeItemId -or
+                $actual.data.contentAvailability -cne $expectedContent -or $actual.data.pinState -cne $expectedPin) {
+                throw "Native file state did not confirm $action."
+            }
+            Write-Host "Verified $action on the same file: $expectedContent, $expectedPin."
+        }
         Invoke-MirrorPulseCli @('--json', '--developer-mode', 'host', 'stop') | Out-Null
         Wait-MirrorPulseHostStopped
         $beforeWriteAudit = Invoke-CliFixtureProbe -Mode audit -Phase BeforeLocalWrite
@@ -548,6 +562,12 @@ try {
         }
         Assert-CliNamespaceRoot -Phase DisabledRoot -ExpectedState Disabled
         Invoke-CliFixtureProbe -Mode inspect -Phase InstanceDisabled | Out-Null
+        $refused = Invoke-MirrorPulseCli @('--json', '--no-start', 'sync', 'free-space', '--path', $availabilityPath, '--wait') -ExpectedExitCode @(7)
+        if ($refused.data.state -cne 'failed') { throw 'A disabled deployment must refuse file release.' }
+        $stillPinned = Invoke-MirrorPulseCli @('--json', '--no-start', 'namespace', 'member', 'inspect', $availabilityPath)
+        if ($stillPinned.data.pinState -cne 'Pinned' -or $stillPinned.data.contentAvailability -cne 'FullyAvailable') {
+            throw 'The file did not remain pinned across restart and disable.'
+        }
         $disabledRead = Invoke-CliFixtureProbe -Mode read -Phase InstanceDisabled
         if ($disabledRead.binarySha256 -cne $onlineRead.binarySha256) { throw 'Resident content changed while the Adapter was disabled.' }
         Start-Sleep -Seconds 1
