@@ -10,6 +10,24 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseCloudStatusReaderTests
 {
     [TestMethod]
+    public async Task StatusCountsUnprojectedConflictsButOnlyChecksTheBoundedPreview()
+    {
+        await using var fixture = await CursorFixture.CreateAsync();
+        Guid[] ids = Enumerable.Range(0, 10000).Select(_ => Guid.NewGuid()).ToArray();
+        await using (var transaction = await fixture.Store.BeginTransactionAsync())
+        {
+            foreach (Guid id in ids)
+                await transaction.Conflicts.UpsertAsync(new(id, null, CloudStateConflictKind.Metadata, [1], DateTimeOffset.UtcNow));
+            await transaction.CommitAsync();
+        }
+        var snapshot = await MirrorPulseCloudStatusReader.ReadAsync(fixture.Store, [], [], default, [ids[0], Guid.NewGuid(), ids[^1]]);
+        Assert.AreEqual(10000, snapshot.PendingRemoteConflictCount);
+        Assert.IsTrue(snapshot.LivePreviewConflictIds.SetEquals([ids[0], ids[^1]]));
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
+            MirrorPulseCloudStatusReader.ReadAsync(fixture.Store, [], [], default, ids[..51]));
+    }
+
+    [TestMethod]
     public async Task StatusCountsTenThousandLiveRowsAcrossGapsWithoutAcknowledgingThem()
     {
         await using var fixture = await CursorFixture.CreateAsync();

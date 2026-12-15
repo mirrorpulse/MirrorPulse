@@ -43,12 +43,28 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    private const int PreviewPerSource = 50;
+
+    public async Task<Guid[]> ReadRemotePreviewCandidatesAsync(CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction(deferred: true);
+            var rows = await ReadConflictPageFamilyAsync(0, PreviewPerSource, null, transaction, token).ConfigureAwait(false);
+            transaction.Commit();
+            return rows.Select(row => row.Record.ConflictId).ToArray();
+        }
+        finally { _gate.Release(); }
+    }
+
     // Status is polled frequently. Reserve room for both sources, even when the
     // newest page is entirely remote. The conflict center owns full enumeration.
     public async Task<(int UploadCount, IReadOnlyList<MirrorPulseAppNotification> Notifications)> ReadConflictPreviewAsync(
         IReadOnlySet<Guid> liveRemoteIds, CancellationToken token)
     {
-        const int perSource = 50;
+        const int perSource = PreviewPerSource;
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {

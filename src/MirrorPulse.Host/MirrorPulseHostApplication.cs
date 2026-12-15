@@ -412,7 +412,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         }
 
         var (uploadConflictCount, notifications) = await _catalog.ReadConflictPreviewAsync(
-            cloud.PendingRemoteConflictIds, cancellationToken).ConfigureAwait(false);
+            cloud.LivePreviewConflictIds, cancellationToken).ConfigureAwait(false);
         return new MirrorPulseAppStatusResponse(cloud.PendingUploadCount,
             cloud.PendingRemoteConflictCount, entries, notifications,
             PendingUploadConflicts: uploadConflictCount,

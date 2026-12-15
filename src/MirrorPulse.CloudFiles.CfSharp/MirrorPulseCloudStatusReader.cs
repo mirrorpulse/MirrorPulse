@@ -15,7 +15,7 @@ public sealed record MirrorPulseCloudStatusSnapshot(
     int PendingUploadCount,
     int PendingRemoteConflictCount,
     IReadOnlyList<MirrorPulseInstanceCursorStatus> Cursors,
-    IReadOnlySet<Guid> PendingRemoteConflictIds);
+    IReadOnlySet<Guid> LivePreviewConflictIds);
 
 /// <summary>Reads CfSharp's authoritative journal, conflicts and checkpoints for product status UI.</summary>
 public static class MirrorPulseCloudStatusReader
@@ -52,7 +52,7 @@ public static class MirrorPulseCloudStatusReader
     /// <summary>Summarizes actual streamed and root-scoped checkpoints for display, without publishing or merging cursors.</summary>
     internal static async Task<MirrorPulseCloudStatusSnapshot> ReadAsync(
         ICloudStateStore store, IEnumerable<InstanceId> instanceIds, IEnumerable<RootRegistration> roots,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IReadOnlyList<Guid>? previewCandidates = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(instanceIds);
@@ -62,8 +62,15 @@ public static class MirrorPulseCloudStatusReader
         await using ICloudStateTransaction transaction = await store.BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
         int pending = await CountPendingAsync(transaction.Operations, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<CloudConflictState> conflicts = await transaction.Conflicts
-            .ListAsync(cancellationToken).ConfigureAwait(false);
+        if (transaction.Conflicts is not ICloudConflictCount counter)
+            throw new NotSupportedException("Status requires transactional conflict counting.");
+        if (previewCandidates is { Count: > 50 }) throw new ArgumentOutOfRangeException(nameof(previewCandidates));
+        int total = checked((int)await counter.CountAsync(cancellationToken).ConfigureAwait(false));
+        var live = new HashSet<Guid>();
+        if (total != 0 && previewCandidates is not null)
+            foreach (Guid id in previewCandidates)
+                if (await transaction.Conflicts.GetAsync(id, cancellationToken).ConfigureAwait(false) is not null)
+                    live.Add(id);
         var cursors = new List<MirrorPulseInstanceCursorStatus>(instances.Length);
         foreach (InstanceId instanceId in instances)
         {
@@ -95,7 +102,6 @@ public static class MirrorPulseCloudStatusReader
         }
 
         await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-        return new(pending, conflicts.Count, cursors,
-            conflicts.Select(conflict => conflict.ConflictId).ToHashSet());
+        return new(pending, total, cursors, live);
     }
 }

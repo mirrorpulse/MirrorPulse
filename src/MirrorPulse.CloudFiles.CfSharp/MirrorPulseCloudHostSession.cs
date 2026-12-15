@@ -2638,7 +2638,9 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             IEnumerable<InstanceId> instanceIds,
             CancellationToken cancellationToken)
             => WithCurrentLibraryAsync(async token => await MirrorPulseCloudStatusReader.ReadAsync(
-                state.OpenStore, instanceIds, router?.Registrations ?? [], token).ConfigureAwait(false), cancellationToken);
+                state.OpenStore, instanceIds, router?.Registrations ?? [], token,
+                catalog is null ? [] : await catalog.ReadRemotePreviewCandidatesAsync(token).ConfigureAwait(false))
+                .ConfigureAwait(false), cancellationToken);
 
         public ValueTask<ReadOnlyMemory<byte>?> ReadRemotePollCursorAsync(RootRegistration root, CancellationToken token) =>
             WithCurrentLibraryAsync(stop => new MirrorPulseRemoteBatchCoordinator(fileSystem, state)
