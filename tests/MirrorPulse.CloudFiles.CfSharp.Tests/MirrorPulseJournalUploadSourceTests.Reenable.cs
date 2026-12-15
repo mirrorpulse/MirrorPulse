@@ -141,12 +141,27 @@ public sealed partial class MirrorPulseJournalUploadSourceTests
                 {
                     (await new MirrorPulseRootPopulationCoordinator(fileSystem, feed).PopulateAsync(router, deadline.Token)).ThrowIfAnyFailed();
                     await File.WriteAllTextAsync(file, "accepted baseline", deadline.Token);
-                    MirrorPulseJournalUploadBatch seed;
-                    while ((seed = await source.ReadPendingAsync(deadline.Token)).CompleteWindow?
-                        .Any(command => command.RelativePath == "reenabled.txt" && !command.IsDirectory) != true)
-                        await Task.Delay(25, deadline.Token);
-                    var seedCommands = seed.CompleteWindow!.Where(command => command.RelativePath == "reenabled.txt" && !command.IsDirectory).ToArray();
-                    Guid[] seedIds = seedCommands.Select(command => command.OperationId).ToArray();
+                    // A single write can deliver Create and ContentUpdate in separate
+                    // native batches. Capture the complete baseline before starting
+                    // conversion, without acknowledging or draining any original.
+                    MirrorPulseWorkerChangeCommand[] seedCommands;
+                    Guid[] seedIds = [];
+                    long stableSince = Stopwatch.GetTimestamp();
+                    while (true)
+                    {
+                        var seed = await source.ReadBeforeRequestedRescanAsync(deadline.Token);
+                        seedCommands = seed.CompleteWindow?.Where(command =>
+                            command.RelativePath == "reenabled.txt" && !command.IsDirectory).ToArray() ?? [];
+                        var current = seedCommands.Select(command => command.OperationId).ToArray();
+                        if (!seedIds.SequenceEqual(current))
+                        {
+                            seedIds = current;
+                            stableSince = Stopwatch.GetTimestamp();
+                        }
+                        if (seedIds.Length != 0 && Stopwatch.GetElapsedTime(stableSince) >= TimeSpan.FromSeconds(1))
+                            break;
+                        await Task.Delay(50, deadline.Token);
+                    }
                     Guid[] seedItems = seedCommands.Where(command => command.ItemId is not null).Select(command => command.ItemId!.Value).Distinct().ToArray();
                     await using (var seedPump = CreatePump())
                     {
