@@ -37,7 +37,7 @@ internal sealed class CommandSchema
         instance disable --instance-id ID
         instance retry --instance-id ID
         instance select-version --instance-id ID --install-id ID
-        instance remove --instance-id ID --confirm
+        instance remove --instance-id ID [--preview] [--confirm]
         root list
         root prepare-rename ROOT_ID LABEL
         root execute-rename OPERATION_ID

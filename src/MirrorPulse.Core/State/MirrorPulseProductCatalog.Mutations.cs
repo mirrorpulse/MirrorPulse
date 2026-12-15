@@ -101,27 +101,34 @@ public sealed partial class MirrorPulseProductCatalog
         try
         {
             ThrowIfDisposed();
-            await using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT operation_id, payload, state, accepted_revision, updated_utc, execution_started,
-                    (SELECT plan_id FROM journal_coalescing_members WHERE operation_id=mutation_intents.operation_id),
-                    (SELECT plan_id FROM journal_coalescing_steps WHERE operation_id=mutation_intents.operation_id
-                     UNION ALL SELECT plan_id FROM journal_coalescing_retries WHERE operation_id=mutation_intents.operation_id OR followup_operation_id=mutation_intents.operation_id)
-                FROM mutation_intents WHERE state NOT IN ($acknowledged,$superseded) ORDER BY operation_id;
-                """;
-            command.Parameters.AddWithValue("$acknowledged", (int)MirrorPulseMutationState.Acknowledged);
-            command.Parameters.AddWithValue("$superseded", (int)MirrorPulseMutationState.Superseded);
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                var mutation = DecodeMutation(Guid.Parse(reader.GetString(0)), (byte[])reader[1], reader.GetInt32(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                    reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7));
-                if (matches(mutation)) return true;
-            }
-            return false;
+            return await AnyIncompleteMutationCoreAsync(matches, null, cancellationToken).ConfigureAwait(false);
         }
         finally { _gate.Release(); }
+    }
+
+    private async Task<bool> AnyIncompleteMutationCoreAsync(Func<MirrorPulseMutationRecord, bool> matches,
+        SqliteTransaction? transaction, CancellationToken cancellationToken)
+    {
+        await using var command = _connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT operation_id, payload, state, accepted_revision, updated_utc, execution_started,
+                (SELECT plan_id FROM journal_coalescing_members WHERE operation_id=mutation_intents.operation_id),
+                (SELECT plan_id FROM journal_coalescing_steps WHERE operation_id=mutation_intents.operation_id
+                 UNION ALL SELECT plan_id FROM journal_coalescing_retries WHERE operation_id=mutation_intents.operation_id OR followup_operation_id=mutation_intents.operation_id)
+            FROM mutation_intents WHERE state NOT IN ($acknowledged,$superseded) ORDER BY operation_id;
+            """;
+        command.Parameters.AddWithValue("$acknowledged", (int)MirrorPulseMutationState.Acknowledged);
+        command.Parameters.AddWithValue("$superseded", (int)MirrorPulseMutationState.Superseded);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var mutation = DecodeMutation(Guid.Parse(reader.GetString(0)), (byte[])reader[1], reader.GetInt32(2),
+                reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7));
+            if (matches(mutation)) return true;
+        }
+        return false;
     }
 
     public async Task TransitionMutationAsync(Guid operationId, MirrorPulseMutationState from, MirrorPulseMutationState to,

@@ -8,8 +8,16 @@ public sealed partial class MirrorPulseProductCatalog
 {
     // No filesystem or remote deletes. The disabled label stays reserved so a
     // later deployment can never inherit a former deployment's files or queue.
-    internal async Task<MirrorPulseAdapterTopology> RemoveDisabledDeploymentAsync(
-        InstanceId id, InstallId expectedInstall, Guid expectedRevision, CancellationToken token)
+    public async Task PreviewDeploymentRemovalAsync(InstanceId id, InstallId expectedInstall,
+        Guid expectedRevision, CancellationToken token) =>
+        _ = await CheckDeploymentRemovalAsync(id, expectedInstall, expectedRevision, false, token).ConfigureAwait(false);
+
+    internal Task<MirrorPulseAdapterTopology> RemoveDisabledDeploymentAsync(
+        InstanceId id, InstallId expectedInstall, Guid expectedRevision, CancellationToken token) =>
+        CheckDeploymentRemovalAsync(id, expectedInstall, expectedRevision, true, token);
+
+    private async Task<MirrorPulseAdapterTopology> CheckDeploymentRemovalAsync(
+        InstanceId id, InstallId expectedInstall, Guid expectedRevision, bool commit, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -28,7 +36,7 @@ public sealed partial class MirrorPulseProductCatalog
             if (instance.InstallId != expectedInstall || (instance.ConfigurationRevision ?? Guid.Empty) != expectedRevision)
                 throw new AdapterConfigurationRevisionException();
             var roots = current.Roots.Where(item => item.InstanceId == id).ToArray();
-            if (instance.Enabled || roots.Any(root => root.State != RootRegistrationState.Disabled))
+            if (instance.Enabled || roots.Length != 1 || roots[0].IsRetired || roots[0].State != RootRegistrationState.Disabled)
                 throw new DeploymentRemovalException(DeploymentRemovalBlock.NotPaused);
 
             var fences = await ReadNamespaceRootFencesCoreAsync(true, transaction, token).ConfigureAwait(false);
@@ -50,6 +58,12 @@ public sealed partial class MirrorPulseProductCatalog
             if ((long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))! != 0)
                 throw new DeploymentRemovalException(DeploymentRemovalBlock.Conflict);
 
+            command.CommandText = "SELECT EXISTS(SELECT 1 FROM blocked_local_operations WHERE instance_id=$id OR instance_id IS NULL);";
+            if ((long)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))! != 0 ||
+                await AnyIncompleteMutationCoreAsync(row => row.Intent.InstanceId == id, transaction, token).ConfigureAwait(false))
+                throw new DeploymentRemovalException(DeploymentRemovalBlock.LocalChanges);
+
+            if (!commit) return current;
             var next = current with
             {
                 Instances = current.Instances.Where(item => item.InstanceId != id).ToArray(),

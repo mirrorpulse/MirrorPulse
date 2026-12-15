@@ -190,6 +190,17 @@ public sealed partial class InstalledAdaptersPage : Page
             ShowNotice("Turn off synchronization before deleting this deployment.", InfoBarSeverity.Warning);
             return;
         }
+        if (_busy) return;
+        _busy = true;
+        IsEnabled = false;
+        try { await AppControl.Client.PreviewInstanceRemovalAsync(item); }
+        catch (Exception error)
+        {
+            ShowNotice(error.Message, InfoBarSeverity.Warning);
+            return;
+        }
+        finally { _busy = false; IsEnabled = true; }
+        if (!ReferenceEquals(Frame?.Content, this)) return;
         string? folder = _topology!.Roots.FirstOrDefault(root => root.InstanceId == item.InstanceId)?.DirectoryName;
         var dialog = new ContentDialog
         {

@@ -135,6 +135,18 @@ public sealed class MirrorPulseAdapterInstanceProvisionerTests
                 provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision));
             Assert.AreEqual("password-one", credentials.Read(first.CredentialReferences.Single()));
             await catalog.ClearPendingRemoteBatchAsync(first.InstanceId, batch);
+            await catalog.PreviewDeploymentRemovalAsync(first.InstanceId, installation.InstallId, revision, default);
+            Assert.AreEqual("password-one", credentials.Read(first.CredentialReferences.Single()));
+            Assert.HasCount(2, (await catalog.ReadAdapterTopologyAsync()).Instances);
+            var blockedId = Guid.NewGuid();
+            await catalog.SaveBlockedLocalOperationAsync(new(blockedId, first.InstanceId, "unsent.txt",
+                MirrorPulseLocalOperationBlockReason.IncompleteLocalContent, DateTimeOffset.UtcNow));
+            await Assert.ThrowsExactlyAsync<DeploymentRemovalException>(() =>
+                catalog.PreviewDeploymentRemovalAsync(first.InstanceId, installation.InstallId, revision, default));
+            await Assert.ThrowsExactlyAsync<DeploymentRemovalException>(() =>
+                provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision));
+            Assert.AreEqual("password-one", credentials.Read(first.CredentialReferences.Single()));
+            await catalog.ClearBlockedLocalOperationAsync(blockedId);
             await provisioner.RemoveAsync(first.InstanceId, installation.InstallId, revision);
             Assert.AreEqual(0, credentials.Count);
             var remaining = await MirrorPulseProductCatalog.ReadAdapterTopologySnapshotAsync(paths);

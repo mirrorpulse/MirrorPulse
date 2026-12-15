@@ -695,11 +695,19 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     break;
                 case ("instance", "remove"):
                     instanceId = GetRequiredOption(command.Arguments, "instance-id");
-                    if (!HasFlag(command.Arguments, "confirm"))
-                        throw new ArgumentException("Use --confirm to remove a paused deployment and its credentials. Local folders stay offline, online-only files become unavailable and remote data is retained.");
+                    bool previewRemoval = HasFlag(command.Arguments, "preview");
+                    if (HasFlag(command.Arguments, "confirm") == previewRemoval)
+                        throw new ArgumentException("Choose --preview to check or --confirm to remove a paused deployment and its credentials. Local folders stay offline, online-only files become unavailable and remote data is retained.");
                     var removal = (await _client.GetAdapterTopologyAsync(cancellationToken).ConfigureAwait(false)).Instances
                         .SingleOrDefault(item => item.InstanceId == instanceId)
                         ?? throw new ArgumentException("The deployment does not exist.");
+                    if (previewRemoval)
+                    {
+                        await _client.PreviewInstanceRemovalAsync(removal, cancellationToken).ConfigureAwait(false);
+                        result = new { instanceId, removal.InstallId, eligible = true, localFilesRetained = true, onlineOnlyUnavailable = true };
+                        human = "Removal checks passed. Local files stay offline, online-only files become unavailable and remote data stays unchanged.";
+                        break;
+                    }
                     result = await _client.RemoveInstanceAsync(removal, true, cancellationToken).ConfigureAwait(false);
                     human = $"Removed deployment {instanceId}. Local files are retained offline.";
                     break;

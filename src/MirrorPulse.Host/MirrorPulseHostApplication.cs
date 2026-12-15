@@ -607,7 +607,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         dispatcher.Register<InstanceRemoveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRemove,
             async (arguments, token) =>
             {
-                if (!arguments.Confirmed) throw new ArgumentException("Confirm removal of the deployment and its credentials.");
+                if (arguments.Confirmed == arguments.Preview) throw new ArgumentException("Choose preview or confirmed removal.");
                 var id = InstanceId.Parse(arguments.InstanceId);
                 var install = InstallId.Parse(arguments.InstallId);
                 await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
@@ -615,7 +615,10 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 {
                     await _session.RemoveDeploymentAsync(id, async current =>
                     {
-                        _topology = await provisioner.RemoveAsync(id, install, arguments.Revision, current).ConfigureAwait(false);
+                        if (arguments.Preview)
+                            await _catalog.PreviewDeploymentRemovalAsync(id, install, arguments.Revision, current).ConfigureAwait(false);
+                        else
+                            _topology = await provisioner.RemoveAsync(id, install, arguments.Revision, current).ConfigureAwait(false);
                     }, token).ConfigureAwait(false);
                 }
                 finally { _deploymentChanges.Release(); }
