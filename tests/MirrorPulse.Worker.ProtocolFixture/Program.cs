@@ -11,6 +11,11 @@ InstanceId instance = InstanceId.Parse(args[1]);
 WorkerSessionId session = WorkerSessionId.Parse(args[3]);
 bool configurationOnly = args.Length == 7 && args[6] == "--configuration-only";
 string? cache = Environment.GetEnvironmentVariable("MP_TRANSFER_CACHE_DIR");
+// Test coordination belongs to the stable fixture directory, outside session cleanup.
+if (cache is not null && Path.GetFileName(cache) == session.Value.ToString("N") &&
+    Directory.GetParent(cache) is { Name: "transfers", Parent: { } instanceDirectory } &&
+    instanceDirectory.Name == instance.Value.ToString("N") && instanceDirectory.Parent?.Name == "mp-sessions-v1")
+    cache = instanceDirectory.Parent.Parent!.FullName;
 string? workerState = Environment.GetEnvironmentVariable("MP_WORKER_STATE_DIR");
 string? modePath = cache is null ? null : Path.Combine(cache, ".mp-startup-fixture-mode");
 string mode = modePath is not null && File.Exists(modePath) ? (await File.ReadAllTextAsync(modePath)).Trim() : "Normal";

@@ -12,6 +12,7 @@ namespace MirrorPulse.Core.Host;
     "The owning Supervisor disposes the per-instance operation gate after the pipe closes.")]
 public sealed class AdapterWorkerUploadClient
 {
+    internal Func<Guid, long, IDisposable>? ReserveCache { get; init; }
     private const int MaximumChunkBytes = 1024 * 1024;
     private readonly AdapterWorkerReadRangeClient _channel;
     private readonly InstanceId _instanceId;
@@ -80,10 +81,13 @@ public sealed class AdapterWorkerUploadClient
         await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
         var ready = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
         var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IDisposable? cache = null;
         bool dispatched = false;
         bool finalFrameSent = false;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            cache = ReserveCache?.Invoke(operationId, request.Length);
             lock (_pendingLock)
             {
                 ObjectDisposedException.ThrowIf(_closed, this);
@@ -183,6 +187,7 @@ public sealed class AdapterWorkerUploadClient
                 }
             }
 
+            cache?.Dispose();
             _operation.Release();
         }
     }

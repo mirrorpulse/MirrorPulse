@@ -1,76 +1,99 @@
-using System.Collections.ObjectModel;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Workers;
 
 namespace MirrorPulse.Core.Caching;
 
-/// <summary>
-/// Allocates per-instance file and transfer cache directories below an MP-owned root.
-/// </summary>
+/// <summary>Owns disposable per-session paths. Durable Worker state never lives here.</summary>
 public sealed class CacheDirectoryAllocator
 {
-    private readonly string _rootDirectory;
+    private readonly string _root;
 
     public CacheDirectoryAllocator(string rootDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootDirectory);
-        _rootDirectory = Path.GetFullPath(rootDirectory);
-        Directory.CreateDirectory(_rootDirectory);
+        _root = Path.GetFullPath(rootDirectory);
+        WorkerPersistentStateDirectory.RequireExistingAncestors(_root);
     }
 
-    public CacheDirectoryAllocation Allocate(InstanceId instanceId, DateTimeOffset acquiredAt, TimeSpan leaseDuration)
+    public CacheDirectoryAllocation Allocate(InstanceId instanceId, DateTimeOffset acquiredAt, TimeSpan leaseDuration) =>
+        Allocate(instanceId, WorkerSessionId.New(), acquiredAt, leaseDuration);
+
+    internal CacheDirectoryAllocation Allocate(InstanceId instance, WorkerSessionId session,
+        DateTimeOffset acquiredAt, TimeSpan duration)
     {
-        if (leaseDuration <= TimeSpan.Zero)
+        if (duration <= TimeSpan.Zero || session.Value == Guid.Empty || instance.Value == Guid.Empty)
+            throw new ArgumentOutOfRangeException(nameof(duration));
+        DateTimeOffset expires = acquiredAt.Add(duration);
+        var cleanup = new CacheLeaseCleanupService(_root);
+        CacheLease Create(CacheKind kind, Guid id) => new(id, instance, kind,
+            cleanup.PathFor(instance, kind, id), acquiredAt, expires, CacheCleanupMode.Immediate);
+        var files = Create(CacheKind.Files, Guid.NewGuid());
+        var transfers = Create(CacheKind.Transfers, session.Value);
+        var first = Open(files);
+        try { return new(cleanup, files, transfers, first, Open(transfers)); }
+        catch
         {
-            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "A cache lease duration must be positive.");
+            first.Dispose();
+            cleanup.TryReclaim(files.Path);
+            throw;
         }
+    }
 
-        var instanceDirectory = Path.Combine(_rootDirectory, instanceId.Value.ToString("N"));
-        var filesDirectory = Path.Combine(instanceDirectory, "files");
-        var transfersDirectory = Path.Combine(instanceDirectory, "transfers");
-        Directory.CreateDirectory(filesDirectory);
-        Directory.CreateDirectory(transfersDirectory);
-
-        var expiresAt = acquiredAt.Add(leaseDuration);
-        var files = new CacheLease(Guid.NewGuid(), instanceId, CacheKind.Files, filesDirectory, acquiredAt, expiresAt, CacheCleanupMode.Immediate);
-        var transfers = new CacheLease(Guid.NewGuid(), instanceId, CacheKind.Transfers, transfersDirectory, acquiredAt, expiresAt, CacheCleanupMode.Immediate);
-        return new CacheDirectoryAllocation(instanceDirectory, files, transfers);
+    private static FileStream Open(CacheLease lease)
+    {
+        WorkerPersistentStateDirectory.RequireExistingAncestors(lease.Path);
+        Directory.CreateDirectory(Path.GetDirectoryName(lease.Path)!);
+        var owner = new FileStream(lease.Path + ".lease", FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            if (Directory.Exists(lease.Path)) throw new IOException("Cache session already exists.");
+            Directory.CreateDirectory(lease.Path);
+            WorkerPersistentStateDirectory.RequireExistingAncestors(lease.Path);
+            owner.Write(CacheLeaseCleanupService.Marker);
+            owner.Flush(true);
+            return owner;
+        }
+        catch
+        {
+            owner.Dispose();
+            throw;
+        }
     }
 }
 
 public sealed class CacheDirectoryAllocation : IDisposable
 {
-    private readonly string _instanceDirectory;
-    private int _released;
+    private readonly CacheLeaseCleanupService _cleanup;
+    private FileStream? _files;
+    private FileStream? _transfers;
 
-    internal CacheDirectoryAllocation(string instanceDirectory, CacheLease files, CacheLease transfers)
+    internal CacheDirectoryAllocation(CacheLeaseCleanupService cleanup, CacheLease files, CacheLease transfers,
+        FileStream fileOwner, FileStream transferOwner)
     {
-        _instanceDirectory = instanceDirectory;
+        _cleanup = cleanup;
         Files = files;
         Transfers = transfers;
+        _files = fileOwner;
+        _transfers = transferOwner;
     }
 
     public CacheLease Files { get; }
-
     public CacheLease Transfers { get; }
 
     public IReadOnlyList<CacheCleanupRequest> Release(DateTimeOffset requestedAt, CacheCleanupReason reason = CacheCleanupReason.LeaseReleased)
     {
-        if (Interlocked.Exchange(ref _released, 1) != 0)
+        var released = new List<CacheCleanupRequest>(2);
+        void ReleaseOne(ref FileStream? owner, CacheLease lease)
         {
-            return Array.Empty<CacheCleanupRequest>();
+            if (Interlocked.Exchange(ref owner, null) is not { } file) return;
+            file.Dispose();
+            var request = new CacheCleanupRequest(lease.LeaseId, reason, requestedAt, immediate: true);
+            released.Add(request);
+            _cleanup.Cleanup(lease, request, requestedAt);
         }
-
-        if (Directory.Exists(_instanceDirectory))
-        {
-            Directory.Delete(_instanceDirectory, recursive: true);
-        }
-
-        return new ReadOnlyCollection<CacheCleanupRequest>
-        (
-            [
-                new CacheCleanupRequest(Files.LeaseId, reason, requestedAt, immediate: true),
-                new CacheCleanupRequest(Transfers.LeaseId, reason, requestedAt, immediate: true),
-            ]);
+        ReleaseOne(ref _files, Files);
+        ReleaseOne(ref _transfers, Transfers);
+        return released.AsReadOnly();
     }
 
     public void Dispose() => Release(DateTimeOffset.UtcNow);

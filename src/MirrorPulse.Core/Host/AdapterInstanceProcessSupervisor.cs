@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text.Json;
 using MirrorPulse.Adapter.Sdk;
+using MirrorPulse.Core.Caching;
 using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Diagnostics;
@@ -22,6 +23,10 @@ public sealed partial class AdapterInstanceProcessSupervisor :
 {
     private static readonly WorkerRestartPolicy RestartPolicy = new(3, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1));
     private readonly MirrorPulseProductCatalog _catalog;
+    private readonly TransferCacheBudget _budget = new();
+
+    private static string SessionRoot(AdapterInstance instance) =>
+        Path.Combine(instance.TransferCacheDirectory, "mp-sessions-v1");
     private readonly ISecureCredentialStore _credentials;
     private readonly Func<InstanceId, JsonElement, CancellationToken, ValueTask>? _remoteBatch;
     private readonly Action<InstanceId>? _workerConnected;
@@ -68,6 +73,8 @@ public sealed partial class AdapterInstanceProcessSupervisor :
         }
 
         WorkerPersistentStateDirectory.RequireSeparateCaches(_catalog.WorkerStateRootPath, topology.Instances);
+        foreach (var instance in topology.Instances)
+            new CacheLeaseCleanupService(SessionRoot(instance)).Recover(instance.InstanceId);
         _started = true;
         foreach (AdapterInstance instance in topology.Instances.Where(item => !item.Enabled))
         {
@@ -543,14 +550,16 @@ public sealed partial class AdapterInstanceProcessSupervisor :
                 topology, instance.InstanceId, sessionId, runtimeIdentifier, arguments);
             WorkerLaunchRequest request = payload.LaunchRequest;
             string stateDirectory = WorkerPersistentStateDirectory.Prepare(_catalog.WorkerStateRootPath, instance.InstanceId);
+            using var cache = new CacheDirectoryAllocator(SessionRoot(instance)).Allocate(
+                instance.InstanceId, sessionId, DateTimeOffset.UtcNow, TimeSpan.FromDays(1));
             request = new WorkerLaunchRequest(request.InstanceId, request.WorkerSessionId,
                 request.ExecutablePath, request.WorkingDirectory, request.Arguments,
                 new Dictionary<string, string>
                 {
-                    ["MP_TRANSFER_CACHE_DIR"] = instance.TransferCacheDirectory,
+                    ["MP_FILE_CACHE_DIR"] = cache.Files.Path,
+                    ["MP_TRANSFER_CACHE_DIR"] = cache.Transfers.Path,
                     ["MP_WORKER_STATE_DIR"] = stateDirectory,
                 });
-            Directory.CreateDirectory(instance.TransferCacheDirectory);
             int selectedVersion = 1;
             observation.Advance(WorkerSessionStage.CreatePipe);
             await using var pipe = SecureNamedPipeServerFactory.Create(new NamedPipeServerOptions(pipeName)
@@ -585,7 +594,7 @@ public sealed partial class AdapterInstanceProcessSupervisor :
                     throw new UnauthorizedAccessException("The launched Worker exited before its pipe handshake.");
                 }
                 NamedPipePeerIdentity.ValidateClient(pipe, worker.ProcessId, worker.Process.SessionId);
-                await ServeWorkerAsync(pipe, topology, instance, sessionId, worker.ProcessId, version => selectedVersion = version,
+                await ServeWorkerAsync(pipe, topology, instance, sessionId, cache.Transfers.Path, worker.ProcessId, version => selectedVersion = version,
                     () => connected = true, observation, () => observation.Capture(sessionId, worker.Process, pipe),
                     cancellationToken).ConfigureAwait(false);
             }
@@ -679,6 +688,7 @@ public sealed partial class AdapterInstanceProcessSupervisor :
         MirrorPulseAdapterTopology topology,
         AdapterInstance instance,
         WorkerSessionId sessionId,
+        string cacheDirectory,
         int processId,
         Action<int> selectProtocol,
         Action connected,
@@ -719,7 +729,10 @@ public sealed partial class AdapterInstanceProcessSupervisor :
         }
         var channel = new AdapterWorkerReadRangeClient(pipe, instance.InstanceId, sessionId, protocol);
         selectProtocol(protocol.ProtocolVersion);
-        var upload = new AdapterWorkerUploadClient(channel, instance.InstanceId, sessionId);
+        var upload = new AdapterWorkerUploadClient(channel, instance.InstanceId, sessionId)
+        {
+            ReserveCache = (operation, length) => _budget.Reserve(instance.InstanceId, sessionId, operation, cacheDirectory, length)
+        };
         var stat = new AdapterWorkerStatClient(channel, instance.InstanceId, sessionId);
         var update = new AdapterWorkerUpdateClient(channel, instance.InstanceId, sessionId, instance.InstallId);
         var directory = new AdapterWorkerDirectoryPageClient(channel, instance.InstanceId, sessionId);
