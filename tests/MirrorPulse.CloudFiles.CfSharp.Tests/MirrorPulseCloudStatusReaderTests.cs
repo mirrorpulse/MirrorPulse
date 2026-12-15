@@ -10,6 +10,34 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseCloudStatusReaderTests
 {
     [TestMethod]
+    public async Task StatusCountsTenThousandLiveRowsAcrossGapsWithoutAcknowledgingThem()
+    {
+        await using var fixture = await CursorFixture.CreateAsync();
+        var ids = new List<Guid>();
+        await using (var transaction = await fixture.Store.BeginTransactionAsync())
+        {
+            for (int index = 0; index < 10004; index++)
+            {
+                Guid id = Guid.NewGuid();
+                ids.Add(id);
+                await transaction.Operations.EnqueueAsync(new(id, CloudStateOperationKind.MetadataUpdate,
+                    null, [1], DateTimeOffset.UtcNow, 0, null, 0));
+            }
+            foreach (int index in new[] { 0, 127, 128, 10003 })
+                await transaction.Operations.RemoveAsync(ids[index]);
+            await transaction.CommitAsync();
+        }
+        var snapshot = await MirrorPulseCloudStatusReader.ReadAsync(fixture.Store, [fixture.Instance]);
+        Assert.AreEqual(10000, snapshot.PendingUploadCount);
+        await using var read = await fixture.Store.BeginTransactionAsync();
+        Assert.IsNotNull(await read.Operations.GetAsync(ids[1]));
+        Assert.IsNotNull(await read.Operations.GetAsync(ids[10002]));
+        Assert.IsNull(await read.Operations.GetAsync(ids[127]));
+        Assert.AreEqual(10000, await MirrorPulseCloudStatusReader.CountPendingAsync(read.Operations, default));
+        await read.RollbackAsync();
+    }
+
+    [TestMethod]
     public async Task ReadsOfficialJournalAndOpaqueCursorAfterStoreRestart()
     {
         string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));

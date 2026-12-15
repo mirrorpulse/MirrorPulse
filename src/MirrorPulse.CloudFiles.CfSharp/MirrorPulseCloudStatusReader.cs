@@ -20,6 +20,30 @@ public sealed record MirrorPulseCloudStatusSnapshot(
 /// <summary>Reads CfSharp's authoritative journal, conflicts and checkpoints for product status UI.</summary>
 public static class MirrorPulseCloudStatusReader
 {
+    // Deleted and acknowledged rows leave holes, so a sequence is never a count.
+    internal static async ValueTask<int> CountPendingAsync(ICloudOperationJournal operations, CancellationToken token)
+    {
+        if (operations is not ICloudOperationJournalPaging journal)
+            throw new NotSupportedException("Status requires bounded operation journal paging.");
+
+        const int limit = 128;
+        long through = await journal.GetHighWaterSequenceAsync(token).ConfigureAwait(false);
+        long after = 0;
+        int count = 0;
+        while (after < through)
+        {
+            token.ThrowIfCancellationRequested();
+            var page = await journal.ReadPageAsync(after, through, limit, token).ConfigureAwait(false);
+            if (page.Operations.Count > limit || page.LastScannedSequence > through ||
+                page.HasMore && (page.LastScannedSequence <= after || page.LastScannedSequence == through))
+                throw new InvalidDataException("Invalid operation journal status page.");
+            count = checked(count + page.Operations.Count);
+            if (!page.HasMore) break;
+            after = page.LastScannedSequence;
+        }
+        return count;
+    }
+
     public static Task<MirrorPulseCloudStatusSnapshot> ReadAsync(
         ICloudStateStore store,
         IEnumerable<InstanceId> instanceIds,
@@ -37,8 +61,7 @@ public static class MirrorPulseCloudStatusReader
         RootRegistration[] registrations = roots.ToArray();
         await using ICloudStateTransaction transaction = await store.BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
-        IReadOnlyList<CloudOperationJournalEntry> pending = await transaction.Operations
-            .ListAsync(int.MaxValue, cancellationToken).ConfigureAwait(false);
+        int pending = await CountPendingAsync(transaction.Operations, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<CloudConflictState> conflicts = await transaction.Conflicts
             .ListAsync(cancellationToken).ConfigureAwait(false);
         var cursors = new List<MirrorPulseInstanceCursorStatus>(instances.Length);
@@ -72,7 +95,7 @@ public static class MirrorPulseCloudStatusReader
         }
 
         await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-        return new(pending.Count, conflicts.Count, cursors,
+        return new(pending, conflicts.Count, cursors,
             conflicts.Select(conflict => conflict.ConflictId).ToHashSet());
     }
 }
