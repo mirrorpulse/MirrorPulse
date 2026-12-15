@@ -33,6 +33,15 @@ public static class MirrorPulseShellSyncRootRegistrar
     // WinRT has no named None member; zero disables metadata tracking.
     public const StorageProviderInSyncPolicy ContentInSyncPolicy = StorageProviderInSyncPolicy.Default;
 
+    internal static string HostIconResource()
+    {
+        if (!HasPackageIdentity()) return DefaultIconResource;
+        // Resolve the current package on each Host start, including after MSIX upgrades.
+        string path = Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, "Assets", "AppIcon.ico");
+        if (!File.Exists(path)) throw new InvalidDataException("The installed edition is missing its Explorer icon.");
+        return path + ",0";
+    }
+
     public static MirrorPulseShellRegistrationProfile CreateProfile(
         MirrorPulseSyncRootDefinition definition,
         string currentUserSid,

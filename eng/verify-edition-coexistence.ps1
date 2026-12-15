@@ -84,6 +84,15 @@ function Invoke-ShellCheck($Edition, [switch]$Unregister) {
     $result
 }
 
+function Assert-EditionIcon($Edition) {
+    $actual = (& dotnet $probeAssembly --edition-shell-registration $Edition.Fixture icon | Out-String).Trim()
+    $expected = Join-Path $Edition.Installed.InstallLocation 'Assets/AppIcon.ico'
+    if ($LASTEXITCODE -ne 0 -or $actual -ine "$expected,0" -or !(Test-Path -LiteralPath $expected -PathType Leaf)) {
+        throw "The $($Edition.Name) Shell icon is not bound to the current package."
+    }
+    (Get-FileHash -LiteralPath $expected).Hash
+}
+
 function Invoke-EditionCli($Edition, [string[]]$Arguments) {
     $result = & $Edition.AliasPath --json @Arguments
     if ($LASTEXITCODE -ne 0) { throw "The $($Edition.Name) CLI command failed: $($Arguments -join ' ')." }
@@ -297,6 +306,12 @@ namespace MirrorPulse {
     Export-Certificate -Cert $certificate -FilePath $cer | Out-Null
     Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
     $profile = Join-Path $scratch 'edition.props'
+    # Give the disposable edition a visibly distinct Windows test icon.
+    $testAssets = Join-Path $scratch 'EditionAssets'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../src/MirrorPulse.App/Assets') -Destination $testAssets -Recurse
+    Add-Type -AssemblyName System.Drawing
+    $iconStream = [IO.File]::Create((Join-Path $testAssets 'AppIcon.ico'))
+    try { [Drawing.SystemIcons]::Information.Save($iconStream) } finally { $iconStream.Dispose() }
     $directProfile = ''
     if ($directPackage) {
         $stagedPackage = Join-Path $scratch 'local.mpadapter'
@@ -322,6 +337,7 @@ namespace MirrorPulse {
 <Project>
   <PropertyGroup>
     <MirrorPulseEditionId>sample-drive</MirrorPulseEditionId>
+    <MirrorPulseEditionAssetsDirectory>EditionAssets</MirrorPulseEditionAssetsDirectory>
     <MirrorPulseEditionName>$($custom.Name)</MirrorPulseEditionName>
     <MirrorPulseEditionProviderId>$($custom.ProviderId)</MirrorPulseEditionProviderId>
     <MirrorPulseEditionCommand>sample-drive</MirrorPulseEditionCommand>
@@ -374,6 +390,9 @@ $directProfile
     }
     $hostAttempt = $null
     if ($standard.HostId -eq $custom.HostId) { throw 'Both CLI aliases route to the same Host.' }
+    $evidence.phase = 'Edition Shell resources'
+    $evidence.icons = @{ standard=(Assert-EditionIcon $standard); custom=(Assert-EditionIcon $custom) }
+    if ($evidence.icons.standard -eq $evidence.icons.custom) { throw 'The edition fixture must exercise distinct packaged icons.' }
     $evidence.phase = 'Empty edition disconnect and recovery'
     $null = Invoke-EditionCli $standard @('config','--locale','zh-CN','--theme','Light')
     $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
@@ -646,6 +665,8 @@ $directProfile
             throw 'The edition upgrade failed to preserve independent configuration and Shell registrations.'
         }
         Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
+        if ((Assert-EditionIcon $custom) -cne $evidence.icons.custom -or
+            (Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Upgrade changed the edition icons.' }
         $evidence.directLocal.upgrade = @{ previousVersion=$previousVersion.ToString(); installedVersion=$nextVersion.ToString()
             packageSha256=$upgradeHash; retainedDeployment=$true; standardStillRunning=$true }
     }
@@ -659,6 +680,7 @@ $directProfile
         throw 'Uninstall left the custom alias or disturbed the running standard edition.'
     }
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
+    if ((Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Uninstall changed the standard icon.' }
     $evidence.standardStillRunningAfterCustomUninstall = $true
     if ($VerifyInstalledAuthorization) {
         $evidence.phase = 'Installed WinUI authorization'

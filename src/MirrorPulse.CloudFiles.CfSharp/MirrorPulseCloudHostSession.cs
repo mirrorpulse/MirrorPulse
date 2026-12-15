@@ -2931,7 +2931,8 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         _runtimeFactory = runtimeFactory;
         _owner = owner;
         _definition = new MirrorPulseSyncRootDefinition(paths.SyncRootPath, "0.1.0", ProductInfo.Edition.ProviderId, RootIdentity);
-        _profile = MirrorPulseShellSyncRootRegistrar.CreateProfile(_definition, currentUserSid, displayName);
+        _profile = MirrorPulseShellSyncRootRegistrar.CreateProfile(_definition, currentUserSid, displayName,
+            MirrorPulseShellSyncRootRegistrar.HostIconResource());
     }
 
     public MirrorPulseCloudHostSession(

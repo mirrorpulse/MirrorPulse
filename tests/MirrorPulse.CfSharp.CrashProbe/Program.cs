@@ -25,8 +25,8 @@ if (args is [var authorizationAction, var authorizationSync, var authorizationDa
 
 if (args is ["--edition-shell-registration", var edition, var action])
 {
-    if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || action is not ("read" or "unregister")) return 2;
-    try { return EditionShellRegistrationProbe.Run(edition, action == "unregister"); }
+    if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || action is not ("read" or "unregister" or "icon")) return 2;
+    try { return EditionShellRegistrationProbe.Run(edition, action == "unregister", action == "icon"); }
     catch (Exception error)
     {
         Console.Error.WriteLine($"Edition Shell verification failed: {error.GetType().Name}, HRESULT {error.HResult:X8}.");

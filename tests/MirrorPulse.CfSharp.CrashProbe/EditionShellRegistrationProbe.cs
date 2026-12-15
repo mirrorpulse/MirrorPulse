@@ -10,7 +10,7 @@ namespace MirrorPulse.CfSharp.CrashProbe;
 [SupportedOSPlatform("windows10.0.26100")]
 internal static class EditionShellRegistrationProbe
 {
-    internal static int Run(string edition, bool unregister)
+    internal static int Run(string edition, bool unregister, bool inspectIcon)
     {
         var (prefix, provider) = edition switch
         {
@@ -37,6 +37,15 @@ internal static class EditionShellRegistrationProbe
             cloud.ProviderName != MirrorPulseSyncRootRegistrationService.ProviderName || !cloud.SyncRootIdentity.SequenceEqual(identity))
         {
             throw new InvalidDataException("The registered CFAPI root does not match the edition fixture.");
+        }
+
+        if (inspectIcon)
+        {
+            var actual = StorageProviderSyncRootManager.GetSyncRootInformationForId(profile.RegistrationId);
+            if (!actual.AllowPinning || string.IsNullOrWhiteSpace(actual.IconResource))
+                throw new InvalidDataException("The edition has no Shell icon or pinning support.");
+            Console.WriteLine(actual.IconResource);
+            return 0;
         }
 
         if (unregister)
