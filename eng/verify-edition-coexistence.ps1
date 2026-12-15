@@ -409,30 +409,32 @@ $directProfile
         throw 'Preference reset affected another edition or did not restore defaults.'
     }
     $evidence.emptyRootReconnected = $true
-    $evidence.phase = 'Edition file activation'
-    $sample = Join-Path $scratch 'unsigned test.mpadapter'
-    if ($directPackage) {
-        Copy-Item -LiteralPath $DirectLocalPackagePath -Destination $sample
-        $archive = [IO.Compression.ZipFile]::Open($sample, [IO.Compression.ZipArchiveMode]::Update)
-        try {
-            $signature = $archive.GetEntry('META-INF/mirrorpulse/signature.json')
-            if ($signature) { $signature.Delete() }
-        } finally { $archive.Dispose() }
-    } else {
-        [IO.Compression.ZipFile]::Open($sample, [IO.Compression.ZipArchiveMode]::Create).Dispose()
+    if (!$RunInstalledSoak) {
+        $evidence.phase = 'Edition file activation'
+        $sample = Join-Path $scratch 'unsigned test.mpadapter'
+        if ($directPackage) {
+            Copy-Item -LiteralPath $DirectLocalPackagePath -Destination $sample
+            $archive = [IO.Compression.ZipFile]::Open($sample, [IO.Compression.ZipArchiveMode]::Update)
+            try {
+                $signature = $archive.GetEntry('META-INF/mirrorpulse/signature.json')
+                if ($signature) { $signature.Delete() }
+            } finally { $archive.Dispose() }
+        } else {
+            [IO.Compression.ZipFile]::Open($sample, [IO.Compression.ZipArchiveMode]::Create).Dispose()
+        }
+        foreach ($target in $editions) {
+            $before = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
+            $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $target.Installed.PackageFamilyName -PackagePath $sample
+            if ($LASTEXITCODE -ne 0 -or @($fileApp).Count -ne 1) { throw "Windows failed to activate $($target.Name)." }
+            Assert-EditionProcess $target ([int]$fileApp) 'MirrorPulse.App.exe'
+            $mode = if ($target.Name -ceq $standard.Name) { 'Reject' } else { 'Cancel' }
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $fileApp -PackagePath $sample -InstallMode $mode
+            if ($LASTEXITCODE -ne 0) { throw "File activation failed for $($target.Name)." }
+            $after = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
+            if (($before -join ',') -cne ($after -join ',')) { throw 'File activation changed installed packages.' }
+        }
+        $evidence.packageActivation = @{ rejectedUnsigned=$true; cancelled=$true; bothEditions=$true }
     }
-    foreach ($target in $editions) {
-        $before = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
-        $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $target.Installed.PackageFamilyName -PackagePath $sample
-        if ($LASTEXITCODE -ne 0 -or @($fileApp).Count -ne 1) { throw "Windows failed to activate $($target.Name)." }
-        Assert-EditionProcess $target ([int]$fileApp) 'MirrorPulse.App.exe'
-        $mode = if ($target.Name -ceq $standard.Name) { 'Reject' } else { 'Cancel' }
-        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $fileApp -PackagePath $sample -InstallMode $mode
-        if ($LASTEXITCODE -ne 0) { throw "File activation failed for $($target.Name)." }
-        $after = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
-        if (($before -join ',') -cne ($after -join ',')) { throw 'File activation changed installed packages.' }
-    }
-    $evidence.packageActivation = @{ rejectedUnsigned=$true; cancelled=$true; bothEditions=$true }
     if ($directPackage) {
         $evidence.phase = 'Configure the signed direct Local bundle'
         $embedded = Join-Path $custom.Installed.InstallLocation "host/edition-adapters/adapter.$localAdapterId.mpadapter"
@@ -456,9 +458,11 @@ $directProfile
         [IO.File]::WriteAllText($sourceFile, $content)
         . (Join-Path $PSScriptRoot 'installed-media.ps1')
         Add-Type -Path (Join-Path $PSScriptRoot 'InstalledMediaReads.cs')
-        $mediaNames = @(New-InstalledMedia $source)
-        $mediaHashes = @{}
-        foreach ($name in $mediaNames) { $mediaHashes[$name] = (Get-FileHash -LiteralPath (Join-Path $source $name)).Hash }
+        if (!$RunInstalledSoak) {
+            $mediaNames = @(New-InstalledMedia $source)
+            $mediaHashes = @{}
+            foreach ($name in $mediaNames) { $mediaHashes[$name] = (Get-FileHash -LiteralPath (Join-Path $source $name)).Hash }
+        }
         $custom.WindowId = Start-EditionWindow $custom
         $directName = 'Direct Local'
         $directLabel = 'Direct Local folder'
@@ -639,22 +643,27 @@ $directProfile
             }
             $evidence.directLocal.availability[$action] = @{ content=$availability; pin=$pin }
         }
-        $evidence.phase = 'Concurrent installed range reads'
         $mediaRoot = Join-Path $rootPath $directLabel
-        try {
-            $records = [MirrorPulse.Acceptance.InstalledMediaReads]::Check($source, $mediaRoot, $mediaNames)
-            foreach ($record in $records) {
-                if ($record.Sha256 -cne $mediaHashes[$record.Name]) { throw 'Media source changed during hydration.' }
+        if ($RunInstalledSoak) {
+            # The dedicated durability workload keeps the pinned sentinel and every queued edit.
+            $records = @([pscustomobject]@{ Name=$leaf; Sha256=(Get-FileHash -LiteralPath $sourceFile).Hash })
+        } else {
+            $evidence.phase = 'Concurrent installed range reads'
+            try {
+                $records = [MirrorPulse.Acceptance.InstalledMediaReads]::Check($source, $mediaRoot, $mediaNames)
+                foreach ($record in $records) {
+                    if ($record.Sha256 -cne $mediaHashes[$record.Name]) { throw 'Media source changed during hydration.' }
+                }
+                $evidence.directLocal.media = $records
+                Assert-ResidentMedia $records $source $mediaRoot
+                $evidence.directLocal.secondReadWithoutSource = $true
+            } catch {
+                $evidence.directLocal.mediaFailure = @{
+                    hresult=$_.Exception.GetBaseException().HResult
+                    worker=Get-EditionWorkerFailure $custom $directInstanceId $workerStart
+                }
+                throw
             }
-            $evidence.directLocal.media = $records
-            Assert-ResidentMedia $records $source $mediaRoot
-            $evidence.directLocal.secondReadWithoutSource = $true
-        } catch {
-            $evidence.directLocal.mediaFailure = @{
-                hresult=$_.Exception.GetBaseException().HResult
-                worker=Get-EditionWorkerFailure $custom $directInstanceId $workerStart
-            }
-            throw
         }
         $evidence.phase = 'Verify pinned bytes across disable and reenable'
         foreach ($enabled in @($false, $true)) {

@@ -30,7 +30,7 @@ function Wait-SoakState($Edition, [string]$Id, [bool]$Online, [bool]$Queued) {
 
 function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, [string]$Origin, $Media, [string]$Report) {
     if ($env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'ARM64' -or $env:GITHUB_ACTIONS -cne 'true' -or
-        $Edition.Fixture -cne 'custom' -or !$Id -or $Media.Count -ne 5) { throw 'Invalid soak environment.' }
+        $Edition.Fixture -cne 'custom' -or !$Id -or $Media.Count -ne 1 -or $Media[0].Name -cne 'edition-file.txt') { throw 'Invalid soak environment.' }
     $null = Wait-SoakState $Edition $Id $true $false
     $baseline = Get-SoakCacheUsage $Edition
     $timer = [Diagnostics.Stopwatch]::StartNew()

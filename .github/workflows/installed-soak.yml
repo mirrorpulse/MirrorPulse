@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths: [.github/workflows/installed-soak.yml]
+    paths:
+      - .github/workflows/installed-soak.yml
+      - eng/installed-soak.ps1
 
 permissions:
   contents: read
