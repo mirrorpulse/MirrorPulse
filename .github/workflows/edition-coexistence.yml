@@ -26,6 +26,7 @@ on:
       - eng/installed-app-runtime.ps1
       - Directory.Packages.props
       - eng/verify-edition-coexistence.ps1
+      - eng/activate-edition-package.ps1
       - eng/verify-conflict-link.ps1
       - eng/verify-installed-navigation.ps1
       - src/MirrorPulse.App/NotificationsPage.xaml*
