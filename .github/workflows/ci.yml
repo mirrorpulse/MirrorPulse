@@ -972,42 +972,6 @@ jobs:
             artifacts/evidence/cli-cross-package.originals/**
           if-no-files-found: ignore
 
-      - name: Verify ARM64 namespace identity and strict Cloud Files ACLs
-        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        run: pwsh ./eng/verify-namespace.ps1 -ExpectedArchitecture Arm64
-
-      - name: Upload ARM64 namespace test results
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: namespace-arm64-test-results
-          path: |
-            artifacts/test-results/namespace-arm64/**/*.trx
-            artifacts/test-results/namespace-arm64/**/namespace.runsettings
-          if-no-files-found: ignore
-
-      - name: Preserve original ARM64 namespace executing inputs
-        if: always() && github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: namespace-arm64-executing-originals
-          path: artifacts/test-results/namespace-arm64-originals/**
-          if-no-files-found: warn
-
-      - name: Verify retained P079 multi-root transfer compatibility on ARM64
-        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        run: pwsh ./eng/verify-deferred-p079.ps1 -ExpectedArchitecture Arm64
-
-      - name: Preserve original deferred P079 ARM64 results
-        if: always() && github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: deferred-p079-arm64-test-results
-          path: artifacts/test-results/deferred-p079-arm64/**
-          if-no-files-found: warn
-
       - name: Verify installed ARM64 MSIX on Windows 11 desktop
         if: (success() || failure()) && github.event_name == 'workflow_dispatch'
         shell: pwsh
@@ -1075,12 +1039,72 @@ jobs:
           name: arm64-evidence-inputs
           path: |
             artifacts/test-results/signed/test-evidence.json
-            artifacts/test-results/namespace-arm64/test-evidence.json
             artifacts/evidence/cli-regression.json
             artifacts/evidence/cli-transfers.json
             artifacts/evidence/cli-cross-package.json
             artifacts/evidence/installed.json
           if-no-files-found: error
+
+  namespace-arm64:
+    if: github.event_name == 'workflow_dispatch' && !inputs.s06_recovery_only && !inputs.file_transfer_acceptance_only
+    needs: official-adapter-candidate
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: official-adapter-release-lock
+          path: artifacts
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore the ARM64 namespace test project
+        shell: pwsh
+        run: |
+          $testProject = 'tests/MirrorPulse.CloudFiles.CfSharp.Tests/MirrorPulse.CloudFiles.CfSharp.Tests.csproj'
+          pwsh ./eng/restore-adapter-sdk.ps1 -RequireCachedPackage
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned Adapter SDK acquisition failed.' }
+          dotnet restore $testProject --locked-mode
+          if ($LASTEXITCODE -ne 0) { throw 'Locked restore failed.' }
+          pwsh ./eng/prepare-native-ci-volume.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'The disposable namespace test volume is unavailable.' }
+
+      - name: Verify ARM64 namespace identity and strict Cloud Files ACLs
+        shell: pwsh
+        run: pwsh ./eng/verify-namespace.ps1 -ExpectedArchitecture Arm64
+
+      - name: Upload ARM64 namespace test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: namespace-arm64-test-results
+          path: |
+            artifacts/test-results/namespace-arm64/test-evidence.json
+            artifacts/test-results/namespace-arm64/**/*.trx
+            artifacts/test-results/namespace-arm64/**/namespace.runsettings
+          if-no-files-found: ignore
+
+      - name: Preserve original ARM64 namespace executing inputs
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: namespace-arm64-executing-originals
+          path: artifacts/test-results/namespace-arm64-originals/**
+          if-no-files-found: warn
+
+      - name: Verify retained P079 multi-root transfer compatibility on ARM64
+        if: (success() || failure()) && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: pwsh ./eng/verify-deferred-p079.ps1 -ExpectedArchitecture Arm64
+
+      - name: Preserve original deferred P079 ARM64 results
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: deferred-p079-arm64-test-results
+          path: artifacts/test-results/deferred-p079-arm64/**
+          if-no-files-found: warn
 
   namespace-nonadmin-arm64:
     if: github.event_name == 'workflow_dispatch' && !inputs.s06_recovery_only && !inputs.file_transfer_acceptance_only
@@ -1141,7 +1165,7 @@ jobs:
 
   official-package-arm64-evidence:
     if: github.event_name == 'workflow_dispatch'
-    needs: [official-adapter-candidate, official-package-arm64, namespace-nonadmin-arm64]
+    needs: [official-adapter-candidate, official-package-arm64, namespace-arm64, namespace-nonadmin-arm64]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1157,6 +1181,10 @@ jobs:
         with:
           name: arm64-evidence-inputs
           path: artifacts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: namespace-arm64-test-results
+          path: artifacts/test-results/namespace-arm64
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: namespace-nonadmin-arm64-test-results
