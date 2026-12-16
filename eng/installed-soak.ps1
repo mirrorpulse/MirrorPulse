@@ -58,8 +58,16 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
         $manifest.cycles.Add($sample)
         $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$Id)
         $null = Wait-SoakState $Edition $Id $false $false
-        [IO.File]::WriteAllText($file, "Offline change $cycle for $sourceSha")
-        $hashes[$name] = (Get-FileHash -LiteralPath $file).Hash
+        # The deployment directory is protected. Use the product import operation to create a managed file.
+        $inputFile = Join-Path $scratch "offline-input-$cycle.txt"
+        [IO.File]::WriteAllText($inputFile, "Offline change $cycle for $sourceSha")
+        $hashes[$name] = (Get-FileHash -LiteralPath $inputFile).Hash
+        $label = Split-Path -Leaf $Directory
+        $parent = Invoke-EditionCli $Edition @('--no-start','namespace','member','inspect',$label,'--directory')
+        $prepared = Invoke-EditionCli $Edition @('--no-start','namespace','member','prepare-import',$parent.memberId,$name,$inputFile)
+        $sample.operationId = $prepared.operationId
+        $null = Invoke-EditionCli $Edition @('--no-start','namespace','member','import',$prepared.operationId)
+        if ((Get-FileHash -LiteralPath $file).Hash -cne $hashes[$name]) { throw 'Offline import changed bytes.' }
         $sample.sha256 = $hashes[$name]
         $sample.beforeRestart = Wait-SoakState $Edition $Id $false $true
         Save-SoakCheckpoint 'Offline change committed'
