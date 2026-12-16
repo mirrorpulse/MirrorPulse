@@ -25,6 +25,7 @@ public sealed class AdapterWorkerUploadClient
     private Guid _streamId;
     private Guid _operationId;
     private string? _rootKey;
+    private string? _expectedRevision;
     private bool _closed;
     private Guid _cancelId;
     private TaskCompletionSource<bool>? _cancelAck;
@@ -94,6 +95,7 @@ public sealed class AdapterWorkerUploadClient
                 _requestId = requestId;
                 _operationId = operationId;
                 _rootKey = request.RootKey;
+                _expectedRevision = request.ExpectedRevision;
                 _ready = ready;
                 _completion = completion;
             }
@@ -178,6 +180,7 @@ public sealed class AdapterWorkerUploadClient
                 if (ReferenceEquals(_completion, completion))
                 {
                     _completion = null;
+                    _expectedRevision = null;
                     _ready = null;
                     _cancelAck = null;
                     if (!completion.Task.IsCompleted)
@@ -205,6 +208,7 @@ public sealed class AdapterWorkerUploadClient
     {
         TaskCompletionSource<Guid>? ready;
         TaskCompletionSource<string>? completion;
+        string? requestedRevision;
         lock (_pendingLock)
         {
             if (!CanHandle(frame))
@@ -214,6 +218,7 @@ public sealed class AdapterWorkerUploadClient
 
             ready = _ready;
             completion = _completion;
+            requestedRevision = _expectedRevision;
         }
 
         if (frame.RequestId == _cancelId && _cancelAck is { } acknowledgment)
@@ -248,7 +253,8 @@ public sealed class AdapterWorkerUploadClient
             string code = frame.Payload.GetProperty("code").GetString() ?? "Unknown";
             Exception exception = code == "RemoteConflict"
                 ? new MirrorPulseWorkerMutationConflictException(
-                    frame.Payload.TryGetProperty("expectedRevision", out JsonElement expected) ? expected.GetString() : null,
+                    // An error need not echo the original conditional request. Never infer an actual version.
+                    (frame.Payload.TryGetProperty("expectedRevision", out JsonElement expected) ? expected.GetString() : null) ?? requestedRevision,
                     frame.Payload.TryGetProperty("actualRevision", out JsonElement actual) ? actual.GetString() : null)
                 : code == "MutationOutcomeAmbiguous"
                     ? new Sync.MirrorPulseMutationAmbiguousException("The Worker has no original upload copy evidence.")

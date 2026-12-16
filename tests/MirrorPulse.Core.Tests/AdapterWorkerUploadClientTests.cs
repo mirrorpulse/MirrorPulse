@@ -200,7 +200,9 @@ public sealed class AdapterWorkerUploadClientTests
     }
 
     [TestMethod]
-    public async Task UploadConflictCarriesRevisionPreconditionsAcrossThePipe()
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task UploadConflictCarriesRevisionPreconditionsAcrossThePipe(bool echoesRevisions)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         string pipeName = $"mirrorpulse-upload-conflict-{Guid.NewGuid():N}";
@@ -218,11 +220,12 @@ public sealed class AdapterWorkerUploadClientTests
         AdapterControlFrame request = await worker.ReadAsync(timeout.Token);
         Task<byte[]> response = LengthPrefixedFrameReader.ReadAsync(server, timeout.Token).AsTask();
         await worker.SendAsync("OperationError", request.RequestId, true,
-            new { code = "RemoteConflict", expectedRevision = "expected", actualRevision = "changed" }, timeout.Token);
+            echoesRevisions ? (object)new { code = "RemoteConflict", expectedRevision = "expected", actualRevision = "changed" }
+                : new { code = "RemoteConflict" }, timeout.Token);
         await client.HandleResponseAsync(ControlFrameJsonCodec.Decode(await response));
         MirrorPulseWorkerMutationConflictException conflict = await Assert.ThrowsExactlyAsync<MirrorPulseWorkerMutationConflictException>(async () => await pending);
         Assert.AreEqual("expected", conflict.ExpectedRevision);
-        Assert.AreEqual("changed", conflict.ActualRevision);
+        Assert.AreEqual(echoesRevisions ? "changed" : null, conflict.ActualRevision);
         client.Close();
         channel.Close();
     }
