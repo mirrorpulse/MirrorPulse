@@ -770,6 +770,59 @@ $directProfile
             packageSha256=$upgradeHash; retainedDeployment=$true; standardStillRunning=$true }
     }
 
+    if ($directPackage -and !$RunInstalledSoak) {
+        function Assert-CustomContinuity {
+            Assert-EditionProcess $custom $custom.WindowId 'MirrorPulse.App.exe'
+            if ((Get-EditionHost $custom) -ne $custom.HostId -or (Invoke-ShellCheck $custom) -cne 'Present' -or
+                (Assert-EditionIcon $custom) -cne $evidence.icons.custom -or
+                (Invoke-EditionCli $custom @('--no-start','config')).theme -cne 'Dark' -or
+                [IO.File]::ReadAllText($managed) -cne $content) { throw 'Standard maintenance disturbed the custom edition.' }
+            Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
+        }
+
+        $evidence.phase = 'Upgrade standard while custom remains online'
+        $original = $standard.Installed
+        $version = [version]$original.Version
+        $replacement = [version]::new($version.Major, $version.Minor, ($version.Build + 1), 0)
+        $standardPackage = Build-EditionPackage (Join-Path $scratch 'standard-upgrade') @("-p:MirrorPulseEditionPackageVersion=$replacement")
+        $null = Invoke-EditionCli $standard @('--no-start','config','--theme','Light')
+        $windowProcess = [Diagnostics.Process]::GetProcessById($standard.WindowId)
+        try {
+            if (!$windowProcess.CloseMainWindow() -or !$windowProcess.WaitForExit(20000)) {
+                throw 'Standard WinUI remained open before upgrade.'
+            }
+        } finally { $windowProcess.Dispose() }
+        $null = Invoke-EditionCli $standard @('--no-start','host','stop')
+        Add-AppxPackage -Path $standardPackage.FullName
+        $standard.Installed = Get-AppxPackage -Name $standard.PackageName
+        if (!$standard.Installed -or [version]$standard.Installed.Version -ne $replacement -or
+            $standard.Installed.PackageFamilyName -cne $original.PackageFamilyName -or
+            $standard.Installed.Architecture.ToString() -ine $architecture -or
+            (Invoke-EditionCli $standard @('config')).theme -cne 'Light' -or
+            (Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Standard upgrade lost its identity or settings.' }
+        $standard.HostId = Get-EditionHost $standard
+        Assert-CustomContinuity
+        $evidence.standardUpgrade = @{ packageSha256=(Get-FileHash -LiteralPath $standardPackage.FullName).Hash
+            previousVersion=$version.ToString(); installedVersion=$replacement.ToString(); customStillRunning=$true }
+
+        $evidence.phase = 'Remove standard while custom remains online'
+        $null = Invoke-EditionCli $standard @('--no-start','host','stop')
+        if ((Invoke-ShellCheck $standard -Unregister) -cne 'Absent') { throw 'Could not remove the standard test registration.' }
+        Remove-AppxPackage -Package $standard.Installed.PackageFullName
+        if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath) -or
+            (Invoke-ShellCheck $standard) -cne 'Absent') { throw 'Standard uninstall retained its package, alias or registration.' }
+        Assert-CustomContinuity
+        $evidence.customStillRunningAfterStandardUninstall = $true
+
+        $evidence.phase = 'Reinstall standard alongside the upgraded direct edition'
+        Add-AppxPackage -Path $standardPackage.FullName -DependencyPath (Get-InstalledAppRuntimeDependency -Runtime $runtime)
+        $standard.Installed = Get-AppxPackage -Name $standard.PackageName
+        $null = Invoke-EditionCli $standard @('status')
+        $standard.HostId = Get-EditionHost $standard
+        $standard.WindowId = Start-EditionWindow $standard
+        Assert-CustomContinuity
+    }
+
     $evidence.phase = 'Custom edition uninstall'
     $null = Invoke-EditionCli $custom @('--no-start', 'host', 'stop')
     if ((Invoke-ShellCheck $custom -Unregister) -cne 'Absent') { throw 'Could not remove the test registration.' }

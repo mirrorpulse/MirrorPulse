@@ -1,5 +1,5 @@
 <Project>
-  <PropertyGroup Condition="'$(MirrorPulseEditionId)' != 'standard'">
+  <PropertyGroup Condition="'$(MirrorPulseEditionId)' != 'standard' or '$(MirrorPulseEditionPackageVersion)' != ''">
     <_EditionAppxManifest>$(BaseIntermediateOutputPath)EditionManifest\$(Configuration)\$(Platform)\$(RuntimeIdentifier)\Package.appxmanifest</_EditionAppxManifest>
     <_EditionAppxNamespaces><![CDATA[
       <Namespace Prefix="f" Uri="http://schemas.microsoft.com/appx/manifest/foundation/windows10" />
@@ -8,11 +8,19 @@
       <Namespace Prefix="uap3" Uri="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" />
       <Namespace Prefix="desktop" Uri="http://schemas.microsoft.com/appx/manifest/desktop/windows10" />
     ]]></_EditionAppxNamespaces>
-    <_EditionPublishArguments>-p:MirrorPulseEditionProfile=&quot;$(MirrorPulseEditionProfilePath)&quot; -p:ArtifactsPath=&quot;$(ArtifactsPath)&quot;</_EditionPublishArguments>
+    <_EditionPublishArguments Condition="'$(MirrorPulseEditionId)' != 'standard'">-p:MirrorPulseEditionProfile=&quot;$(MirrorPulseEditionProfilePath)&quot; -p:ArtifactsPath=&quot;$(ArtifactsPath)&quot;</_EditionPublishArguments>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MirrorPulseEditionId)' != 'standard'">
+  <ItemGroup Condition="'$(_EditionAppxManifest)' != ''">
     <AppxManifest Include="$(_EditionAppxManifest)" />
   </ItemGroup>
+
+  <Target Name="PrepareMirrorPulseStandardVersion"
+          BeforeTargets="PrepareForBuild;_ValidatePresenceOfAppxManifestItems"
+          Condition="'$(MirrorPulseEditionId)' == 'standard' and '$(MirrorPulseEditionPackageVersion)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="Package.appxmanifest" DestinationFiles="$(_EditionAppxManifest)" />
+    <XmlPoke XmlInputPath="$(_EditionAppxManifest)" Namespaces="$(_EditionAppxNamespaces)"
+             Query="/f:Package/f:Identity/@Version" Value="$(MirrorPulseEditionPackageVersion)" />
+  </Target>
 
   <Target Name="PrepareMirrorPulseEditionManifest"
           BeforeTargets="PrepareForBuild;_ValidatePresenceOfAppxManifestItems"
