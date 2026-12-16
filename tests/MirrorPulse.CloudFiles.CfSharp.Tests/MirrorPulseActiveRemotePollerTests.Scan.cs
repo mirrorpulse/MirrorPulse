@@ -95,8 +95,45 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
         Assert.IsTrue(changes.All(change => change.Kind == CloudRemoteChangeKind.Delete));
     }
 
+    [TestMethod]
+    [DataRow(10)]
+    [DataRow(100)]
+    public async Task TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget(int folders)
+    {
+        const int files = 1000, limit = 128;
+        int reads = 0;
+        var source = new ScanSource((path, cursor, size) =>
+        {
+            reads++;
+            Assert.AreEqual(limit, size);
+            int first = cursor.IsEmpty ? 0 : BitConverter.ToInt32(cursor.Span);
+            int count = path.Length == 0 ? folders : files;
+            int next = Math.Min(count, first + size);
+            var page = Enumerable.Range(first, next - first).Select(i => path.Length == 0
+                ? ScanEntry($"d{i:D3}", CloudItemKind.Directory)
+                : ScanEntry($"{path}/f{i:D4}")).ToArray();
+            return new(page, next == count ? ReadOnlyMemory<byte>.Empty : BitConverter.GetBytes(next), next == count);
+        });
+        var batches = new List<CloudRemoteChangeBatch>();
+        int budget = 1 + folders * ((files + limit - 1) / limit);
+        var (poller, instance) = CreateScanPoller(source, batches, limit, budget);
+        await using var lifecycle = poller;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        Assert.IsFalse(await poller.PollOnceAsync(instance));
+        Assert.AreEqual(2 * budget, reads);
+        Assert.IsFalse(await poller.PollOnceAsync(instance));
+        Assert.AreEqual(3 * budget, reads);
+        Console.WriteLine($"Files={files * folders} Directories={folders} PagesPerPass={budget} ElapsedMs={timer.ElapsedMilliseconds}");
+        reads = 0;
+        var (restricted, other) = CreateScanPoller(source, batches, limit, budget - 1);
+        await using var limited = restricted;
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => restricted.PollOnceAsync(other).AsTask());
+        Assert.AreEqual(budget - 1, reads);
+        Assert.IsEmpty(batches);
+    }
+
     private static (MirrorPulseActiveRemotePoller Poller, InstanceId InstanceId) CreateScanPoller(
-        ScanSource source, List<CloudRemoteChangeBatch> batches, int pageSize)
+        ScanSource source, List<CloudRemoteChangeBatch> batches, int pageSize, int maximumPages = 2048)
     {
         InstanceId instance = InstanceId.New();
         RootRegistration root = AdapterRootRegistrationMapper.Map(AdapterId.Parse("example.scan"), instance,
@@ -108,7 +145,7 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
         {
             batches.Add(batch);
             return ValueTask.FromResult(new MirrorPulseRemotePollApplyOutcome(true, batch.FinalCursor));
-        }, pageSize: pageSize), instance);
+        }, pageSize: pageSize, maximumPages: maximumPages), instance);
     }
 
     private static CloudRemoteDirectoryEntry ScanEntry(string path, CloudItemKind kind = CloudItemKind.File,
