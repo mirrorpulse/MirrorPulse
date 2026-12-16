@@ -218,10 +218,11 @@ public static partial class CliFixtureProbe
                 stage = "BlockedOperationInventoryLimit";
                 throw new InvalidDataException("The fixture exceeded its bounded blocked-operation observation.");
             }
-            stage = "BlockedOperationScope";
             foreach (var value in blocked)
             {
+                stage = "BlockedOperationPath";
                 string relativePath = CliDisabledFixtureLayout.RequireAllowedRelativePath(inventory, value.RelativePath);
+                stage = value.InstanceId is null ? "BlockedOperationUnrouted" : "BlockedOperationForeignRoot";
                 if (!inventory.Roots.Any(root => root.InstanceId == value.InstanceId &&
                     (relativePath == root.DirectoryName || relativePath.StartsWith(root.DirectoryName + "/", StringComparison.Ordinal))))
                     throw new InvalidDataException("A foreign blocked operation entered the stopped fixture oracle.");

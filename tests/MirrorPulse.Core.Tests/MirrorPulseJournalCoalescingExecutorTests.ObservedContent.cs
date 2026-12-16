@@ -11,6 +11,25 @@ namespace MirrorPulse.Core.Tests;
 public sealed partial class MirrorPulseJournalCoalescingExecutorTests
 {
     [TestMethod]
+    public async Task AcknowledgedRevisionRequiresTheOriginalVolumeRootAndFile()
+    {
+        using var fixture = new Fixture(MirrorPulseCoalescedEffect.MoveAndUpdateFile);
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var observed = await SeedAcknowledgedObservationAsync(catalog, fixture);
+        var original = observed.Content.UploadBinding.LocalObject;
+        var plan = fixture.Plan;
+        async Task<MirrorPulseContentAcceptanceProof?> LookupAsync(MirrorPulseLocalFileBinding binding) =>
+            await catalog.ReadAcknowledgedContentProofAsync(plan.InstanceId, plan.RootKey, plan.ItemId, fixture.Revision!, binding);
+
+        Assert.IsNull(await LookupAsync(original with { VolumeSerialNumber = original.VolumeSerialNumber ^ 1UL }));
+        Assert.IsNull(await LookupAsync(original with { SyncRootFileId = Guid.NewGuid() }));
+        Assert.IsNull(await LookupAsync(original with { LocalFileId = Guid.NewGuid() }));
+        Assert.IsNull(await catalog.ReadAcknowledgedContentProofAsync(plan.InstanceId, plan.RootKey, plan.ItemId,
+            fixture.Revision + "-changed", original));
+        Assert.AreEqual(observed.AcceptanceOperationId, (await LookupAsync(original))!.OperationId);
+    }
+
+    [TestMethod]
     public async Task AcceptedBytesKeepTheWholeMoveAndUpdatePlanWhileSelectingOnlyItsNecessaryMove()
     {
         using var fixture = new Fixture(MirrorPulseCoalescedEffect.MoveAndUpdateFile); var remote = new FileRemote(fixture);
