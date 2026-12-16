@@ -42,6 +42,35 @@ public sealed class LengthPrefixedFrameReaderTests
         await Assert.ThrowsExactlyAsync<EndOfStreamException>(() => LengthPrefixedFrameReader.ReadAsync(stream).AsTask());
     }
 
+    [TestMethod]
+    public async Task SeededFrameBoundariesRespectReaderBudgetsAndLeaveFollowingFramesIntact()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var random = new Random(164);
+        for (int i = 0; i < 128; i++)
+        {
+            int size = random.Next(1, 8193);
+            byte[] frame = new byte[size + 2 * ControlFrameLimits.LengthPrefixBytes];
+            BinaryPrimitives.WriteInt32LittleEndian(frame, size);
+            random.NextBytes(frame.AsSpan(4, size));
+            using var stream = new FragmentedReadStream(frame, random.Next(1, 257));
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+                LengthPrefixedFrameReader.ReadAsync(stream, size - 1, deadline.Token).AsTask());
+            Assert.AreEqual(4L, stream.Position);
+            stream.Position = 0;
+            var read = await LengthPrefixedFrameReader.ReadAsync(stream, size, deadline.Token);
+            CollectionAssert.AreEqual(frame.AsSpan(4, size).ToArray(), read);
+            Assert.IsEmpty(await LengthPrefixedFrameReader.ReadAsync(stream, deadline.Token));
+            Assert.AreEqual(stream.Length, stream.Position);
+        }
+
+        byte[] prefix = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(prefix, ControlFrameLimits.MaxPayloadBytes + 1);
+        using var oversized = new MemoryStream(prefix);
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
+            LengthPrefixedFrameReader.ReadAsync(oversized, deadline.Token).AsTask());
+    }
+
     private sealed class FragmentedReadStream(byte[] data, int maximumRead) : MemoryStream(data)
     {
         private readonly int _maximumRead = maximumRead;

@@ -56,6 +56,44 @@ public sealed class WindowsPackagePolicyTests
     }
 
     [TestMethod]
+    public void SeededArchiveNamesRetainTheirCanonicalInventoryAcrossCompression()
+    {
+        var random = new Random(164);
+        for (int sample = 0; sample < 32; sample++)
+        {
+            var expected = new List<PackageFileEntry>();
+            using var stream = new MemoryStream();
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    string path = $"locales/Example {i}/日本語-{random.Next():x8}.json";
+                    byte[] data = JsonSerializer.SerializeToUtf8Bytes(new { sample, i });
+                    expected.Add(new PackageFileEntry(path, data.Length, Sha256Digest.Compute(data)));
+                    using var entry = zip.CreateEntry(path, (CompressionLevel)random.Next(3)).Open();
+                    entry.Write(data);
+                }
+            }
+            stream.Position = 0;
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            var inventory = new List<PackageFileEntry>();
+            foreach (var entry in archive.Entries)
+            {
+                Assert.IsTrue(WindowsPackagePath.IsCanonical(entry.FullName));
+                using var input = entry.Open();
+                byte[] bytes = new byte[checked((int)entry.Length)];
+                input.ReadExactly(bytes);
+                inventory.Add(new PackageFileEntry(entry.FullName, bytes.Length, Sha256Digest.Compute(bytes)));
+            }
+            Assert.AreEqual(PackageManifestHasher.Compute(new PackageFileManifest(expected)),
+                PackageManifestHasher.Compute(new PackageFileManifest(inventory)));
+            var first = inventory[0];
+            inventory.Add(new PackageFileEntry(first.Path.ToUpperInvariant(), first.Length, first.Sha256));
+            Assert.ThrowsExactly<ArgumentException>(() => new PackageFileManifest(inventory));
+        }
+    }
+
+    [TestMethod]
     public void CanonicalUnicodeAndOrdinarySpacesAreAllowedButParentFilesCannotAliasDirectories()
     {
         Assert.IsTrue(WindowsPackagePath.IsCanonical("locales/日本語.json"));

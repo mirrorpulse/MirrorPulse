@@ -156,6 +156,19 @@ public sealed class MirrorPulseConflictPageTests
         Assert.IsTrue(await reopened.CompleteReminderAsync(id, next.Stamp, default));
         Assert.IsFalse(await reopened.IsConflictSnoozedAsync(id, default));
         Assert.AreEqual(original, await reopened.FindPendingConflictAsync(id));
+        var random = new Random(164);
+        for (int i = 0; i < 128; i++)
+        {
+            var bytes = new byte[16];
+            random.NextBytes(bytes);
+            Guid conflict = new(bytes);
+            Uri link = ConflictNavigation.Create(conflict);
+            Assert.IsTrue(ConflictNavigation.TryRead(link, out var read));
+            Assert.AreEqual(conflict, read);
+            Assert.IsFalse(ConflictNavigation.TryRead(new Uri(link + "?view=" + i), out var ignored));
+            Assert.AreEqual(Guid.Empty, ignored);
+        }
+
         var uri = ConflictNavigation.Create(id);
         Assert.IsTrue(ConflictNavigation.TryRead(uri, out var selected));
         Assert.AreEqual(id, selected);
