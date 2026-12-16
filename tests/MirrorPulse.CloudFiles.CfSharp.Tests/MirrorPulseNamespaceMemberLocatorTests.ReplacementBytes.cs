@@ -10,6 +10,38 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseNamespaceMemberLocatorTests
 {
     // Real file/SQLite byte persistence; synthetic observations do not establish native protection.
+    private sealed class ObservedReplacementStream(string path) : FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)
+    {
+        internal List<long> LengthChanges { get; } = [];
+        public override void SetLength(long value)
+        {
+            LengthChanges.Add(value);
+            base.SetLength(value);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(3)]
+    [DataRow(5)]
+    [DataRow(9)]
+    public async Task ReplacementByteWriterOnlyTruncatesTheFinalTail(int length)
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        byte[] bytes = Enumerable.Repeat((byte)33, length).ToArray();
+        var prepared = await PrepareReplacementBytesAsync(fixture, [1, 2, 3, 4, 5], bytes);
+        await using var input = await new MirrorPulseLocalImportStagingStore(fixture.Paths)
+            .OpenLeaseAsync(prepared.Intent.OperationId, prepared.Intent.Content);
+        await using var target = new ObservedReplacementStream(prepared.TargetPath);
+        await MirrorPulseNamespaceReplacementContentWriter.CopyRetainedAsync(fixture.Catalog,
+            new MirrorPulseLocalReplacementBackupStore(fixture.Paths), prepared.Intent.OperationId, target, input,
+            _ => ValueTask.FromResult(ReplacementByteObservation(prepared.Intent, prepared.Action, true)), null, CancellationToken.None);
+        CollectionAssert.AreEqual(length < 5 ? new long[] { length } : Array.Empty<long>(), target.LengthChanges);
+        Assert.AreEqual((long)length, target.Length);
+        target.Position = 0;
+        CollectionAssert.AreEqual(SHA256.HashData(bytes), await SHA256.HashDataAsync(target));
+    }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]

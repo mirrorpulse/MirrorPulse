@@ -142,8 +142,13 @@ public sealed class MirrorPulseNamespaceReplacementContentWriter(MirrorPulseProd
         }
         if (!alreadyContainsInput)
         {
-            target.SetLength(0); target.Position = 0; input.Data.Position = 0;
+            // An intermediate empty placeholder emits a separate Size observation
+            // that can no longer be verified once the replacement has been written.
+            target.Position = 0; input.Data.Position = 0;
             await input.Data.CopyToAsync(target, 64 * 1024, durable).ConfigureAwait(false);
+            if (target.Position != retained.Intent.Content.Length)
+                throw new InvalidDataException("The staged replacement did not supply its admitted length.");
+            if (target.Length > target.Position) target.SetLength(target.Position);
         }
         await target.FlushAsync(durable).ConfigureAwait(false); target.Flush(flushToDisk: true); target.Position = 0;
         string digest = Convert.ToHexString(await SHA256.HashDataAsync(target, durable).ConfigureAwait(false));
