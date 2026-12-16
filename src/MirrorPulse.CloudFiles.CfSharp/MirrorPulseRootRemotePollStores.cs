@@ -131,18 +131,37 @@ public sealed partial class MirrorPulseFileRemotePollSnapshotStore
         var snapshot = new RootSnapshot(3,
             root.InstanceId.ToString(), root.RootId.ToString(), root.UniquenessKey, baseline.Entries,
             baseline.Cursor.IsEmpty ? null : baseline.Cursor.ToArray());
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot with { Sha256 = ComputeIntegrity(snapshot) }, JsonOptions);
-        if (bytes.Length > MaximumSnapshotBytes) throw new InvalidDataException("The root polling snapshot is too large.");
+        token.ThrowIfCancellationRequested();
+        using var encoded = new SnapshotBuffer();
+        await JsonSerializer.SerializeAsync(encoded, snapshot with { Sha256 = ComputeIntegrity(snapshot) }, JsonOptions, token).ConfigureAwait(false);
+        var bytes = encoded.GetBuffer().AsMemory(0, (int)encoded.Length);
         string path = RootPath(root); Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // A durable pending intent precedes both writes and remains authoritative until both commit.
         await ReplaceSnapshotFileAsync(path + ".recovery", bytes, token).ConfigureAwait(false);
         await ReplaceSnapshotFileAsync(path, bytes, token).ConfigureAwait(false);
     }
 
-    private static string ComputeIntegrity(RootSnapshot snapshot) => Convert.ToHexString(SHA256.HashData(
-        JsonSerializer.SerializeToUtf8Bytes(snapshot with { Sha256 = null }, JsonOptions)));
+    private static string ComputeIntegrity(RootSnapshot snapshot)
+    {
+        // Hash the same canonical JSON without allocating an additional full snapshot.
+        using var hash = SHA256.Create();
+        using var stream = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write);
+        JsonSerializer.Serialize(stream, snapshot with { Sha256 = null }, JsonOptions);
+        stream.FlushFinalBlock();
+        return Convert.ToHexString(hash.Hash!);
+    }
 
-    private static async Task ReplaceSnapshotFileAsync(string path, byte[] bytes, CancellationToken token)
+    // Serialize once for both destinations, limiting growth before a large candidate can be published.
+    private sealed class SnapshotBuffer : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (buffer.Length > MaximumSnapshotBytes - Position) throw new InvalidDataException("The root polling snapshot is too large.");
+            return base.WriteAsync(buffer, cancellationToken);
+        }
+    }
+
+    private static async Task ReplaceSnapshotFileAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         string temporary = path + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -150,7 +169,9 @@ public sealed partial class MirrorPulseFileRemotePollSnapshotStore
         {
             await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous))
             {
-                await stream.WriteAsync(bytes, token).ConfigureAwait(false); await stream.FlushAsync(token).ConfigureAwait(false); stream.Flush(true);
+                await stream.WriteAsync(bytes, token).ConfigureAwait(false);
+                await stream.FlushAsync(token).ConfigureAwait(false);
+                stream.Flush(true);
             }
             File.Move(temporary, path, overwrite: true);
         }

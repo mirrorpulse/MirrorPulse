@@ -132,6 +132,39 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
         Assert.IsEmpty(batches);
     }
 
+    [TestMethod]
+    public async Task HundredThousandEntriesReopenWithoutPublishingOversizedReplacements()
+    {
+        await using var fixture = await RootPollFixture.CreateAsync();
+        var metadata = new MirrorPulseRemoteSnapshotMetadata(CloudItemKind.File, FileAttributes.Normal, null, null, null, null);
+        var rows = Enumerable.Range(0, 100_000).ToDictionary(i => $"r{i}", i =>
+            new MirrorPulseRemoteSnapshotEntry($"r{i}", "v1", CloudItemKind.File, $"d{i / 1000}/f{i}", i, metadata));
+        var root = fixture.First;
+        var cursor = new byte[32];
+        cursor[0] = 17;
+        await fixture.Snapshots.SaveBaselineAsync(root, new(rows, cursor));
+        var reopened = new MirrorPulseFileRemotePollSnapshotStore(fixture.Paths.DataRootPath);
+        var baseline = await reopened.LoadBaselineAsync(root);
+        Assert.IsNotNull(baseline);
+        Assert.AreEqual(rows.Count, baseline.Entries.Count);
+        CollectionAssert.AreEqual(cursor, baseline.Cursor.ToArray());
+        foreach (var row in rows) Assert.AreEqual(row.Value, baseline.Entries[row.Key]);
+
+        await reopened.SaveAsync(fixture.Instance, new Dictionary<string, MirrorPulseRemoteSnapshotEntry> { ["r0"] = rows["r0"] });
+        var longRevision = new string('a', 512);
+        foreach (string key in rows.Keys) rows[key] = rows[key] with { RemoteRevision = longRevision };
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => reopened.SaveAsync(root, rows).AsTask());
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => reopened.SaveAsync(fixture.Instance, rows).AsTask());
+        var legacy = await reopened.LoadAsync(fixture.Instance);
+        Assert.IsNotNull(legacy);
+        Assert.AreEqual("v1", legacy.Single().Value.RemoteRevision);
+        var retained = await reopened.LoadBaselineAsync(root);
+        Assert.IsNotNull(retained);
+        CollectionAssert.AreEqual(cursor, retained.Cursor.ToArray());
+        Assert.AreEqual("v1", retained.Entries["r99999"].RemoteRevision);
+        Assert.IsEmpty(Directory.EnumerateFiles(fixture.Paths.DataRootPath, "*.tmp-*", SearchOption.AllDirectories));
+    }
+
     private static (MirrorPulseActiveRemotePoller Poller, InstanceId InstanceId) CreateScanPoller(
         ScanSource source, List<CloudRemoteChangeBatch> batches, int pageSize, int maximumPages = 2048)
     {

@@ -510,6 +510,7 @@
   ],
   "required": {
     "managed": [
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseActiveRemotePollerTests.HundredThousandEntriesReopenWithoutPublishingOversizedReplacements",
       "MirrorPulse.CloudFiles.CfSharp.Tests.CliCrossPackageTransferFixtureTests.SmbTransferRequiresTheShareOwnedByThisFixture",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseActiveRemotePollerTests.TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseDemandProviderTests.EightGiBHydrationKeepsLongOffsetsAndReleasesCanceledChunks",

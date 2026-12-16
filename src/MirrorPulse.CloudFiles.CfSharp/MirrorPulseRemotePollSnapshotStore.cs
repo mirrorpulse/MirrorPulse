@@ -103,6 +103,8 @@ public sealed partial class MirrorPulseFileRemotePollSnapshotStore : IMirrorPuls
             {
                 await JsonSerializer.SerializeAsync(stream, snapshot, JsonOptions, cancellationToken)
                     .ConfigureAwait(false);
+                // Never replace a readable baseline with a file the next startup must reject.
+                if (stream.Length > MaximumSnapshotBytes) throw new InvalidDataException("The polling snapshot is too large.");
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
                 stream.Flush(flushToDisk: true);
             }
