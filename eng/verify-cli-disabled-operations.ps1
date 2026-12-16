@@ -510,7 +510,7 @@ function Invoke-DisabledSourceConflict {
     Start-DisabledHost 'moved-source-reopen-disabled'
     Assert-DisabledInstances (Read-DisabledState 'moved-source-reopen-disabled') $false $true
     Read-DisabledWorkers 'moved-source-reopen-disabled' 1
-    Invoke-DisabledCli 'moved-source-enable' @('--no-start','instance','enable','--instance-id',$offlineRoute.instanceId)|Out-Null
+    # Audit while still disabled. Enabling can immediately attempt the conditional upload.
     Stop-DisabledHost 'moved-source-before-enable'
     $afterDisabledRestart=Invoke-DisabledProbe audit 'moved-source-after-disabled-restart'
     Assert-DisabledOriginals ([pscustomobject]@{journal=$originalsForMove}) $afterDisabledRestart
@@ -519,6 +519,10 @@ function Invoke-DisabledSourceConflict {
     }
 
     $script:phase='MovedSourceReenableConflict'
+    Start-DisabledHost 'moved-source-before-reenable'
+    Assert-DisabledInstances (Read-DisabledState 'moved-source-before-reenable') $false $true
+    Invoke-DisabledCli 'moved-source-enable' @('--no-start','instance','enable','--instance-id',$offlineRoute.instanceId)|Out-Null
+    Stop-DisabledHost 'moved-source-after-enable'
     Start-DisabledHost 'moved-source-enabled'
     Assert-DisabledInstances (Read-DisabledState 'moved-source-enabled') $true $true
     Read-DisabledWorkers 'moved-source-enabled' 2
