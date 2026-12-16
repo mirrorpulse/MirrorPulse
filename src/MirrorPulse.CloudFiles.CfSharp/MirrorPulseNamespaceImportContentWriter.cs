@@ -20,6 +20,7 @@ internal enum MirrorPulseNamespaceImportContentCheckpoint { AfterRoleHandoff, Af
 public sealed class MirrorPulseNamespaceImportContentWriter(MirrorPulseProductCatalog catalog,
     MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor)
 {
+    internal ICloudStateStore? PlannedStore { get; init; }
     internal Func<MirrorPulseNamespaceImportContentCheckpoint, CancellationToken, ValueTask>? Checkpoint { get; init; }
 
     public async Task<MirrorPulseNamespaceBirthContentCompletion> CopyAsync(Guid operationId, CloudFile file,
@@ -60,6 +61,11 @@ public sealed class MirrorPulseNamespaceImportContentWriter(MirrorPulseProductCa
         await using var writer = new FileStream(file.FullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read,
             64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         RequireOrdinary(await metadata.InspectAsync(durable).ConfigureAwait(false), await file.InspectAsync(durable).ConfigureAwait(false));
+        // The retained writer excludes replacement. The full binding and protected
+        // parent were verified above; publish the observed file reference before Size.
+        if (PlannedStore is { } store)
+            await MirrorPulseNamespaceBirthIdentityProjection.BindImportAsync(store,
+                new(plan.ItemId, plan.RemoteId, plan.RemoteRevision), file.RelativePath, conversion.LocalObject.LocalFileId, durable).ConfigureAwait(false);
         // From the first data write, finish local persistence independently of a client disconnect.
         writer.SetLength(0);
         input.Data.Position = 0;

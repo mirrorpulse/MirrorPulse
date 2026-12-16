@@ -62,6 +62,13 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     Assert.IsNotNull(ordinary.LocalBinding);
                     Assert.IsFalse(ordinary.IsPlaceholder);
                     var identity = new CloudPlaceholderIdentity(ordinary.ItemId.Value, ordinary.RemoteId ?? "local-import");
+                    if (planned && descriptor)
+                    {
+                        await MirrorPulseNamespaceBirthIdentityProjection.BindImportAsync(state.OpenStore, identity,
+                            file.RelativePath, ordinary.LocalBinding.LocalFileId, token);
+                        await MirrorPulseNamespaceBirthIdentityProjection.BindImportAsync(state.OpenStore, identity,
+                            file.RelativePath, ordinary.LocalBinding.LocalFileId, token);
+                    }
                     if (length != 0)
                     {
                         await using var writer = new FileStream(file.FullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read,
@@ -95,6 +102,11 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                         $"beforeUnbound={before.Count(row => row.ItemId is null)} after={originals.Length} " +
                         $"afterUnbound={originals.Count(row => row.ItemId is null)}");
                     Assert.IsTrue(originals.All(row => row.ItemId is null || row.ItemId == identity.ItemId));
+                    if (planned && descriptor)
+                    {
+                        Assert.IsNotEmpty(originals);
+                        Assert.IsTrue(originals.All(row => row.ItemId == identity.ItemId));
+                    }
                     foreach (var row in before) Assert.IsTrue(originals.Any(entry => entry.OperationId == row.OperationId));
                 }
 

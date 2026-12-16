@@ -195,7 +195,7 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
                 {
                     if (plan.Content is not null)
                     {
-                        _ = await new MirrorPulseNamespaceImportContentWriter(catalog, router, execution, actor)
+                        _ = await new MirrorPulseNamespaceImportContentWriter(catalog, router, execution, actor) { PlannedStore = state.OpenStore }
                             .CopyAsync(operationId, (CloudFile)item, parent, input, durable).ConfigureAwait(false);
                         await CheckpointAsync(MirrorPulseNamespaceCreationCheckpoint.AfterContentRecorded, durable).ConfigureAwait(false);
                     }

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using CfSharp;
 using MirrorPulse.Core.State;
 
@@ -17,6 +18,38 @@ public static class MirrorPulseNamespaceBirthIdentityProjection
     {
         ArgumentNullException.ThrowIfNull(item);
         return PrepareCoreAsync(catalog, store, operationId, item.RelativePath, item.Kind, cancellationToken: cancellationToken);
+    }
+
+    // NTFS represents a volume file reference in the low 64 bits. Never truncate
+    // another file system's wider identity or infer a binding from a path.
+    internal static long FileReference(Guid fileId)
+    {
+        byte[] id = fileId.ToByteArray();
+        if (fileId == Guid.Empty || BinaryPrimitives.ReadUInt64LittleEndian(id.AsSpan(8)) != 0)
+            throw new NotSupportedException("The ordinary file requires an exact NTFS file reference.");
+        return BinaryPrimitives.ReadInt64LittleEndian(id);
+    }
+
+    internal static async Task BindImportAsync(ICloudStateStore store, CloudPlaceholderIdentity planned,
+        string relativePath, Guid originalFileId, CancellationToken token)
+    {
+        long reference = FileReference(originalFileId);
+        await using var transaction = await store.BeginTransactionAsync(token).ConfigureAwait(false);
+        var item = await transaction.Items.GetByItemIdAsync(planned.ItemId, token).ConfigureAwait(false);
+        if (!Matches(item) || !Matches(await transaction.Items.GetByRelativePathAsync(relativePath, token).ConfigureAwait(false)) ||
+            !Matches(await transaction.Items.GetByRemoteIdAsync(planned.RemoteId, token).ConfigureAwait(false)))
+            throw new InvalidDataException("The retained import no longer owns its original logical projection.");
+        if (item!.LocalFileId is null)
+        {
+            await transaction.Items.UpsertAsync(new CloudItemState(item.ItemId, item.RemoteId, item.RelativePath,
+                item.Kind, item.RemoteRevision, reference, false, item.UpdatedAt), token).ConfigureAwait(false);
+            await transaction.CommitAsync(token).ConfigureAwait(false);
+        }
+        else await transaction.RollbackAsync(token).ConfigureAwait(false);
+
+        bool Matches(CloudItemState? row) => row is { Kind: CloudItemKind.File, IsTombstone: false } &&
+            row.ItemId == planned.ItemId && row.RemoteId == planned.RemoteId && row.RelativePath == relativePath &&
+            row.RemoteRevision == planned.RemoteRevision && (row.LocalFileId is null || row.LocalFileId == reference);
     }
 
     internal static Task RequireUnboundStartedProjectionAsync(MirrorPulseProductCatalog catalog, ICloudStateStore store,

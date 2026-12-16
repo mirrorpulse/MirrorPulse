@@ -9,6 +9,33 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseNamespaceBirthIdentityProjectionTests
 {
     [TestMethod]
+    public async Task ImportBindsOnlyTheOriginalFileReferenceWithoutReassigningTheProjection()
+    {
+        await using var fixture = await Fixture.OpenAsync(false);
+        var plan = fixture.Plan;
+        var identity = new CloudPlaceholderIdentity(plan.ItemId, plan.RemoteId, plan.RemoteRevision);
+        string path = Fixture.NativeRelativePath;
+        Guid reference = new("12345678-0000-8000-0000-000000000000");
+        Task Bind(Guid fileId) => MirrorPulseNamespaceBirthIdentityProjection.BindImportAsync(
+            fixture.Store, identity, path, fileId, CancellationToken.None);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => Bind(reference));
+        await MirrorPulseNamespaceBirthIdentityProjection.PrepareCoreAsync(fixture.Catalog, fixture.Store, plan.OperationId, path, fixture.Kind);
+        await fixture.Catalog.RecordNamespaceBirthStartAsync(new(1, plan.OperationId, DateTimeOffset.UtcNow));
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => Bind(Guid.Empty));
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => Bind(new("12345678-0000-8000-0000-000000000001")));
+        await Bind(reference);
+        await Bind(reference);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => Bind(new("12345679-0000-8000-0000-000000000000")));
+        await using var read = await fixture.Store.BeginTransactionAsync();
+        var item = await read.Items.GetByItemIdAsync(plan.ItemId);
+        Assert.IsNotNull(item);
+        Assert.AreEqual(unchecked((long)0x8000000012345678), item.LocalFileId);
+        Assert.AreEqual(plan.PreparedAt, item.UpdatedAt);
+        Assert.IsNull(item.RemoteRevision);
+        Assert.HasCount(0, await read.Operations.ListAsync(16));
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task OfficialProjectionPrecedesNativeStartAndReplaysWithoutInventingBindingOrJournal(bool directory)
