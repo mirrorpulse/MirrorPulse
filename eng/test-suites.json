@@ -1,6 +1,31 @@
 {
   "schemaVersion": 1,
   "requiredCases": {
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseActiveRemotePollerTests.TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget": [
+      "TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget (10)",
+      "TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget (100)"
+    ],
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseDemandProviderTests.LargeDirectoryStreamsWithinPageAndQueryBudgets": [
+      "LargeDirectoryStreamsWithinPageAndQueryBudgets (10000)",
+      "LargeDirectoryStreamsWithinPageAndQueryBudgets (100000)"
+    ],
+    "MirrorPulse.Core.Tests.AdapterWorkerReadRangeClientTests.SdkWorkerRangeFrameHydratesTheRequestedBytes": [
+      "SdkWorkerRangeFrameHydratesTheRequestedBytes (3)",
+      "SdkWorkerRangeFrameHydratesTheRequestedBytes (4294967291)",
+      "SdkWorkerRangeFrameHydratesTheRequestedBytes (8589934579)"
+    ],
+    "MirrorPulse.Core.Tests.CliTransferEvidencePolicyTests.SmbRequiresNetworkReadAndRemovalOfItsShare": [
+      "SmbRequiresNetworkReadAndRemovalOfItsShare (\"mixed\",1)",
+      "SmbRequiresNetworkReadAndRemovalOfItsShare (\"share-retained\",1)",
+      "SmbRequiresNetworkReadAndRemovalOfItsShare (\"valid\",0)",
+      "SmbRequiresNetworkReadAndRemovalOfItsShare (\"wrong-hash\",1)"
+    ],
+    "MirrorPulse.Core.Tests.MirrorPulseJournalCoalescingExecutorTests.KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart": [
+      "KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart (\"denied\",-2147024891)",
+      "KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart (\"disk-full\",-2147024784)",
+      "KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart (\"locked\",-2147024864)",
+      "KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart (\"read-only\",-2147024891)"
+    ],
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.SourceWriteKeepsItsBindingAfterReopeningTheFeed": [
       "SourceWriteKeepsItsBindingAfterReopeningTheFeed (False,\"truncate\")",
       "SourceWriteKeepsItsBindingAfterReopeningTheFeed (True,\"truncate\")",
@@ -484,6 +509,21 @@
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeLocalTombstoneDeleteRecoversActualSdkReceiptAcrossFreshRoles"
   ],
   "required": {
+    "managed": [
+      "MirrorPulse.CloudFiles.CfSharp.Tests.CliCrossPackageTransferFixtureTests.SmbTransferRequiresTheShareOwnedByThisFixture",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseActiveRemotePollerTests.TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseDemandProviderTests.EightGiBHydrationKeepsLongOffsetsAndReleasesCanceledChunks",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseDemandProviderTests.LargeDirectoryStreamsWithinPageAndQueryBudgets",
+      "MirrorPulse.Core.Tests.AdapterWorkerReadRangeClientTests.CanceledConsumerDrainsItsDispatchedFrameBeforeTheNextRange",
+      "MirrorPulse.Core.Tests.AdapterWorkerReadRangeClientTests.OverflowingRangeNeverReachesTheWorker",
+      "MirrorPulse.Core.Tests.AdapterWorkerReadRangeClientTests.SdkWorkerRangeFrameHydratesTheRequestedBytes",
+      "MirrorPulse.Core.Tests.CliTransferEvidencePolicyTests.SmbRequiresNetworkReadAndRemovalOfItsShare",
+      "MirrorPulse.Core.Tests.LengthPrefixedFrameReaderTests.SeededFrameBoundariesRespectReaderBudgetsAndLeaveFollowingFramesIntact",
+      "MirrorPulse.Core.Tests.MirrorPulseConflictPageTests.RemindersSurviveRestartAndAnOlderDeliveryCannotClearANewerSnooze",
+      "MirrorPulse.Core.Tests.MirrorPulseJournalCoalescingExecutorTests.KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart",
+      "MirrorPulse.Core.Tests.MirrorPulseWorkerRequestRecoveryTests.StableReplaySurvivesRestartAndRejectsChangedPayloadOrInstance",
+      "MirrorPulse.Core.Tests.WindowsPackagePolicyTests.SeededArchiveNamesRetainTheirCanonicalInventoryAcrossCompression"
+    ],
     "readOnlyHydration": [
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ApprovedRemoteDeleteSettlesWithTheFeedRunning",

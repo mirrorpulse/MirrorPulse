@@ -47,6 +47,10 @@ foreach ($result in $skipped) {
     }
 }
 if ($Suite -eq "managed") {
+    if (!@($catalog.required.managed).Count -or $null -eq $catalog.required.managed) {
+        throw 'The release-critical managed selection is missing.'
+    }
+    Assert-RequiredTestResults -Catalog $catalog -Suite managed -Results $results
     foreach ($assembly in @("MirrorPulse.Core.Tests", "MirrorPulse.Cli.Tests", "MirrorPulse.CloudFiles.CfSharp.Tests")) {
         if (@($results | Where-Object { $_.assembly -eq $assembly -and $_.outcome -eq "Passed" }).Count -eq 0) {
             throw "The managed gate did not execute $assembly."
