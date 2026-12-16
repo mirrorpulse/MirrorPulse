@@ -137,6 +137,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Locked restore failed.' }
           ./eng/prepare-native-ci-volume.ps1
           ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -AdapterIds com.mirrorpulse.adapter.local -OutputDirectory artifacts/official-local
+      - name: Prepare the three pinned packages for the ARM64 Worker matrix
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -OutputDirectory artifacts/official-adapters
+          if ($LASTEXITCODE) { throw 'Signed aggregate preparation failed.' }
+      - name: Execute all three signed Workers natively on ARM64
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $env:MIRRORPULSE_OFFICIAL_AGGREGATE = (Resolve-Path artifacts/official-adapters).Path
+          $env:MIRRORPULSE_SMB_TEST_BACKING = Join-Path $env:RUNNER_TEMP 'mirrorpulse-smb-test'
+          $env:MIRRORPULSE_SMB_TEST_SHARE = '\\localhost\MirrorPulseCiTest'
+          New-Item -ItemType Directory -Path $env:MIRRORPULSE_SMB_TEST_BACKING -ErrorAction Stop | Out-Null
+          New-SmbShare -Name MirrorPulseCiTest -Path $env:MIRRORPULSE_SMB_TEST_BACKING -FullAccess $env:USERNAME -ErrorAction Stop | Out-Null
+          try {
+            $tests = (Get-Content eng/test-suites.json -Raw | ConvertFrom-Json).required.signedWorkers
+            if ($tests.Count -ne 3) { throw 'Expected exactly three required signed Worker journeys.' }
+            $filter = ($tests | ForEach-Object { "FullyQualifiedName=$_" }) -join '|'
+            dotnet test tests/MirrorPulse.Core.Tests/MirrorPulse.Core.Tests.csproj -c Release --no-restore --filter $filter --logger trx --results-directory artifacts/test-results/signed-workers
+            if ($LASTEXITCODE) { throw 'ARM64 signed Worker tests failed.' }
+            ./eng/verify-test-results.ps1 -Suite signedWorkers -ResultsDirectory artifacts/test-results/signed-workers
+          } finally {
+            Remove-SmbShare -Name MirrorPulseCiTest -Force -ErrorAction Stop
+          }
       - name: Verify remote updates to resident files in a fresh signed ARM64 Host
         if: inputs.verify_remote_sync_restart && !inputs.verify_resident_remote_sync_only
         shell: pwsh
@@ -195,6 +222,7 @@ jobs:
         with:
           name: signed-file-transfer-arm64-originals
           path: |
+            artifacts/test-results/signed-workers/**
             artifacts/evidence/cli-transfers.json
             artifacts/evidence/cli-transfers.originals/**
             artifacts/evidence/cli-cross-package.json

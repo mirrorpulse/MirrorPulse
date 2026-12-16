@@ -977,6 +977,11 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeLocalTombstoneDeleteRecoversOriginalAdmissionAcrossFreshRoles",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeLocalTombstoneDeleteRecoversActualSdkReceiptAcrossFreshRoles"
     ],
+    "signedWorkers": [
+      "MirrorPulse.Core.Tests.OfficialAdapterAggregateProcessTests.SignedLocalReleaseListsHydratesAndUploadsThroughHostAndCfSharp",
+      "MirrorPulse.Core.Tests.SignedSmbHostProcessTests.SignedSmbReleaseListsReadsAndConditionallyUploadsThroughHostAndCfSharp",
+      "MirrorPulse.Core.Tests.SignedWebDavWorkerProcessTests.SignedWorkerPreservesEtagAndRejectsStaleUploadWithoutOverwritingRemote"
+    ],
     "official": [
       "MirrorPulse.Core.Tests.OfficialAdapterAggregateProcessTests.LatestOfficialReleasesInstallWithoutDetachedSignatureFiles",
       "MirrorPulse.Core.Tests.OfficialAdapterAggregateProcessTests.SignedLocalReleaseListsHydratesAndUploadsThroughHostAndCfSharp",

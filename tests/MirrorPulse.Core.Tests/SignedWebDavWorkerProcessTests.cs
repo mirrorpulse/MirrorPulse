@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using CfSharp;
@@ -41,7 +42,12 @@ public sealed class SignedWebDavWorkerProcessTests
             InstalledAdapter installation = await catalog.InstallSignedAdapterAsync(
                 Path.Combine(packageDirectory, webDav.GetProperty("package").GetString()!),
                 Path.Combine(packageDirectory, webDav.GetProperty("signature").GetString()!),
-                Path.Combine(root, "installed"), "win-x64");
+                Path.Combine(root, "installed"), RuntimeInformation.ProcessArchitecture switch
+                {
+                    Architecture.Arm64 => "win-arm64",
+                    Architecture.X64 => "win-x64",
+                    _ => throw new PlatformNotSupportedException()
+                });
             AdapterInstance instance = await catalog.CreateInstanceAsync(installation.InstallId,
                 "WebDAV test", new Dictionary<string, string> { ["endpoint"] = server.Endpoint.AbsoluteUri },
                 [], Path.Combine(root, "cache", "files"), Path.Combine(root, "cache", "transfers"));

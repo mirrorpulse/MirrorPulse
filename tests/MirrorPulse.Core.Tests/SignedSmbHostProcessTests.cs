@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using CfSharp;
@@ -52,7 +53,12 @@ public sealed class SignedSmbHostProcessTests
             InstalledAdapter installation = await catalog.InstallSignedAdapterAsync(
                 Path.Combine(packageDirectory, smb.GetProperty("package").GetString()!),
                 Path.Combine(packageDirectory, smb.GetProperty("signature").GetString()!),
-                Path.Combine(root, "installed"), "win-x64");
+                Path.Combine(root, "installed"), RuntimeInformation.ProcessArchitecture switch
+                {
+                    Architecture.Arm64 => "win-arm64",
+                    Architecture.X64 => "win-x64",
+                    _ => throw new PlatformNotSupportedException()
+                });
             AdapterInstance instance = await catalog.CreateInstanceAsync(installation.InstallId,
                 "SMB fixture", new Dictionary<string, string> { ["networkPath"] = networkPath },
                 [], Path.Combine(root, "cache", "files"), Path.Combine(root, "cache", "transfers"));
@@ -130,6 +136,23 @@ public sealed class SignedSmbHostProcessTests
                 new(instance.InstanceId, "note.txt", acceptedRevision, staleSameTimestamp, replacement.LongLength,
                     Guid.NewGuid(), RootKey: rootKey), timeout.Token));
             CollectionAssert.AreEqual(changed, await File.ReadAllBytesAsync(notePath, timeout.Token));
+
+            // An offline session cannot serve cached remote data. A new session must see the changed version.
+            await supervisor.StopInstanceAsync(instance.InstanceId, timeout.Token);
+            var request = new MirrorPulseWorkerReadRangeRequest(instance.InstanceId, "note.txt", default,
+                0, changed.LongLength, rootKey);
+            var offline = await Assert.ThrowsExactlyAsync<AdapterWorkerOperationException>(() =>
+                supervisor.ReadRangeAsync(request, timeout.Token).AsTask());
+            Assert.AreEqual("Offline", offline.FailureCode);
+            await supervisor.StartInstanceAsync(instance.InstanceId, retry: false, timeout.Token);
+            while (supervisor.ReadConnection(instance.InstanceId) is null)
+                await Task.Delay(50, timeout.Token);
+            await using var recovered = await supervisor.ReadRangeAsync(request, timeout.Token);
+            byte[] observed = new byte[changed.Length];
+            await recovered.ReadExactlyAsync(observed, timeout.Token);
+            CollectionAssert.AreEqual(changed, observed);
+            Assert.AreNotEqual(acceptedRevision, await supervisor.StatAsync(
+                new(instance.InstanceId, "note.txt", rootKey), timeout.Token));
         }
         finally
         {
