@@ -53,6 +53,7 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         ValueTask.FromException<MirrorPulseNamespaceTransferCopy>(new NotSupportedException("This runtime does not read original file transfers."));
 
     void NotifyNetworkRestored(InstanceId id) { }
+    ValueTask WaitForReconnectJournalAsync(InstanceId id, CancellationToken token) => ValueTask.CompletedTask;
     IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => [];
 
     [SupportedOSPlatform("windows10.0.26100")]
@@ -441,6 +442,50 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         private MirrorPulseRootLabelJournalRecovery? _rootLabelJournalRecovery;
         public IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults { get; private set; } = [];
         public IReadOnlyList<MirrorPulseManagedRootRenameRestoreResult> RootRenameRecoveryResults { get; private set; } = [];
+        public async ValueTask WaitForReconnectJournalAsync(InstanceId id, CancellationToken token)
+        {
+            if (_transferJournal is not { IsStarted: true } feed || router is null || _uploadPump is null) return;
+            // Give the upload pump the first turn after reconnect. An immediate remote scan
+            // can echo a newly uploaded file while its local attribute receipts are still pending.
+            // Do not hold the instance scheduler or acknowledge anything on behalf of the pump.
+            _uploadPump.NotifyNetworkRestored(id);
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+            budget.CancelAfter(TimeSpan.FromSeconds(5));
+            try
+            {
+                while (await HasPendingAsync(budget.Token).ConfigureAwait(false))
+                    await Task.Delay(150, budget.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested && budget.IsCancellationRequested)
+            {
+                // A genuine blocked edit cannot disable remote conflict discovery indefinitely.
+            }
+
+            async ValueTask<bool> HasPendingAsync(CancellationToken current)
+            {
+                var scan = await feed.BeginScanAsync(current).ConfigureAwait(false);
+                long after = 0;
+                while (!scan.RequiresFullRescan)
+                {
+                    var page = await feed.ReadAfterMetadataValidationAsync(scan, after, 128, current).ConfigureAwait(false);
+                    if (page.RequiresFullRescan) return false;
+                    if (page.Changes.Any(change => Belongs(change.RelativePath) || Belongs(change.PreviousRelativePath))) return true;
+                    if (!page.HasMore) return false;
+                    if (page.LastScannedSequence <= after || page.LastScannedSequence > scan.ThroughSequence)
+                        throw new InvalidDataException("Cannot verify the reconnect journal boundary.");
+                    after = page.LastScannedSequence;
+                }
+                return false;
+            }
+
+            bool Belongs(string? path)
+            {
+                if (string.IsNullOrEmpty(path)) return false;
+                try { return router.ResolvePath(path).InstanceId == id; }
+                catch (FileNotFoundException) { return false; }
+            }
+        }
+
         public void NotifyNetworkRestored(InstanceId id) => _uploadPump?.NotifyNetworkRestored(id);
         public MirrorPulseJournalPumpHealth? JournalHealth => _retainedRecovery?.HasFailures is true
             ? new(false, 1, "RemoteBatchRecoveryFailed") : _uploadPump?.Health;
@@ -2907,6 +2952,9 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     private readonly MirrorPulseSyncRootDefinition _definition;
     private readonly MirrorPulseShellRegistrationProfile _profile;
     private IMirrorPulseCloudRuntime? _runtime;
+    public ValueTask WaitForReconnectJournalAsync(InstanceId id, CancellationToken token) =>
+        (_runtime ?? throw new InvalidOperationException("The Cloud Files session has not started.")).WaitForReconnectJournalAsync(id, token);
+
     public void NotifyNetworkRestored(InstanceId id) => _runtime?.NotifyNetworkRestored(id);
     public MirrorPulseJournalPumpHealth? JournalHealth => _runtime?.JournalHealth;
     private bool _started;
@@ -2932,7 +2980,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         _owner = owner;
         _definition = new MirrorPulseSyncRootDefinition(paths.SyncRootPath, "0.1.0", ProductInfo.Edition.ProviderId, RootIdentity);
         _profile = MirrorPulseShellSyncRootRegistrar.CreateProfile(_definition, currentUserSid, displayName,
-            MirrorPulseShellSyncRootRegistrar.HostIconResource());
+            registration.IconResource);
     }
 
     public MirrorPulseCloudHostSession(

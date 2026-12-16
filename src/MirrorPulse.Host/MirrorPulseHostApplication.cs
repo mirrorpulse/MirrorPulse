@@ -1491,7 +1491,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             await _session.RefreshDeploymentRootAsync(root, token).ConfigureAwait(false);
         if (!enabled) return;
         await _workers.StartInstanceAsync(instanceId, retry: false, token).ConfigureAwait(false);
-        _remotePoller.SetEnabled(instanceId, true);
+        try { await _session.WaitForReconnectJournalAsync(instanceId, token).ConfigureAwait(false); }
+        finally { if (!token.IsCancellationRequested) _remotePoller.SetEnabled(instanceId, true); }
     }
 
     private async Task<MirrorPulseAppStatusResponse> SelectInstallationAsync(

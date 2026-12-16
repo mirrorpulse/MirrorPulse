@@ -6,6 +6,8 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 public interface IMirrorPulseShellRootRegistry
 {
+    string IconResource => MirrorPulseShellSyncRootRegistrar.DefaultIconResource;
+
     ValueTask<bool> RegisterAsync(MirrorPulseShellRegistrationProfile profile, CancellationToken cancellationToken);
 
     void Unregister(MirrorPulseShellRegistrationProfile profile);
@@ -23,6 +25,8 @@ public interface IMirrorPulseCloudRootRegistry
 [SupportedOSPlatform("windows10.0.19041")]
 public sealed class WindowsMirrorPulseShellRootRegistry : IMirrorPulseShellRootRegistry
 {
+    public string IconResource => MirrorPulseShellSyncRootRegistrar.HostIconResource();
+
     public ValueTask<bool> RegisterAsync(
         MirrorPulseShellRegistrationProfile profile,
         CancellationToken cancellationToken) =>
@@ -109,6 +113,8 @@ public sealed class MirrorPulseSyncRootRegistrationCoordinator
         _shell = shell;
         _cloud = cloud;
     }
+
+    internal string IconResource => _shell.IconResource;
 
     public static MirrorPulseSyncRootRegistrationCoordinator CreateDefault() =>
         new(new WindowsMirrorPulseShellRootRegistry(), new CfSharpMirrorPulseCloudRootRegistry());
