@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath,
+param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
     [ValidateSet('Reject','Cancel')][string]$InstallMode)
 
 $ErrorActionPreference = 'Stop'
@@ -71,6 +71,37 @@ try {
     $resize = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
     $resize.Resize(1100, 740)
     $null = Wait-NavigationControl 'ShellAdapters'
+    Invoke-NavigationControl 'ShellHome'
+    $null = Wait-NavigationControl 'HomeCounts'
+    Invoke-NavigationControl 'HomeSync'
+    $null = Wait-NavigationControl 'SyncRefresh'
+    $progress = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'SyncStatusLoading')
+    if ($window.FindFirst($tree, $progress)) { throw 'Loading indicator remained after refresh.' }
+    $message = (Wait-NavigationControl 'SyncStatusMessageText').Current.Name
+    if ($LongList) {
+        if ($message -notlike 'Cursor values*') { throw 'The installed deployment list did not finish loading.' }
+        $list = Wait-NavigationControl 'SyncInstanceStatusList'
+        $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+        if (!$scroll.Current.VerticallyScrollable) { throw 'Expected more deployments than the viewport can hold.' }
+        foreach ($position in 100,0) {
+            $scroll.SetScrollPercent(-1, $position)
+            $deadline = [DateTime]::UtcNow.AddSeconds(10)
+            while ([math]::Abs($scroll.Current.VerticalScrollPercent - $position) -gt 1) {
+                if ([DateTime]::UtcNow -ge $deadline) { throw 'The deployment list failed to reach the requested edge.' }
+                Start-Sleep -Milliseconds 100
+            }
+        }
+        return
+    }
+    if ($message -cne 'No Adapter instances are configured.') { throw 'Expected an empty sync status.' }
+    (Wait-NavigationControl 'AvailabilityPath').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('missing-file.txt')
+    Invoke-NavigationControl 'CheckAvailability'
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    while ((Wait-NavigationControl 'AvailabilityState').Current.Name -notlike 'Could not check availability.*') {
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'Missing file feedback was absent.' }
+        Start-Sleep -Milliseconds 150
+    }
+    $null = Wait-NavigationControl 'CheckAvailability'
     Invoke-NavigationControl 'ShellMarket'
     if ((Wait-NavigationControl 'MarketPreview').Current.Name -cne 'Coming soon') { throw 'Market preview did not load.' }
     Invoke-NavigationControl 'ShellAbout'

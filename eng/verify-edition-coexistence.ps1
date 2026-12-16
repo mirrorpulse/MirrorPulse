@@ -735,7 +735,7 @@ $directProfile
             $receipt.state -cne 'completed' -or $exports.Count -ne 1 -or [IO.Path]::GetFileName($receipt.resultReference) -cne $expectedName) {
             throw 'The CLI could not confirm the exact WinUI export.'
         }
-        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540 }
+        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540; emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true }
     }
 
     if ($directPackage) {
@@ -785,6 +785,20 @@ $directProfile
             Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
         }
 
+        $evidence.phase = 'Scroll the standard deployment list'
+        $install = Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)
+        if (!$install.installedAdapterId) { throw 'The standard edition did not install signed Local.' }
+        foreach ($index in 1..24) {
+            $label = 'Offline sample {0:D2}' -f $index
+            $folder = New-Item -ItemType Directory -Path (Join-Path $scratch $label)
+            $null = Invoke-EditionCli $standard @('--no-start','instance','create','--install-id',$install.installedAdapterId,
+                '--name',$label,'--root',('local=' + $label),'--config',('sourceDirectory=' + $folder.FullName),'--disabled')
+        }
+        $rows = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
+        if ($rows.Count -ne 24 -or @($rows | Where-Object enabled).Count) { throw 'Expected 24 disabled deployments.' }
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $standard.WindowId -LongList
+        if ($LASTEXITCODE) { throw 'Installed long list did not scroll.' }
+        $evidence.longList = @{ count=$rows.Count; reachedBothEdges=$true }
         $evidence.phase = 'Upgrade standard while custom remains online'
         $original = $standard.Installed
         $version = [version]$original.Version
