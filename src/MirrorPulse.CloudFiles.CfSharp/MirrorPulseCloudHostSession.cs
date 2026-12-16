@@ -2723,8 +2723,24 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                     return MirrorPulsePollRevision.RouteChanged;
                 if (item.RemoteRevision != identity.RemoteRevision) return MirrorPulsePollRevision.RevisionChanged;
                 var snapshot = await fileSystem.GetFile(relative).InspectAsync(stop).ConfigureAwait(false);
-                if (snapshot.ItemId != item.ItemId || item.LocalFileId is null || snapshot.LocalFileId != item.LocalFileId)
-                    return MirrorPulsePollRevision.BindingChanged;
+                if (snapshot.ItemId != item.ItemId) return MirrorPulsePollRevision.SnapshotItemChanged;
+                if (snapshot.LocalBinding is not { } binding) return MirrorPulsePollRevision.MissingBinding;
+                if (item.LocalFileId is { } reference)
+                {
+                    if (snapshot.LocalFileId != reference) return MirrorPulsePollRevision.BindingChanged;
+                }
+                else
+                {
+                    // Confirmation can leave the optional file reference unset. Require the
+                    // acknowledged upload for this exact volume, sync root and native object.
+                    if (catalog is null || string.IsNullOrEmpty(item.RemoteRevision)) return MirrorPulsePollRevision.MissingReceipt;
+                    var proof = await catalog.ReadAcknowledgedContentProofAsync(root.InstanceId, root.UniquenessKey,
+                        item.ItemId, item.RemoteRevision, new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber,
+                            binding.SyncRootFileId, binding.LocalFileId), stop).ConfigureAwait(false);
+                    if (proof is null || proof.AcceptedItemId != item.ItemId || proof.RemoteId != item.RemoteId ||
+                        proof.AcceptedRevision != item.RemoteRevision || proof.Length != length)
+                        return MirrorPulsePollRevision.MissingReceipt;
+                }
                 if (!CloudPlaceholderIdentity.TryDecode(snapshot.PlaceholderIdentity.Span, out var native) ||
                     native.ItemId != item.ItemId || native.RemoteId != item.RemoteId || native.RemoteRevision != item.RemoteRevision)
                     return MirrorPulsePollRevision.IdentityChanged;
