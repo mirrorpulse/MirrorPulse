@@ -785,20 +785,6 @@ $directProfile
             Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
         }
 
-        $evidence.phase = 'Scroll the standard deployment list'
-        $install = Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)
-        if (!$install.installedAdapterId) { throw 'The standard edition did not install signed Local.' }
-        foreach ($index in 1..24) {
-            $label = 'Offline sample {0:D2}' -f $index
-            $folder = New-Item -ItemType Directory -Path (Join-Path $scratch $label)
-            $null = Invoke-EditionCli $standard @('--no-start','instance','create','--install-id',$install.installedAdapterId,
-                '--name',$label,'--root',('local=' + $label),'--config',('sourceDirectory=' + $folder.FullName),'--disabled')
-        }
-        $rows = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
-        if ($rows.Count -ne 24 -or @($rows | Where-Object enabled).Count) { throw 'Expected 24 disabled deployments.' }
-        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $standard.WindowId -LongList
-        if ($LASTEXITCODE) { throw 'Installed long list did not scroll.' }
-        $evidence.longList = @{ count=$rows.Count; reachedBothEdges=$true }
         $evidence.phase = 'Upgrade standard while custom remains online'
         $original = $standard.Installed
         $version = [version]$original.Version
@@ -855,6 +841,43 @@ $directProfile
         $null = Invoke-EditionCli $standard @('--no-start','status')
         $standard.HostId = Get-EditionHost $standard
         $hostAttempt = $null
+        Assert-CustomContinuity
+
+        # MSIX removal discards the catalog, but leaves user folders behind. Exercise
+        # empty-root reinstall first, then restart with the populated catalog intact.
+        $evidence.phase = 'Scroll the standard deployment list'
+        $install = Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)
+        if (!$install.installedAdapterId) { throw 'The standard edition did not install signed Local.' }
+        foreach ($index in 1..24) {
+            $label = 'Offline sample {0:D2}' -f $index
+            $folder = New-Item -ItemType Directory -Path (Join-Path $scratch $label)
+            $null = Invoke-EditionCli $standard @('--no-start','instance','create','--install-id',$install.installedAdapterId,
+                '--name',$label,'--root',('local=' + $label),'--config',('sourceDirectory=' + $folder.FullName),'--disabled')
+        }
+        $rows = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
+        if ($rows.Count -ne 24 -or @($rows | Where-Object enabled).Count) { throw 'Expected 24 disabled deployments.' }
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $standard.WindowId -LongList
+        if ($LASTEXITCODE) { throw 'Installed long list did not scroll.' }
+        $evidence.longList = @{ count=$rows.Count; reachedBothEdges=$true }
+        $evidence.phase = 'Restart the populated standard edition'
+        $hostAttempt = [DateTimeOffset]::UtcNow
+        $restart = Invoke-EditionCli $standard @('--timeout','120','host','restart')
+        $deadline = [DateTimeOffset]::UtcNow.AddSeconds(90)
+        do {
+            $life = Invoke-EditionCli $standard @('--no-start','host','status')
+            if ($life.processId -ne $restart.processId) { throw 'The populated Host changed during restart.' }
+            if ($life.state -ceq 'Running') { break }
+            Start-Sleep -Milliseconds 400
+        } while ([DateTimeOffset]::UtcNow -lt $deadline)
+        $newHost = Get-EditionHost $standard
+        if ($newHost -eq $standard.HostId -or $newHost -ne $restart.processId) { throw 'The populated Host did not restart.' }
+        $standard.HostId = $newHost
+        $restored = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
+        if ($restored.Count -ne 24 -or @($restored | Where-Object enabled).Count -or
+            @($rows.instanceId | Sort-Object -Unique).Count -ne 24 -or
+            (Compare-Object $rows.instanceId $restored.instanceId)) { throw 'Restart changed the disabled deployment list.' }
+        $hostAttempt = $null
+        $evidence.longList.restoredAfterRestart = $true
         Assert-CustomContinuity
     }
 

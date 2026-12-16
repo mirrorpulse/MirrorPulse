@@ -117,6 +117,11 @@ it for retries or status queries.
 
 ### Namespace recovery
 
+Use an in-place upgrade to retain deployments. Uninstalling the MSIX can remove
+the deployment catalog while leaving folders on disk. A fresh installation
+refuses to adopt unknown folders in the sync root. Keep the original data and
+contact support before changing any retained folders or registration.
+
 | Command | Purpose |
 | --- | --- |
 | `mp namespace protection initialize [--operation-id GUID]` | Initialize protection for the configured roots. |
