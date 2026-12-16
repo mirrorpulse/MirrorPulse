@@ -449,17 +449,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             // can echo a newly uploaded file while its local attribute receipts are still pending.
             // Do not hold the instance scheduler or acknowledge anything on behalf of the pump.
             _uploadPump.NotifyNetworkRestored(id);
-            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
-            budget.CancelAfter(TimeSpan.FromSeconds(5));
-            try
-            {
-                while (await HasPendingAsync(budget.Token).ConfigureAwait(false))
-                    await Task.Delay(150, budget.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested && budget.IsCancellationRequested)
-            {
-                // A genuine blocked edit cannot disable remote conflict discovery indefinitely.
-            }
+            await MirrorPulseReconnectJournal.WaitAsync(HasPendingAsync, token).ConfigureAwait(false);
 
             async ValueTask<bool> HasPendingAsync(CancellationToken current)
             {
@@ -468,14 +458,14 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 while (!scan.RequiresFullRescan)
                 {
                     var page = await feed.ReadAfterMetadataValidationAsync(scan, after, 128, current).ConfigureAwait(false);
-                    if (page.RequiresFullRescan) return false;
+                    if (page.RequiresFullRescan) return true;
                     if (page.Changes.Any(change => Belongs(change.RelativePath) || Belongs(change.PreviousRelativePath))) return true;
                     if (!page.HasMore) return false;
                     if (page.LastScannedSequence <= after || page.LastScannedSequence > scan.ThroughSequence)
                         throw new InvalidDataException("Cannot verify the reconnect journal boundary.");
                     after = page.LastScannedSequence;
                 }
-                return false;
+                return true;
             }
 
             bool Belongs(string? path)

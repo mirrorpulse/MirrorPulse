@@ -11,6 +11,20 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseJournalAdmissionPlannerTests
 {
     [TestMethod]
+    public async Task ReconnectRequiresConsecutiveQuietWindowsAndPreservesCallerCancellation()
+    {
+        Queue<bool> pending = new([false, true, false, false]);
+        await MirrorPulseReconnectJournal.WaitAsync(_ => ValueTask.FromResult(pending.Dequeue()), CancellationToken.None);
+        Assert.IsEmpty(pending);
+
+        await MirrorPulseReconnectJournal.WaitAsync(_ => ValueTask.FromResult(true), CancellationToken.None, TimeSpan.FromMilliseconds(30));
+        using var caller = new CancellationTokenSource();
+        caller.Cancel();
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            MirrorPulseReconnectJournal.WaitAsync(_ => throw new InvalidOperationException(), caller.Token).AsTask());
+    }
+
+    [TestMethod]
     [DataRow(false, false)]
     [DataRow(false, true)]
     [DataRow(true, false)]

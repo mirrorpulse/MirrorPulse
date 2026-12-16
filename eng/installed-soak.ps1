@@ -55,23 +55,42 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
     do {
         $cycle = $manifest.cycles.Count + 1
         $start = $timer.Elapsed.TotalSeconds
-        $name = "soak-$cycle.txt"
+        # Keep a stable working set after initial imports. Repeated edits must retain
+        # the prior remote bytes until reconnect, including across abrupt Host exits.
+        $slot = (($cycle - 1) % 9) + 1
+        $name = "soak-$slot.txt"
+        $previous = $hashes[$name]
         $file = Join-Path $Directory $name
         $remote = Join-Path $Origin $name
         $sample = [ordered]@{ number=$cycle; startedSeconds=$start; oldHost=$Edition.HostId; crash=($cycle % 2 -eq 1) }
+        $sample.file = $name
+        $sample.previousSha256 = $previous
         $manifest.cycles.Add($sample)
         $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$Id)
         $null = Wait-SoakState $Edition $Id $false $false
-        # The deployment directory is protected. Use the product import operation to create a managed file.
-        $inputFile = Join-Path $scratch "offline-input-$cycle.txt"
-        [IO.File]::WriteAllText($inputFile, "Offline change $cycle for $sourceSha")
-        $hashes[$name] = (Get-FileHash -LiteralPath $inputFile).Hash
-        $label = Split-Path -Leaf $Directory
-        $parent = Invoke-EditionCli $Edition @('--no-start','namespace','member','inspect',$label,'--directory')
-        $prepared = Invoke-EditionCli $Edition @('--no-start','namespace','member','prepare-import',$parent.memberId,$name,$inputFile)
-        $sample.operationId = $prepared.operationId
-        $null = Invoke-EditionCli $Edition @('--no-start','namespace','member','import',$prepared.operationId)
-        if ((Get-FileHash -LiteralPath $file).Hash -cne $hashes[$name]) { throw 'Offline import changed bytes.' }
+        $bytes = [Text.Encoding]::UTF8.GetBytes(('Offline change {0:D6} for {1}' -f $cycle,$sourceSha))
+        $hashes[$name] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+        if (!$previous) {
+            $inputFile = Join-Path $scratch "offline-input-$cycle.txt"
+            [IO.File]::WriteAllBytes($inputFile, $bytes)
+            $label = Split-Path -Leaf $Directory
+            $parent = Invoke-EditionCli $Edition @('--no-start','namespace','member','inspect',$label,'--directory')
+            $prepared = Invoke-EditionCli $Edition @('--no-start','namespace','member','prepare-import',$parent.memberId,$name,$inputFile)
+            $sample.operationId = $prepared.operationId
+            $null = Invoke-EditionCli $Edition @('--no-start','namespace','member','import',$prepared.operationId)
+        } else {
+            if ((Get-FileHash -LiteralPath $file).Hash -cne $previous -or
+                (Get-FileHash -LiteralPath $remote).Hash -cne $previous -or $previous -ceq $hashes[$name]) {
+                throw 'The offline edit did not start from the accepted version.'
+            }
+            $writer = [IO.File]::Open($file, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+            try {
+                if ($writer.Length -ne $bytes.Length) { throw 'Expected a same-length overwrite.' }
+                $writer.Write($bytes, 0, $bytes.Length)
+                $writer.Flush($true)
+            } finally { $writer.Dispose() }
+        }
+        if ((Get-FileHash -LiteralPath $file).Hash -cne $hashes[$name]) { throw 'Offline change did not retain its bytes.' }
         $sample.sha256 = $hashes[$name]
         $sample.beforeRestart = Wait-SoakState $Edition $Id $false $true
         Save-SoakCheckpoint 'Offline change committed'
@@ -101,7 +120,9 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
         $Edition.HostId = Get-EditionHost $Edition
         $sample.newHost = $Edition.HostId
         $sample.afterRestart = Wait-SoakState $Edition $Id $false $true
-        if ($sample.newHost -eq $sample.oldHost -or (Test-Path -LiteralPath $remote) -or
+        $remoteUnchanged = if ($previous) { (Get-FileHash -LiteralPath $remote).Hash -ceq $previous }
+            else { !(Test-Path -LiteralPath $remote) }
+        if ($sample.newHost -eq $sample.oldHost -or !$remoteUnchanged -or
             (Get-FileHash -LiteralPath $file).Hash -cne $sample.sha256) { throw 'Offline change did not survive restart.' }
         Assert-ResidentMedia $Media $Origin $Directory
         Save-SoakCheckpoint 'Restart verified'
