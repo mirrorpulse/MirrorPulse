@@ -17,7 +17,11 @@ function Wait-SoakState($Edition, [string]$Id, [bool]$Online, [bool]$Queued) {
         $state = Invoke-EditionCli $Edition @('--no-start', 'status')
         $instance = @($state.instances | Where-Object instanceId -CEQ $Id)
         if ($instance.Count -ne 1 -or $state.pendingUploadConflicts -ne 0 -or $state.pendingRemoteConflicts -ne 0) {
-            throw 'Soak lost the deployment or reported unexpected conflicts.'
+            $detail = "Instances=$($instance.Count) Upload=$($state.pendingUploadConflicts) Remote=$($state.pendingRemoteConflicts) Pending=$($state.pendingUploads) Online=$Online Queued=$Queued"
+            Write-Host $detail
+            $conflicts = Invoke-EditionCli $Edition @('--no-start','conflict','list')
+            $conflicts.items | Select-Object -First 10 kind,reason,relativePath,errorCode | Format-Table | Out-Host
+            throw "Soak invariant failed. $detail"
         }
         if ($instance[0].enabled -eq $Online -and [bool]$instance[0].workerConnected -eq $Online -and
             $null -ne $state.pendingUploads -and ($state.pendingUploads -gt 0) -eq $Queued) {
@@ -98,6 +102,9 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
                 }
             }
         }
+        # Include a complete remote observation before the next disconnect.
+        $null = Invoke-EditionCli $Edition @('--no-start','sync','refresh','--force','--wait')
+        $sample.afterRefresh = Wait-SoakState $Edition $Id $true $false
         $sample.cache = Get-SoakCacheUsage $Edition
         if ($sample.cache.bytes -gt $baseline.bytes + 8MB -or $sample.cache.files -gt $baseline.files + 8) {
             throw 'Session storage did not return to its steady state.'
@@ -106,6 +113,7 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
         $sample.completedSeconds = $timer.Elapsed.TotalSeconds
         Save-SoakCheckpoint 'Recovered'
         Write-Host "Soak cycle $cycle recovered at $($manifest.elapsedSeconds) seconds."
+        if ($cycle -lt 8) { continue }
         $delay = [math]::Min($start + 120, 7200) - $timer.Elapsed.TotalSeconds
         if ($delay -gt 0) { Start-Sleep -Seconds $delay }
     } while ($timer.Elapsed.TotalSeconds -lt 7200)
