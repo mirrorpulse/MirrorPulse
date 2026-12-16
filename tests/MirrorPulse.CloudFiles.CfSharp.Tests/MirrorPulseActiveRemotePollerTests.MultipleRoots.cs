@@ -400,6 +400,42 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
     }
 
     [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public async Task PollRecognizesOnlyConfirmedContentAndRetainsIndependentTimes(bool confirmed, bool timestamp)
+    {
+        await using var fixture = await RootPollFixture.CreateAsync();
+        fixture.Roots = [fixture.First];
+        int checks = 0;
+        await using var poller = fixture.Poller(
+            readMaterializedItems: (ids, _) => ValueTask.FromResult<IReadOnlySet<Guid>>(ids.ToHashSet()),
+            isConfirmedFile: (root, identity, path, length, _) =>
+            {
+                Assert.AreEqual(fixture.First, root);
+                Assert.AreEqual("v2", identity.RemoteRevision);
+                Assert.AreEqual("file.bin", path);
+                Assert.AreEqual(1L, length);
+                checks++;
+                return ValueTask.FromResult(confirmed);
+            });
+        Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
+        fixture.Source.Set(fixture.First, "v2", lastWriteTime: timestamp ? DateTimeOffset.UnixEpoch : null);
+        bool apply = !confirmed || timestamp;
+        Assert.AreEqual(apply, await poller.PollOnceAsync(fixture.Instance));
+        Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
+        Assert.AreEqual(1, checks);
+        Assert.AreEqual("v2", (await fixture.Snapshots.LoadAsync(fixture.First))!["same"].RemoteRevision);
+        if (apply)
+        {
+            var change = fixture.Applied.Single().Changes.Single();
+            Assert.AreEqual(confirmed ? CloudRemoteChangeKind.MetadataUpdate : CloudRemoteChangeKind.FileUpsert, change.Kind);
+            Assert.AreEqual(confirmed ? "v2" : "v1", change.PreviousRemoteRevision);
+        }
+        else Assert.IsEmpty(fixture.Applied);
+    }
+
+    [TestMethod]
     public async Task ChangedTimestampWaitsForTheExistingPlaceholderAndReplaysAsMetadataOnly()
     {
         await using var fixture = await RootPollFixture.CreateAsync();
@@ -551,11 +587,12 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
             Func<RootRegistration, CloudRemoteChangeBatch, CancellationToken, ValueTask<bool>>? mayReplay = null,
             IMirrorPulseRemotePollSnapshotStore? snapshots = null, IMirrorPulseRemotePollPendingStore? pending = null,
             Func<RootRegistration, CancellationToken, ValueTask<ReadOnlyMemory<byte>?>>? readPublishedCursor = null,
-            Func<IReadOnlyCollection<Guid>, CancellationToken, ValueTask<IReadOnlySet<Guid>>>? readMaterializedItems = null) =>
+            Func<IReadOnlyCollection<Guid>, CancellationToken, ValueTask<IReadOnlySet<Guid>>>? readMaterializedItems = null,
+            Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<bool>>? isConfirmedFile = null) =>
             new(Source, [AdmissionAdapter(First)], Roots, apply ?? ((_, batch, _) =>
             { Applied.Add(batch); return ValueTask.FromResult(new MirrorPulseRemotePollApplyOutcome(true, batch.FinalCursor)); }),
                 snapshotStore: snapshots ?? Snapshots, pendingStore: pending ?? Pending, currentRoots: () => Roots, namespaceWork: work,
-                mayReplay: mayReplay, readPublishedCursor: readPublishedCursor, readMaterializedItems: readMaterializedItems);
+                mayReplay: mayReplay, readPublishedCursor: readPublishedCursor, readMaterializedItems: readMaterializedItems, isConfirmedFile: isConfirmedFile);
 
         internal async Task ReopenCatalogAsync() { await Catalog.DisposeAsync(); Catalog = await MirrorPulseProductCatalog.OpenAsync(Paths); }
         public async ValueTask DisposeAsync() { await Catalog.DisposeAsync(); Directory.Delete(_directory, true); }
