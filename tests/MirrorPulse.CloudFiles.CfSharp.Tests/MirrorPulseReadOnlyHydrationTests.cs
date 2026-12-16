@@ -21,7 +21,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var token = deadline.Token;
-        foreach (var (length, descriptor) in new[] { (0, true), (4097, false), (4097, true) })
+        foreach (var (length, descriptor) in new[] { (0, true), (4097, false), (4097, true), (41, false), (41, true) })
         {
             string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
@@ -40,7 +40,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     await using var feed = owner.CreateLocalChangeFeed();
                     await feed.StartAsync(token);
                     var file = owner.GetFile("import.bin");
-                    await File.WriteAllBytesAsync(file.FullPath, bytes, token);
+                    await File.WriteAllBytesAsync(file.FullPath, [], token);
                     // Wait for the ordinary creation to own its identity before converting it.
                     var ordinary = await file.InspectAsync(token);
                     while (ordinary.ItemId is null)
@@ -51,7 +51,18 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     Assert.IsNotNull(ordinary.LocalBinding);
                     Assert.IsFalse(ordinary.IsPlaceholder);
                     var identity = new CloudPlaceholderIdentity(ordinary.ItemId.Value, ordinary.RemoteId ?? "local-import");
-                    await Task.Delay(500, token);
+                    if (length != 0)
+                    {
+                        await using var writer = new FileStream(file.FullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.Read,
+                            64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        writer.SetLength(0);
+                        await writer.WriteAsync(bytes, token);
+                        await writer.FlushAsync(token);
+                        writer.Flush(flushToDisk: true);
+                        writer.Position = 0;
+                        CollectionAssert.AreEqual(SHA256.HashData(bytes), await SHA256.HashDataAsync(writer, token));
+                    }
+                    await Task.Delay(200, token);
                     var before = await ReadContentJournalAsync(state, token);
                     var receipt = await file.RunProtectedLocalOperationAsync(
                         CloudProtectedLocalOperationRequest.ForLocalConversion(ordinary.LocalBinding, identity),
