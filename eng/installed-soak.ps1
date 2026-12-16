@@ -82,10 +82,22 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
                 $process.Kill()
                 if (!$process.WaitForExit(15000)) { throw 'The test Host did not exit.' }
             } finally { $process.Dispose() }
-            $null = Invoke-EditionCli $Edition @('host','start')
+            $action = 'start'
         } else {
-            $null = Invoke-EditionCli $Edition @('host','restart')
+            $action = 'restart'
         }
+        # Allow the CLI to observe this exact launch through the full journal recovery window.
+        $launch = Invoke-EditionCli $Edition @('--timeout','120','host',$action)
+        $sample.launchSeconds = $timer.Elapsed.TotalSeconds - $start
+        $deadline = [DateTimeOffset]::UtcNow.AddSeconds(30)
+        do {
+            $life = Invoke-EditionCli $Edition @('--no-start','host','status')
+            if ($life.processId -ne $launch.processId -or $life.processId -eq $sample.oldHost) {
+                throw 'The recovery Host changed during startup.'
+            }
+            if ($life.state -ceq 'Running') { break }
+            Start-Sleep -Milliseconds 400
+        } while ([DateTimeOffset]::UtcNow -lt $deadline)
         $Edition.HostId = Get-EditionHost $Edition
         $sample.newHost = $Edition.HostId
         $sample.afterRestart = Wait-SoakState $Edition $Id $false $true
