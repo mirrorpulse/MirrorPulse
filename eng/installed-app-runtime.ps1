@@ -31,3 +31,20 @@ function Get-InstalledAppRuntimeDependency {
     }
     throw 'Restore the locked App dependencies before installing the MSIX.'
 }
+
+function Install-EditionWithRuntime {
+    param([Parameter(Mandatory)][string]$Path, [ValidateSet('win-x64','win-arm64')][string]$Runtime)
+    $dependency = Get-InstalledAppRuntimeDependency -Runtime $Runtime
+    for ($attempt = 1; $attempt -le 4; $attempt++) {
+        try {
+            Add-AppxPackage -Path $Path -DependencyPath $dependency -ErrorAction Stop
+            return
+        } catch {
+            # An inbox app may briefly be registering the shared runtime on a cold hosted desktop.
+            if ($attempt -eq 4 -or ($_.Exception.HResult -ne [int]0x80073D02 -and
+                $_.Exception.Message -notmatch '\b0x80073D02\b')) { throw }
+            Write-Warning "MSIX runtime is busy (0x80073D02), retrying after attempt $attempt."
+            Start-Sleep -Seconds (5 * $attempt)
+        }
+    }
+}

@@ -344,7 +344,7 @@ $directProfile
         $edition.Sha256 = (Get-FileHash -LiteralPath $package.FullName).Hash
         $evidence.phase = "Install $($edition.Name)"
         $edition.InstallAttempted = $true
-        Add-AppxPackage -Path $package.FullName -DependencyPath (Get-InstalledAppRuntimeDependency -Runtime $runtime)
+        Install-EditionWithRuntime -Path $package.FullName -Runtime $runtime
         $edition.Installed = Get-AppxPackage -Name $edition.PackageName
         if (-not $edition.Installed -or $edition.Installed.Architecture.ToString() -ine $architecture -or
             -not (Test-Path -LiteralPath $edition.AliasPath)) {
@@ -457,8 +457,8 @@ $directProfile
         $sourceFile = Join-Path $source $leaf
         [IO.File]::WriteAllText($sourceFile, $content)
         . (Join-Path $PSScriptRoot 'installed-media.ps1')
-        Add-Type -Path (Join-Path $PSScriptRoot 'InstalledMediaReads.cs')
         if (!$RunInstalledSoak) {
+            Initialize-InstalledMediaReader
             $mediaNames = @(New-InstalledMedia $source)
             $mediaHashes = @{}
             foreach ($name in $mediaNames) { $mediaHashes[$name] = (Get-FileHash -LiteralPath (Join-Path $source $name)).Hash }
@@ -654,6 +654,11 @@ $directProfile
                 foreach ($record in $records) {
                     if ($record.Sha256 -cne $mediaHashes[$record.Name]) { throw 'Media source changed during hydration.' }
                 }
+                $bulk = $records[0]
+                $previews = @($records | Where-Object Thumbnail)
+                if ($previews.Count -ne 2 -or @($previews | Where-Object { $_.StartMs -gt $bulk.FinishMs }).Count) {
+                    throw 'Thumbnail reads did not overlap the bulk workload.'
+                }
                 $evidence.directLocal.media = $records
                 Assert-ResidentMedia $records $source $mediaRoot
                 $evidence.directLocal.secondReadWithoutSource = $true
@@ -815,7 +820,7 @@ $directProfile
         $evidence.customStillRunningAfterStandardUninstall = $true
 
         $evidence.phase = 'Reinstall standard alongside the upgraded direct edition'
-        Add-AppxPackage -Path $standardPackage.FullName -DependencyPath (Get-InstalledAppRuntimeDependency -Runtime $runtime)
+        Install-EditionWithRuntime -Path $standardPackage.FullName -Runtime $runtime
         $standard.Installed = Get-AppxPackage -Name $standard.PackageName
         $null = Invoke-EditionCli $standard @('status')
         $standard.HostId = Get-EditionHost $standard

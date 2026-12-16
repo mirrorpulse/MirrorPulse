@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -11,7 +12,10 @@ namespace MirrorPulse.Acceptance;
 public static class InstalledMediaReads
 {
     public sealed record Observation(string Name, long Bytes, string Sha256, int Ranges,
-        long FirstRangeMs, long ElapsedMs, long StartMs, long FinishMs);
+        long FirstRangeMs, long ElapsedMs, long StartMs, long FinishMs, bool Thumbnail)
+    {
+        public double MiBPerSecond => Bytes * 1000.0 / (1024 * 1024 * Math.Max(1, ElapsedMs));
+    }
 
     private static Observation Read(string name, string directory, byte[] expected, Stopwatch clock)
     {
@@ -42,12 +46,22 @@ public static class InstalledMediaReads
             if (i == 0) first = clock.ElapsedMilliseconds - start;
         }
 
+        bool thumbnail = name is "photo.jpg" or "diagram.png";
+        if (thumbnail)
+        {
+            input.Position = 0;
+            using var image = Image.FromStream(input);
+            using var preview = image.GetThumbnailImage(96, 64, null, IntPtr.Zero);
+            if (image.Width != 768 || image.Height != 512 || preview.Width != 96 || preview.Height != 64)
+                throw new InvalidDataException($"Thumbnail mismatch for {name}.");
+        }
+
         input.Position = 0;
         string hash = Convert.ToHexString(SHA256.HashData(input));
         if (hash != Convert.ToHexString(SHA256.HashData(expected)))
             throw new InvalidDataException($"Full content mismatch for {name}.");
         long finish = clock.ElapsedMilliseconds;
-        return new(name, expected.Length, hash, samples, first, finish - start, start, finish);
+        return new(name, expected.Length, hash, samples, first, finish - start, start, finish, thumbnail);
     }
 
     public static Observation[] Check(string source, string directory, string[] names)

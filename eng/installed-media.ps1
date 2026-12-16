@@ -1,4 +1,12 @@
 # Synthetic files only. Encode the same pixels, document and text on every clean Windows runner.
+function Initialize-InstalledMediaReader {
+    Add-Type -AssemblyName System.Drawing
+    $references = @(Get-ChildItem -LiteralPath (Join-Path $PSHOME 'ref') -Filter '*.dll' -File | ForEach-Object FullName)
+    $references += [Drawing.Image].Assembly.Location
+    $references += @(Get-ChildItem -LiteralPath $PSHOME -Filter 'System.Private.Windows.*.dll' -File | ForEach-Object FullName)
+    Add-Type -Path (Join-Path $PSScriptRoot 'InstalledMediaReads.cs') -ReferencedAssemblies $references
+}
+
 function New-InstalledMedia([string]$Directory) {
     Add-Type -AssemblyName System.Drawing
     $bitmap = [Drawing.Bitmap]::new(768, 512)
@@ -33,7 +41,19 @@ function New-InstalledMedia([string]$Directory) {
     $bytes = [byte[]]::new(16MB)
     [Random]::new(157).NextBytes($bytes)
     [IO.File]::WriteAllBytes((Join-Path $Directory 'stream.bin'), $bytes)
-    'stream.bin','photo.jpg','diagram.png','page.pdf','notes.txt'
+    $expected = [ordered]@{
+        'stream.bin' = '8B1B1766A60D77203E80345F7657C9559C13F803FAA8EB20AB33488CAEE63E20'
+        'photo.jpg' = 'E2FD80698C791CC790A5AE0830220851F7FF133243D3C237C40A49DF6FFF21B0'
+        'diagram.png' = '8D460DDE9571BBF9134B1535C7F552B156116E4E5032F368973269F23FE11BC7'
+        'page.pdf' = 'BA682E2874B059B3F1D32AB6AE59BB77FA241418F4F145C2F23A6F50B0CD8627'
+        'notes.txt' = '18EEF68A59464489FC168845A0AAFDEA1C0AD3B6E97F134792F735DDCF65C041'
+    }
+    foreach ($name in $expected.Keys) {
+        if ((Get-FileHash -LiteralPath (Join-Path $Directory $name)).Hash -cne $expected[$name]) {
+            throw "Synthetic media input drifted for $name."
+        }
+        $name
+    }
 }
 
 function Assert-ResidentMedia($Records, [string]$SourceDirectory, [string]$ManagedDirectory) {

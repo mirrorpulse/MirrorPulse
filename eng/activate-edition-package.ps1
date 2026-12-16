@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][string]$Family, [Parameter(Mandatory)][string]$Pack
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $null = [Windows.System.Launcher, Windows.System, ContentType=WindowsRuntime]
 $null = [Windows.System.LauncherOptions, Windows.System, ContentType=WindowsRuntime]
 $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
@@ -19,12 +20,39 @@ $previous = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | 
 $launch = [Windows.System.Launcher]::LaunchFileAsync($file.Result, $options)
 $task = $asTask.MakeGenericMethod([bool]).Invoke($null, @($launch))
 if (!$task.Wait(20000) -or !$task.Result) { throw 'Windows did not activate the selected package handler.' }
-$deadline = [DateTime]::UtcNow.AddSeconds(20)
+# Keep the file and launcher alive until the receiving app has consumed the WinRT payload.
+$condition = [System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'PackagePathTextBox')
+$deadline = [DateTime]::UtcNow.AddSeconds(30)
+$receiver = $null
 do {
     $apps = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | Where-Object {
         $_.Id -notin $previous -and $_.MainWindowHandle -ne [IntPtr]::Zero
     })
-    if ($apps.Count -eq 1) { return $apps[0].Id }
+    if ($receiver -and $receiver.HasExited) {
+        throw "File activation exited before consuming the payload. Exit code $($receiver.ExitCode)."
+    }
+    if ($apps.Count -eq 1) {
+        if (!$receiver) {
+            $receiver = $apps[0]
+            $null = $receiver.Handle
+        }
+        if ($apps[0].Id -ne $receiver.Id) { throw 'File activation changed process.' }
+        try {
+            $window = [System.Windows.Automation.AutomationElement]::FromHandle($apps[0].MainWindowHandle)
+            if ($window -and $window.Current.ProcessId -eq $receiver.Id) {
+                $target = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                if ($target -and $target.Current.IsEnabled) {
+                    $value = $target.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+                    if ($value -ieq $PackagePath) {
+                        [GC]::KeepAlive($launch)
+                        [GC]::KeepAlive($file)
+                        return $receiver.Id
+                    }
+                }
+            }
+        } catch [System.Windows.Automation.ElementNotAvailableException] { }
+    }
     Start-Sleep -Milliseconds 200
 } while ([DateTime]::UtcNow -lt $deadline)
-throw 'Expected one new installed package window.'
+throw 'The new installed package window did not receive the activated file.'
