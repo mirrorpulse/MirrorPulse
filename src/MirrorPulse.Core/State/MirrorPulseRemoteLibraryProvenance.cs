@@ -3,12 +3,13 @@ namespace MirrorPulse.Core.State;
 /// <summary>Identifies the SDK publications supported by retained product protocol evidence.</summary>
 public static class MirrorPulseRemoteLibraryProvenance
 {
-    public const string CurrentPackageVersion = "0.1.0-preview.20";
-    public const string CurrentSourceCommit = "f1d835589d66a999532a0977394fad97cb46521d";
+    public const string CurrentPackageVersion = "1.0.0";
+    public const string CurrentSourceCommit = "de5cc9ba49ed5b6bd4b33109223da236f67bf330";
 
     /// <summary>Publications with the durable public original-entry tombstone rejection API.</summary>
     public static bool SupportsDeleteReconciliation(string packageVersion, string sourceCommit) =>
         (packageVersion, sourceCommit) is (CurrentPackageVersion, CurrentSourceCommit) or
+            ("0.1.0-preview.20", "f1d835589d66a999532a0977394fad97cb46521d") or
             ("0.1.0-preview.19", "6d1bce2018d30cbdd5eaa08705d81204e2fd303c") or
             ("0.1.0-preview.18", "e1548c2537a0c847f0fdb93695226428d5429759") or
             ("0.1.0-preview.17", "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a") or
@@ -21,6 +22,7 @@ public static class MirrorPulseRemoteLibraryProvenance
     /// <summary>Publications qualified to return a non-mutating conflict for a preserving missing-item Delete.</summary>
     public static bool SupportsPreservingDeleteRejection(string packageVersion, string sourceCommit) =>
         (packageVersion, sourceCommit) is (CurrentPackageVersion, CurrentSourceCommit) or
+            ("0.1.0-preview.20", "f1d835589d66a999532a0977394fad97cb46521d") or
             ("0.1.0-preview.19", "6d1bce2018d30cbdd5eaa08705d81204e2fd303c") or
             ("0.1.0-preview.18", "e1548c2537a0c847f0fdb93695226428d5429759") or
             ("0.1.0-preview.17", "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a") or
@@ -35,6 +37,7 @@ public static class MirrorPulseRemoteLibraryProvenance
     public static bool IsSupported(string packageVersion, string sourceCommit) =>
         (packageVersion, sourceCommit) is
             (CurrentPackageVersion, CurrentSourceCommit) or
+            ("0.1.0-preview.20", "f1d835589d66a999532a0977394fad97cb46521d") or
             ("0.1.0-preview.19", "6d1bce2018d30cbdd5eaa08705d81204e2fd303c") or
             ("0.1.0-preview.18", "e1548c2537a0c847f0fdb93695226428d5429759") or
             ("0.1.0-preview.17", "3e50b1a8f82a3cde5c2846e767c251afd19d3a9a") or

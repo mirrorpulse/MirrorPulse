@@ -1,5 +1,5 @@
 [
-  { "package": "CfSharp*", "version": "0.1.0-preview.20", "repositoryFile": "eng/license-texts/CfSharp.0.1.0-preview.20.LICENSE.txt", "url": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/f1d835589d66a999532a0977394fad97cb46521d/LICENSE" },
+  { "package": "CfSharp*", "version": "1.0.0", "repositoryFile": "eng/license-texts/CfSharp.1.0.0.LICENSE.txt", "url": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/de5cc9ba49ed5b6bd4b33109223da236f67bf330/LICENSE" },
   { "package": "Microsoft.Data.Sqlite*", "version": "8.0.34", "url": "https://raw.githubusercontent.com/dotnet/efcore/2bf10b8fd0e8df9bdacecf4afa0fbe4494c5149e/LICENSE.txt" },
   { "package": "Microsoft.Windows.SDK.BuildTools.WinApp", "version": "0.8.0", "repositoryFile": "eng/license-texts/Microsoft.Windows.SDK.BuildTools.WinApp.0.8.0.LICENSE.txt", "url": "https://raw.githubusercontent.com/microsoft/WinAppCli/e5cedcc04921f6f74535cf45668292203e439d45/LICENSE" },
   { "package": "SQLitePCLRaw.*", "version": "2.1.13", "url": "https://www.apache.org/licenses/LICENSE-2.0.txt" }

@@ -6,8 +6,8 @@
     {
       "type": "library",
       "name": "CfSharp.Native",
-      "version": "0.1.0-preview.20",
-      "purl": "pkg:nuget/CfSharp.Native@0.1.0-preview.20",
+      "version": "1.0.0",
+      "purl": "pkg:nuget/CfSharp.Native@1.0.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -16,15 +16,15 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "7c43f2d9e3715a50f0efa1849fe37bf3f325c09d417801dfd47528f12674bfea2ad86adc6836c54990253355fa140706281fe7fa630e444a6949cb88c3ba2e72"
+          "content": "d522bd84bb845507bfb1ccb18ac22b09a099d694b2cc1a2d239d0baf784c99971565cf0cbe83e2102dc27511ebeffb0b29331823d2a5c9ee9da4ef09d812fd85"
         }
       ]
     },
     {
       "type": "library",
       "name": "CfSharp.Storage.Sqlite",
-      "version": "0.1.0-preview.20",
-      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@0.1.0-preview.20",
+      "version": "1.0.0",
+      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@1.0.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -33,15 +33,15 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "07c58f1a54f250ec378c6d8d8fe708bc3507bf55e6f5fe9a962969d9b4da31413d8b92331f88b7b21fc454d27d671e9c1de98583b7f239b9200aadf3bf130f86"
+          "content": "4edf945269f834b54a1f5e6b04c3d2e19ff09270a139a2220db2cee4861514512ecd57c2d0349716dac8d323519812640beceb07d73da20af2e10f87ad8dad27"
         }
       ]
     },
     {
       "type": "library",
       "name": "CfSharp",
-      "version": "0.1.0-preview.20",
-      "purl": "pkg:nuget/CfSharp@0.1.0-preview.20",
+      "version": "1.0.0",
+      "purl": "pkg:nuget/CfSharp@1.0.0",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "5ec274b0962ee6633547c696f0e19c4eb8a7af96dfb1692ac794ca64c2f8a77b007773695c51906608172005ab7d0d29ea4a726749642394f8bbfd19192de379"
+          "content": "1cf423a3f499cd3df9624995e84f978294e126a8bf263c026be8dc2dbabbea37aa725b41352b34241a80418e2dca89de1985700219617a71777a263e71606013"
         }
       ]
     },
@@ -164,8 +164,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: LICENSE.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77"
+            "url": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77",
+            "name": "NuGet declared file license: LICENSE.txt"
           }
         }
       ],
@@ -184,8 +184,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103"
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.103",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -204,8 +204,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: sdk_license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.MSIX/1.7.251221100"
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools.MSIX/1.7.251221100",
+            "name": "NuGet declared file license: sdk_license.txt"
           }
         }
       ],
@@ -241,8 +241,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL",
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654"
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.26100.4654",
+            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL"
           }
         }
       ],
@@ -261,8 +261,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL",
-            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231"
+            "url": "https://www.nuget.org/packages/Microsoft.Windows.SDK.BuildTools/10.0.28000.3231",
+            "name": "NuGet declared url license: https://aka.ms/WinSDKLicenseURL"
           }
         }
       ],
@@ -281,8 +281,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.AI/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -301,8 +301,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Base/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -321,8 +321,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.DWrite/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -341,8 +341,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Foundation/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -361,8 +361,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.InteractiveExperiences/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -381,8 +381,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.ML/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -401,8 +401,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Runtime/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -421,8 +421,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Search/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -441,8 +441,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.Widgets/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -461,8 +461,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
@@ -481,8 +481,8 @@
       "licenses": [
         {
           "license": {
-            "name": "NuGet declared file license: license.txt",
-            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2"
+            "url": "https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.2",
+            "name": "NuGet declared file license: license.txt"
           }
         }
       ],
