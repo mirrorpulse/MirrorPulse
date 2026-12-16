@@ -248,7 +248,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 mayReplay: namespaceFence.CanReplayAsync,
                 diagnosticsDirectory: Path.Combine(paths.DataRootPath, "logs", "remote-poll"), identityResolver: identityResolver,
                 applyAdmitted: ApplyAdmittedCloudRemoteBatchAsync, readPublishedCursor: session.ReadRemotePollCursorAsync,
-                readMaterializedItems: session.ReadMaterializedRemoteItemsAsync, isConfirmedFile: session.IsConfirmedFileAsync);
+                readMaterializedItems: session.ReadMaterializedRemoteItemsAsync, compareFileRevision: session.CompareFileRevisionAsync);
 
             var application = new MirrorPulseHostApplication(
                 paths, configurationStore, configuration, hostLease, catalog, conflictCenter, systemNotifications,

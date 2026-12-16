@@ -240,8 +240,8 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
     ValueTask<ReadOnlyMemory<byte>?> ReadRemotePollCursorAsync(RootRegistration root, CancellationToken token) =>
         ValueTask.FromException<ReadOnlyMemory<byte>?>(new NotSupportedException("This runtime does not expose root polling cursors."));
 
-    ValueTask<bool> IsConfirmedFileAsync(RootRegistration root, CloudPlaceholderIdentity identity, string path, long length, CancellationToken token) =>
-        ValueTask.FromResult(false);
+    ValueTask<MirrorPulsePollRevision> CompareFileRevisionAsync(RootRegistration root, CloudPlaceholderIdentity identity, string path, long length, CancellationToken token) =>
+        ValueTask.FromResult(MirrorPulsePollRevision.Unknown);
 
     ValueTask<IReadOnlySet<Guid>> ReadMaterializedRemoteItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken token) =>
         ValueTask.FromException<IReadOnlySet<Guid>>(new NotSupportedException("This runtime does not expose materialized remote items."));
@@ -2711,22 +2711,26 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             WithCurrentLibraryAsync(stop => new MirrorPulseRemoteBatchCoordinator(fileSystem, state)
                 .ReadCursorAsync(root.InstanceId, root.RootId, stop), token);
 
-        public ValueTask<bool> IsConfirmedFileAsync(RootRegistration root, CloudPlaceholderIdentity identity, string path, long length, CancellationToken token) =>
-            WithCurrentLibraryAsync<bool>(async stop =>
+        public ValueTask<MirrorPulsePollRevision> CompareFileRevisionAsync(RootRegistration root, CloudPlaceholderIdentity identity, string path, long length, CancellationToken token) =>
+            WithCurrentLibraryAsync<MirrorPulsePollRevision>(async stop =>
             {
                 string relative = root.DirectoryName + "/" + path.Replace('\\', '/');
                 await using var transaction = await state.OpenStore.BeginTransactionAsync(stop).ConfigureAwait(false);
                 var item = await transaction.Items.GetByItemIdAsync(identity.ItemId, stop).ConfigureAwait(false);
                 await transaction.RollbackAsync(stop).ConfigureAwait(false);
-                if (item is not { IsTombstone: false, Kind: CloudItemKind.File, LocalFileId: not null } ||
-                    item.RelativePath.Replace('\\', '/') != relative || item.RemoteId != identity.RemoteId ||
-                    item.RemoteRevision != identity.RemoteRevision) return false;
+                if (item is not { IsTombstone: false, Kind: CloudItemKind.File }) return MirrorPulsePollRevision.ItemMissing;
+                if (item.RelativePath.Replace('\\', '/') != relative || item.RemoteId != identity.RemoteId)
+                    return MirrorPulsePollRevision.RouteChanged;
+                if (item.RemoteRevision != identity.RemoteRevision) return MirrorPulsePollRevision.RevisionChanged;
                 var snapshot = await fileSystem.GetFile(relative).InspectAsync(stop).ConfigureAwait(false);
-                return snapshot.ItemId == item.ItemId && snapshot.LocalFileId == item.LocalFileId &&
-                    CloudPlaceholderIdentity.TryDecode(snapshot.PlaceholderIdentity.Span, out var native) &&
-                    native.ItemId == item.ItemId && native.RemoteId == item.RemoteId &&
-                    snapshot.RemoteId == identity.RemoteId && snapshot.Length == length && !snapshot.IsTombstone &&
-                    MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, identity.RemoteRevision);
+                if (snapshot.ItemId != item.ItemId || item.LocalFileId is null || snapshot.LocalFileId != item.LocalFileId)
+                    return MirrorPulsePollRevision.BindingChanged;
+                if (!CloudPlaceholderIdentity.TryDecode(snapshot.PlaceholderIdentity.Span, out var native) ||
+                    native.ItemId != item.ItemId || native.RemoteId != item.RemoteId || native.RemoteRevision != item.RemoteRevision)
+                    return MirrorPulsePollRevision.IdentityChanged;
+                return snapshot.RemoteId == identity.RemoteId && snapshot.Length == length && !snapshot.IsTombstone &&
+                    MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, identity.RemoteRevision)
+                    ? MirrorPulsePollRevision.Confirmed : MirrorPulsePollRevision.ContentChanged;
             }, token);
 
         public ValueTask<IReadOnlySet<Guid>> ReadMaterializedRemoteItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken token) =>
@@ -3461,10 +3465,10 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         return _runtime.ReadRemotePollCursorAsync(root, cancellationToken);
     }
 
-    public ValueTask<bool> IsConfirmedFileAsync(RootRegistration root, CloudPlaceholderIdentity identity, string path, long length, CancellationToken token)
+    public ValueTask<MirrorPulsePollRevision> CompareFileRevisionAsync(RootRegistration root, CloudPlaceholderIdentity identity, string path, long length, CancellationToken token)
     {
         if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files Host session has not started.");
-        return _runtime.IsConfirmedFileAsync(root, identity, path, length, token);
+        return _runtime.CompareFileRevisionAsync(root, identity, path, length, token);
     }
 
     public ValueTask<IReadOnlySet<Guid>> ReadMaterializedRemoteItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)

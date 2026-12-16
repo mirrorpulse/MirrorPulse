@@ -3,6 +3,7 @@ using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Diagnostics;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
@@ -410,14 +411,14 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
         int checks = 0;
         await using var poller = fixture.Poller(
             readMaterializedItems: (ids, _) => ValueTask.FromResult<IReadOnlySet<Guid>>(ids.ToHashSet()),
-            isConfirmedFile: (root, identity, path, length, _) =>
+            compareFileRevision: (root, identity, path, length, _) =>
             {
                 Assert.AreEqual(fixture.First, root);
                 Assert.AreEqual("v2", identity.RemoteRevision);
                 Assert.AreEqual("file.bin", path);
                 Assert.AreEqual(1L, length);
                 checks++;
-                return ValueTask.FromResult(confirmed);
+                return ValueTask.FromResult(confirmed ? MirrorPulsePollRevision.Confirmed : MirrorPulsePollRevision.RevisionChanged);
             });
         Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
         fixture.Source.Set(fixture.First, "v2", lastWriteTime: timestamp ? DateTimeOffset.UnixEpoch : null);
@@ -588,11 +589,11 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
             IMirrorPulseRemotePollSnapshotStore? snapshots = null, IMirrorPulseRemotePollPendingStore? pending = null,
             Func<RootRegistration, CancellationToken, ValueTask<ReadOnlyMemory<byte>?>>? readPublishedCursor = null,
             Func<IReadOnlyCollection<Guid>, CancellationToken, ValueTask<IReadOnlySet<Guid>>>? readMaterializedItems = null,
-            Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<bool>>? isConfirmedFile = null) =>
+            Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<MirrorPulsePollRevision>>? compareFileRevision = null) =>
             new(Source, [AdmissionAdapter(First)], Roots, apply ?? ((_, batch, _) =>
             { Applied.Add(batch); return ValueTask.FromResult(new MirrorPulseRemotePollApplyOutcome(true, batch.FinalCursor)); }),
                 snapshotStore: snapshots ?? Snapshots, pendingStore: pending ?? Pending, currentRoots: () => Roots, namespaceWork: work,
-                mayReplay: mayReplay, readPublishedCursor: readPublishedCursor, readMaterializedItems: readMaterializedItems, isConfirmedFile: isConfirmedFile);
+                mayReplay: mayReplay, readPublishedCursor: readPublishedCursor, readMaterializedItems: readMaterializedItems, compareFileRevision: compareFileRevision);
 
         internal async Task ReopenCatalogAsync() { await Catalog.DisposeAsync(); Catalog = await MirrorPulseProductCatalog.OpenAsync(Paths); }
         public async ValueTask DisposeAsync() { await Catalog.DisposeAsync(); Directory.Delete(_directory, true); }

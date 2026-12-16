@@ -21,6 +21,16 @@ function Wait-SoakState($Edition, [string]$Id, [bool]$Online, [bool]$Queued) {
             Write-Host $detail
             $conflicts = Invoke-EditionCli $Edition @('--no-start','conflict','list')
             $conflicts.items | Select-Object -First 10 kind,reason,relativePath,errorCode | Format-Table | Out-Host
+            foreach ($root in Get-EditionDataRoots $Edition) {
+                $log = [IO.FileInfo]::new((Join-Path $root 'logs/remote-poll/mirrorpulse.log'))
+                if (!$log.Exists -or $log.Length -gt 4MB -or $log.LinkTarget -or $log.Directory.LinkTarget) { continue }
+                foreach ($line in Get-Content -LiteralPath $log.FullName -Tail 12) {
+                    try { $event = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+                    if ($event.Code -ceq 'RemotePollRevision' -and $event.Fields.pollRevision -cmatch '^[A-Za-z]{1,32}$') {
+                        Write-Host "Poll revision check: $($event.Fields.pollRevision)"
+                    }
+                }
+            }
             throw "Soak invariant failed. $detail"
         }
         if ($instance[0].enabled -eq $Online -and [bool]$instance[0].workerConnected -eq $Online -and

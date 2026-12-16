@@ -45,7 +45,7 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
     private readonly LocalRollingLogWriter? _failureLog;
     private readonly MirrorPulseRemoteIdentityResolver? _identityResolver;
     private readonly Func<RootRegistration, CancellationToken, ValueTask<ReadOnlyMemory<byte>?>>? _readPublishedCursor;
-    private readonly Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<bool>>? _isConfirmedFile;
+    private readonly Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<MirrorPulsePollRevision>>? _compareFileRevision;
     private readonly Func<IReadOnlyCollection<Guid>, CancellationToken, ValueTask<IReadOnlySet<Guid>>>? _readMaterializedItems;
 
     public MirrorPulseActiveRemotePoller(
@@ -69,7 +69,7 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
             ValueTask<MirrorPulseRemotePollApplyOutcome>>? applyAdmitted = null,
         Func<RootRegistration, CancellationToken, ValueTask<ReadOnlyMemory<byte>?>>? readPublishedCursor = null,
         Func<IReadOnlyCollection<Guid>, CancellationToken, ValueTask<IReadOnlySet<Guid>>>? readMaterializedItems = null,
-        Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<bool>>? isConfirmedFile = null)
+        Func<RootRegistration, CloudPlaceholderIdentity, string, long, CancellationToken, ValueTask<MirrorPulsePollRevision>>? compareFileRevision = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         ArgumentNullException.ThrowIfNull(instances);
@@ -108,9 +108,9 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
         if ((readPublishedCursor is not null || readMaterializedItems is not null) && (snapshotStore is not IMirrorPulseRootRemotePollBaselineStore ||
             pendingStore is not IMirrorPulseRootRemotePollPendingStore))
             throw new ArgumentException("Published cursor validation and metadata polling require durable root baseline and replay stores.", nameof(snapshotStore));
-        if (isConfirmedFile is not null && readMaterializedItems is null)
-            throw new ArgumentException("Confirmed revisions require durable metadata polling.", nameof(isConfirmedFile));
-        _isConfirmedFile = isConfirmedFile;
+        if (compareFileRevision is not null && readMaterializedItems is null)
+            throw new ArgumentException("Confirmed revisions require durable metadata polling.", nameof(compareFileRevision));
+        _compareFileRevision = compareFileRevision;
         _readPublishedCursor = readPublishedCursor;
         _readMaterializedItems = readMaterializedItems;
         if (pendingStore is not null && snapshotStore is null)
@@ -302,19 +302,30 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
         }
 
         bool includeMetadata = scoped && _readMaterializedItems is not null;
-        if (includeMetadata && _isConfirmedFile is not null)
+        if (includeMetadata && _compareFileRevision is not null)
         {
             // Upload confirmation may have advanced the official item since the last poll.
             // Never reinterpret a retained batch or consume a separate timestamp change.
             Dictionary<string, SnapshotEntry>? confirmed = null;
+            HashSet<MirrorPulsePollRevision>? reported = null;
             foreach (var (id, observed) in current)
             {
                 if (observed.ItemKind != CloudItemKind.File || observed.Length is not long length ||
                     !previous.TryGetValue(id, out var prior) || prior.ItemKind != observed.ItemKind ||
                     prior.RelativePath != observed.RelativePath || prior.RemoteRevision == observed.RemoteRevision ||
                     !SamePublicIdentity(root, prior, observed)) continue;
-                if (!await _isConfirmedFile(root, CapturedIdentity(root, observed), observed.RelativePath, length, cancellationToken)
-                    .ConfigureAwait(false)) continue;
+                var match = await _compareFileRevision(root, CapturedIdentity(root, observed), observed.RelativePath, length, cancellationToken)
+                    .ConfigureAwait(false);
+                if (_failureLog is not null && (reported ??= []).Add(match))
+                {
+                    try
+                    {
+                        await _failureLog.WriteAsync(new(LogLevel.Information, "sync", "RemotePollRevision", DateTimeOffset.UtcNow,
+                            [new("pollRevision", match.ToString())]), cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                }
+                if (match != MirrorPulsePollRevision.Confirmed) continue;
                 confirmed ??= new(previous, StringComparer.Ordinal);
                 confirmed[id] = prior with { RemoteRevision = observed.RemoteRevision, Length = length };
             }
