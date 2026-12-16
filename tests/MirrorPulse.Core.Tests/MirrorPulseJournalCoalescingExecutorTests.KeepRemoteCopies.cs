@@ -1,4 +1,6 @@
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.State;
@@ -104,6 +106,106 @@ public sealed partial class MirrorPulseJournalCoalescingExecutorTests
             (_, _) => throw new AssertFailedException("A recorded copy must not be recreated from live local content.")));
         Assert.AreEqual(calls, worker.Calls); Assert.IsFalse(File.Exists(path));
         Assert.HasCount(prepared.Intent.ConflictIds.Count, await catalog.ReadUploadConflictsAsync()); Assert.IsEmpty(rejected.Writes);
+    }
+
+    [TestMethod]
+    [DataRow("disk-full", unchecked((int)0x80070070))]
+    [DataRow("denied", unchecked((int)0x80070005))]
+    [DataRow("read-only", unchecked((int)0x80070005))]
+    [DataRow("locked", unchecked((int)0x80070020))]
+    public async Task KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart(string fault, int expected)
+    {
+        using var fixture = new Fixture(MirrorPulseCoalescedEffect.UpdateFile);
+        var rejected = new FileRemote(fixture);
+        string original = Path.Combine(fixture.Paths.DataRootPath, "original-input.bin");
+        Guid command;
+        string remotePath = string.Empty;
+        KeepRemoteCopyWorker worker;
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
+        {
+            await File.WriteAllBytesAsync(original, FinalBytes);
+            var prepared = await PrepareKeepRemoteForTestAsync(catalog, fixture, rejected);
+            command = prepared.Intent.CommandId;
+            var conflict = (await catalog.ReadUploadConflictAsync(prepared.Intent.ConflictId))!;
+            var folder = new DirectoryInfo(Path.Combine(MirrorPulseConflictDirectory.GetPath(fixture.Paths, conflict.InstanceId),
+                "remote", command.ToString("D")));
+            remotePath = Path.Combine(folder.FullName, MirrorPulseConflictFileName.Create(conflict));
+            string pending = remotePath + ".pending.json";
+            worker = new KeepRemoteCopyWorker(prepared.Intent.RemoteSource);
+            FileStream? held = null;
+            DirectorySecurity? prior = null;
+            bool applied = false;
+            var copies = new MirrorPulseConflictCopyStore(fixture.Paths, point =>
+            {
+                if (point != MirrorPulseConflictCopyCheckpoint.DataCommitted || worker.Calls == 0) return;
+                switch (fault)
+                {
+                    case "disk-full":
+                        // Simulate ERROR_DISK_FULL between data and manifest without filling the developer's disk.
+                        applied = true;
+                        throw new IOException("No room for the manifest.", expected);
+                    case "denied":
+                        using (var identity = WindowsIdentity.GetCurrent())
+                        {
+                            prior = folder.GetAccessControl(AccessControlSections.Access);
+                            var limited = folder.GetAccessControl(AccessControlSections.Access);
+                            limited.AddAccessRule(new FileSystemAccessRule(identity.User!, FileSystemRights.CreateFiles,
+                                AccessControlType.Deny));
+                            folder.SetAccessControl(limited);
+                        }
+                        break;
+                    case "read-only":
+                        File.SetAttributes(pending, FileAttributes.ReadOnly);
+                        break;
+                    case "locked":
+                        held = File.Open(pending, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        break;
+                }
+                applied = true;
+            });
+            var preserver = new MirrorPulseConflictKeepRemotePreserver(catalog, copies, new(copies, worker, worker, worker));
+            try
+            {
+                await preserver.RetainAsync(command, (_, _) => ValueTask.FromResult<Stream>(File.OpenRead(original)));
+                Assert.Fail("The fault did not interrupt preservation.");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Assert.IsTrue(applied);
+                Assert.AreEqual(expected, error.HResult);
+            }
+            finally
+            {
+                held?.Dispose();
+                if (applied && fault == "read-only") File.SetAttributes(pending, FileAttributes.Normal);
+                if (prior is not null)
+                {
+                    var restored = folder.GetAccessControl(AccessControlSections.Access);
+                    restored.SetSecurityDescriptorBinaryForm(prior.GetSecurityDescriptorBinaryForm(), AccessControlSections.Access);
+                    folder.SetAccessControl(restored);
+                }
+            }
+            var interrupted = (await catalog.ReadConflictKeepRemoteAsync(command))!;
+            Assert.IsNotNull(interrupted.LocalPreservation);
+            Assert.IsNull(interrupted.RemoteCopy);
+            Assert.AreEqual("pending", (await catalog.ReadUserCommandAsync(command))!.State);
+            Assert.HasCount(prepared.Intent.ConflictIds.Count, await catalog.ReadUploadConflictsAsync());
+            CollectionAssert.AreEqual(FinalBytes, await File.ReadAllBytesAsync(original));
+            CollectionAssert.AreEqual(SelectedRemoteBytes, await File.ReadAllBytesAsync(remotePath));
+        }
+
+        worker.Offline = true;
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var store = new MirrorPulseConflictCopyStore(fixture.Paths);
+        var retry = new MirrorPulseConflictKeepRemotePreserver(reopened, store, new(store, worker, worker, worker));
+        await using var retained = await retry.RetainAsync(command,
+            (_, _) => throw new AssertFailedException("Original local content must not be reread."));
+        Assert.AreEqual(remotePath, retained.Remote.Path);
+        CollectionAssert.AreEqual(FinalBytes, await ReadKeepRemoteCopyAsync(retained.Local!.Data));
+        CollectionAssert.AreEqual(SelectedRemoteBytes, await ReadKeepRemoteCopyAsync(retained.Remote.Data));
+        Assert.IsFalse(File.Exists(remotePath + ".pending.json"));
+        Assert.AreEqual("pending", (await reopened.ReadUserCommandAsync(command))!.State);
+        Assert.IsEmpty(rejected.Writes);
     }
 
     [TestMethod]
