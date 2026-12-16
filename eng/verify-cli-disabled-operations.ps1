@@ -630,8 +630,12 @@ try{
     $env:MIRRORPULSE_DATA_ROOT=$data;$env:MIRRORPULSE_SYNC_ROOT=$sync;$env:MIRRORPULSE_HOST_PATH=Join-Path $fixture 'host/MirrorPulse.Host.exe';$env:MIRRORPULSE_DEVELOPER_MODE='1'
     $phase='SignedTopology';Start-DisabledHost 'initial'
     $installed=Invoke-DisabledCli 'install-signed-local' @('--no-start','adapter','install','--package',(Resolve-Path $PackagePath).Path)
-    $offline=Invoke-DisabledCli 'create-offline-instance' @('--no-start','instance','create','--install-id',$installed.installedAdapterId,'--name','Offline Operations','--root','local=Offline Operations','--config',('root.local.sourceDirectory='+[IO.Path]::Combine($fixture,'source','offline')))
-    $active=Invoke-DisabledCli 'create-active-instance' @('--no-start','instance','create','--install-id',$installed.installedAdapterId,'--name','Active Progress','--root','local=Active Progress','--config',('root.local.sourceDirectory='+[IO.Path]::Combine($fixture,'source','active')))
+    $definition=@((Invoke-DisabledCli 'installed-form' @('--no-start','adapter','list')).installations |
+        Where-Object installId -CEQ $installed.installedAdapterId)
+    if($definition.Count -ne 1){throw 'The installed Local package is missing its configuration contract.'}
+    $sourceKey=if($definition[0].form.presentation){'sourceDirectory'}else{'root.local.sourceDirectory'}
+    $offline=Invoke-DisabledCli 'create-offline-instance' @('--no-start','instance','create','--install-id',$installed.installedAdapterId,'--name','Offline Operations','--root','local=Offline Operations','--config',($sourceKey+'='+[IO.Path]::Combine($fixture,'source','offline')))
+    $active=Invoke-DisabledCli 'create-active-instance' @('--no-start','instance','create','--install-id',$installed.installedAdapterId,'--name','Active Progress','--root','local=Active Progress','--config',($sourceKey+'='+[IO.Path]::Combine($fixture,'source','active')))
     $topology=Invoke-DisabledCli 'initial-topology' @('--no-start','adapter','list')
     $installation=@($topology.installations|Where-Object installId -ceq $installed.installedAdapterId)
     if($installation.Count -ne 1 -or -not $installation[0].isSigned -or $installation[0].adapterId -cne 'com.mirrorpulse.adapter.local' -or @($topology.instances).Count -ne 2 -or @($topology.roots).Count -ne 2){throw 'The fixture requires two actual signed Local single-root instances.'}

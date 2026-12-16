@@ -113,6 +113,7 @@ public static class CliDisabledFixtureLayout
             installed.Manifest.Protocol.Minimum != 2 || installed.Manifest.Protocol.Maximum != 2 ||
             installed.Manifest.RootDefinitions is not { Count: 1 } || installed.Manifest.RootDefinitions[0].Key != "local")
             throw new InvalidDataException("The disabled fixture requires its retained signed Local V2 single-root installation.");
+        string sourceKey = installed.Manifest.Presentation is null ? "root.local.sourceDirectory" : "sourceDirectory";
         var sides = new Dictionary<string, RootRegistration>(StringComparer.Ordinal);
         var rootIds = new HashSet<Guid>(); var instanceIds = new HashSet<Guid>();
         foreach (var route in marker.Routes)
@@ -130,7 +131,7 @@ public static class CliDisabledFixtureLayout
                 actual.IdentityScope != RootIdentityScope.InstanceRoot || actual.CustomEntry ||
                 actual.State != (instance.Enabled ? RootRegistrationState.Active : RootRegistrationState.Disabled) ||
                 instance.AdapterId != installed.AdapterId || instance.InstallId != installed.InstallId || instance.CredentialReferences.Count != 0 ||
-                instance.Configuration.Count != 1 || !instance.Configuration.TryGetValue("root.local.sourceDirectory", out string? source) ||
+                instance.Configuration.Count != 1 || !instance.Configuration.TryGetValue(sourceKey, out string? source) ||
                 !Path.IsPathFullyQualified(source) || !string.Equals(source, sourceDirectory, StringComparison.OrdinalIgnoreCase) ||
                 !sides.TryAdd(route.FixtureSide, actual))
                 throw new InvalidDataException("The disabled fixture lost its exact private source, instance or declared root state.");
