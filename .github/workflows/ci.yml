@@ -252,7 +252,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [disabled-backlog, legacy-source, edited-source]
+        # Full shell acceptance already runs creation and offline operations on its shared publication.
+        scenario: ${{ fromJSON(inputs.s06_recovery_only && '["disabled-backlog","legacy-source","edited-source","controlled-create","disabled-operations"]' || '["disabled-backlog","legacy-source","edited-source"]') }}
     env:
       MIRRORPULSE_NATIVE_TEST: '1'
       S06_RECOVERY_SCENARIO: ${{ matrix.scenario }}
@@ -297,6 +298,12 @@ jobs:
           New-Item -ItemType Directory -Path $evidencePath -Force | Out-Null
           $report = Join-Path $evidencePath 'report.json'
           switch -CaseSensitive ($env:S06_RECOVERY_SCENARIO) {
+            'controlled-create' {
+              pwsh ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -PackagePath $packages[0].FullName -Coalescing -CoalescingAction KeepRemote -CreateConflict -EvidencePath $report
+            }
+            'disabled-operations' {
+              pwsh ./eng/verify-cli-disabled-operations.ps1 -Runtime win-arm64 -PackagePath $packages[0].FullName -EvidencePath $report
+            }
             'disabled-backlog' {
               pwsh ./eng/verify-cli-disabled-operations.ps1 -Runtime win-arm64 -PackagePath $packages[0].FullName -LargeBacklog -EvidencePath $report
             }

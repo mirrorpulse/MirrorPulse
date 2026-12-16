@@ -12,7 +12,7 @@ public enum MirrorPulseStartupFailureSite
     Unknown, InitializationRead, InitializationAdmission, InitializationInventory, InitializationAnchorProtection,
     InitializationAnchorRegistration, InitializationAudit, AnchorGuard, AnchorHistory, AnchorPermissionPreparation,
     AnchorProtectedPermission, AnchorVerification, AnchorPermissionPolicy, AnchorPermissionCatalog,
-    LibraryStart, LibraryStoreOpen
+    LibraryStart, LibraryStoreOpen, KeepRemoteRecovery, TransferRecovery, RootJournalRecovery, RemoteUpdateRecovery, AnchorDiscovery
 }
 
 public enum MirrorPulseStartupMissingResource

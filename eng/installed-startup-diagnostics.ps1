@@ -12,7 +12,8 @@ function Get-InstalledHostStartupDiagnostics {
     $categories = @('IO','InvalidData','Authorization','Cancelled','Internal','MutationAmbiguous','WorkerOffline','WorkerDisconnected','WorkerRejected')
     $sites = @('Unknown','InitializationRead','InitializationAdmission','InitializationInventory','InitializationAnchorProtection',
         'InitializationAnchorRegistration','InitializationAudit','AnchorGuard','AnchorHistory','AnchorPermissionPreparation','AnchorProtectedPermission',
-        'AnchorVerification','AnchorPermissionPolicy','AnchorPermissionCatalog','LibraryStart','LibraryStoreOpen')
+        'AnchorVerification','AnchorPermissionPolicy','AnchorPermissionCatalog','LibraryStart','LibraryStoreOpen',
+        'KeepRemoteRecovery','TransferRecovery','RootJournalRecovery','RemoteUpdateRecovery','AnchorDiscovery')
     $kinds = @('FileNotFound','DirectoryNotFound','DllNotFound','Native','Other')
     $runtimeInformation = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
         [Text.Encoding]::UTF8.GetBytes('SYSTEM.RUNTIME.INTEROPSERVICES.RUNTIMEINFORMATION')))

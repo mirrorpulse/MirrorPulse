@@ -1924,7 +1924,15 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
                     throw new PlatformNotSupportedException("Automatic namespace startup requires Windows 11 24H2 or later.");
                 NoteStartup("NamespaceStartupBegin");
-                await RecoverKeepRemoteBeforeStartupAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await RecoverKeepRemoteBeforeStartupAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (InvalidDataException error)
+                {
+                    MirrorPulseStartupFailureTrace.Record(error, MirrorPulseStartupFailureSite.KeepRemoteRecovery);
+                    throw;
+                }
                 await WithAdmittedInstancesLibraryAsync(router!.Registrations.Select(root => root.InstanceId).Distinct(),
                     BootstrapNamespaceAsync, cancellationToken).ConfigureAwait(false);
                 NoteStartup("NamespaceStartupCompleted");
@@ -2005,68 +2013,79 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         [SupportedOSPlatform("windows10.0.26100")]
         private async ValueTask<bool> BootstrapNamespaceAsync(IMirrorPulseInstanceScheduler instances, CancellationToken token)
         {
-            // Original creation receipts, observed targets, native retirements and started ACKs can settle before the new
-            // role rotates inherited protection. Startup still audits each root
-            // before granting normal admission.
-            if (transfers is not null && _transferJournal is not null)
+            var site = MirrorPulseStartupFailureSite.TransferRecovery;
+            try
             {
-                var coordinator = TransferCoordinator();
-                foreach (Guid operation in await catalog!.ReadStartedUnpublishedFileTransfersAsync(token).ConfigureAwait(false))
+                // Original creation receipts, observed targets, native retirements and started ACKs can settle before the new
+                // role rotates inherited protection. Startup still audits each root
+                // before granting normal admission.
+                if (transfers is not null && _transferJournal is not null)
                 {
-                    try { await coordinator.SettleObservedFileTransferTargetAsync(operation, token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                    var coordinator = TransferCoordinator();
+                    foreach (Guid operation in await catalog!.ReadStartedUnpublishedFileTransfersAsync(token).ConfigureAwait(false))
                     {
-                        // Both roots remain fenced by the original transfer.
+                        try { await coordinator.SettleObservedFileTransferTargetAsync(operation, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                        {
+                            // Both roots remain fenced by the original transfer.
+                        }
+                    }
+                    foreach (var (operation, ordinal) in await catalog!.ReadStartedUnregisteredDirectoryTransferBirthsAsync(null, token).ConfigureAwait(false))
+                    {
+                        try { _ = await coordinator.SettleObservedDirectoryTransferBirthAsync(operation, ordinal, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                        {
+                            // Both roots remain fenced by the original transfer.
+                        }
+                    }
+                    foreach (Guid operation in await catalog.ReadStartedDirectoryTransferRetirementsAsync(token).ConfigureAwait(false))
+                    {
+                        try { _ = await coordinator.SettleStartedDirectoryRetirementAsync(operation, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                        {
+                            // Both roots remain fenced by the original transfer.
+                        }
+                    }
+                    foreach (Guid operation in await catalog.ReadStartedDirectoryTransferAcknowledgementsAsync(token).ConfigureAwait(false))
+                    {
+                        try { _ = await coordinator.ReplayStartedDirectoryAcknowledgementAsync(operation, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                        {
+                            // The original retains both fences and startup reports its operation.
+                        }
                     }
                 }
-                foreach (var (operation, ordinal) in await catalog!.ReadStartedUnregisteredDirectoryTransferBirthsAsync(null, token).ConfigureAwait(false))
-                {
-                    try { _ = await coordinator.SettleObservedDirectoryTransferBirthAsync(operation, ordinal, token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                site = MirrorPulseStartupFailureSite.RootJournalRecovery;
+                if (_rootLabelJournalRecovery is { } rootJournal)
+                    foreach (var root in router!.Registrations)
                     {
-                        // Both roots remain fenced by the original transfer.
+                        try { _ = await rootJournal.RecoverRootAsync(root.RootId, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                        {
+                            // The original remains pending and fences this root. Its current
+                            // startup outcome reports required recovery without inventing a return.
+                        }
                     }
-                }
-                foreach (Guid operation in await catalog.ReadStartedDirectoryTransferRetirementsAsync(token).ConfigureAwait(false))
-                {
-                    try { _ = await coordinator.SettleStartedDirectoryRetirementAsync(operation, token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-                    {
-                        // Both roots remain fenced by the original transfer.
-                    }
-                }
-                foreach (Guid operation in await catalog.ReadStartedDirectoryTransferAcknowledgementsAsync(token).ConfigureAwait(false))
-                {
-                    try { _ = await coordinator.ReplayStartedDirectoryAcknowledgementAsync(operation, token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-                    {
-                        // The original retains both fences and startup reports its operation.
-                    }
-                }
-            }
-            if (_rootLabelJournalRecovery is { } rootJournal)
+                // Reconcile already committed SDK update outcomes before rotating the old
+                // coherent role graph. Uncertain starts retain their original closed root.
+                site = MirrorPulseStartupFailureSite.RemoteUpdateRecovery;
+                var updateRecovery = new MirrorPulseRemoteUpdateCoordinator(fileSystem, state, catalog!, router!, _namespaceExecution!, _namespaceActor!);
                 foreach (var root in router!.Registrations)
-                {
-                    try { _ = await rootJournal.RecoverRootAsync(root.RootId, token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                    foreach (var update in await catalog!.ReadPendingNamespaceRemoteUpdatesAsync(root.RootId, token).ConfigureAwait(false))
                     {
-                        // The original remains pending and fences this root. Its current
-                        // startup outcome reports required recovery without inventing a return.
+                        try { await updateRecovery.SettleRecordedAsync(update, null, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                        {
+                            // Startup's validated pending-operation discovery leaves this root
+                            // closed without replacing its owner with a new initializer.
+                        }
                     }
-                }
-            // Reconcile already committed SDK update outcomes before rotating the old
-            // coherent role graph. Uncertain starts retain their original closed root.
-            var updateRecovery = new MirrorPulseRemoteUpdateCoordinator(fileSystem, state, catalog!, router!, _namespaceExecution!, _namespaceActor!);
-            foreach (var root in router!.Registrations)
-                foreach (var update in await catalog!.ReadPendingNamespaceRemoteUpdatesAsync(root.RootId, token).ConfigureAwait(false))
-                {
-                    try { await updateRecovery.SettleRecordedAsync(update, null, token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-                    {
-                        // Startup's validated pending-operation discovery leaves this root
-                        // closed without replacing its owner with a new initializer.
-                    }
-                }
+            }
+            catch (InvalidDataException error)
+            {
+                MirrorPulseStartupFailureTrace.Record(error, site);
+                throw;
+            }
             var started = await new MirrorPulseNamespaceStartupCoordinator(fileSystem, catalog!, router!, _namespaceExecution!,
                 _namespaceActor!, instances, _permissions!, namespaceWork!, NoteStartup, RecoverRemoteDeleteBeforeAuditAsync,
                 RecoverRemoteDeleteRejectionBeforeAuditAsync).StartAsync(token).ConfigureAwait(false);

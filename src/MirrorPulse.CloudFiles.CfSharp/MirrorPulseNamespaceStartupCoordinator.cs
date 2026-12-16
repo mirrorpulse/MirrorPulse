@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.Versioning;
 using CfSharp;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Diagnostics;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
@@ -43,7 +44,16 @@ internal sealed class MirrorPulseNamespaceStartupCoordinator(CloudFileSystem fil
             await using var retainedEntryGuard = entryGuard;
             var configured = router.Registrations.ToDictionary(root => root.RootId);
             progress?.Invoke("NamespaceAnchorDiscoveryBegin");
-            var existing = await ReadExistingRootsAsync(configured.Values.ToArray(), cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<RootRegistration> existing;
+            try
+            {
+                existing = await ReadExistingRootsAsync(configured.Values.ToArray(), cancellationToken).ConfigureAwait(false);
+            }
+            catch (InvalidDataException error)
+            {
+                MirrorPulseStartupFailureTrace.Record(error, MirrorPulseStartupFailureSite.AnchorDiscovery);
+                throw;
+            }
             progress?.Invoke("NamespaceAnchorDiscoveryCompleted");
             foreach (var pending in await catalog.ReadPendingNamespaceInitializationsAsync(cancellationToken).ConfigureAwait(false))
             {
