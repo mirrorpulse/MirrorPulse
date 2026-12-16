@@ -820,7 +820,10 @@ $directProfile
         $evidence.customStillRunningAfterStandardUninstall = $true
 
         $evidence.phase = 'Reinstall standard alongside the upgraded direct edition'
-        Install-EditionWithRuntime -Path $standardPackage.FullName -Runtime $runtime
+        # The live custom edition already owns a reference to the installed framework.
+        # Re-deploying that framework can terminate the very process we must preserve.
+        Add-AppxPackage -Path $standardPackage.FullName -ErrorAction Stop
+        Assert-CustomContinuity
         $standard.Installed = Get-AppxPackage -Name $standard.PackageName
         $edition = $standard
         $hostAttempt = [DateTimeOffset]::UtcNow
