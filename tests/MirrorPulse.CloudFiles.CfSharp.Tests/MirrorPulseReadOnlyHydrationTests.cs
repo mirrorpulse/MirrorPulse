@@ -13,6 +13,94 @@ public sealed class MirrorPulseReadOnlyHydrationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
+    [TestMethod, DoNotParallelize, TestCategory("NativeCloudFiles")]
+    public async Task ProtectedConversionRetainsOriginalContentObservations()
+    {
+        if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
+            Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
+        MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = deadline.Token;
+        foreach (var (length, descriptor) in new[] { (0, true), (4097, false), (4097, true) })
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
+            var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
+            var registry = new CfSharpMirrorPulseCloudRootRegistry();
+            byte[] bytes = Enumerable.Repeat((byte)0x45, length).ToArray();
+            var provider = new FixtureContent(bytes);
+            registry.Register(new(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
+            try
+            {
+                var state = new MirrorPulseCfSharpStateSession(paths);
+                CloudOperationJournalEntry[] originals;
+                await using (var owner = new MirrorPulseCloudFileSystemBuilder(paths)
+                    .WithStateStore(state).WithContentProvider(provider).Build())
+                {
+                    await owner.StartAsync(token);
+                    await using var feed = owner.CreateLocalChangeFeed();
+                    await feed.StartAsync(token);
+                    var file = owner.GetFile("import.bin");
+                    await File.WriteAllBytesAsync(file.FullPath, bytes, token);
+                    // Wait for the ordinary creation to own its identity before converting it.
+                    var ordinary = await file.InspectAsync(token);
+                    while (ordinary.ItemId is null)
+                    {
+                        await Task.Delay(100, token);
+                        ordinary = await file.InspectAsync(token);
+                    }
+                    Assert.IsNotNull(ordinary.LocalBinding);
+                    Assert.IsFalse(ordinary.IsPlaceholder);
+                    var identity = new CloudPlaceholderIdentity(ordinary.ItemId.Value, ordinary.RemoteId ?? "local-import");
+                    await Task.Delay(500, token);
+                    var before = await ReadContentJournalAsync(state, token);
+                    var receipt = await file.RunProtectedLocalOperationAsync(
+                        CloudProtectedLocalOperationRequest.ForLocalConversion(ordinary.LocalBinding, identity),
+                        async (scope, stop) =>
+                        {
+                            if (descriptor)
+                                await scope.ApplyAccessDescriptorAsync(await scope.ReadAccessDescriptorAsync(stop), stop);
+                        }, token);
+                    Assert.AreEqual(CloudProtectedLocalOperationOutcome.Completed, receipt.Outcome);
+                    Assert.IsTrue(receipt.NativeIdentityPrepared && receipt.DurableProjectionCommitted && receipt.Drained);
+                    await Task.Delay(1500, token);
+                    var after = await file.InspectAsync(token);
+                    Assert.AreEqual(ordinary.LocalBinding, after.LocalBinding);
+                    Assert.AreEqual(identity.ItemId, after.ItemId);
+                    Assert.IsTrue(after.IsPlaceholder);
+                    CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(file.FullPath, token));
+                    originals = await ReadContentJournalAsync(state, token);
+                    TestContext.WriteLine($"ProtectedImport length={length} descriptor={descriptor} before={before.Length} " +
+                        $"beforeUnbound={before.Count(row => row.ItemId is null)} after={originals.Length} " +
+                        $"afterUnbound={originals.Count(row => row.ItemId is null)}");
+                    Assert.IsTrue(originals.All(row => row.ItemId is null || row.ItemId == identity.ItemId));
+                    foreach (var row in before) Assert.IsTrue(originals.Any(entry => entry.OperationId == row.OperationId));
+                }
+
+                var reopened = new MirrorPulseCfSharpStateSession(paths);
+                await using var next = new MirrorPulseCloudFileSystemBuilder(paths)
+                    .WithStateStore(reopened).WithContentProvider(provider).Build();
+                await next.StartAsync(token);
+                await using var resumed = next.CreateLocalChangeFeed();
+                await resumed.StartAsync(token);
+                var retained = await ReadContentJournalAsync(reopened, token);
+                foreach (var row in originals)
+                {
+                    var actual = retained.Single(entry => entry.OperationId == row.OperationId);
+                    Assert.AreEqual(row.Sequence, actual.Sequence);
+                    Assert.AreEqual(row.ItemId, actual.ItemId);
+                    Assert.AreEqual(row.CreatedAt, actual.CreatedAt);
+                    Assert.IsTrue(row.Payload.Span.SequenceEqual(actual.Payload.Span));
+                }
+                Assert.AreEqual(0, provider.Reads);
+            }
+            finally
+            {
+                registry.Unregister(paths.SyncRootPath);
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
     [TestMethod]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]

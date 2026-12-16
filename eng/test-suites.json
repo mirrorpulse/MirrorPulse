@@ -299,6 +299,7 @@
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseLocalBatchMapperTests.NativeJournalBatchRetainsOperationIdentityWithoutContentPayload",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ApprovedRemoteDeleteSettlesWithTheFeedRunning",
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ProtectedConversionRetainsOriginalContentObservations",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.SourceWriteKeepsItsBindingAfterReopeningTheFeed",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning",
@@ -528,6 +529,7 @@
     "readOnlyHydration": [
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReadOnlyHydrationDoesNotPublishAContentUpdate",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ApprovedRemoteDeleteSettlesWithTheFeedRunning",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ProtectedConversionRetainsOriginalContentObservations",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.SourceWriteKeepsItsBindingAfterReopeningTheFeed",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteMoveConvergesAfterOrdinaryReadWithTheFeedRunning",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.RemoteUpdateConvergesAfterOrdinaryReadWithTheFeedRunning",
