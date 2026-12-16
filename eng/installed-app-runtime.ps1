@@ -37,7 +37,10 @@ function Install-EditionWithRuntime {
     $dependency = Get-InstalledAppRuntimeDependency -Runtime $Runtime
     for ($attempt = 1; $attempt -le 4; $attempt++) {
         try {
-            Add-AppxPackage -Path $Path -DependencyPath $dependency -ErrorAction Stop
+            # Only a disposable hosted VM can close a blocking inbox app on the final retry.
+            $hostedRetry = $attempt -eq 4 -and $env:GITHUB_ACTIONS -ceq 'true' -and
+                $env:RUNNER_ENVIRONMENT -ceq 'github-hosted' -and $env:RUNNER_OS -ceq 'Windows'
+            Add-AppxPackage -Path $Path -DependencyPath $dependency -ForceApplicationShutdown:$hostedRetry -ErrorAction Stop
             return
         } catch {
             # An inbox app may briefly be registering the shared runtime on a cold hosted desktop.
