@@ -45,6 +45,26 @@ public sealed partial class CliTransferEvidencePolicyTests
         Assert.AreEqual(1, result.ExitCode, result.Output + result.Error);
     }
 
+    [TestMethod]
+    [DataRow("valid", 0)]
+    [DataRow("share-retained", 1)]
+    [DataRow("wrong-hash", 1)]
+    [DataRow("mixed", 1)]
+    public async Task SmbRequiresNetworkReadAndRemovalOfItsShare(string scenario, int expected)
+    {
+        var evidence = JsonNode.Parse(CrossPackageEvidence().ToJsonString().Replace("webdav", "smb", StringComparison.Ordinal))!.AsObject();
+        evidence["schemaVersion"] = 4;
+        evidence["audit"]!["schemaVersion"] = 4;
+        if (scenario != "mixed") evidence.Remove("webDavServer");
+        evidence["smb"] = new JsonObject
+        {
+            ["shareRemoved"] = scenario != "share-retained",
+            ["forwardSha256"] = scenario == "wrong-hash" ? new string('f', 64) : evidence["cases"]![0]!["restartedTargetSha256"]!.DeepClone()
+        };
+        var result = await ExerciseAsync(evidence, requireSingleRoot: true);
+        Assert.AreEqual(expected, result.ExitCode, result.Output + result.Error);
+    }
+
     internal static JsonObject CrossPackageEvidence()
     {
         var evidence = SingleRootEvidence(); evidence["schemaVersion"] = 3; evidence["audit"]!["schemaVersion"] = 3;

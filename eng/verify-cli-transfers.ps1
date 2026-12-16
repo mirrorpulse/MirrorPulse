@@ -3,6 +3,7 @@ param(
     [ValidateSet('win-x64', 'win-arm64')][string]$Runtime = 'win-arm64',
     [Parameter(Mandatory)][string]$PackagePath,
     [string]$WebDavPackagePath,
+    [string]$SmbPackagePath,
     [string]$LegacySourcePackagePath,
     [switch]$VerifyDirectoryTransfer,
     [switch]$VerifyPreparedTransferReenable,
@@ -25,7 +26,15 @@ if ($LASTEXITCODE -ne 0 -or $sourceSha -cnotmatch '\A[0-9a-f]{40}\z' -or ($env:G
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('MirrorPulse-cli-transfer-' + [guid]::NewGuid().ToString('N'))
 $sync = Join-Path $fixture 'sync'; $data = Join-Path $fixture 'data'
 $evidenceFile = [IO.Path]::GetFullPath($EvidencePath)
-$crossPackage = -not [string]::IsNullOrWhiteSpace($WebDavPackagePath)
+$smb = ![string]::IsNullOrWhiteSpace($SmbPackagePath)
+if ($smb -and ($WebDavPackagePath -or $VerifyRemoteSyncRecovery -or $VerifyResidentRemoteSync -or
+    $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted')) {
+    throw 'The SMB transfer fixture requires its own disposable hosted runner scenario.'
+}
+$crossPackage = $smb -or ![string]::IsNullOrWhiteSpace($WebDavPackagePath)
+$secondPackage = if ($smb) { $SmbPackagePath } else { $WebDavPackagePath }
+$targetKey = if ($smb) { 'smb' } elseif ($crossPackage) { 'webdav' } else { 'local' }
+$ownedShare = $null
 $legacySource = -not [string]::IsNullOrWhiteSpace($LegacySourcePackagePath)
 if ($VerifyDirectoryTransfer -and $crossPackage) { throw 'The CLI directory command fixture requires two Local instances.' }
 if ($VerifyPreparedTransferReenable -and $crossPackage) { throw 'The prepared file reenable fixture requires two Local instances.' }
@@ -33,9 +42,9 @@ if ($VerifyResidentRemoteSync -and ($VerifyRemoteSyncRecovery -or $VerifyDirecto
     throw 'The resident remote sync fixture runs independently of transfer and restart scenarios.'
 }
 if ($legacySource -and ($crossPackage -or $VerifyPreparedTransferReenable)) { throw 'Select the signed Local protocol-switch fixture independently.' }
-$schemaVersion = if ($crossPackage) { 3 } else { 2 }
+$schemaVersion = if ($smb) { 4 } elseif ($crossPackage) { 3 } else { 2 }
 $originalsName = if ($VerifyResidentRemoteSync) { [IO.Path]::GetFileNameWithoutExtension($evidenceFile) + '.originals' }
-    elseif ($crossPackage) { 'cli-cross-package.originals' } else { 'cli-transfers.originals' }
+    elseif ($smb) { 'cli-smb.originals' } elseif ($crossPackage) { 'cli-cross-package.originals' } else { 'cli-transfers.originals' }
 $originals = Join-Path ([IO.Path]::GetDirectoryName($evidenceFile)) $originalsName
 New-Item -ItemType Directory -Path $originals -Force | Out-Null
 $savedEnvironment = @{}
@@ -349,15 +358,15 @@ try {
         }finally{ $package.Dispose() }
     }
     if ($crossPackage) {
-        $package = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $WebDavPackagePath).Path)
+        $package = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $secondPackage).Path)
         try {
             $entry = $package.GetEntry('manifest.json')
-            if ($null -eq $entry -or $entry.Length -gt 1048576) { throw 'The WebDAV package manifest is missing or exceeds its fixture limit.' }
+            if ($null -eq $entry -or $entry.Length -gt 1048576) { throw 'The second package manifest is missing or exceeds its fixture limit.' }
             $reader = [IO.StreamReader]::new($entry.Open())
             try { $manifest = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-            if ($manifest.adapterId -cne 'com.mirrorpulse.adapter.webdav' -or $manifest.protocol.minimum -ne 2 -or $manifest.protocol.maximum -ne 2 -or
-                @($manifest.rootDefinitions).Count -ne 1 -or $manifest.rootDefinitions[0].key -cne 'webdav') {
-                throw 'The cross-package fixture requires the actual WebDAV V2 single-root manifest.'
+            if ($manifest.adapterId -cne ("com.mirrorpulse.adapter." + $targetKey) -or $manifest.protocol.minimum -ne 2 -or $manifest.protocol.maximum -ne 2 -or
+                @($manifest.rootDefinitions).Count -ne 1 -or $manifest.rootDefinitions[0].key -cne $targetKey) {
+                throw 'The cross-package fixture requires the selected V2 single-root manifest.'
             }
         } finally { $package.Dispose() }
     }
@@ -392,7 +401,16 @@ try {
     }
     $script:transferCli = Join-Path $fixture 'cli/mp.exe'
     $script:transferProbe = Join-Path $fixture 'probe/MirrorPulse.CfSharp.CrashProbe.dll'
-    if ($crossPackage) {
+    if ($smb) {
+        $shareName = Split-Path $fixture -Leaf
+        $backing = Join-Path $fixture 'source/right'
+        $ownedShare = New-SmbShare -Name $shareName -Path $backing -FullAccess $env:USERNAME -ErrorAction Stop
+        $networkPath = "\\localhost\$shareName"
+        if ((Get-SmbShare -Name $shareName).Path -ine $backing -or
+            (Read-TransferHash "$networkPath\reverse.bin") -cne (Read-TransferHash (Join-Path $backing 'reverse.bin'))) {
+            throw 'The SMB backing file did not match the generated input.'
+        }
+    } elseif ($crossPackage) {
         $start = [Diagnostics.ProcessStartInfo]::new('dotnet')
         $start.UseShellExecute = $false; $start.CreateNoWindow = $true
         $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
@@ -419,17 +437,17 @@ try {
     $sourceKey = if ($legacySource) { 'sourceDirectory' } else { $localKey }
     $sourceInstance = Invoke-TransferCli @('--json', 'instance', 'create', '--install-id', $installId, '--name', 'Transfer source',
         '--root', 'local=Transfer Left', '--config', ($sourceKey+'='+[IO.Path]::Combine($fixture, 'source', 'left')))
-    $targetKey = if ($crossPackage) { 'webdav' } else { 'local' }
     $targetInstallId = $installId
     if ($crossPackage) {
-        $webDavInstallation = Invoke-TransferCli @('--json', 'adapter', 'install', '--package', (Resolve-Path $WebDavPackagePath).Path)
-        $targetInstallId = $webDavInstallation.data.installedAdapterId
-        $webDavDefinition = @((Invoke-TransferCli @('--json', '--no-start', 'adapter', 'list')).data.installations |
+        $targetInstallation = Invoke-TransferCli @('--json', 'adapter', 'install', '--package', (Resolve-Path $secondPackage).Path)
+        $targetInstallId = $targetInstallation.data.installedAdapterId
+        $targetDefinition = @((Invoke-TransferCli @('--json', '--no-start', 'adapter', 'list')).data.installations |
             Where-Object installId -CEQ $targetInstallId)
-        if ($webDavDefinition.Count -ne 1) { throw 'The installed WebDAV package did not expose its configuration contract.' }
-        $endpointKey = if ($webDavDefinition[0].form.presentation) { 'endpoint' } else { 'root.webdav.endpoint' }
+        if ($targetDefinition.Count -ne 1) { throw 'The installed target package did not expose its configuration contract.' }
+        $networkKey = if ($targetDefinition[0].form.presentation) { 'networkPath' } else { 'root.smb.networkPath' }
+        $endpointKey = if ($targetDefinition[0].form.presentation) { 'endpoint' } else { 'root.webdav.endpoint' }
     }
-    $targetConfiguration = if ($crossPackage) { $endpointKey + '=' + $endpoint.AbsoluteUri } else { $localKey + '=' + [IO.Path]::Combine($fixture, 'source', 'right') }
+    $targetConfiguration = if ($smb) { $networkKey + '=' + $networkPath } elseif ($crossPackage) { $endpointKey + '=' + $endpoint.AbsoluteUri } else { $localKey + '=' + [IO.Path]::Combine($fixture, 'source', 'right') }
     $targetInstance = Invoke-TransferCli @('--json', 'instance', 'create', '--install-id', $targetInstallId, '--name', 'Transfer target',
         '--root', ($targetKey + '=Transfer Right'), '--config', $targetConfiguration)
     $topology = (Invoke-TransferCli @('--json', '--no-start', 'adapter', 'list')).data
@@ -450,7 +468,7 @@ try {
     if ($VerifyRemoteSyncRecovery) { $marker.pollPrefixInterruption = $true }
     if ($VerifyResidentRemoteSync) { $marker.residentRemoteSync = $true }
     if ($legacySource) { $marker.legacySourceConfiguration=$true }
-    if ($crossPackage) { $marker.webDavEndpoint = $endpoint.AbsoluteUri }
+    if ($WebDavPackagePath) { $marker.webDavEndpoint = $endpoint.AbsoluteUri }
     if ($VerifyDirectoryTransfer) { $marker.directoryTransferOperationId = $directoryOperation }
     Save-TransferFixtureMarker
     Invoke-TransferCli @('--json', 'host', 'restart') | Out-Null
@@ -629,6 +647,15 @@ try {
     }
     Invoke-TransferCli @('--json', '--no-start', 'host', 'stop') | Out-Null; Wait-TransferHostStopped
     Stop-TransferWebDav
+    if ($smb) {
+        $observedTarget = Read-TransferHash "$networkPath\forward-moved.bin"
+        if ($observedTarget -cne (Read-TransferHash (Join-Path $backing 'forward-moved.bin'))) {
+            throw 'The transferred SMB data differs from its backing file.'
+        }
+        Remove-SmbShare -InputObject $ownedShare -Force -ErrorAction Stop
+        $ownedShare = $null
+        if (Get-SmbShare -Name $shareName -ErrorAction SilentlyContinue) { throw 'The fixture share still exists.' }
+    }
     $phase = 'StoppedHostReceipts'
     $audit = Invoke-TransferProbe -Mode audit
     Write-TransferOriginal -Name 'stopped-host-receipts' -Value ([ordered]@{sourceSha=$sourceSha;runId=$env:GITHUB_RUN_ID;schemaVersion=$schemaVersion;audit=$audit})
@@ -639,7 +666,11 @@ try {
     if ($crossPackage) {
         $report.packages = @($fixtureInstallations | ForEach-Object { [ordered]@{installId=$_.installId;adapterId=$_.adapterId;packageSha256=$_.packageSha256;isSigned=$_.isSigned} })
         $report.workerBindings = $workerBindings
-        $report.webDavServer = Get-Content -Raw -LiteralPath (Join-Path $fixture 'webdav-server.json') | ConvertFrom-Json
+        if ($smb) {
+            $report.smb = @{ shareRemoved=$true; forwardSha256=$observedTarget }
+        } else {
+            $report.webDavServer = Get-Content -Raw -LiteralPath (Join-Path $fixture 'webdav-server.json') | ConvertFrom-Json
+        }
     }
     if ($null -ne $directoryCase) { $report.directory = $directoryCase }
     if ($VerifyRemoteSyncRecovery) { $report.remoteSync = $remoteSync }
@@ -724,6 +755,10 @@ try {
                 } catch { Write-Host 'The original transfer upload-intent observer was unavailable.' }
             }
             Stop-TransferWebDav
+            if ($ownedShare) {
+                Remove-SmbShare -InputObject $ownedShare -Force -ErrorAction Stop
+                $ownedShare = $null
+            }
             if (Test-Path -LiteralPath $fixture) {
                 $resolved = [IO.Path]::GetFullPath($fixture)
                 if ([IO.Path]::GetDirectoryName($resolved) -ine [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -or
@@ -754,6 +789,7 @@ try {
             } catch { Write-Host 'The owned WebDAV fixture requires cleanup after the original teardown failure.' }
             finally { $script:webDavProcess.Dispose(); $script:webDavProcess = $null }
         }
+        if ($ownedShare) { Remove-SmbShare -InputObject $ownedShare -Force -ErrorAction Stop }
         foreach ($name in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') }
     }
 }

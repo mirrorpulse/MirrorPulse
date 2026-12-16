@@ -36,6 +36,7 @@ function Assert-CliPreparedTransferRestart {
         -not [DateTimeOffset]::TryParse([string]$status.copyStartedAt, [ref]$copy) -or $copy -lt $prior) {
         throw 'The retained copy cannot precede the original preparation.'
     }
+    $rightKey = if ($Evidence.schemaVersion -eq 4) { 'smb' } else { 'webdav' }
     $workers = @($Restart.resumeWorkers)
     if (($Restart.preparedBy -isnot [int] -and $Restart.preparedBy -isnot [long]) -or $Restart.preparedBy -le 0 -or
         $Restart.preparedBy -ne $Evidence.hostProcessBeforeRestart -or
@@ -43,10 +44,10 @@ function Assert-CliPreparedTransferRestart {
         $Restart.resumedBy -in @($Restart.preparedBy, $Evidence.hostProcessAfterRestart) -or $workers.Count -ne 2 -or
         @($workers.processId | Select-Object -Unique).Count -ne 2 -or
         @($workers | Where-Object { ($_.processId -isnot [int] -and $_.processId -isnot [long]) -or $_.processId -le 0 -or
-            $_.processId -in @($Evidence.workerProcessIds) -or $_.adapterId -cnotin @('com.mirrorpulse.adapter.local', 'com.mirrorpulse.adapter.webdav') }).Count) {
+            $_.processId -in @($Evidence.workerProcessIds) -or $_.adapterId -cnotin @('com.mirrorpulse.adapter.local', "com.mirrorpulse.adapter.$rightKey") }).Count) {
         throw 'Resumed first copy requires independent Host and signed Worker processes.'
     }
-    if ($Evidence.schemaVersion -eq 3) {
+    if ($Evidence.schemaVersion -in @(3, 4)) {
         foreach ($package in $Evidence.packages) {
             if (@($workers | Where-Object { $_.installId -ceq $package.installId -and $_.adapterId -ceq $package.adapterId }).Count -ne 1) {
                 throw 'First copy after restart must use the same two signed package installations.'
@@ -65,9 +66,10 @@ function Assert-CliTransferObservations {
     param([Parameter(Mandatory)][object]$Evidence, [switch]$BeforeCleanup, [switch]$RequireSingleRoot,
         [switch]$RequireDirectory, [switch]$RequirePreparedRestart)
 
-    $crossPackage = $Evidence.schemaVersion -eq 3
-    $singleRoot = $Evidence.schemaVersion -in @(2, 3)
-    if ($Evidence.schemaVersion -notin @(1, 2, 3) -or (($RequireSingleRoot -or $RequirePreparedRestart) -and -not $singleRoot) -or
+    $crossPackage = $Evidence.schemaVersion -in @(3, 4)
+    $rightKey = if ($Evidence.schemaVersion -eq 4) { 'smb' } else { 'webdav' }
+    $singleRoot = $Evidence.schemaVersion -in @(2, 3, 4)
+    if ($Evidence.schemaVersion -notin @(1, 2, 3, 4) -or (($RequireSingleRoot -or $RequirePreparedRestart) -and -not $singleRoot) -or
         $Evidence.sourceSha -cnotmatch '\A[0-9a-f]{40}\z' -or $Evidence.runtime -notin @('win-x64', 'win-arm64') -or
         $Evidence.signedInstallation -isnot [bool] -or -not $Evidence.signedInstallation -or
         $Evidence.packageSha256 -cnotmatch '\A[0-9a-fA-F]{64}\z' -or
@@ -80,10 +82,18 @@ function Assert-CliTransferObservations {
         $packages = @($Evidence.packages); $bindings = @($Evidence.workerBindings); $server = $Evidence.webDavServer
         if ($packages.Count -ne 2 -or $bindings.Count -ne 2 -or @($packages.installId | Select-Object -Unique).Count -ne 2 -or
             @($packages.adapterId | Select-Object -Unique).Count -ne 2 -or
-            @($packages | Where-Object { $_.adapterId -cnotin @('com.mirrorpulse.adapter.local', 'com.mirrorpulse.adapter.webdav') -or
+            @($packages | Where-Object { $_.adapterId -cnotin @('com.mirrorpulse.adapter.local', "com.mirrorpulse.adapter.$rightKey") -or
                 $_.isSigned -isnot [bool] -or -not $_.isSigned -or $_.packageSha256 -cnotmatch '\A[0-9a-fA-F]{64}\z' }).Count -or
             @($bindings.installId | Select-Object -Unique).Count -ne 2 -or
-            @(Compare-Object @($bindings.processId) @($Evidence.workerProcessIds)).Count -or
+            @(Compare-Object @($bindings.processId) @($Evidence.workerProcessIds)).Count) {
+            throw 'Cross-package Worker and signed package identities must match.'
+        }
+        if ($Evidence.schemaVersion -eq 4) {
+            if ($null -ne $server -or $Evidence.smb.shareRemoved -isnot [bool] -or !$Evidence.smb.shareRemoved -or
+                $Evidence.smb.forwardSha256 -cnotmatch '^[a-fA-F0-9]{64}$') {
+                throw 'SMB requires a verified network read and removal of the owned share.'
+            }
+        } elseif ($null -ne $Evidence.smb -or
             $server.schemaVersion -ne 1 -or $server.stopped -isnot [bool] -or -not $server.stopped -or
             $server.fileBacked -isnot [bool] -or -not $server.fileBacked -or
             @(@($server.reads, $server.puts, $server.deletes) | Where-Object { $_ -isnot [int] -and $_ -isnot [long] }).Count -or
@@ -120,12 +130,15 @@ function Assert-CliTransferObservations {
         $case = $selected[0]; $retained = $receipt[0]; $status = $case.status
         $scope = if ($singleRoot) { 'CrossInstance' } else { $key }
         if ($singleRoot) {
+            if ($Evidence.schemaVersion -eq 4 -and $key -ceq 'Forward' -and $Evidence.smb.forwardSha256 -ine $case.restartedTargetSha256) {
+                throw 'The SMB network read must match the recovered target.'
+            }
             $sourceSide = if ($key -ceq 'Forward') { 'left' } else { 'right' }
             $targetSide = if ($key -ceq 'Forward') { 'right' } else { 'left' }
             $source = @($Evidence.roots | Where-Object fixtureSide -ceq $sourceSide)
             $target = @($Evidence.roots | Where-Object fixtureSide -ceq $targetSide)
-            $sourceKey = if ($crossPackage -and $key -ceq 'Reverse') { 'webdav' } else { 'local' }
-            $targetKey = if ($crossPackage -and $key -ceq 'Forward') { 'webdav' } else { 'local' }
+            $sourceKey = if ($crossPackage -and $key -ceq 'Reverse') { $rightKey } else { 'local' }
+            $targetKey = if ($crossPackage -and $key -ceq 'Forward') { $rightKey } else { 'local' }
             if ($source.Count -ne 1 -or $target.Count -ne 1 -or $source[0].rootKey -cne $sourceKey -or $target[0].rootKey -cne $targetKey -or
                 $case.scope -cne 'CrossInstance' -or $retained.scope -cne 'CrossInstance' -or
                 $status.sourceRootId -cne $source[0].rootId -or $status.targetRootId -cne $target[0].rootId -or

@@ -40,7 +40,17 @@ public sealed class CliCrossPackageTransferFixtureTests
         Assert.IsFalse(Directory.Exists(fixture.Path));
     }
 
-    private static (string Path, CliTransferFixtureMarker Marker, MirrorPulseAdapterTopology Topology) Create(string? failure = null)
+    [TestMethod]
+    public void SmbTransferRequiresTheShareOwnedByThisFixture()
+    {
+        var fixture = Create(smb: true);
+        var actual = CliTransferFixtureLayout.Authenticate(fixture.Path, fixture.Marker, fixture.Topology);
+        Assert.AreEqual("smb", actual.Roots[1].UniquenessKey);
+        var other = Create("wrong-share", smb: true);
+        Assert.ThrowsExactly<InvalidDataException>(() => CliTransferFixtureLayout.Authenticate(other.Path, other.Marker, other.Topology));
+    }
+
+    private static (string Path, CliTransferFixtureMarker Marker, MirrorPulseAdapterTopology Topology) Create(string? failure = null, bool smb = false)
     {
         string directory = Path.Combine(Path.GetTempPath(), CliTransferFixtureLayout.DirectoryPrefix + Guid.NewGuid().ToString("N"));
         const string endpoint = "http://localhost:13579/dav/";
@@ -49,7 +59,7 @@ public sealed class CliCrossPackageTransferFixtureTests
         var shared = InstanceId.New();
         foreach (string side in new[] { "left", "right" })
         {
-            string key = side == "left" ? "local" : "webdav", label = side == "left" ? "Left" : "Right";
+            string key = side == "left" ? "local" : smb ? "smb" : "webdav", label = side == "left" ? "Left" : "Right";
             var adapter = AdapterId.Parse("com.mirrorpulse.adapter." + key);
             var definition = new AdapterRootDefinition(key, label, label, false);
             var manifest = new AdapterManifest(1, adapter, label, "1.0.0", new(2, 2),
@@ -63,8 +73,9 @@ public sealed class CliCrossPackageTransferFixtureTests
                 failure == "disabled" ? RootRegistrationState.Disabled : RootRegistrationState.Active, identityScope: RootIdentityScope.InstanceRoot);
             var configuration = new Dictionary<string, string>
             {
-                ["root." + key + (side == "left" ? ".sourceDirectory" : ".endpoint")] = side == "left" ?
-                    failure == "outside-source" ? Path.GetTempPath() : Path.Combine(directory, "source", side) : endpoint
+                ["root." + key + (side == "left" ? ".sourceDirectory" : smb ? ".networkPath" : ".endpoint")] = side == "left" ?
+                    failure == "outside-source" ? Path.GetTempPath() : Path.Combine(directory, "source", side) :
+                    smb ? @"\\localhost\" + (failure == "wrong-share" ? "other" : Path.GetFileName(directory)) : endpoint
             };
             if (failure == "extra-config") configuration.Add("other", "value");
             instances.Add(new(adapter, installed.InstallId, instanceId, label, configuration, [], Path.Combine(directory, "files", side),
@@ -79,7 +90,7 @@ public sealed class CliCrossPackageTransferFixtureTests
             "endpoint-path" => "http://localhost:13579/outside/",
             _ => endpoint
         };
-        return (directory, new(3, routes) { WebDavEndpoint = markerEndpoint }, new(installations, instances, roots));
+        return (directory, new(smb ? 4 : 3, routes) { WebDavEndpoint = smb ? null : markerEndpoint }, new(installations, instances, roots));
     }
 
     [TestMethod]

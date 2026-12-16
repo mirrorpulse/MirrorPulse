@@ -40,7 +40,7 @@ public static partial class CliTransferFixtureLayout
             throw new InvalidDataException("Only the two-Local fixture accepts the legacy source setting.");
         if (marker.DirectoryTransferOperationId is not null)
             throw new InvalidDataException("This transfer fixture does not own an additional directory operation.");
-        if (marker.SchemaVersion == 3) return AuthenticateCrossPackageInstances(root, marker, topology);
+        if (marker.SchemaVersion is 3 or 4) return AuthenticateCrossPackageInstances(root, marker, topology);
         if (marker.SchemaVersion != 1 || marker.PollPrefixInterruption || marker.ResidentRemoteSync ||
             marker.Routes is not { Count: 3 } || topology.Roots.Count != 3 ||
             topology.Instances.Count != 2 || topology.Installations.Count != 1)

@@ -216,7 +216,17 @@ jobs:
           if ($env:MP_VERIFY_REMOTE_SYNC_RESTART -ceq '1') { $poll += '-VerifyRemoteSyncRecovery' }
           pwsh -NoProfile -File ./eng/verify-cli-cross-package.ps1 -Runtime win-arm64 -ReleaseLockPath artifacts/official-adapter-releases.json -LocalPackageDirectory artifacts/official-local -WebDavPackageDirectory artifacts/official-transfer-webdav @poll -EvidencePath artifacts/evidence/cli-cross-package.json
           if ($LASTEXITCODE -ne 0) { throw 'The signed Local and WebDAV file transfer fixture failed.' }
-      - name: Preserve both signed fixture reports and raw failure observations
+      - name: Verify signed Local and SMB transfers across Host restarts
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && !inputs.verify_resident_remote_sync_only }}
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $local = @(Get-ChildItem artifacts/official-adapters -Recurse -File -Filter 'com.mirrorpulse.adapter.local-*.mpadapter')
+          $smb = @(Get-ChildItem artifacts/official-adapters -Recurse -File -Filter 'com.mirrorpulse.adapter.smb-*.mpadapter')
+          if ($local.Count -ne 1 -or $smb.Count -ne 1) { throw 'Expected one signed Local and one signed SMB package.' }
+          pwsh -NoProfile -File ./eng/verify-cli-transfers.ps1 -Runtime win-arm64 -PackagePath $local[0].FullName -SmbPackagePath $smb[0].FullName -EvidencePath artifacts/evidence/cli-smb.json
+          if ($LASTEXITCODE -ne 0) { throw 'The signed Local and SMB transfer fixture failed.' }
+      - name: Preserve signed fixture reports and raw failure observations
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -227,6 +237,8 @@ jobs:
             artifacts/evidence/cli-transfers.originals/**
             artifacts/evidence/cli-cross-package.json
             artifacts/evidence/cli-cross-package.originals/**
+            artifacts/evidence/cli-smb.json
+            artifacts/evidence/cli-smb.originals/**
             artifacts/evidence/cli-resident-*.json
             artifacts/evidence/cli-resident-*.originals/**
             artifacts/official-adapter-releases.json
