@@ -44,6 +44,11 @@ internal sealed partial class MirrorPulseRemoteUpdateCoordinator(CloudFileSystem
                 var parentBefore = await InspectAsync(parent, parentItem, parentGuard, admitted).ConfigureAwait(false);
                 var before = await InspectAsync(child, item, childGuard, admitted).ConfigureAwait(false);
                 var official = await ReadProjectionAsync(change.ItemId!.Value, child, admitted).ConfigureAwait(false);
+                // A graceful stop must not leave a durable start without its SDK prefix.
+                // Drain just this one local entry under the retained guards. Subsequent
+                // entries and cursor advancement still observe caller cancellation.
+                admitted.ThrowIfCancellationRequested();
+                var durable = CancellationToken.None;
                 if (retained is null)
                 {
                     var plan = new MirrorPulseNamespaceRemoteUpdatePlan(1, Guid.NewGuid(), instance, batch.BatchId,
@@ -52,18 +57,18 @@ internal sealed partial class MirrorPulseRemoteUpdateCoordinator(CloudFileSystem
                         official.RemoteRevision, before.Snapshot.IsPlaceholder, child, parent, before.Verification, parentBefore.Verification,
                         MirrorPulseRemoteLibraryProvenance.CurrentPackageVersion, MirrorPulseRemoteLibraryProvenance.CurrentSourceCommit,
                         Policy(options), DateTimeOffset.UtcNow);
-                    retained = await catalog.PrepareNamespaceRemoteUpdateAsync(plan, admitted).ConfigureAwait(false);
-                    if (checkpoint is not null) await checkpoint(MirrorPulseRemoteUpdateCheckpoint.AfterAdmission, admitted).ConfigureAwait(false);
+                    retained = await catalog.PrepareNamespaceRemoteUpdateAsync(plan, durable).ConfigureAwait(false);
+                    if (checkpoint is not null) await checkpoint(MirrorPulseRemoteUpdateCheckpoint.AfterAdmission, durable).ConfigureAwait(false);
                 }
                 if (retained.StartedAt is not null)
                     throw new InvalidOperationException("A started remote update requires its original SDK progress and fresh outcome recovery before another invocation.");
                 if (before.Revision != retained.Plan.NativeRemoteRevision || official.RemoteRevision != retained.Plan.OfficialRemoteRevision ||
                     before.Snapshot.IsPlaceholder != retained.Plan.NativeIsPlaceholder)
                     throw new InvalidDataException("The prepared remote update lost its original native or official revision.");
-                await RequireProgressAsync(retained.Plan, applied: false, admitted).ConfigureAwait(false);
-                retained = await catalog.StartNamespaceRemoteUpdateAsync(retained.Plan.OperationId, DateTimeOffset.UtcNow, admitted).ConfigureAwait(false);
-                if (checkpoint is not null) await checkpoint(MirrorPulseRemoteUpdateCheckpoint.AfterStart, admitted).ConfigureAwait(false);
-                result = await fileSystem.ApplyRemoteChangesAsync(batch, options with { MaximumEntries = 1 }, admitted).ConfigureAwait(false);
+                await RequireProgressAsync(retained.Plan, applied: false, durable).ConfigureAwait(false);
+                retained = await catalog.StartNamespaceRemoteUpdateAsync(retained.Plan.OperationId, DateTimeOffset.UtcNow, durable).ConfigureAwait(false);
+                if (checkpoint is not null) await checkpoint(MirrorPulseRemoteUpdateCheckpoint.AfterStart, durable).ConfigureAwait(false);
+                result = await fileSystem.ApplyRemoteChangesAsync(batch, options with { MaximumEntries = 1 }, durable).ConfigureAwait(false);
                 if (checkpoint is not null) await checkpoint(MirrorPulseRemoteUpdateCheckpoint.AfterSdkApply, CancellationToken.None).ConfigureAwait(false);
                 if (result.AppliedEntryCount <= ordinal) return;
                 await SettleAsync(retained, conflicts, result, parentItem, parentGuard, parentBefore, item, childGuard,

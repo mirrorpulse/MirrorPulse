@@ -92,9 +92,19 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 await using var initialized = owner == 0 ? await new MirrorPulseNamespaceInitializationCoordinator(fileSystem, catalog,
                     router, execution, actor, scheduler, permissions).InitializeAsync(Guid.NewGuid(), deadline.Token) : null;
                 await using var guard = await MirrorPulseWindowsNamespacePermissionLease.OpenAsync(fileSystem.Root, router, deadline.Token);
+                using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
                 var driver = new MirrorPulseRemoteNamespaceBatchDriver(fileSystem, state, catalog, router, execution, actor,
-                    updateCheckpoint: owner == 0 ? (point, _) => point == (uncertainGap == 1 ? MirrorPulseRemoteUpdateCheckpoint.AfterStart : MirrorPulseRemoteUpdateCheckpoint.AfterSdkApply)
-                        ? ValueTask.FromException(new IOException("Synthetic interruption at the original SDK update boundary.")) : ValueTask.CompletedTask : null);
+                    updateCheckpoint: owner == 0 ? (point, token) =>
+                    {
+                        if (point == MirrorPulseRemoteUpdateCheckpoint.AfterAdmission && metadataOnly)
+                        {
+                            shutdown.Cancel();
+                            Assert.IsFalse(token.CanBeCanceled);
+                        }
+                        return point == (uncertainGap == 1 ? MirrorPulseRemoteUpdateCheckpoint.AfterStart : MirrorPulseRemoteUpdateCheckpoint.AfterSdkApply)
+                            ? ValueTask.FromException(new IOException("Synthetic interruption at the original SDK update boundary.")) : ValueTask.CompletedTask;
+                    }
+                : null);
                 var coordinator = new MirrorPulseRemoteBatchCoordinator(fileSystem, state, null, driver);
                 CloudItem item = directoryItem ? fileSystem.GetDirectory("Docs/target") : fileSystem.GetFile("Docs/target");
                 if (owner == 0)
@@ -133,7 +143,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         Assert.AreEqual(CloudSynchronizationState.NotInSync, edited.SynchronizationState);
                         CollectionAssert.AreEqual(OriginalUpdateContent.Bytes("local"), await File.ReadAllBytesAsync(item.FullPath, deadline.Token));
                     }
-                    await Assert.ThrowsExactlyAsync<IOException>(() => coordinator.ApplyAsync(root.InstanceId, update, cancellationToken: deadline.Token).AsTask());
+                    await Assert.ThrowsExactlyAsync<IOException>(() => coordinator.ApplyAsync(root.InstanceId, update, cancellationToken: shutdown.Token).AsTask());
+                    if (metadataOnly) Assert.IsTrue(shutdown.IsCancellationRequested);
                     var pending = (await catalog.ReadNamespaceRemoteUpdateAsync(root.InstanceId, update.BatchId, 0, deadline.Token))!;
                     original = pending.Plan; Assert.AreEqual(firstMember.LocalObject, original.Child.Context.Member.LocalObject);
                     Assert.IsNotNull(pending.StartedAt); Assert.IsNull(pending.Outcome);
