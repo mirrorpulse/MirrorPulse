@@ -21,7 +21,11 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var token = deadline.Token;
-        foreach (var (length, descriptor) in new[] { (0, true), (4097, false), (4097, true), (41, false), (41, true) })
+        foreach (var (length, descriptor, planned) in new[]
+        {
+            (0, true, false), (4097, false, false), (4097, true, false),
+            (41, false, false), (41, true, false), (41, false, true), (41, true, true)
+        })
         {
             string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
@@ -40,10 +44,17 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     await using var feed = owner.CreateLocalChangeFeed();
                     await feed.StartAsync(token);
                     var file = owner.GetFile("import.bin");
+                    if (planned)
+                    {
+                        await using var transaction = await state.OpenStore.BeginTransactionAsync(token);
+                        await transaction.Items.UpsertAsync(new CloudItemState(Guid.NewGuid(), "local-import",
+                            file.RelativePath, CloudItemKind.File, null, null, false, DateTimeOffset.UtcNow), token);
+                        await transaction.CommitAsync(token);
+                    }
                     await File.WriteAllBytesAsync(file.FullPath, [], token);
                     // Wait for the ordinary creation to own its identity before converting it.
                     var ordinary = await file.InspectAsync(token);
-                    while (ordinary.ItemId is null)
+                    while (ordinary.ItemId is null || !(await ReadJournalAsync(state, token)).Any(row => row.Kind == CloudStateOperationKind.Create))
                     {
                         await Task.Delay(100, token);
                         ordinary = await file.InspectAsync(token);
@@ -80,7 +91,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     Assert.IsTrue(after.IsPlaceholder);
                     CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(file.FullPath, token));
                     originals = await ReadContentJournalAsync(state, token);
-                    TestContext.WriteLine($"ProtectedImport length={length} descriptor={descriptor} before={before.Length} " +
+                    TestContext.WriteLine($"ProtectedImport length={length} descriptor={descriptor} planned={planned} before={before.Length} " +
                         $"beforeUnbound={before.Count(row => row.ItemId is null)} after={originals.Length} " +
                         $"afterUnbound={originals.Count(row => row.ItemId is null)}");
                     Assert.IsTrue(originals.All(row => row.ItemId is null || row.ItemId == identity.ItemId));
