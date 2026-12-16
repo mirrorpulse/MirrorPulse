@@ -836,9 +836,20 @@ $directProfile
         $evidence.phase = 'Reinstall standard alongside the upgraded direct edition'
         Install-EditionWithRuntime -Path $standardPackage.FullName -Runtime $runtime
         $standard.Installed = Get-AppxPackage -Name $standard.PackageName
-        $null = Invoke-EditionCli $standard @('status')
-        $standard.HostId = Get-EditionHost $standard
         $standard.WindowId = Start-EditionWindow $standard
+        $deadline = [DateTime]::UtcNow.AddSeconds(90)
+        while ((Invoke-ShellCheck $standard) -cne 'Present') {
+            if ([DateTime]::UtcNow -gt $deadline) { throw 'The reinstalled edition did not restore its registration.' }
+            Start-Sleep -Milliseconds 300
+        }
+        do {
+            $lifecycle = Invoke-EditionCli $standard @('--no-start','host','status')
+            if ($lifecycle.state -ceq 'Running') { break }
+            Start-Sleep -Milliseconds 500
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if ($lifecycle.state -cne 'Running') { throw "The reinstalled Host remained $($lifecycle.state)." }
+        $null = Invoke-EditionCli $standard @('--no-start','status')
+        $standard.HostId = Get-EditionHost $standard
         Assert-CustomContinuity
     }
 
