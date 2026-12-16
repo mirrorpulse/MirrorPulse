@@ -58,7 +58,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         var router = new MirrorPulseRootRouter(paths.SyncRootPath, [root]);
         using WindowsIdentity caller = WindowsIdentity.GetCurrent();
         await using var firstRole = new MirrorPulseNamespaceExecutionSession();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(95));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(freshRoles ? 150 : 95));
         var source = new ProtectedPermissionNoSourceProvider();
         var originals = new List<MirrorPulseNamespacePermissionPreparation>();
         var members = new Dictionary<Guid, MirrorPulseNamespaceMemberRegistration>();

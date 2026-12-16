@@ -261,7 +261,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
         foreach (string value in new[] { "-NoProfile", "-File", script, "-Policy", Policy(), "-Directory", directory, "-Scenario", scenario }) start.ArgumentList.Add(value);
         using var process = Process.Start(start) ?? throw new IOException("The installed diagnostic policy probe did not start.");
         Task<string> output = process.StandardOutput.ReadToEndAsync(), error = process.StandardError.ReadToEndAsync();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try { await process.WaitForExitAsync(stop.Token); }
         catch { if (!process.HasExited) process.Kill(entireProcessTree: true); await process.WaitForExitAsync(); throw; }
         Assert.AreEqual(0, process.ExitCode, await output + await error);

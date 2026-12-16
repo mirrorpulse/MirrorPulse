@@ -95,7 +95,7 @@ function Register-DisabledHost([string]$Name,[object]$Status){
     }finally{$process.Dispose()}
 }
 function Start-DisabledHost([string]$Name){
-    if($LargeBacklog -and $lifetimes.Count){
+    if($lifetimes.Count){
         $previousProcessId=$lifetimes[-1].processId
         $status=Wait-CliRootLabelHostStart -Phase $Name -PreviousProcessId $previousProcessId -OriginalsDirectory $originals -InvokeCli {
             param($arguments,$expectedExitCodes=@(0))
@@ -108,7 +108,7 @@ function Start-DisabledHost([string]$Name){
             return $envelope
         }
         Assert-CliRootLabelHostStartOriginal -OriginalsDirectory $originals -Phase $Name -After $status
-        if($script:ownedDisabledHost.processId -ne $status.processId){throw 'The ready backlog Host differs from its authenticated starting process.'}
+        if($script:ownedDisabledHost.processId -ne $status.processId){throw 'The ready fixture Host differs from its authenticated starting process.'}
     }else{
         $status=Invoke-DisabledCli ($Name+'-start') @('host','start')
         Register-DisabledHost $Name $status
