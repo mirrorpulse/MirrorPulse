@@ -198,6 +198,8 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
                         _ = await new MirrorPulseNamespaceImportContentWriter(catalog, router, execution, actor) { PlannedStore = state.OpenStore }
                             .CopyAsync(operationId, (CloudFile)item, parent, input, durable).ConfigureAwait(false);
                         await CheckpointAsync(MirrorPulseNamespaceCreationCheckpoint.AfterContentRecorded, durable).ConfigureAwait(false);
+                        if (plan.Content.Length > 0)
+                            await SettleImportNotificationsAsync(state.OpenStore, durable).ConfigureAwait(false);
                     }
                     var recovery = new MirrorPulseNamespaceBirthRecoveryCoordinator(catalog, router, execution);
                     var action = await recovery.PrepareStagedFileAsync(Guid.NewGuid(), operationId,
@@ -222,6 +224,32 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
             result = (plan, await MirrorPulseNamespaceMemberRegistrar.RegisterAsync(catalog, member, item, parent, router, actor, durable).ConfigureAwait(false));
         }).ConfigureAwait(false);
         return result;
+    }
+
+    // CfSharp 1.0 can defer an ordinary file's initial Size notification for 250 ms.
+    // Let the feed publish it before conversion changes the native tag. A quiet journal
+    // is only a scheduling hint. It never assigns, acknowledges or discards an event.
+    // Recovery still validates the retained object and its parent after this wait.
+    internal static async Task SettleImportNotificationsAsync(ICloudStateStore store, CancellationToken token)
+    {
+        long previous = await HighWaterAsync().ConfigureAwait(false);
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            await Task.Delay(300, token).ConfigureAwait(false);
+            long current = await HighWaterAsync().ConfigureAwait(false);
+            if (current == previous) return;
+            previous = current;
+        }
+
+        async Task<long> HighWaterAsync()
+        {
+            await using var transaction = await store.BeginTransactionAsync(token).ConfigureAwait(false);
+            if (transaction.Operations is not ICloudOperationJournalPaging journal)
+                throw new NotSupportedException("Import requires bounded journal paging.");
+            long sequence = await journal.GetHighWaterSequenceAsync(token).ConfigureAwait(false);
+            await transaction.RollbackAsync(token).ConfigureAwait(false);
+            return sequence;
+        }
     }
 
     private ValueTask CheckpointAsync(MirrorPulseNamespaceCreationCheckpoint checkpoint, CancellationToken token) =>

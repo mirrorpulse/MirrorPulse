@@ -82,7 +82,9 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     }
                     // Exercise conversion directly after closing the writer as well as after
                     // the source has had time to publish its ordinary-file observations.
-                    if (!immediate) await Task.Delay(200, token);
+                    if (!immediate && planned && descriptor)
+                        await MirrorPulseNamespaceCreationCoordinator.SettleImportNotificationsAsync(state.OpenStore, token);
+                    else if (!immediate) await Task.Delay(200, token);
                     CloudOperationJournalEntry[] before = immediate ? [] : await ReadContentJournalAsync(state, token);
                     var receipt = await file.RunProtectedLocalOperationAsync(
                         CloudProtectedLocalOperationRequest.ForLocalConversion(ordinary.LocalBinding, identity),

@@ -9,6 +9,30 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseNamespaceBirthIdentityProjectionTests
 {
     [TestMethod]
+    public async Task ImportWaitAllowsFeedPublicationAndPreservesUnboundEvidence()
+    {
+        await using var fixture = await Fixture.OpenAsync(false);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        var wait = MirrorPulseNamespaceCreationCoordinator.SettleImportNotificationsAsync(fixture.Store, token);
+        Guid operation = Guid.NewGuid();
+        await using (var write = await fixture.Store.BeginTransactionAsync(token))
+        {
+            await write.Operations.EnqueueAsync(new CloudOperationJournalEntry(operation, CloudStateOperationKind.ContentUpdate,
+                null, [1, 2, 3], DateTimeOffset.UtcNow), token);
+            await write.CommitAsync(token);
+        }
+        await wait;
+        await using var read = await fixture.Store.BeginTransactionAsync(token);
+        var row = await read.Operations.GetAsync(operation, token);
+        Assert.IsNotNull(row);
+        Assert.IsNull(row.ItemId);
+        Assert.AreEqual(CloudStateOperationKind.ContentUpdate, row.Kind);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, row.Payload.ToArray());
+        await read.RollbackAsync(token);
+    }
+
+    [TestMethod]
     public async Task ImportBindsOnlyTheOriginalFileReferenceWithoutReassigningTheProjection()
     {
         await using var fixture = await Fixture.OpenAsync(false);
