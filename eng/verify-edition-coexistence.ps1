@@ -759,8 +759,12 @@ $directProfile
         if (!$custom.Installed -or [version]$custom.Installed.Version -ne $nextVersion -or
             $custom.Installed.PackageFamilyName -cne $previousPackage.PackageFamilyName -or
             $custom.Installed.Architecture.ToString() -ine $architecture) { throw 'The same custom family did not upgrade to the new version.' }
-        $null = Invoke-EditionCli $custom @('status')
+        # The upgraded Host reopens the complete retained history, including all soak cycles.
+        # Bound cold startup like a recovery restart, then verify the live owner independently.
+        $upgradeStartup = [Diagnostics.Stopwatch]::StartNew()
+        $null = Invoke-EditionCli $custom @('--timeout','120','status')
         $custom.HostId = Get-EditionHost $custom
+        $evidence.upgradeStartupSeconds = $upgradeStartup.Elapsed.TotalSeconds
         $custom.WindowId = Start-EditionWindow $custom
         Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
         if ((Invoke-EditionCli $custom @('config')).locale -cne $updated -or (Invoke-ShellCheck $custom) -cne 'Present' -or
