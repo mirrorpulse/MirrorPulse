@@ -25,7 +25,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         {
             (0, true, false, false), (4097, false, false, false), (4097, true, false, false),
             (41, false, false, false), (41, true, false, false), (41, false, true, false), (41, true, true, false)
-        }.Concat(Enumerable.Repeat((41, true, true, true), 6)))
+        }.Concat(Enumerable.Repeat((41, true, true, true), 6)).Concat(Enumerable.Repeat((41, true, true, false), 5)))
         {
             string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
@@ -109,7 +109,15 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     if (planned && descriptor)
                     {
                         Assert.IsNotEmpty(originals);
-                        Assert.IsTrue(originals.All(row => row.ItemId == identity.ItemId));
+                        Assert.IsTrue(originals.Any(row => row.ItemId == identity.ItemId));
+                        // The six product runs must publish only bound originals. The direct
+                        // SDK control omits the product wait and can cross a deferred Size.
+                        if (!immediate) Assert.IsTrue(originals.All(row => row.ItemId == identity.ItemId));
+                    }
+                    if (originals.Any(row => row.ItemId is null))
+                    {
+                        Assert.IsTrue((await feed.BeginScanAsync(token)).RequiresFullRescan,
+                            "Uncertain content must prevent normal admission.");
                     }
                     foreach (var row in before) Assert.IsTrue(originals.Any(entry => entry.OperationId == row.OperationId));
                 }
@@ -120,6 +128,9 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                 await next.StartAsync(token);
                 await using var resumed = next.CreateLocalChangeFeed();
                 await resumed.StartAsync(token);
+                if (originals.Any(row => row.ItemId is null))
+                    Assert.IsTrue((await resumed.BeginScanAsync(token)).RequiresFullRescan,
+                        "Restart must preserve the reconciliation requirement.");
                 var retained = await ReadContentJournalAsync(reopened, token);
                 foreach (var row in originals)
                 {
@@ -127,6 +138,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     Assert.AreEqual(row.Sequence, actual.Sequence);
                     Assert.AreEqual(row.ItemId, actual.ItemId);
                     Assert.AreEqual(row.CreatedAt, actual.CreatedAt);
+                    Assert.AreEqual(row.AttemptCount, actual.AttemptCount);
                     Assert.IsTrue(row.Payload.Span.SequenceEqual(actual.Payload.Span));
                 }
                 Assert.AreEqual(0, provider.Reads);
