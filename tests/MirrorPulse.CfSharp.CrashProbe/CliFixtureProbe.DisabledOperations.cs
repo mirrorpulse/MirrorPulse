@@ -222,7 +222,9 @@ public static partial class CliFixtureProbe
             {
                 stage = "BlockedOperationPath";
                 string relativePath = CliDisabledFixtureLayout.RequireAllowedRelativePath(inventory, value.RelativePath);
-                stage = value.InstanceId is null ? "BlockedOperationUnrouted" : "BlockedOperationForeignRoot";
+                stage = value.InstanceId is null
+                    ? $"Unrouted{(relativePath.Length == 0 ? "Anchor" : relativePath.Contains('/') ? "Member" : "Root")}{value.Reason}"
+                    : "BlockedOperationForeignRoot";
                 if (!inventory.Roots.Any(root => root.InstanceId == value.InstanceId &&
                     (relativePath == root.DirectoryName || relativePath.StartsWith(root.DirectoryName + "/", StringComparison.Ordinal))))
                     throw new InvalidDataException("A foreign blocked operation entered the stopped fixture oracle.");

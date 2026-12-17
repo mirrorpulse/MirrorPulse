@@ -19,13 +19,13 @@ public sealed class MirrorPulseReadOnlyHydrationTests
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
         MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(100));
         var token = deadline.Token;
-        foreach (var (length, descriptor, planned) in new[]
+        foreach (var (length, descriptor, planned, immediate) in new[]
         {
-            (0, true, false), (4097, false, false), (4097, true, false),
-            (41, false, false), (41, true, false), (41, false, true), (41, true, true)
-        })
+            (0, true, false, false), (4097, false, false, false), (4097, true, false, false),
+            (41, false, false, false), (41, true, false, false), (41, false, true, false), (41, true, true, false)
+        }.Concat(Enumerable.Repeat((41, true, true, true), 6)))
         {
             string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
@@ -80,8 +80,10 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                         writer.Position = 0;
                         CollectionAssert.AreEqual(SHA256.HashData(bytes), await SHA256.HashDataAsync(writer, token));
                     }
-                    await Task.Delay(200, token);
-                    var before = await ReadContentJournalAsync(state, token);
+                    // Exercise conversion directly after closing the writer as well as after
+                    // the source has had time to publish its ordinary-file observations.
+                    if (!immediate) await Task.Delay(200, token);
+                    CloudOperationJournalEntry[] before = immediate ? [] : await ReadContentJournalAsync(state, token);
                     var receipt = await file.RunProtectedLocalOperationAsync(
                         CloudProtectedLocalOperationRequest.ForLocalConversion(ordinary.LocalBinding, identity),
                         async (scope, stop) =>
@@ -98,7 +100,7 @@ public sealed class MirrorPulseReadOnlyHydrationTests
                     Assert.IsTrue(after.IsPlaceholder);
                     CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(file.FullPath, token));
                     originals = await ReadContentJournalAsync(state, token);
-                    TestContext.WriteLine($"ProtectedImport length={length} descriptor={descriptor} planned={planned} before={before.Length} " +
+                    TestContext.WriteLine($"ProtectedImport length={length} descriptor={descriptor} planned={planned} immediate={immediate} before={before.Length} " +
                         $"beforeUnbound={before.Count(row => row.ItemId is null)} after={originals.Length} " +
                         $"afterUnbound={originals.Count(row => row.ItemId is null)}");
                     Assert.IsTrue(originals.All(row => row.ItemId is null || row.ItemId == identity.ItemId));
