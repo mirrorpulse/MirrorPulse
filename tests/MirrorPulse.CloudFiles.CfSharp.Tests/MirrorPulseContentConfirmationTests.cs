@@ -14,6 +14,27 @@ public sealed class MirrorPulseContentConfirmationTests
 {
     public TestContext TestContext { get; set; } = null!;
     [TestMethod]
+    public void OnlyAnUnappliedInvalidHandleAfterCommittedPreparationAllowsAnObservation()
+    {
+        var mark = MirrorPulseContentConfirmationStage.Mark;
+        var lost = new MirrorPulseContentConfirmationReceipt(MirrorPulseContentConfirmationOutcome.Failed, mark, mark,
+            true, false, false, true, 10, 2, 0, null, unchecked((int)0x80070006), null, false, null, DateTimeOffset.UtcNow);
+        Assert.IsFalse(lost.MayAcknowledge);
+        Assert.IsTrue(MirrorPulseContentConfirmation.CanRecheckPreparedMark(lost));
+        foreach (var other in new[]
+        {
+            lost with { Stage = MirrorPulseContentConfirmationStage.Read },
+            lost with { NativeStage = MirrorPulseContentConfirmationStage.Prepare },
+            lost with { NativeIdentityPrepared = false }, lost with { NativeApplied = true },
+            lost with { NativeConfirmationVerified = true }, lost with { DurableProjectionCommitted = false },
+            lost with { NativeMarkHResult = 0 }, lost with { ProjectionErrorHResult = 1 },
+            lost with { NativeErrorHResult = unchecked((int)0x80070005) },
+            lost with { Outcome = MirrorPulseContentConfirmationOutcome.IdentityMismatch }
+        })
+            Assert.IsFalse(MirrorPulseContentConfirmation.CanRecheckPreparedMark(other));
+    }
+
+    [TestMethod]
     public void ObservedContentRequestKeepsTheRealAcceptedTargetAndCannotPrepareAnotherIdentity()
     {
         var binding = new MirrorPulseLocalFileBinding(ulong.MaxValue, Guid.NewGuid(), Guid.NewGuid());
@@ -94,6 +115,17 @@ public sealed class MirrorPulseContentConfirmationTests
                     $"nativeStage={receipt.NativeStage}, prepared={receipt.NativeIdentityPrepared}, applied={receipt.NativeApplied}, " +
                     $"verified={receipt.NativeConfirmationVerified}, projected={receipt.DurableProjectionCommitted}, bytes={receipt.BytesVerified}, " +
                     $"nativeHResult={receipt.NativeErrorHResult:X8}, projectionHResult={receipt.ProjectionErrorHResult:X8}");
+                if (!tracked && MirrorPulseContentConfirmation.CanRecheckPreparedMark(receipt))
+                {
+                    Assert.IsFalse(receipt.MayAcknowledge);
+                    var projected = await file.InspectAsync();
+                    Assert.AreEqual(snapshot.LocalBinding, projected.LocalBinding);
+                    CollectionAssert.AreEqual(accepted.Encode(), projected.PlaceholderIdentity.ToArray());
+                    receipt = await MirrorPulseContentConfirmation.RecheckAsync(file, proof, default);
+                    Assert.IsFalse(receipt.NativeIdentityPrepared);
+                    TestContext.WriteLine($"Prepared mark recheck: outcome={receipt.Outcome}, verified={receipt.NativeConfirmationVerified}");
+                    break;
+                }
                 if (attempt == 3 || receipt.Outcome is not (MirrorPulseContentConfirmationOutcome.Busy or MirrorPulseContentConfirmationOutcome.ProtectionLost)) break;
                 await Task.Delay(50);
                 // Retry the identical durable request; no new binding, identity, hash or upload.
@@ -123,6 +155,10 @@ public sealed class MirrorPulseContentConfirmationTests
                 Assert.AreEqual(MirrorPulseContentConfirmationOutcome.AlreadyConfirmed, replay.Outcome);
                 Assert.IsTrue(replay.MayAcknowledge);
                 Assert.IsFalse(replay.NativeApplied);
+                var check = await MirrorPulseContentConfirmation.RecheckAsync(file, proof, default);
+                Assert.AreEqual(MirrorPulseContentConfirmationOutcome.AlreadyConfirmed, check.Outcome);
+                Assert.IsTrue(check.MayAcknowledge);
+                Assert.IsFalse(check.NativeIdentityPrepared || check.NativeApplied);
                 var replacementProof = proof with { UploadBinding = binding with { LocalObject = binding.LocalObject with { LocalFileId = Guid.NewGuid() } } };
                 Assert.AreEqual(MirrorPulseContentConfirmationOutcome.LocalObjectMismatch,
                     (await MirrorPulseContentConfirmation.ConfirmAsync(file, replacementProof, default)).Outcome);
@@ -195,6 +231,10 @@ public sealed class MirrorPulseContentConfirmationTests
                 } while (!afterEdit.Changes.Any(change => IsNewEdit(change, sequence)));
                 Assert.IsTrue(afterEdit.Changes.Any(change => change.RelativePath == "content.bin" &&
                     change.Sequence > sequence && change.Kind == CloudLocalChangeKind.ContentUpdate));
+                var stale = await MirrorPulseContentConfirmation.RecheckAsync(file, proof, timeout.Token);
+                Assert.AreEqual(MirrorPulseContentConfirmationOutcome.ContentMismatch, stale.Outcome);
+                Assert.IsFalse(stale.MayAcknowledge || stale.NativeApplied || stale.NativeIdentityPrepared);
+                CollectionAssert.AreEqual(editedBytes, await File.ReadAllBytesAsync(file.FullPath, timeout.Token));
             }
         }
         finally

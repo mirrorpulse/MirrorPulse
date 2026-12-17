@@ -143,12 +143,19 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
     private async ValueTask<MirrorPulseContentConfirmationReceipt> ConfirmAndSaveAsync(CloudFile file,
         MirrorPulseContentAcceptanceProof proof, bool reconfirm, CancellationToken token)
     {
-        var receipt = reconfirm ? MirrorPulseContentConfirmation.MapReceipt(await file.ConfirmUploadedContentAsync(
-            MirrorPulseContentConfirmation.CreateObservationRequest(proof), token).ConfigureAwait(false)) :
-            await MirrorPulseContentConfirmation.ConfirmAsync(file, proof, token).ConfigureAwait(false);
-        // Upload confirmation retains its observation after caller cancellation.
         // A new observation must not overwrite the historical acceptance receipt.
-        if (!reconfirm) await catalog.SaveContentConfirmationReceiptAsync(proof.OperationId, receipt, CancellationToken.None).ConfigureAwait(false);
+        if (reconfirm) return await MirrorPulseContentConfirmation.RecheckAsync(file, proof, token).ConfigureAwait(false);
+        var receipt = await MirrorPulseContentConfirmation.ConfirmAsync(file, proof, token).ConfigureAwait(false);
+        await catalog.SaveContentConfirmationReceiptAsync(proof.OperationId, receipt, CancellationToken.None).ConfigureAwait(false);
+        if (MirrorPulseContentConfirmation.CanRecheckPreparedMark(receipt) && !token.IsCancellationRequested)
+        {
+            // A lost mark handle cannot acknowledge the upload. After retaining the failure,
+            // allow one fresh verification without permission to prepare any identity.
+            if (await catalog.ReadContentAcceptanceProofAsync(proof.OperationId, token).ConfigureAwait(false) != proof)
+                throw new InvalidDataException("Mark recovery requires the original durable acceptance proof.");
+            receipt = await MirrorPulseContentConfirmation.RecheckAsync(file, proof, token).ConfigureAwait(false);
+            await catalog.SaveContentConfirmationReceiptAsync(proof.OperationId, receipt, CancellationToken.None).ConfigureAwait(false);
+        }
         return receipt;
     }
 

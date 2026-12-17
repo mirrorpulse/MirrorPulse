@@ -50,6 +50,24 @@ public static class MirrorPulseContentConfirmation
         MirrorPulseContentAcceptanceProof proof, CancellationToken token) =>
         MapReceipt(await file.ConfirmUploadedContentAsync(CreateRequest(proof), token).ConfigureAwait(false));
 
+    internal static bool CanRecheckPreparedMark(MirrorPulseContentConfirmationReceipt receipt) => receipt is
+    {
+        Outcome: MirrorPulseContentConfirmationOutcome.Failed,
+        Stage: MirrorPulseContentConfirmationStage.Mark,
+        NativeStage: MirrorPulseContentConfirmationStage.Mark,
+        NativeIdentityPrepared: true,
+        NativeApplied: false,
+        NativeConfirmationVerified: false,
+        DurableProjectionCommitted: true,
+        NativeMarkHResult: null,
+        NativeErrorHResult: unchecked((int)0x80070006),
+        ProjectionErrorHResult: null
+    };
+
+    internal static async ValueTask<MirrorPulseContentConfirmationReceipt> RecheckAsync(CloudFile file,
+        MirrorPulseContentAcceptanceProof proof, CancellationToken token) =>
+        MapReceipt(await file.ConfirmUploadedContentAsync(CreateObservationRequest(proof), token).ConfigureAwait(false));
+
     public static MirrorPulseContentConfirmationReceipt MapReceipt(CloudContentConfirmationResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
