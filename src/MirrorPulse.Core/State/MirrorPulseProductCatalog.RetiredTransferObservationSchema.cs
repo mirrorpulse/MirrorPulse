@@ -11,8 +11,35 @@ public sealed partial class MirrorPulseProductCatalog
         """;
     private const string RetiredTransferPendingIndexSql = "CREATE INDEX retired_transfer_observation_pending ON retired_transfer_observations(status,source_root_id,started_utc,operation_id)";
 
-    private static string NormalizeRetiredTransferIndexSql(string sql) =>
-        string.Join(" ", sql.Trim().TrimEnd(';').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    // Preserve literal content, including repeated whitespace and escaped quotes.
+    // Ignore formatting only between tokens, never inside a CHECK or index literal.
+    private static string NormalizeRetiredTransferIndexSql(string sql)
+    {
+        var result = new System.Text.StringBuilder(sql.Length);
+        bool gap = false;
+        char quote = default;
+        foreach (char value in sql.Trim().TrimEnd(';'))
+        {
+            if (quote != default)
+            {
+                result.Append(value);
+                if (value == quote) quote = default;
+                continue;
+            }
+            if (value is ' ' or '\t' or '\r' or '\n' or '\f')
+            {
+                gap = true;
+                continue;
+            }
+            if (gap && result.Length != 0 && result[^1] is not ('(' or ',') && value is not (')' or ',' or '('))
+                result.Append(' ');
+            gap = false;
+            if (value is '\'' or '"' or '`') quote = value;
+            if (value == '[') quote = ']';
+            result.Append(value);
+        }
+        return result.ToString();
+    }
 
     private static async Task EnsureRetiredTransferObservationSchemaAsync(SqliteConnection connection,
         long originalVersion, bool stampVersion, CancellationToken token)

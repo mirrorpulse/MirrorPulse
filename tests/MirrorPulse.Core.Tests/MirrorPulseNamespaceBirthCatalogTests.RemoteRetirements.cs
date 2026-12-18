@@ -231,13 +231,14 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
             DROP TABLE remote_identity_generation_history;
             DROP TABLE namespace_remote_retirement_outcomes;
             DROP TABLE namespace_remote_retirement_entries;
-            ALTER TABLE namespace_member_retirements RENAME TO retirement_fixture_current;
+            CREATE TABLE retirement_fixture_current AS SELECT rowid AS original_rowid,* FROM namespace_member_retirements;
+            DROP TABLE namespace_member_retirements;
             CREATE TABLE namespace_member_retirements(
                 operation_id TEXT NOT NULL PRIMARY KEY,member_id TEXT NOT NULL REFERENCES namespace_members(member_id),
                 payload BLOB NOT NULL,fingerprint BLOB NOT NULL CHECK(length(fingerprint)=32),
                 phase INTEGER NOT NULL CHECK(phase IN (0,1,2,3)));
             INSERT INTO namespace_member_retirements(rowid,operation_id,member_id,payload,fingerprint,phase)
-                SELECT rowid,operation_id,member_id,payload,fingerprint,phase FROM retirement_fixture_current;
+                SELECT original_rowid,operation_id,member_id,payload,fingerprint,phase FROM retirement_fixture_current;
             DROP TABLE retirement_fixture_current;
             PRAGMA user_version=69;
             """);

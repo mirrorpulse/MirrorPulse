@@ -12,6 +12,130 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseCatalogFreshSchemaTests
 {
     [TestMethod]
+    [DataRow("PRAGMA user_version=9999;", "CatalogVersionUnsupported")]
+    [DataRow("ALTER TABLE user_commands ADD COLUMN private_user_field TEXT;", "CatalogRecoveryRequired")]
+    [DataRow("CREATE TRIGGER private_user_trigger AFTER INSERT ON user_commands BEGIN SELECT 1; END;", "CatalogRecoveryRequired")]
+    [DataRow("DROP INDEX ix_conflict_requests_owner;", "CatalogRecoveryRequired")]
+    public async Task HostRefusesUnknownDefinitionsBeforeApplyingRepairs(string change, string code)
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("unknown");
+        await using (var first = await MirrorPulseProductCatalog.OpenForHostAsync(paths)) { }
+        await using (var writer = Connection(paths))
+        {
+            await writer.OpenAsync();
+            await using var query = writer.CreateCommand();
+            query.CommandText = "PRAGMA journal_mode=DELETE; DROP INDEX ix_remote_conflicts_page; " + change;
+            await query.ExecuteNonQueryAsync();
+        }
+        byte[] before = await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath);
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+            Assert.AreEqual(code, error.Code);
+            Assert.IsFalse(error.Message.Contains("private_user", StringComparison.Ordinal));
+            CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath));
+        }
+    }
+
+    [TestMethod]
+    public async Task HostRepairsOnlyDerivedPageIndexAndRetainsExclusiveOwnership()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("repair");
+        await using (var first = await MirrorPulseProductCatalog.OpenForHostAsync(paths)) { }
+        var expected = await ReadSchemaAsync(paths);
+        await using (var writer = Connection(paths))
+        {
+            await writer.OpenAsync();
+            await using var query = writer.CreateCommand();
+            query.CommandText = "DROP INDEX ix_upload_conflicts_page;";
+            await query.ExecuteNonQueryAsync();
+        }
+        await using var repaired = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        CollectionAssert.AreEqual(expected.Definitions, (await ReadSchemaAsync(paths)).Definitions);
+        var busy = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+        Assert.AreEqual("CatalogInUse", busy.Code);
+    }
+
+    [TestMethod]
+    public async Task HostReportsCorruptDatabaseWithoutResettingItsBytes()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("corrupt");
+        Directory.CreateDirectory(Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!);
+        byte[] bytes = Enumerable.Repeat((byte)97, 4096).ToArray();
+        await File.WriteAllBytesAsync(paths.ProductCatalogDatabasePath, bytes);
+        var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+        Assert.AreEqual("CatalogCorrupt", error.Code);
+        CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath));
+    }
+
+    [TestMethod]
+    public async Task EarlierVersionRetainsCommittedWalAndRestoresWithoutReplayingTheUpgrade()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("wal");
+        var id = Guid.NewGuid();
+        await using (var first = await MirrorPulseProductCatalog.OpenAsync(paths))
+            await first.SaveUserCommandAsync(new(id, "status", "original", "pending"));
+        await using var writer = Connection(paths);
+        await writer.OpenAsync();
+        await using var query = writer.CreateCommand();
+        query.CommandText = "PRAGMA wal_autocheckpoint=0; DROP TABLE diagnostic_publications; PRAGMA user_version=124;";
+        await query.ExecuteNonQueryAsync();
+        Assert.IsTrue(File.Exists(paths.ProductCatalogDatabasePath + "-wal"));
+        await using (var upgraded = await MirrorPulseProductCatalog.OpenAsync(paths))
+            Assert.AreEqual("original", (await upgraded.ReadUserCommandAsync(id))!.TargetId);
+        await using (var reopened = await MirrorPulseProductCatalog.OpenAsync(paths))
+            Assert.AreEqual("pending", (await reopened.ReadUserCommandAsync(id))!.State);
+        string directory = Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!;
+        string saved = Directory.GetFiles(directory, "product.db.upgrade-*.backup").Single();
+        Assert.IsEmpty(Directory.GetFiles(directory, "*.working"));
+        await using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = saved,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+        }.ToString());
+        await backup.OpenAsync();
+        await using var restored = new SqliteConnection("Data Source=:memory:");
+        await restored.OpenAsync();
+        backup.BackupDatabase(restored);
+        await using var read = restored.CreateCommand();
+        read.CommandText = "PRAGMA user_version;";
+        Assert.AreEqual(124L, await read.ExecuteScalarAsync());
+        read.CommandText = "SELECT count(*) FROM sqlite_master WHERE name='diagnostic_publications';";
+        Assert.AreEqual(0L, await read.ExecuteScalarAsync());
+        read.CommandText = "SELECT count(*) FROM user_commands;";
+        Assert.AreEqual(1L, await read.ExecuteScalarAsync());
+    }
+
+    [TestMethod]
+    public async Task LateSchemaRejectionDoesNotCommitEarlierIndexRepair()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("late");
+        await using (var first = await MirrorPulseProductCatalog.OpenAsync(paths)) { }
+        await using (var writer = Connection(paths))
+        {
+            await writer.OpenAsync();
+            await using var query = writer.CreateCommand();
+            query.CommandText = """
+                DROP INDEX ix_remote_conflicts_page;
+                ALTER TABLE conflict_keep_remote_file_actions ADD COLUMN unknown_field TEXT;
+                PRAGMA user_version=124;
+                """;
+            await query.ExecuteNonQueryAsync();
+        }
+        var original = await ReadSchemaAsync(paths);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => MirrorPulseProductCatalog.OpenAsync(paths));
+        var retained = await ReadSchemaAsync(paths);
+        CollectionAssert.AreEqual(original.Definitions, retained.Definitions);
+        Assert.AreEqual(original.Version, retained.Version);
+    }
+
+    [TestMethod]
     public async Task NewlyCreatedCatalogHasEveryOriginalEmptyFileSchemaDefinitionAndNoPreparedRows()
     {
         using var fixture = new Fixture(); var fresh = fixture.Paths("new"); var existing = fixture.Paths("existing-empty");

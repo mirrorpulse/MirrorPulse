@@ -3,6 +3,7 @@ using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Diagnostics;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.State;
 using MirrorPulse.Host;
 
 if (!MirrorPulsePlatform.IsCurrentSupported())
@@ -76,6 +77,7 @@ catch (Exception exception)
             "Anchor protection requires the actual single-link current-user sync-root directory." => "NamespaceAnchorBindingMismatch",
             "The sync-root anchor owner does not match the current Host user." => "NamespaceAnchorOwnerMismatch",
             _ when exception.Message.StartsWith("Shell sync-root registration failed with HRESULT", StringComparison.Ordinal) => "ShellRootRegistrationFailed",
+            _ when exception is CatalogRecoveryException recovery => recovery.Code,
             _ => "HostStartupFailed",
         };
         await log.WriteAsync(new LogEntry(LogLevel.Error, "host", code, DateTimeOffset.UtcNow,

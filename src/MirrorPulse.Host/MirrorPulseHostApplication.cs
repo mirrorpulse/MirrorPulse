@@ -157,7 +157,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                 .ConfigureAwait(false) ?? new MirrorPulseConfiguration(
                     MirrorPulseConfiguration.CurrentSchemaVersion,
                     "en-US", false, false, [], ProductInfo.Name);
-            catalog = await MirrorPulseProductCatalog.OpenAsync(paths, cancellationToken)
+            catalog = await MirrorPulseProductCatalog.OpenForHostAsync(paths, cancellationToken)
                 .ConfigureAwait(false);
             await catalog.InterruptBackgroundCommandsAsync(cancellationToken).ConfigureAwait(false);
             await catalog.RecoverInstallationCleanupAsync(Path.Combine(paths.DataRootPath, "adapters", "installed"),

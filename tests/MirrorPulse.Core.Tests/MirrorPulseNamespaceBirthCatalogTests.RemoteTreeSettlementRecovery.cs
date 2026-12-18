@@ -112,8 +112,11 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
         await Assert.ThrowsExactlyAsync<InvalidDataException>(async () => { await using var rejected = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths); });
         await using var connection = Connection(fixture.Paths); await connection.OpenAsync(); await using var query = connection.CreateCommand();
         query.CommandText = "PRAGMA user_version;"; Assert.AreEqual(72L, await query.ExecuteScalarAsync());
-        query.CommandText = "SELECT COUNT(*) FROM namespace_remote_retirement_tree_settlements WHERE operation_id=$id;";
-        query.Parameters.AddWithValue("$id", operation.ToString("D")); Assert.AreEqual(0L, await query.ExecuteScalarAsync());
+        query.CommandText = "SELECT COUNT(*) FROM sqlite_schema WHERE name='namespace_remote_retirement_tree_settlements';";
+        Assert.AreEqual(0L, await query.ExecuteScalarAsync(), "Rejected migration must not leave even an empty settlement table.");
+        query.CommandText = "SELECT fingerprint FROM namespace_remote_retirement_tree_starts WHERE operation_id=$id;";
+        query.Parameters.AddWithValue("$id", operation.ToString("D"));
+        CollectionAssert.AreEqual(new byte[32], (byte[])(await query.ExecuteScalarAsync())!);
     }
 
     [TestMethod]

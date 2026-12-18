@@ -67,12 +67,16 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
         MirrorPulseStoragePaths paths,
         CancellationToken cancellationToken = default) => OpenAsync(paths, ProductInfo.Edition, cancellationToken);
 
-    internal static async Task<MirrorPulseProductCatalog> OpenAsync(
-        MirrorPulseStoragePaths paths, MirrorPulseEdition edition, CancellationToken cancellationToken = default)
+    internal static Task<MirrorPulseProductCatalog> OpenAsync(
+        MirrorPulseStoragePaths paths, MirrorPulseEdition edition, CancellationToken cancellationToken = default) =>
+        OpenCoreAsync(paths, edition, null, cancellationToken);
+
+    private static async Task<MirrorPulseProductCatalog> OpenCoreAsync(
+        MirrorPulseStoragePaths paths, MirrorPulseEdition edition, string? stagingPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(paths);
-        var openObservation = MirrorPulseCatalogOpenObservation.Begin();
-        string path = paths.ProductCatalogDatabasePath;
+        var openObservation = stagingPath is null ? MirrorPulseCatalogOpenObservation.Begin() : default;
+        string path = stagingPath ?? paths.ProductCatalogDatabasePath;
         if (string.Equals(path, paths.CfSharpStateDatabasePath, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException("The MP product catalog must be separate from CfSharp state.");
@@ -109,6 +113,17 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
             openObservation.Mark(MirrorPulseCatalogOpenPhase.ConnectionOpening);
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             openObservation.Mark(MirrorPulseCatalogOpenPhase.ConnectionOpened);
+            if (freshCatalog is null && stagingPath is null)
+            {
+                long versionBeforeWrites = await ReadCatalogPragmaAsync(connection, "PRAGMA user_version;", cancellationToken).ConfigureAwait(false);
+                if (versionBeforeWrites > CurrentSchemaVersion || versionBeforeWrites < 0)
+                    throw new InvalidDataException(UnsupportedVersion);
+                IReadOnlyList<string> repairs = versionBeforeWrites == CurrentSchemaVersion
+                    ? await InspectCurrentSchemaAsync(connection, paths, edition, cancellationToken).ConfigureAwait(false) : [];
+                if (versionBeforeWrites < CurrentSchemaVersion || repairs.Count > 0)
+                    await UpgradeSnapshotAsync(connection, paths, edition, versionBeforeWrites, repairs, cancellationToken).ConfigureAwait(false);
+            }
+
             openObservation.Mark(MirrorPulseCatalogOpenPhase.JournalModeSelecting);
             await using (SqliteCommand mode = connection.CreateCommand())
             {
@@ -359,9 +374,13 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                         protection_id TEXT NOT NULL UNIQUE,
                         birth_operation_id TEXT NOT NULL REFERENCES namespace_birth_observations(operation_id),
                         previous_protection_id TEXT NULL UNIQUE REFERENCES namespace_birth_protections(protection_id),
-                        parent_permission_operation_id TEXT NOT NULL REFERENCES namespace_permission_changes(operation_id),
+                        parent_permission_operation_id TEXT NULL REFERENCES namespace_permission_changes(operation_id),
+                        parent_birth_operation_id TEXT NULL REFERENCES namespace_birth_observations(operation_id),
+                        parent_birth_protection_id TEXT NULL REFERENCES namespace_birth_protections(protection_id),
                         payload BLOB NOT NULL,
-                        fingerprint BLOB NOT NULL CHECK (length(fingerprint)=32)
+                        fingerprint BLOB NOT NULL CHECK(length(fingerprint)=32),
+                        CHECK((parent_permission_operation_id IS NOT NULL AND parent_birth_operation_id IS NULL AND parent_birth_protection_id IS NULL) OR
+                            (parent_permission_operation_id IS NULL AND parent_birth_operation_id IS NOT NULL AND parent_birth_protection_id IS NOT NULL))
                     );
                     CREATE INDEX IF NOT EXISTS namespace_birth_latest_protection
                         ON namespace_birth_protections(birth_operation_id,sequence DESC);
