@@ -111,12 +111,12 @@ $inventory = @($components.Keys | Sort-Object | ForEach-Object { $components[$_]
 $bomComponents = @(
     foreach ($package in $inventory) {
         $license = if ($package.licenseType -eq "expression") { @{expression=$package.license} }
-            else { @{license=@{name="NuGet declared $($package.licenseType) license: $($package.license)";url=$package.source}} }
+            else { @{license=[ordered]@{url=$package.source;name="NuGet declared $($package.licenseType) license: $($package.license)"}} }
         [ordered]@{
             type="library";name=$package.id;version=$package.version
             purl="pkg:nuget/$($package.id)@$($package.version)"
             licenses=@($license)
-            hashes=@(@{alg="SHA-512";content=([Convert]::ToHexString([Convert]::FromBase64String($package.sha512))).ToLowerInvariant()})
+            hashes=@([ordered]@{alg="SHA-512";content=([Convert]::ToHexString([Convert]::FromBase64String($package.sha512))).ToLowerInvariant()})
         }
     }
 )
