@@ -13,6 +13,33 @@ public sealed class MirrorPulseNamespacePermissionPolicyTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    public async Task UnmodifiedParentPredictsBothFileAndDirectoryInheritance()
+    {
+        var parent = Directory.CreateTempSubdirectory("mp-birth-");
+        string path = parent.FullName;
+        try
+        {
+            await using var session = new MirrorPulseNamespaceExecutionSession();
+            await session.RunNamespaceOperationAsync(async () =>
+            {
+                string original = ReadDacl(path, true);
+                string file = Path.Combine(path, "file");
+                string directory = Path.Combine(path, "directory");
+                await File.WriteAllTextAsync(file, "test");
+                Directory.CreateDirectory(directory);
+                foreach (var (child, isDirectory) in new[] { (file, false), (directory, true) })
+                {
+                    string expected = MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl(original, isDirectory);
+                    Assert.IsTrue(MirrorPulse.Core.State.MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(
+                        expected, ReadDacl(child, isDirectory)));
+                }
+                Assert.AreEqual(original, ReadDacl(path, true));
+            });
+        }
+        finally { parent.Delete(true); }
+    }
+
+    [TestMethod]
     [DoNotParallelize]
     public async Task WindowsInheritanceMatchesActualBirthRotationAndRestorationWithoutChildAclWrites()
     {
