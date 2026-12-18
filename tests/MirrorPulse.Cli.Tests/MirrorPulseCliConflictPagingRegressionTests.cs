@@ -39,6 +39,8 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
             var row = result.Items.Single();
             Assert.IsTrue(row.Enabled);
             Assert.AreEqual(conflict.RelativePath, row.RelativePath);
+            Assert.AreEqual(MirrorPulseProductCatalog.ConflictSnapshot(conflict), row.Snapshot);
+            Assert.AreEqual(present ? null : "ConflictRemoteEvidenceUnavailable", row.ActionBlockReason);
             if (present) Assert.AreEqual("KeepLocal", row.Actions!.Single());
             else Assert.IsEmpty(row.Actions!);
         }

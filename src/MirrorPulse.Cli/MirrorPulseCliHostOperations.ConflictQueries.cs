@@ -13,7 +13,7 @@ public sealed partial class MirrorPulseCliHostOperations
             var pair = arguments[index].Split('=', 2);
             string name = pair[0].ToLowerInvariant();
             string value = pair.Length == 2 ? pair[1] : ++index < arguments.Length ? arguments[index] : string.Empty;
-            if (name is not ("--action" or "--conflict-id" or "--operation-id" or "--preserved-side" or "--preserved-path") ||
+            if (name is not ("--action" or "--snapshot" or "--conflict-id" or "--operation-id" or "--preserved-side" or "--preserved-path") ||
                 string.IsNullOrWhiteSpace(value) || value.StartsWith("--", StringComparison.Ordinal) || !options.TryAdd(name, value))
                 throw new ArgumentException("Conflict options require distinct names and nonempty values.");
         }

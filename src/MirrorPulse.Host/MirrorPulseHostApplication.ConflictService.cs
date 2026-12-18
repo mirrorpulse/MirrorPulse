@@ -31,10 +31,25 @@ public sealed partial class MirrorPulseHostApplication
         internal async Task<MirrorPulseAppStatusResponse> SubmitConflictAsync(ConflictResolveArguments arguments, CancellationToken token)
         {
             var commandId = arguments.CommandId ?? Guid.NewGuid();
+            var retained = await owner._catalog.ReadConflictRequestAsync(commandId, token).ConfigureAwait(false);
+            string? snapshot = arguments.ExpectedSnapshot;
+            // Existing operations retain their original choice even when the live row is gone.
+            // Only new choices are subject to current availability.
+            if (retained is null)
+            {
+                var page = await MirrorPulseConflictQueries.ReadAsync(owner._catalog, new(1, ConflictId: arguments.ConflictId),
+                    token, owner._topology, owner._paths, owner._session.ReadRemoteChoicesAsync, includeCopies: false).ConfigureAwait(false);
+                var current = page.Items.SingleOrDefault();
+                if (current is null) return await RejectAsync("ConflictNoLongerPending").ConfigureAwait(false);
+                if (snapshot is not null && snapshot != current.Snapshot)
+                    return await RejectAsync("ConflictSnapshotChanged").ConfigureAwait(false);
+                if (current.Actions?.Contains(arguments.Action.ToString(), StringComparer.Ordinal) != true)
+                    return await RejectAsync(current.ActionBlockReason ?? "ConflictNotApplicable").ConfigureAwait(false);
+                snapshot = current.Snapshot;
+            }
             var side = arguments.PreservedSide;
             if (arguments.Action == MirrorPulseConflictAction.KeepBoth)
             {
-                var retained = await owner._catalog.ReadConflictRequestAsync(commandId, token).ConfigureAwait(false);
                 if (retained is null && arguments.PreservedPath is { } destination)
                     new MirrorPulseConflictCopyStore(owner._paths).ValidateExportPath(destination);
                 if (side is null)
@@ -46,8 +61,26 @@ public sealed partial class MirrorPulseHostApplication
                 }
             }
             var request = new ConflictRequest(commandId, arguments.ConflictId, arguments.Action, side, arguments.PreservedPath);
-            var command = await owner._conflictCommands.SubmitAsync(request, token).ConfigureAwait(false);
+            MirrorPulseConflictCommandResult command;
+            try
+            {
+                command = await owner._conflictCommands.SubmitAsync(request, snapshot, token).ConfigureAwait(false);
+            }
+            catch (ConflictSnapshotChangedException)
+            {
+                return await RejectAsync("ConflictSnapshotChanged").ConfigureAwait(false);
+            }
+            catch (ConflictChoiceBusyException)
+            {
+                return await RejectAsync("ConflictAlreadyOwned").ConfigureAwait(false);
+            }
             return (await owner.ReadStatusAsync(token).ConfigureAwait(false)) with { ConflictCommand = command };
+
+            async Task<MirrorPulseAppStatusResponse> RejectAsync(string reason) =>
+                (await owner.ReadStatusAsync(token).ConfigureAwait(false)) with
+                {
+                    ConflictCommand = new(commandId, arguments.ConflictId, "failed", ErrorCode: reason)
+                };
         }
 
         internal async Task<MirrorPulseConflictCommandResult> ResolveConflictCoreAsync(ConflictRequestIntent intent,

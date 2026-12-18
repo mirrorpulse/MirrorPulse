@@ -153,6 +153,7 @@ public sealed partial class NotificationsPage : Page
             Detail.Text = $"{row.RootLabel}   {row.InstanceId}\n{row.Source}   {row.Reason}   {row.Status}\n" +
                 $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}";
             if (!row.Enabled) Detail.Text += "\nThis deployment is unavailable.";
+            if (row.ActionBlockReason is { } reason) Detail.Text += $"\n{reason}";
             foreach (var copy in row.Copies ?? [])
                 Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
             if (row.Operation is { } command)
@@ -195,7 +196,8 @@ public sealed partial class NotificationsPage : Page
         var id = Guid.Parse(row.ConflictId);
         bool both = action == MirrorPulseConflictAction.KeepBoth;
         var request = new ConflictResolveArguments(id, action, both && Destination.Text.Length > 0 ? Destination.Text : null,
-            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(ArchiveSide.SelectedItem as string ?? row.PreservedSide, out var side) ? side : null);
+            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(ArchiveSide.SelectedItem as string ?? row.PreservedSide, out var side) ? side : null)
+        { ExpectedSnapshot = row.Snapshot };
         if (_unconfirmed is { } prior && (prior with { CommandId = request.CommandId }) == request) request = prior;
         await RunAsync(id, async () =>
         {
@@ -204,7 +206,11 @@ public sealed partial class NotificationsPage : Page
                 XamlRoot = XamlRoot,
                 Title = $"Apply {action}?",
                 Content = $"{row.RootLabel}\n{row.RelativePath}\n" +
-                    (both && row.DirectoryArchive ? "Save both directory trees in one ZIP. The conflict stays open for review." :
+                    $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}\n" +
+                    (action == MirrorPulseConflictAction.DeleteLocal ? "Remove the local file and preserve a recovery copy. Keep the remote file." :
+                     action == MirrorPulseConflictAction.DeleteRemote ? "Delete the remote file at the shown revision. This affects other devices." :
+                     action == MirrorPulseConflictAction.Retry ? "Queue the original upload again. The conflict stays pending until verification." :
+                     both && row.DirectoryArchive ? "Save both directory trees in one ZIP. The conflict stays open for review." :
                      both ? $"Save the {request.PreservedSide} version separately and keep the other version in place." : "This decision may replace or remove file content."),
                 PrimaryButtonText = "Apply",
                 CloseButtonText = "Cancel",
@@ -215,7 +221,7 @@ public sealed partial class NotificationsPage : Page
             var result = await AppControl.Client.ResolveConflictAsync(request);
             if (result.ConflictCommand is not { } command || command.CommandId != request.CommandId || command.ConflictId != id)
                 throw new InvalidDataException();
-            Message.Text = $"{command.CommandId:D}   {command.State}";
+            Message.Text = $"{command.CommandId:D}   {command.State}   {command.ErrorCode}";
             _unconfirmed = null;
         });
     }

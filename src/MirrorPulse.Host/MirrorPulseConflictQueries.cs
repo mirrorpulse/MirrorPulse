@@ -11,7 +11,8 @@ internal static class MirrorPulseConflictQueries
     internal static async Task<MirrorPulseControlConflictList> ReadAsync(MirrorPulseProductCatalog catalog,
         ConflictListArguments arguments, CancellationToken token, MirrorPulseAdapterTopology? topology = null,
         MirrorPulseStoragePaths? paths = null,
-        Func<MirrorPulseConflictRecord, CancellationToken, ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)>>? readChoices = null)
+        Func<MirrorPulseConflictRecord, CancellationToken, ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)>>? readChoices = null,
+        bool includeCopies = true)
     {
         var roots = topology?.Roots.ToLookup(root => root.InstanceId);
         MirrorPulseControlConflict Project(MirrorPulseConflictRecord record)
@@ -22,6 +23,7 @@ internal static class MirrorPulseConflictQueries
                 record.RelativePath, record.Reason.ToString(), record.Status.ToString(), record.Source.ToString(),
                 record.LocalRevision, record.RemoteRevision, record.DetectedAt)
             {
+                Snapshot = MirrorPulseProductCatalog.ConflictSnapshot(record),
                 RootId = root?.RootId.ToString(),
                 RootLabel = root?.Label,
                 Enabled = root?.State == RootRegistrationState.Active &&
@@ -115,8 +117,12 @@ internal static class MirrorPulseConflictQueries
                 }
             }
         }
+        string? blockReason = pending is null ? "ConflictNoLongerPending" :
+            !detail.Enabled ? "ConflictDeploymentUnavailable" :
+            latest is { Terminal: false } ? "ConflictAlreadyOwned" :
+            actions.Count != 0 ? null : upload ? "ConflictOriginalUnavailable" : "ConflictRemoteEvidenceUnavailable";
         var copies = new List<MirrorPulseConflictCopyInfo>();
-        if (paths is not null)
+        if (includeCopies && paths is not null)
         {
             var store = new MirrorPulseConflictCopyStore(paths);
             foreach (var side in new[] { MirrorPulseConflictPreservedSide.Local, MirrorPulseConflictPreservedSide.Remote })
@@ -134,6 +140,7 @@ internal static class MirrorPulseConflictQueries
             CanCancel = latest?.State == "queued", OperationAction = latest?.Intent.Request.Action.ToString(),
             Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
             Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
+            ActionBlockReason = blockReason,
             DirectoryArchive = directory,
             PreservedSide = actions.Contains("KeepBoth") ? "Remote" : null,
             PreservedSides = actions.Contains("KeepBoth") ? upload && actions.Contains("KeepRemote") ? ["Remote", "Local"] : ["Remote"] : []

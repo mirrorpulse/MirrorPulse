@@ -44,9 +44,12 @@ public sealed class ConflictCommandExecutor(MirrorPulseProductCatalog catalog,
         if (page.Count < 32) _cursor = 0;
     }
 
-    public async Task<MirrorPulseConflictCommandResult> SubmitAsync(ConflictRequest request, CancellationToken token)
+    public Task<MirrorPulseConflictCommandResult> SubmitAsync(ConflictRequest request, CancellationToken token) =>
+        SubmitAsync(request, null, token);
+
+    public async Task<MirrorPulseConflictCommandResult> SubmitAsync(ConflictRequest request, string? expectedSnapshot, CancellationToken token)
     {
-        var entry = await catalog.EnqueueConflictRequestAsync(request, token).ConfigureAwait(false);
+        var entry = await catalog.EnqueueObservedConflictAsync(request, expectedSnapshot, token).ConfigureAwait(false);
         return await ExecuteAsync(entry, token).ConfigureAwait(false);
     }
 

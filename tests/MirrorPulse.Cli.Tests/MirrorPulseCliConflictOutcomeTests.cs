@@ -29,6 +29,9 @@ public sealed class MirrorPulseCliConflictOutcomeTests
             {
                 Assert.AreEqual(conflictId, arguments.ConflictId);
                 Assert.AreEqual(commandId, arguments.CommandId);
+                string? observedSnapshot = arguments.ExpectedSnapshot;
+                if (wait) Assert.AreEqual(new string('A', 64), observedSnapshot);
+                else Assert.IsNull(arguments.ExpectedSnapshot);
                 return ValueTask.FromResult(new MirrorPulseAppStatusResponse(1, 1, [], [],
                     ConflictCommand: new MirrorPulseConflictCommandResult(commandId, conflictId, wait ? "pending" : state)));
             });
@@ -65,7 +68,7 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 string[] arguments = json
                     ? ["--no-start", "--json", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")]
                     : ["--no-start", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")];
-                if (wait) arguments = [.. arguments, "--wait"];
+                if (wait) arguments = [.. arguments, "--snapshot", new string('A', 64), "--wait"];
                 int exit = await MirrorPulseCliApplication.RunAsync(arguments, output, error, hostOperations: operations, isPlatformSupported: () => true);
                 Assert.AreEqual(expectedExit, exit);
                 Assert.AreEqual(string.Empty, error.ToString());

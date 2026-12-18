@@ -192,7 +192,14 @@ Opt in to `--json=2` for `payloadType` and `payloadVersion` on results.
 Operation results include `terminal`. Paged blocked operations, conflicts, remote deletions and
 remote retirements include `page.count`, `page.hasMore` and, when present,
 `page.nextCursor`. The original `data` shape remains available.
-Use `conflict resolve --wait` to wait for the original decision to settle.
+Use `conflict show --conflict-id GUID` before choosing an action. Check the
+deployment, path and both revisions. Only the listed actions are available.
+Pass the displayed uppercase value as `--snapshot HEX` to `conflict resolve`
+to bind admission to that exact observation. A changed observation returns
+`ConflictSnapshotChanged` without queuing a new choice. Refresh the detail
+and review it again. Without a snapshot the Host checks the current observation
+at submission time. Reuse the original operation ID and arguments after an
+interrupted response. Use `conflict resolve --wait` to wait for settlement.
 
 For conflict resolutions, inspect `data.conflictCommand.state`. A pending
 decision returns exit `11`, a resolved decision returns `0`, and a failed

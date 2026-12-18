@@ -772,6 +772,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         $"{selected.InstanceId}  {selected.RootLabel}  {selected.RootId}  {selected.Status}  {selected.Reason}\n" +
                         $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
                         $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
+                    if (selected.Snapshot is { } snapshot) human += $"\nSnapshot: {snapshot}";
+                    if (selected.ActionBlockReason is { } reason) human += $"\n{reason}";
                     if (selected.DirectoryArchive)
                         human += "\nKeepBoth archives both directory trees in one ZIP. The conflict stays open for review.";
                     else if (selected.PreservedSides is { Length: > 0 } sides)
@@ -820,8 +822,12 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     string? requestedCommand = options.GetValueOrDefault("--operation-id");
                     Guid resolveId = requestedCommand is null ? Guid.NewGuid() : Guid.Parse(requestedCommand);
                     if (resolveId == Guid.Empty) throw new ArgumentException("A non-empty operation ID is required.");
-                    result = await _client.ResolveConflictAsync(new ConflictResolveArguments(Guid.Parse(conflictId), action,
-                        destination, resolveId, side), cancellationToken)
+                    string? expectedSnapshot = options.GetValueOrDefault("--snapshot");
+                    if (expectedSnapshot is not null && (expectedSnapshot.Length != 64 || !expectedSnapshot.All(char.IsAsciiHexDigitUpper)))
+                        throw new ArgumentException("Use the exact snapshot returned by conflict show.");
+                    result = await _client.ResolveConflictAsync(new ConflictResolveArguments(selectedId, action,
+                        destination, resolveId, side)
+                    { ExpectedSnapshot = expectedSnapshot }, cancellationToken)
                         .ConfigureAwait(false);
                     MirrorPulse.Core.Conflicts.MirrorPulseConflictCommandResult? outcome =
                         ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).ConflictCommand;

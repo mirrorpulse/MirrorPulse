@@ -7,6 +7,8 @@ namespace MirrorPulse.Core.State;
 public sealed record ConflictRequest(Guid CommandId, Guid ConflictId, MirrorPulseConflictAction Action,
     MirrorPulseConflictPreservedSide? Side = null, string? Destination = null);
 
+public sealed class ConflictSnapshotChangedException() : InvalidOperationException("ConflictSnapshotChanged");
+
 public sealed record ConflictRequestIntent(ConflictRequest Request, MirrorPulseConflictRecord Original);
 public sealed record ConflictRequestEntry(long Sequence, ConflictRequestIntent Intent, string State,
     string? PreservedPath, string? ErrorCode)
@@ -83,7 +85,14 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
-    public async Task<ConflictRequestEntry> EnqueueConflictRequestAsync(ConflictRequest request, CancellationToken token = default)
+    public static string ConflictSnapshot(MirrorPulseConflictRecord conflict) =>
+        Convert.ToHexString(SHA256.HashData(RemoteActionPayload(conflict)));
+
+    public Task<ConflictRequestEntry> EnqueueConflictRequestAsync(ConflictRequest request, CancellationToken token = default) =>
+        EnqueueObservedConflictAsync(request, null, token);
+
+    public async Task<ConflictRequestEntry> EnqueueObservedConflictAsync(ConflictRequest request, string? expectedSnapshot,
+        CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.CommandId == Guid.Empty || request.ConflictId == Guid.Empty || !Enum.IsDefined(request.Action) ||
@@ -99,6 +108,8 @@ public sealed partial class MirrorPulseProductCatalog
             if (replay is not null)
             {
                 if (replay.Intent.Request != request) throw new InvalidDataException("The operation ID already identifies another choice.");
+                if (expectedSnapshot is not null && ConflictSnapshot(replay.Intent.Original) != expectedSnapshot)
+                    throw new ConflictSnapshotChangedException();
                 transaction.Commit();
                 return replay;
             }
@@ -113,6 +124,10 @@ public sealed partial class MirrorPulseProductCatalog
             if (await command.ExecuteScalarAsync(token).ConfigureAwait(false) is not null) throw new ConflictChoiceBusyException();
             var original = await FindPendingConflictCoreAsync(request.ConflictId, transaction, token).ConfigureAwait(false)
                 ?? throw new FileNotFoundException("The pending conflict was not found.");
+            // Compare inside the same write transaction as admission. A UI preview alone
+            // cannot prevent a change between the user's decision and queue insertion.
+            if (expectedSnapshot is not null && ConflictSnapshot(original) != expectedSnapshot)
+                throw new ConflictSnapshotChangedException();
             var intent = new ConflictRequestIntent(request, original);
             var payload = RemoteActionPayload(intent);
             command.CommandText = """

@@ -332,6 +332,10 @@ public sealed record MirrorPulseControlConflict(
     public bool Enabled { get; init; }
     public bool Snoozed { get; init; }
     public string[]? Actions { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Snapshot { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ActionBlockReason { get; init; }
     public bool CanCancel { get; init; }
     public string? OperationAction { get; init; }
     public string? PreservedSide { get; init; }
@@ -354,7 +358,11 @@ public sealed record ConflictResolveArguments(
     MirrorPulseConflictAction Action,
     string? PreservedPath = null,
     Guid? CommandId = null,
-    MirrorPulseConflictPreservedSide? PreservedSide = null) : IMirrorPulseControlArguments;
+    MirrorPulseConflictPreservedSide? PreservedSide = null) : IMirrorPulseControlArguments
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExpectedSnapshot { get; init; }
+}
 
 public sealed record OperationStartArguments(Guid OperationId, string Action,
     [property: MirrorPulseSensitiveData] string? PackagePath = null, bool Force = false,

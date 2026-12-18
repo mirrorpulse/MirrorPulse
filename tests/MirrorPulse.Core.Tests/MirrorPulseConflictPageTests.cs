@@ -92,6 +92,32 @@ public sealed class MirrorPulseConflictPageTests
     }
 
     [TestMethod]
+    [DataRow(MirrorPulseConflictAction.Retry)]
+    [DataRow(MirrorPulseConflictAction.DeleteLocal)]
+    [DataRow(MirrorPulseConflictAction.DeleteRemote)]
+    public async Task ChangedObservationCannotAcquireOrReplayTheOriginalChoice(MirrorPulseConflictAction action)
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
+        string matching = MirrorPulseProductCatalog.ConflictSnapshot(original);
+        string changed = MirrorPulseProductCatalog.ConflictSnapshot(new MirrorPulseConflictRecord(
+            original.ConflictId, original.InstanceId, original.ChangeId, original.RelativePath, original.Reason,
+            original.VersionComparison, original.LocalRevision, "different", original.DetectedAt));
+        await Assert.ThrowsExactlyAsync<ConflictSnapshotChangedException>(() =>
+            fixture.Catalog.EnqueueObservedConflictAsync(request, expectedSnapshot: changed));
+        Assert.IsNull(await fixture.Catalog.ReadConflictRequestAsync(request.CommandId));
+        var queued = await fixture.Catalog.EnqueueObservedConflictAsync(request, expectedSnapshot: matching);
+        var replay = await fixture.Catalog.EnqueueObservedConflictAsync(request, expectedSnapshot: matching);
+        Assert.AreEqual(queued.Sequence, replay.Sequence);
+        await Assert.ThrowsExactlyAsync<ConflictSnapshotChangedException>(() =>
+            fixture.Catalog.EnqueueObservedConflictAsync(request, expectedSnapshot: changed));
+        Assert.AreEqual(queued, await fixture.Catalog.ReadConflictRequestAsync(request.CommandId));
+        Assert.AreEqual(original, await fixture.Catalog.FindPendingConflictAsync(original.ConflictId));
+    }
+
+    [TestMethod]
     public async Task InvalidPreparationReleasesTheOriginalChoiceWithoutResolvingItsConflict()
     {
         await using var fixture = await Fixture.OpenAsync();
