@@ -181,6 +181,22 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
     public Task NativeHostTransferAcknowledgesOriginalClaimAndRecoversSdkReturnBeforeReceiptAcrossStoreOwners() =>
         RunNativeHostTransferAsync(deleteSource: true, retireLocal: true, completeOriginals: true, selectedSameInstance: false);
 
+    private static void AssertTransferAccess(string path, bool preserveOriginalAccess)
+    {
+        if (preserveOriginalAccess)
+        {
+            AssertOrdinaryDeleteAccess(path);
+            return;
+        }
+
+        // This fixture explicitly seeds the old restricted tree. Check the refusal
+        // without risking a disposition on the source or target needed for replay.
+        using var handle = OpenRemoteMoveObservationHandle(path, 0x10000, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+        int error = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+        Assert.IsTrue(handle.IsInvalid);
+        Assert.AreEqual(5, error, "The legacy fixture must refuse DELETE with ERROR_ACCESS_DENIED.");
+    }
+
     private async Task RunNativeHostTransferAsync(bool deleteSource, bool retireLocal = false, string? retirementFault = null,
         bool completeOriginals = false, bool? selectedSameInstance = null, bool? restartBeforeVerification = null,
         bool recreateAcceptedSource = false, bool? acceptDeleteBeforePublishedHandoff = null, bool retireBeforePublishedHandoff = false,
@@ -256,7 +272,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         baseline.RelativePath, MirrorPulseNamespacePermissionChangeKind.Protect, role.RoleSid.Value, baseline.OriginalDacl,
                         MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(role, baseline.IsDirectory), DateTimeOffset.UtcNow)));
                 }
-                if (completeOriginals || restartBeforeVerification is not null)
+                bool preserveOriginalAccess = completeOriginals || restartBeforeVerification is not null;
+                if (preserveOriginalAccess)
                 {
                     // Match production capture: a legacy ACL write on the anchor after
                     // capturing the descendants would invalidate their inherited descriptors.
@@ -543,7 +560,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     }
                     await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(async () =>
                         await runtime.PrepareNamespaceTransferTargetBirthAsync(operation, deadline.Token));
-                    AssertOrdinaryDeleteAccess(sourcePath);
+                    AssertTransferAccess(sourcePath, preserveOriginalAccess);
                     NoteTransferStage("CopyFaultChecksBegin");
                     if (sameInstance)
                     {
@@ -1431,7 +1448,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     string targetPath = Path.Combine(paths.SyncRootPath, "Archive", "moved.bin");
                     Assert.IsTrue(File.Exists(targetPath)); Assert.AreEqual(completeOriginals ? TransferAcknowledgementLaterTarget.LongLength : bytes.LongLength,
                         new FileInfo(targetPath).Length);
-                    AssertOrdinaryDeleteAccess(targetPath);
+                    AssertTransferAccess(targetPath, preserveOriginalAccess);
                     Assert.AreEqual(member, await catalog.ReadNamespaceMemberAsync(member.MemberId, deadline.Token));
                     Assert.HasCount(completeOriginals ? 0 : 2, await catalog.ReadNamespaceDispatchFencedRootsAsync(deadline.Token));
                     await using var input = await new MirrorPulseLocalTransferContentStore(paths).OpenLeaseAsync(prepared.Plan, deadline.Token);
@@ -1496,7 +1513,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 else CollectionAssert.AreEqual(later, await File.ReadAllBytesAsync(sourcePath, deadline.Token));
                 CollectionAssert.AreEqual(targetLater, await File.ReadAllBytesAsync(publishedTarget, deadline.Token));
                 Assert.HasCount(completeOriginals ? 0 : 2, await nextCatalog.ReadNamespaceDispatchFencedRootsAsync(deadline.Token));
-                if (!retireLocal) TestContext.WriteLine($"HostTransfer: sameInstance={sameInstance}; originalBinding=True; privateWholeBytes=True; originalCopyReceipt=True; targetWholeReadback=True; distinctTargetBirthPrepared=True; nativeTargetPublished=True; onlineOnlyPublication=True; nativeTargetWholeBytesVerified=True; targetRangeRpcReads={Volatile.Read(ref worker.RangeReads)}; offlineReopenWholeBytes=True; nativeIdentityAndDaclRetained=True; closedRootReopened=False; ordinaryDeleteAccess=True; sdkProjectionFailure={projectionFault.Failures}; knownBindingRecovery={!deleteSource}; registrationResponseLoss={sameInstance && !deleteSource}; publicationWriteFailure={sameInstance && !deleteSource}; normalUserRpc=True; sourceRetired=False; bothFences=True; newRoleHistoricalReplay=True; laterSourceAndTargetEditsRetained=True; actualWorkerProcess=False; controlCliIntegrated=False.");
+                if (!retireLocal) TestContext.WriteLine($"HostTransfer: sameInstance={sameInstance}; originalBinding=True; privateWholeBytes=True; originalCopyReceipt=True; targetWholeReadback=True; distinctTargetBirthPrepared=True; nativeTargetPublished=True; onlineOnlyPublication=True; nativeTargetWholeBytesVerified=True; targetRangeRpcReads={Volatile.Read(ref worker.RangeReads)}; offlineReopenWholeBytes=True; nativeIdentityAndDaclRetained=True; closedRootReopened=False; ordinaryDeleteAccess={preserveOriginalAccess}; sdkProjectionFailure={projectionFault.Failures}; knownBindingRecovery={!deleteSource}; registrationResponseLoss={sameInstance && !deleteSource}; publicationWriteFailure={sameInstance && !deleteSource}; normalUserRpc=True; sourceRetired=False; bothFences=True; newRoleHistoricalReplay=True; laterSourceAndTargetEditsRetained=True; actualWorkerProcess=False; controlCliIntegrated=False.");
                 if (deleteSource && !retireLocal) TestContext.WriteLine($"HostTransferSourceDelete: sameInstance={sameInstance}; originalConditionalRevision=True; existingWriterRejected=True; writableMappingInputClosedRejected=True; queuedWriterRejectedDuringRpc=True; remoteDeleted=True; acceptanceRetained={!sameInstance}; unknownOutcomeNotRedispatched={sameInstance}; localSourceRetired=False; originalJournalAcknowledged=False; bothFences=True; normalUserRpc=True; actualWorkerProcess=False; controlCliIntegrated=False.");
                 if (retireLocal && !completeOriginals) TestContext.WriteLine($"HostTransferSourceRetirement: sameInstance={sameInstance}; originalSdkItemTombstone=True; originalNativeBinding=True; sameDataGuardThroughRemoteAndLocalDelete=True; originalSourceNameSettled=True; privateWholeBytesRetained=True; targetWholeBytesRetained=True; existingWriterAndMappingRejected=True; queuedWriterRejectedDuringRpc=True; remoteDeleteCalls=1; newRoleOfflineCompletedReplay=True; laterTargetEditsRetained=True; bothFences=True; originalJournalAcknowledged=False; actualWorkerProcess=False; controlCliIntegrated=False.");
                 if (completeOriginals) TestContext.WriteLine($"HostTransferOriginalAcknowledgement: sameInstance={sameInstance}; originalSdkApiActuallyInvoked=True; sourceRevisionNull=True; firstStartImmutable=True; beforeSdkInterrupted=True; afterSdkReturnInterrupted=True; productReceiptRollback=True; storeOwnersReopened=4; bothDurableFencesReleased=True; freshRootAudits=True; lateOriginalDeleteSdkAck=True; lateSdkReturnReceiptRecovered=True; laterTargetEditRetained=True; noWorkerRedispatch=True; historicalReplayDoesNotGrantReadiness=True; actualWorkerProcess=False; controlCliIntegrated=False.");
