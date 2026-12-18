@@ -19,7 +19,8 @@ public sealed class MirrorPulseCatalogOpenObservationTests
             await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
             Assert.IsEmpty((await catalog.ReadAdapterTopologyAsync()).Roots);
         }
-        string[] phases = Enum.GetNames<MirrorPulseCatalogOpenPhase>();
+        string[] phases = Enum.GetNames<MirrorPulseCatalogOpenPhase>()
+            .Where(name => name != nameof(MirrorPulseCatalogOpenPhase.CandidateVerified)).ToArray();
         Assert.HasCount(2 * phases.Length, observer.Events);
         var traces = observer.Events.GroupBy(item => ((ValueTuple<Guid, long>)item.Value!).Item1).ToArray();
         Assert.HasCount(2, traces);

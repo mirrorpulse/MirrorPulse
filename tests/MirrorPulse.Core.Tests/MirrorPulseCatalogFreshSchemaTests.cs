@@ -15,6 +15,7 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
     [DataRow("PRAGMA user_version=9999;", "CatalogVersionUnsupported")]
     [DataRow("ALTER TABLE user_commands ADD COLUMN private_user_field TEXT;", "CatalogRecoveryRequired")]
     [DataRow("CREATE TRIGGER private_user_trigger AFTER INSERT ON user_commands BEGIN SELECT 1; END;", "CatalogRecoveryRequired")]
+    [DataRow("PRAGMA user_version=124; CREATE TRIGGER private_user_trigger AFTER INSERT ON operation_events BEGIN SELECT 1; END;", "CatalogRecoveryRequired")]
     [DataRow("DROP INDEX ix_conflict_requests_owner;", "CatalogRecoveryRequired")]
     public async Task HostRefusesUnknownDefinitionsBeforeApplyingRepairs(string change, string code)
     {
@@ -109,6 +110,83 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
         Assert.AreEqual(0L, await read.ExecuteScalarAsync());
         read.CommandText = "SELECT count(*) FROM user_commands;";
         Assert.AreEqual(1L, await read.ExecuteScalarAsync());
+    }
+
+    [TestMethod]
+    public async Task PublicationOutOfSpaceKeepsOriginalAndRestorableSnapshot()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("full");
+        var id = Guid.NewGuid();
+        await using (var first = await MirrorPulseProductCatalog.OpenAsync(paths))
+            await first.SaveUserCommandAsync(new(id, "status", "original", "pending"));
+        await using (var source = Connection(paths))
+        {
+            await source.OpenAsync();
+            await using var query = source.CreateCommand();
+            query.CommandText = "DROP TABLE diagnostic_publications; PRAGMA user_version=124; VACUUM; PRAGMA max_page_count=1;";
+            await query.ExecuteNonQueryAsync();
+            var full = await Assert.ThrowsAsync<SqliteException>(() =>
+                MirrorPulseProductCatalog.UpgradeSnapshotAsync(source, paths, ProductInfo.Edition, 124, [], default));
+            Assert.AreEqual(13, full.SqliteErrorCode);
+            query.CommandText = "PRAGMA user_version;";
+            Assert.AreEqual(124L, await query.ExecuteScalarAsync());
+            query.CommandText = "PRAGMA integrity_check;";
+            Assert.AreEqual("ok", await query.ExecuteScalarAsync());
+        }
+
+        var directory = Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!;
+        Assert.IsEmpty(Directory.GetFiles(directory, "*.working"));
+        string backup = Directory.GetFiles(directory, "*.backup").Single();
+        await using (var saved = new SqliteConnection(new SqliteConnectionStringBuilder
+        { DataSource = backup, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+        {
+            await saved.OpenAsync();
+            await using var query = saved.CreateCommand();
+            query.CommandText = "PRAGMA user_version;";
+            Assert.AreEqual(124L, await query.ExecuteScalarAsync());
+        }
+        await using var retry = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        Assert.AreEqual("original", (await retry.ReadUserCommandAsync(id))!.TargetId);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task InterruptedCandidateCannotOverwriteLiveCatalog(bool cancel)
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("interrupted");
+        using var stop = new CancellationTokenSource();
+        var id = Guid.NewGuid();
+        await using (var first = await MirrorPulseProductCatalog.OpenAsync(paths))
+            await first.SaveUserCommandAsync(new(id, "status", "original", "pending"));
+        await using (var warm = await MirrorPulseProductCatalog.OpenAsync(paths)) { }
+        await using var writer = Connection(paths);
+        await writer.OpenAsync();
+        await using var query = writer.CreateCommand();
+        query.CommandText = "DROP TABLE diagnostic_publications; PRAGMA user_version=124;";
+        await query.ExecuteNonQueryAsync();
+        using var observer = new BeforeSchema(() =>
+        {
+            if (cancel) stop.Cancel();
+            else
+            {
+                query.CommandText = "UPDATE user_commands SET target_id='changed';";
+                Assert.AreEqual(1, query.ExecuteNonQuery());
+            }
+        }, MirrorPulseCatalogOpenPhase.CandidateVerified);
+        if (cancel)
+            await Assert.ThrowsAsync<OperationCanceledException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths, stop.Token));
+        else
+            await Assert.ThrowsAsync<IOException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+        Assert.IsTrue(observer.Invoked);
+        Assert.IsNull(observer.Failure);
+        query.CommandText = "PRAGMA user_version;";
+        Assert.AreEqual(124L, await query.ExecuteScalarAsync());
+        Assert.IsEmpty(Directory.GetFiles(Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!, "*.upgrade-*"));
+        await using var retry = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        Assert.AreEqual(cancel ? "original" : "changed", (await retry.ReadUserCommandAsync(id))!.TargetId);
     }
 
     [TestMethod]
@@ -241,15 +319,15 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
 
     private sealed class BeforeSchema : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
     {
-        private readonly Action _action; private readonly IDisposable _sources; private readonly List<IDisposable> _events = [];
+        private readonly string _phase; private readonly Action _action; private readonly IDisposable _sources; private readonly List<IDisposable> _events = [];
         internal bool Invoked { get; private set; }
         internal Exception? Failure { get; private set; }
-        internal BeforeSchema(Action action) { _action = action; _sources = DiagnosticListener.AllListeners.Subscribe(this); }
+        internal BeforeSchema(Action action, MirrorPulseCatalogOpenPhase phase = MirrorPulseCatalogOpenPhase.BaseSchemaCreating) { _phase = phase.ToString(); _action = action; _sources = DiagnosticListener.AllListeners.Subscribe(this); }
         public void OnNext(DiagnosticListener value)
         { if (value.Name == MirrorPulseCatalogOpenObservation.SourceName) _events.Add(value.Subscribe(this)); }
         public void OnNext(KeyValuePair<string, object?> value)
         {
-            if (Invoked || value.Key != nameof(MirrorPulseCatalogOpenPhase.BaseSchemaCreating)) return;
+            if (Invoked || value.Key != _phase) return;
             Invoked = true; try { _action(); } catch (Exception failure) { Failure = failure; }
         }
         public void OnError(Exception error) { }

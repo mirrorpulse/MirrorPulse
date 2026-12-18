@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using MirrorPulse.Core.Configuration;
+using MirrorPulse.Core.Diagnostics;
 
 namespace MirrorPulse.Core.State;
 
@@ -15,8 +16,9 @@ public sealed partial class MirrorPulseProductCatalog
 
     // The original owner lease is held throughout. SQLite backup includes committed WAL
     // pages. Each historical migrator commits only to the private working database.
-    private static async Task UpgradeSnapshotAsync(SqliteConnection source, MirrorPulseStoragePaths paths,
-        MirrorPulseEdition edition, long originalVersion, IReadOnlyList<string> repairs, CancellationToken token)
+    internal static async Task UpgradeSnapshotAsync(SqliteConnection source, MirrorPulseStoragePaths paths,
+        MirrorPulseEdition edition, long originalVersion, IReadOnlyList<string> repairs, CancellationToken token,
+        MirrorPulseCatalogOpenObservation observation = default)
     {
         string prefix = paths.ProductCatalogDatabasePath + ".upgrade-" + Guid.NewGuid().ToString("N");
         string working = prefix + ".working";
@@ -27,6 +29,12 @@ public sealed partial class MirrorPulseProductCatalog
         {
             await using (var snapshot = await CopyNewDatabaseAsync(source, backup, token).ConfigureAwait(false))
             {
+                // A read-only reopen of a WAL database can leave sidecars next to
+                // the retained backup. Keep the recovery image self-contained.
+                await using var journal = snapshot.CreateCommand();
+                journal.CommandText = "PRAGMA journal_mode=DELETE;";
+                if (await journal.ExecuteScalarAsync(token).ConfigureAwait(false) is not "delete")
+                    throw new IOException("The catalog backup could not be sealed.");
                 await CheckSnapshotAsync(snapshot, originalVersion, token).ConfigureAwait(false);
             }
 
@@ -41,12 +49,15 @@ public sealed partial class MirrorPulseProductCatalog
                 await retained.OpenAsync(token).ConfigureAwait(false);
                 await using var copy = await CopyNewDatabaseAsync(retained, working, token).ConfigureAwait(false);
                 await CheckSnapshotAsync(copy, originalVersion, token).ConfigureAwait(false);
+                if (originalVersion < CurrentSchemaVersion)
+                    await CheckLegacyTriggersAsync(copy, paths, edition, token).ConfigureAwait(false);
                 await RestoreDerivedObjectsAsync(copy, repairs, token).ConfigureAwait(false);
             }
 
             await using var candidate = await OpenCoreAsync(paths, edition, working, token).ConfigureAwait(false);
             await CheckSnapshotAsync(candidate._connection, CurrentSchemaVersion, token).ConfigureAwait(false);
             await RequireCurrentSchemaAsync(candidate._connection, paths, edition, token).ConfigureAwait(false);
+            observation.Mark(MirrorPulseCatalogOpenPhase.CandidateVerified);
             if (generation != await ReadCatalogPragmaAsync(source, "PRAGMA data_version;", token).ConfigureAwait(false))
                 throw new IOException("The product catalog changed during migration.");
             token.ThrowIfCancellationRequested();

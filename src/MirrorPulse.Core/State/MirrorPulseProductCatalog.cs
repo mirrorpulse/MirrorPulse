@@ -121,7 +121,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 IReadOnlyList<string> repairs = versionBeforeWrites == CurrentSchemaVersion
                     ? await InspectCurrentSchemaAsync(connection, paths, edition, cancellationToken).ConfigureAwait(false) : [];
                 if (versionBeforeWrites < CurrentSchemaVersion || repairs.Count > 0)
-                    await UpgradeSnapshotAsync(connection, paths, edition, versionBeforeWrites, repairs, cancellationToken).ConfigureAwait(false);
+                    await UpgradeSnapshotAsync(connection, paths, edition, versionBeforeWrites, repairs, cancellationToken, openObservation).ConfigureAwait(false);
             }
 
             openObservation.Mark(MirrorPulseCatalogOpenPhase.JournalModeSelecting);

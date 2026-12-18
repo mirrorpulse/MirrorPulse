@@ -8,7 +8,7 @@ internal enum MirrorPulseCatalogOpenPhase
     JournalModeSelecting, JournalModeSelected, SchemaVersionReading, SchemaVersionRead,
     BaseSchemaCreating, BaseSchemaCreated, LegacyColumnsChecking, LegacyColumnsChecked,
     NamespaceSchemaPreparing, NamespaceSchemaPrepared, TransferSchemaPreparing, TransferSchemaPrepared,
-    RecoverySchemaPreparing, RecoverySchemaPrepared, Completed
+    RecoverySchemaPreparing, RecoverySchemaPrepared, Completed, CandidateVerified
 }
 
 /// <summary>Optional closed-phase timing for existing catalog work; never an initialization or readiness witness.</summary>
