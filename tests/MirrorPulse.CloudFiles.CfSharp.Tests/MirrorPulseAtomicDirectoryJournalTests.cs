@@ -14,6 +14,27 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseAtomicDirectoryJournalTests
 {
     [TestMethod]
+    public void AutomaticOrStaleSubtreeDeletionCannotUseTheOriginalReview()
+    {
+        var instance = InstanceId.New();
+        MirrorPulseMutationIntent Entry(string path, bool directory) => new MirrorPulseMutationIntent(Guid.NewGuid(),
+            instance, "docs", MirrorPulseWorkerChangeKind.Delete, path, null, directory, "version", null, null,
+            MirrorPulseMutationOrigin.Journal)
+        { JournalItemId = Guid.NewGuid() };
+        var file = Entry("tree/file", false);
+        var tree = Entry("tree", true);
+        MirrorPulseMutationIntent[] reviewed = [file, tree];
+        Assert.IsFalse(MirrorPulseJournalUploadPump.MatchesDeletionReview([], reviewed));
+        Assert.IsFalse(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [tree]));
+        Assert.IsFalse(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [tree, file]));
+        foreach (var changed in new[] { file with { ExpectedRevision = "changed" }, file with { JournalItemId = Guid.NewGuid() },
+            file with { InstanceId = InstanceId.New() }, file with { RootKey = "peer" }, file with { RelativePath = "tree/other" },
+            file with { OperationId = Guid.NewGuid() }, file with { IsDirectory = true } })
+            Assert.IsFalse(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [changed, tree]));
+        Assert.IsTrue(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [file, tree]));
+    }
+
+    [TestMethod]
     [DataRow("before-return")]
     [DataRow("catalog-commit")]
     public async Task WholeBatchAcknowledgementRestartsWithExactIdsAndPreservesLaterJournalEntry(string cut)

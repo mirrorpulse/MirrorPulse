@@ -14,6 +14,23 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task AutomaticReadmissionCannotClearOrReplaceDeletionReview()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var conflict = Record(1, DateTimeOffset.UtcNow, false);
+        var held = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), conflict.InstanceId, conflict.RelativePath,
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, DateTimeOffset.UtcNow);
+        await fixture.Catalog.SaveBlockedLocalOperationAsync(held);
+        await fixture.Catalog.ClearBlockedLocalOperationAsync(held.OperationId);
+        await fixture.Catalog.SaveBlockedLocalOperationAsync(held with
+        {
+            RelativePath = "another-file",
+            Reason = MirrorPulseLocalOperationBlockReason.RequestIdentityMismatch
+        });
+        Assert.AreEqual(held, (await fixture.Catalog.ReadBlockedLocalOperationsAsync()).Single());
+    }
+
+    [TestMethod]
     public async Task BlockedOperationsPageThroughEqualTimestampsAfterTheCursorRowIsCleared()
     {
         await using var fixture = await Fixture.OpenAsync();

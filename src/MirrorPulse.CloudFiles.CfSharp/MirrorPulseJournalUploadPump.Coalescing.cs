@@ -50,6 +50,11 @@ public sealed partial class MirrorPulseJournalUploadPump
                 var ready = _planningBatch.ReadyCommands.Select(candidate => candidate.OperationId).ToHashSet();
                 if (plan.Members.Any(member => !ready.Contains(member.OperationId))) return null;
                 if (plan.IsDirectory) await RequireDirectoryGroupAsync(plan, token).ConfigureAwait(false);
+                if (plan.Effect == MirrorPulseCoalescedEffect.DeleteFile)
+                {
+                    var removed = window.Single(item => item.OperationId == plan.Members[^1].OperationId);
+                    return await HoldLocalDeletionAsync(removed, token).ConfigureAwait(false);
+                }
                 var originals = plan.Members.Where(member => unstarted.ContainsKey(member.OperationId))
                     .Select(member => unstarted[member.OperationId]).ToArray();
                 string localPath = _router.ResolveUploadPath(plan.InstanceId, plan.RootKey, plan.FinalPath);
@@ -115,6 +120,17 @@ public sealed partial class MirrorPulseJournalUploadPump
             if (plan.IsDirectory) await RequireDirectoryGroupAsync(plan, token).ConfigureAwait(false);
             var execution = await _catalog.ReadJournalCoalescingExecutionAsync(plan.PlanId, token).ConfigureAwait(false)
                 ?? throw new MirrorPulseMutationAmbiguousException("The owned journal group has no immutable execution preparation.");
+            // A plan prepared before review was required is not itself consent.
+            // Already started steps retain the readback-only recovery path.
+            if (plan.Effect == MirrorPulseCoalescedEffect.DeleteFile)
+            {
+                foreach (var step in execution.Steps.Where(step => step.Kind == MirrorPulseCoalescingStepKind.Delete))
+                {
+                    var effect = await _catalog.ReadMutationAsync(step.OperationId, token).ConfigureAwait(false);
+                    if (effect is null or { State: MirrorPulseMutationState.Prepared })
+                        return await HoldLocalDeletionAsync(command, token).ConfigureAwait(false);
+                }
+            }
             var preservationCommands = await _catalog.ReadCurrentCoalescingKeepBothCommandsAsync(plan.PlanId, token).ConfigureAwait(false);
             if (preservationCommands.Count != 0 && _conflictActions is null)
                 throw new NotSupportedException("Preserved remote choices require the Host's verified private-copy retention boundary.");

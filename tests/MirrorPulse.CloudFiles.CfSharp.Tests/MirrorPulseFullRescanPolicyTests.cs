@@ -126,7 +126,10 @@ public sealed class MirrorPulseFullRescanPolicyTests
             Assert.AreEqual(1, transport.Uploads[active]);
             Assert.AreEqual(1, transport.Uploads[offline]);
             Assert.AreEqual("offline local data", await File.ReadAllTextAsync(transport.PathFor(offline, "offline.txt"), timeout.Token));
-            Assert.AreEqual(1, transport.Deletes);
+            Assert.AreEqual(0, transport.Deletes);
+            Assert.AreEqual("active local data", await File.ReadAllTextAsync(transport.PathFor(active, "note.txt"), timeout.Token));
+            var heldReview = (await catalog.ReadBlockedLocalOperationsAsync(timeout.Token)).Single(row =>
+                row.Reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired && row.RelativePath == "Docs/note.txt");
             await feed.DisposeAsync();
             await fileSystem.DisposeAsync();
             await catalog.DisposeAsync();
@@ -151,7 +154,11 @@ public sealed class MirrorPulseFullRescanPolicyTests
             Assert.IsEmpty(await reopenedCatalog.ReadDeferredRescanRootsAsync(timeout.Token));
             Assert.AreEqual(1, transport.Uploads[active]);
             Assert.AreEqual(1, transport.Uploads[offline]);
-            Assert.AreEqual(1, transport.Deletes);
+            Assert.AreEqual(0, transport.Deletes);
+            Assert.AreEqual("active local data", await File.ReadAllTextAsync(transport.PathFor(active, "note.txt"), timeout.Token));
+            var reopenedReview = (await reopenedCatalog.ReadBlockedLocalOperationsAsync(timeout.Token)).Single(row =>
+                row.Reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired && row.RelativePath == "Docs/note.txt");
+            Assert.AreEqual(heldReview, reopenedReview);
             await File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "Docs", "after.txt"), "after rescan", timeout.Token);
             Assert.IsFalse((await restartedFeed.ReadBatchAsync(timeout.Token)).RequiresFullRescan);
             await using var admission = new MirrorPulseNamespaceWorkAdmission([first.RootId, second.RootId]);

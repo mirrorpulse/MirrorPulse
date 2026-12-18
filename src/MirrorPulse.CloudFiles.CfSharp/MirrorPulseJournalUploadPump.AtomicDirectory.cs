@@ -10,6 +10,16 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 [SupportedOSPlatform("windows10.0.16299")]
 public sealed partial class MirrorPulseJournalUploadPump
 {
+    // The background Host has no standing authority to approve a subtree.
+    // Even uncertain receipt recovery must match a reviewed, immutable set.
+    internal System.Collections.Immutable.ImmutableArray<MirrorPulseMutationIntent> ConfirmedDirectoryDeletion { get; init; } = [];
+
+    internal static bool MatchesDeletionReview(IReadOnlyList<MirrorPulseMutationIntent> reviewed,
+        IReadOnlyList<MirrorPulseMutationIntent> current) =>
+        current.Count > 0 && current[^1].IsDirectory && reviewed.SequenceEqual(current) &&
+        current.All(item => item.Kind == MirrorPulseWorkerChangeKind.Delete && item.JournalItemId is { } id &&
+            id != Guid.Empty && item.OperationId != Guid.Empty && !string.IsNullOrWhiteSpace(item.ExpectedRevision));
+
     private Guid? _afterAtomicDirectoryJournal;
 
     private async ValueTask<bool?> TryDispatchAtomicDirectoryAsync(MirrorPulseWorkerChangeCommand command, CancellationToken token)
@@ -51,6 +61,9 @@ public sealed partial class MirrorPulseJournalUploadPump
             operations.Add(new("Delete", new(member.OperationId, member.RootKey, member.RelativePath.Replace('\\', '/'),
                 Preconditions: new(revision), IsDirectory: member.IsDirectory)));
         }
+
+        if (!MatchesDeletionReview(ConfirmedDirectoryDeletion, intents))
+            return await HoldLocalDeletionAsync(command, token).ConfigureAwait(false);
 
         // The original parent Delete ID makes admission replay stable across a
         // Host stop between the read-only Worker admission and its reservation.
@@ -219,6 +232,15 @@ public sealed partial class MirrorPulseJournalUploadPump
                 foreach (var original in journal.Originals)
                     if (!await MirrorPulseJournalDispatchReadiness.MayDispatchAsync(original, _router, _catalog, _mayDispatch, stop)
                         .ConfigureAwait(false)) return false;
+                var intents = new List<MirrorPulseMutationIntent>();
+                foreach (var original in journal.Originals)
+                {
+                    var retained = await _catalog.ReadMutationAsync(original.OperationId, stop).ConfigureAwait(false);
+                    if (retained is null) return false;
+                    intents.Add(retained.Intent);
+                }
+                if (!MatchesDeletionReview(ConfirmedDirectoryDeletion, intents))
+                    return await HoldLocalDeletionAsync(parent, stop).ConfigureAwait(false);
                 var acknowledgement = new MirrorPulseAtomicDirectoryJournalAcknowledgement(_catalog, _state.OpenStore,
                     (ids, cancellation) => _feed.AcknowledgeAsync(ids, cancellation));
                 if (await acknowledgement.CountPendingOriginalsAsync(journal, stop).ConfigureAwait(false) != journal.Originals.Count)

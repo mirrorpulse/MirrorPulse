@@ -51,6 +51,7 @@ public sealed partial class MirrorPulseAtomicDirectoryJournalTests
         {
             registry.Register(new(fixture.Paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
             registered = true;
+            System.Collections.Immutable.ImmutableArray<MirrorPulseMutationIntent> reviewed;
             Guid admissionId;
             Guid[] originals;
             Guid? laterId = null;
@@ -80,6 +81,14 @@ public sealed partial class MirrorPulseAtomicDirectoryJournalTests
                 var leaf = await ReadDeleteAsync(feed, "Docs/tree/leaf.txt");
                 await sdk.GetDirectory("Docs/tree").DeleteAsync(token);
                 var tree = await ReadDeleteAsync(feed, "Docs/tree");
+                async Task<MirrorPulseMutationIntent> ReviewAsync(CloudLocalChange original, string relative, bool directory)
+                {
+                    string revision = (await worker.StatAsync(new(instance, relative, rootKey), token))!;
+                    return new MirrorPulseMutationIntent(original.OperationId, instance, rootKey, MirrorPulseWorkerChangeKind.Delete,
+                        relative, null, directory, revision, null, null, MirrorPulseMutationOrigin.Journal)
+                    { JournalItemId = original.ItemId };
+                }
+                reviewed = [await ReviewAsync(leaf, "tree/leaf.txt", false), await ReviewAsync(tree, "tree", true)];
                 admissionId = tree.OperationId;
                 originals = [leaf.OperationId, tree.OperationId];
                 if (failOfficialCommit) sdkFault.Arm(tree.OperationId);
@@ -106,7 +115,8 @@ public sealed partial class MirrorPulseAtomicDirectoryJournalTests
                 var completion = new MirrorPulseJournalUploadCompletion(feed, state, new BackoffPolicy(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)));
                 await using (var pump = new MirrorPulseJournalUploadPump(feed, router, catalog, transport, transport, state,
                     fixture.Paths.SyncRootPath, fixture.Paths.DataRootPath, _ => true, completion, mutations: transport,
-                    ranges: transport, directories: transport, fileSystem: sdk, namespaceWork: work))
+                    ranges: transport, directories: transport, fileSystem: sdk, namespaceWork: work)
+                { ConfirmedDirectoryDeletion = reviewed })
                 {
                     await pump.StartAsync(token);
                     if (failHostReceiptCommit)
@@ -180,7 +190,8 @@ public sealed partial class MirrorPulseAtomicDirectoryJournalTests
                 new BackoffPolicy(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)));
             await using var recovery = new MirrorPulseJournalUploadPump(reopenedFeed, router, reopenedCatalog, restartedTransport, restartedTransport,
                 reopenedState, fixture.Paths.SyncRootPath, fixture.Paths.DataRootPath, _ => failHostReceiptCommit, reopenedCompletion,
-                mutations: restartedTransport, ranges: restartedTransport, directories: restartedTransport, fileSystem: reopenedSdk, namespaceWork: restartedWork);
+                mutations: restartedTransport, ranges: restartedTransport, directories: restartedTransport, fileSystem: reopenedSdk, namespaceWork: restartedWork)
+            { ConfirmedDirectoryDeletion = reviewed };
             await recovery.StartAsync(token);
             while (!(await reopenedCatalog.ReadAtomicDirectoryJournalAsync(admissionId, token)).Completed)
                 await Task.Delay(25, token);

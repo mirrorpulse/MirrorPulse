@@ -106,7 +106,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
         }
         // A retired generation cannot be the upload baseline for a later local object.
-        // Tombstones still participate in genuine, not-yet-sent local deletions below.
+        // Missing generations remain visible for review unless an exact receipt settles them.
         var previous = known.Where(item => !item.IsTombstone)
             .ToDictionary(item => NormalizePath(item.RelativePath), StringComparer.OrdinalIgnoreCase);
         var completedDeletions = (await catalog.ReadAcknowledgedSourceDeletionsAsync(
@@ -254,8 +254,8 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 await SaveConflictAsync(intent, path, conflict, cancellationToken).ConfigureAwait(false);
             }
         }
-        // Absence is actionable only after complete discovery and a fresh inspection. Never infer
-        // directory deletion: an unmaterialized remote subtree requires a separate policy decision.
+        // A complete discovery can establish absence, never user consent to delete
+        // remote data. Only reconcile earlier effects that have already started.
         foreach (CloudItemState item in known.Where(item => !observations.ContainsKey(NormalizePath(item.RelativePath)) && !string.IsNullOrEmpty(item.RemoteRevision)))
         {
             // An executing or accepted batch retains the original source effect
@@ -276,11 +276,11 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             if ((await reference.InspectAsync(cancellationToken).ConfigureAwait(false)).Exists)
                 throw new IOException("A missing-path candidate changed during discovery.");
             // The explicit inbound decision already settled this generation. It is
-            // distinct from a local deletion that still needs a conditional Worker call.
+            // distinct from an unexplained local disappearance.
             if (item.IsTombstone && await catalog.HasCompletedRemoteDeleteAsync(
                 router.GetRegistration(route.InstanceId, route.RootKey), item.ItemId, item.RemoteId, path,
                 item.Kind == CloudItemKind.Directory, item.RemoteRevision, cancellationToken).ConfigureAwait(false)) continue;
-            if (item.Kind == CloudItemKind.Directory || mutations is null)
+            if (item.Kind == CloudItemKind.Directory)
             {
                 await BlockAsync(route, path, MirrorPulseLocalOperationBlockReason.UnsupportedRescanDirectoryDeletion, cancellationToken).ConfigureAwait(false);
                 continue;
@@ -298,15 +298,17 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                     await transaction.CommitAsync(token).ConfigureAwait(false);
                 }
                 MirrorPulseMutationRecord? record = await catalog.ReadMutationAsync(intent.OperationId, cancellationToken).ConfigureAwait(false);
-                if (record is not null && record.State != MirrorPulseMutationState.Prepared)
-                    await _executor.ReconcileAsync(record, _readback.VerifyAsync, Acknowledge, cancellationToken).ConfigureAwait(false);
-                else
+                if (record is null || record.State == MirrorPulseMutationState.Prepared)
                 {
-                    string? actual = await stats.StatAsync(new(route.InstanceId, route.RelativePath, route.RootKey), cancellationToken).ConfigureAwait(false);
-                    if (actual is not null && actual != item.RemoteRevision) throw new MirrorPulseWorkerMutationConflictException(item.RemoteRevision, actual);
-                    await _executor.ExecuteAsync(intent, token => mutations.DeleteAsync(new(route.InstanceId, route.RelativePath,
-                        item.RemoteRevision, false, intent.OperationId, route.RootKey), token), Acknowledge, cancellationToken).ConfigureAwait(false);
+                    var reviewId = StableId($"missing/{route.InstanceId}/{item.ItemId:D}/{item.RemoteRevision}");
+                    await catalog.SaveBlockedLocalOperationAsync(new(reviewId, route.InstanceId, path,
+                        MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, DateTimeOffset.UtcNow), cancellationToken)
+                        .ConfigureAwait(false);
+                    continue;
                 }
+                if (record.Intent != intent)
+                    throw new MirrorPulseMutationAmbiguousException("The historical deletion targets a different observation.");
+                await _executor.ReconcileAsync(record, _readback.VerifyAsync, Acknowledge, cancellationToken).ConfigureAwait(false);
                 count++;
             }
             catch (MirrorPulseWorkerMutationConflictException conflict) { await SaveConflictAsync(intent, path, conflict, cancellationToken).ConfigureAwait(false); }

@@ -469,23 +469,9 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             }
             if (command.Kind == MirrorPulseWorkerChangeKind.Delete)
             {
-                revision = await MirrorPulseJournalUploadRevisionGuard.ResolveAsync(
-                    _state.OpenStore, _stats, command, syncRootRelativePath,
-                    allowTombstone: true, allowMissingRemote: true,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                MirrorPulseMutationIntent deletion = Intent(command, revision) with { JournalItemId = command.ItemId };
-                // Retain an older prepared payload byte for byte. It has no generation
-                // evidence and must not gain it merely because this process was upgraded.
-                if (await _catalog.ReadMutationAsync(command.OperationId, cancellationToken).ConfigureAwait(false) is { } retained)
-                {
-                    RequireDeletionObject(retained, command);
-                    deletion = deletion with { JournalItemId = retained.Intent.JournalItemId };
-                }
-                await _mutationExecutor.ExecuteAsync(deletion, token =>
-                    _mutations!.DeleteAsync(new MirrorPulseWorkerDeleteRequest(command.InstanceId,
-                        command.RelativePath, revision, command.IsDirectory, command.OperationId, command.RootKey), token),
-                    (_, token) => AcknowledgeAsync(command.OperationId, null, token), cancellationToken).ConfigureAwait(false);
-                return true;
+                // Reconciliation above can finish a previously started effect.
+                // An ordinary feed entry alone cannot authorize a new deletion.
+                return await HoldLocalDeletionAsync(command, cancellationToken).ConfigureAwait(false);
             }
 
             if (string.IsNullOrWhiteSpace(command.PreviousRelativePath))
@@ -636,6 +622,13 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         MirrorPulseWorkerDirectoryEntry remote = await _readback.ReadMetadataAsync(record.Intent, cancellationToken).ConfigureAwait(false)
             ?? throw new MirrorPulseMutationAmbiguousException("The accepted directory has no remote metadata.");
         await _directoryConfirmation.ConfirmAsync(_fileSystem, record, remote, revision, originalItemId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<bool> HoldLocalDeletionAsync(MirrorPulseWorkerChangeCommand command, CancellationToken token)
+    {
+        await _catalog.SaveBlockedLocalOperationAsync(new(command.OperationId, command.InstanceId, command.RelativePath,
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, command.ObservedAt), token).ConfigureAwait(false);
+        return false;
     }
 
     private async ValueTask<bool> CheckPreviousMutationAsync(MirrorPulseWorkerChangeCommand command, CancellationToken cancellationToken)

@@ -8,7 +8,7 @@ public enum MirrorPulseLocalOperationBlockReason
     RootReconciliationRequired, UnregisteredPath, CrossRootMove, InvalidMove,
     UnsupportedDirectoryCreate, UnsupportedMetadataChange, UnsupportedChangeKind, RequestIdentityMismatch,
     IncompleteLocalContent, UnsupportedRescanDirectoryDeletion,
-    MissingUploadBinding, UnsupportedDurableDirectoryMove,
+    MissingUploadBinding, UnsupportedDurableDirectoryMove, LocalDeletionReviewRequired,
 }
 
 public sealed record MirrorPulseBlockedLocalOperation(Guid OperationId, InstanceId? InstanceId,
@@ -39,12 +39,14 @@ public sealed partial class MirrorPulseProductCatalog
                 INSERT INTO blocked_local_operations (operation_id, instance_id, relative_path, reason, observed_utc)
                 VALUES ($operation, $instance, $path, $reason, $observed)
                 ON CONFLICT(operation_id) DO UPDATE SET instance_id=excluded.instance_id,
-                    relative_path=excluded.relative_path, reason=excluded.reason;
+                    relative_path=excluded.relative_path, reason=excluded.reason
+                WHERE blocked_local_operations.reason <> $review;
                 """;
             command.Parameters.AddWithValue("$operation", operation.OperationId.ToString("D"));
             command.Parameters.AddWithValue("$instance", (object?)operation.InstanceId?.ToString() ?? DBNull.Value);
             command.Parameters.AddWithValue("$path", operation.RelativePath);
             command.Parameters.AddWithValue("$reason", (int)operation.Reason);
+            command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
             command.Parameters.AddWithValue("$observed", operation.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             transaction.Commit();
@@ -126,7 +128,10 @@ public sealed partial class MirrorPulseProductCatalog
         {
             ThrowIfDisposed();
             await using var command = _connection.CreateCommand();
-            command.CommandText = "DELETE FROM blocked_local_operations WHERE operation_id=$operation;";
+            // Automatic readmission clears transient failures only. A new scan,
+            // reconnect or restart never supplies the missing deletion decision.
+            command.CommandText = "DELETE FROM blocked_local_operations WHERE operation_id=$operation AND reason <> $review;";
+            command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
             command.Parameters.AddWithValue("$operation", operationId.ToString("D"));
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
