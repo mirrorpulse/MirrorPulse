@@ -22,12 +22,15 @@ public sealed class MirrorPulseNamespaceObservationReviewTests
         var member = Guid.NewGuid();
         var parent = Guid.NewGuid();
         var item = Guid.NewGuid();
-        var observed = new MirrorPulseNamespaceMemberInspection(member, parent, root, "Docs/file", false, item, DateTimeOffset.UtcNow);
+        var observed = new MirrorPulseNamespaceMemberInspection(member, parent, root, "Docs/file", false, item, DateTimeOffset.UtcNow)
+        { NativeRemoteId = "remote" };
         var location = new MirrorPulseNamespaceMemberLocation(member, parent, "Docs/file", null);
         var identity = new MirrorPulseNamespaceMemberIdentity(member, item, "remote", null, null, null);
         bool Matches(MirrorPulseNamespaceMemberInspection actual) =>
             MirrorPulseNamespaceObservationReview.Matches(actual, root, "Docs/file", false, location, identity);
         Assert.IsTrue(Matches(observed));
+        Assert.IsFalse(Matches(observed with { NativeRemoteId = null }));
+        Assert.IsFalse(Matches(observed with { NativeRemoteId = "Remote" }));
         Assert.IsFalse(Matches(observed with { MemberId = Guid.NewGuid() }));
         Assert.IsFalse(Matches(observed with { ActualParentMemberId = Guid.NewGuid() }));
         Assert.IsFalse(Matches(observed with { RootId = RootId.New() }));

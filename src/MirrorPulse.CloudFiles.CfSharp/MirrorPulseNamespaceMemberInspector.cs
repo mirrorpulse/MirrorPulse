@@ -9,7 +9,11 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 /// <summary>A path lookup of native membership; it carries no mutation or tree-readiness authority.</summary>
 public sealed record MirrorPulseNamespaceMemberInspection(Guid MemberId, Guid? ActualParentMemberId,
     RootId? RootId, string RelativePath, bool IsDirectory, Guid? NativeItemId, DateTimeOffset ObservedAt,
-    string? ContentAvailability = null, string? PinState = null);
+    string? ContentAvailability = null, string? PinState = null)
+{
+    // Internal admission evidence only. Do not expose backend IDs on the control contract.
+    internal string? NativeRemoteId { get; init; }
+}
 
 [SupportedOSPlatform("windows10.0.26100")]
 public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
@@ -48,11 +52,16 @@ public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSyst
                     throw new InvalidDataException("The actual direct parent belongs to another namespace.");
                 parentId = parentMember.MemberId;
             }
-            Guid? nativeItemId = snapshot.IsPlaceholder && !snapshot.PlaceholderIdentity.IsEmpty
-                ? CloudPlaceholderIdentity.Decode(snapshot.PlaceholderIdentity.Span).ItemId : null;
+            var native = snapshot.IsPlaceholder && !snapshot.PlaceholderIdentity.IsEmpty
+                ? CloudPlaceholderIdentity.Decode(snapshot.PlaceholderIdentity.Span) : null;
+            if (native is not null &&
+                (snapshot.ItemId is { } projectedItem && projectedItem != native.ItemId ||
+                 snapshot.RemoteId is { } projectedRemote && projectedRemote != native.RemoteId))
+                throw new InvalidDataException("The projected identity disagrees with the actual placeholder.");
             actor.AssertAccess();
             return new MirrorPulseNamespaceMemberInspection(member.MemberId, parentId, member.RootId, facts.RelativePath,
-                facts.IsDirectory, nativeItemId, facts.ObservedAt, snapshot.ContentAvailability.ToString(), snapshot.PinState.ToString());
+                facts.IsDirectory, native?.ItemId, facts.ObservedAt, snapshot.ContentAvailability.ToString(), snapshot.PinState.ToString())
+            { NativeRemoteId = native?.RemoteId };
         }).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 }

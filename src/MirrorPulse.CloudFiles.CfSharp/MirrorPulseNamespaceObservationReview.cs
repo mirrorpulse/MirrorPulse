@@ -26,7 +26,7 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             observed.RootId == root && observed.IsDirectory == directory && observed.RelativePath == path &&
             location.RelativePath == path && observed.ActualParentMemberId is { } parent && parent != Guid.Empty &&
             location.ParentMemberId == parent && observed.NativeItemId is { } item && item != Guid.Empty &&
-            identity.ItemId == item && !string.IsNullOrWhiteSpace(identity.RemoteId);
+            identity.ItemId == item && !string.IsNullOrWhiteSpace(identity.RemoteId) && identity.RemoteId == observed.NativeRemoteId;
     }
 
     internal async ValueTask<bool> IsRegisteredAsync(RootId root, string path, bool directory, string? previous, CancellationToken token)
