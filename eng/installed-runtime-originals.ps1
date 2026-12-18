@@ -88,7 +88,7 @@ function Get-InstalledInputMetadata([string]$Path, [string]$Runtime, [string]$So
             if ($assemblyName -ceq 'MirrorPulse.Adapter.Sdk') {
                 $valid = $version -ceq $SdkVersion
             } elseif ($assemblyName -clike 'CfSharp*') {
-                $valid = $version -ceq '1.0.0+de5cc9ba49ed5b6bd4b33109223da236f67bf330'
+                $valid = $version -ceq '1.0.1+4d14960aef01529c36452a4024e24f60a0f1a4a9'
             } else {
                 $valid = $version -cmatch ('\+' + $SourceSha + '$')
             }

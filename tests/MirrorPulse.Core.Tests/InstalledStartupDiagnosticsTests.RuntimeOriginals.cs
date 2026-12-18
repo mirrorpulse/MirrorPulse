@@ -74,7 +74,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
                 {
                     string assemblyName = Path.GetFileNameWithoutExtension(name);
                     string version = assemblyName == "MirrorPulse.Adapter.Sdk" ? sdkInformationalVersion :
-                        assemblyName.StartsWith("CfSharp", StringComparison.Ordinal) ? "1.0.0+de5cc9ba49ed5b6bd4b33109223da236f67bf330" : "1.0.0+" + source;
+                        assemblyName.StartsWith("CfSharp", StringComparison.Ordinal) ? "1.0.1+4d14960aef01529c36452a4024e24f60a0f1a4a9" : "1.0.0+" + source;
                     if (relative == "MirrorPulse.Core.dll" && scenario == "foreign-source") version = "1.0.0+" + new string('a', 40);
                     if (relative == "CfSharp.dll" && scenario == "foreign-library") version = "0.1.0-preview.7+" + new string('a', 40);
                     if (relative == "MirrorPulse.Adapter.Sdk.dll" && scenario == "foreign-sdk") version = sdkVersion + "+" + new string('a', 40);
