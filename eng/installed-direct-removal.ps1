@@ -8,7 +8,7 @@ function Get-RemoteInventory([string]$Directory) {
 function Invoke-InstalledDirectRemoval {
     $report = [ordered]@{ scenario=$RemovalScenario; hostRunning=$false }
     $evidence.directRemoval = $report
-    $evidence.phase = 'Prepare partial and online content'
+    $evidence.phase = 'Prepare full-policy range and online controls'
     $before = @(Get-RemoteInventory $source)
     if ($before.Count -lt 6) { throw 'Missing remote controls.' }
     foreach ($file in 'stream.bin','notes.txt') {
@@ -27,7 +27,14 @@ function Invoke-InstalledDirectRemoval {
     } finally { $handle.Dispose() }
     $state = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/stream.bin")
     $report.rangeState = $state.contentAvailability
-    if ($report.rangeState -cne 'PartiallyAvailable') { throw 'The partial hydration control was not reached.' }
+    # The installed product registers Full hydration. A range read therefore fetches
+    # the entire file. Do not count this control as a partially hydrated item.
+    if ($report.rangeState -cne 'FullyAvailable' -or
+        (Get-FileHash -LiteralPath $stream).Hash -cne $mediaHashes['stream.bin']) {
+        throw 'Full hydration did not preserve the fixture bytes.'
+    }
+    $report.onlineState = (Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")).contentAvailability
+    if ($report.onlineState -cne 'OnlineOnly') { throw 'The independent online item became resident.' }
 
     $evidence.phase = 'Prepare direct removal'
     $roots = @(Get-EditionDataRoots $custom)
@@ -60,11 +67,13 @@ function Invoke-InstalledDirectRemoval {
     $report.remainingReparsePoints = @(@($rootPath,$mediaRoot,$managed,$stream,(Join-Path $mediaRoot 'notes.txt')) |
         Where-Object { (Test-Path -LiteralPath $_) -and ([IO.File]::GetAttributes($_) -band [IO.FileAttributes]::ReparsePoint) }).Count
     $report.residentPreserved = (Test-Path -LiteralPath $managed) -and [IO.File]::ReadAllText($managed) -ceq $content
+    $report.streamPreserved = (Test-Path -LiteralPath $stream) -and
+        (Get-FileHash -LiteralPath $stream).Hash -ceq $mediaHashes['stream.bin']
     $report.pendingPreserved = $RemovalScenario -eq 'running' -or
         ((Test-Path -LiteralPath $dirty) -and [IO.File]::ReadAllText($dirty) -ceq $pending)
     if (!$report.packageAbsent -or !$report.aliasAbsent -or !$report.hostExited -or !$report.remoteUnchanged -or
         !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or
-        $report.remainingDataRoots -or !$report.residentPreserved -or !$report.pendingPreserved) {
+        $report.remainingDataRoots -or !$report.residentPreserved -or !$report.streamPreserved -or !$report.pendingPreserved) {
         throw 'Direct removal did not preserve user data and clear managed state.'
     }
 }
