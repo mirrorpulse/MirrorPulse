@@ -20,6 +20,8 @@ public sealed class MirrorPulseNamespacePermissionPolicyTests
             string entries = directory ? "OICI" : "";
             Assert.AreEqual($"D:(A;{entries};FA;;;SY)(A;{entries};FR;;;BU)",
                 MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl("D:(A;OICI;FA;;;SY)(A;OICI;FR;;;BU)", directory));
+            Assert.AreEqual($"D:(A;{entries}ID;FA;;;SY)(A;{entries}ID;FR;;;BU)",
+                MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl("D:(A;OICIID;FA;;;SY)(A;OICIID;FR;;;BU)", directory));
             Assert.AreEqual($"D:AI(A;{entries}ID;FA;;;SY)(A;{entries}ID;FR;;;BU)",
                 MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl("D:AI(A;OICI;FA;;;SY)(A;OICI;FR;;;BU)", directory));
         }

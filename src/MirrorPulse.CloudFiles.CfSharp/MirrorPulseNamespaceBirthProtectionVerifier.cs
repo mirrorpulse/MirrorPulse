@@ -1,5 +1,4 @@
 using System.Runtime.Versioning;
-using System.Security.AccessControl;
 using System.Security.Principal;
 using CfSharp;
 using MirrorPulse.Core.State;
@@ -63,25 +62,7 @@ public static partial class MirrorPulseNamespaceBirthProtectionVerifier
             (transfer is not null && snapshot.SynchronizationState != CloudSynchronizationState.InSync))
             throw new InvalidDataException("The actual born object does not retain its original identity.");
         if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(expectedDacl, facts.Dacl))
-        {
-            // Never include the object path, account identifiers or descriptors in diagnostics.
-            var principals = new List<SecurityIdentifier>();
-            string Shape(string descriptor)
-            {
-                var raw = new RawSecurityDescriptor(descriptor);
-                var entries = new List<string>();
-                foreach (GenericAce entry in raw.DiscretionaryAcl!)
-                {
-                    if (entries.Count == 8) break;
-                    if (entry is not KnownAce ace) { entries.Add("other"); continue; }
-                    if (!principals.Contains(ace.SecurityIdentifier)) principals.Add(ace.SecurityIdentifier);
-                    entries.Add($"{principals.IndexOf(ace.SecurityIdentifier)}/{(int)ace.AceType}/{(int)ace.AceFlags}/{ace.AccessMask:X}");
-                }
-                return $"{(int)raw.ControlFlags}[{string.Join(',', entries)}]";
-            }
-            throw new InvalidDataException($"Birth inheritance mismatch (directory={birth.IsDirectory}, " +
-                $"parent={Shape(before.Dacl)}, expected={Shape(expectedDacl)}, actual={Shape(facts.Dacl)}).");
-        }
+            throw new InvalidDataException("The born object does not inherit the retained parent's access entries.");
         RequireUnchangedParent(before, await parentLease.InspectAsync(cancellationToken).ConfigureAwait(false));
         var latest = await catalog.ReadLatestNamespaceBirthProtectionAsync(birthOperationId, cancellationToken).ConfigureAwait(false);
         if (latest?.ProtectionId == protectionId)

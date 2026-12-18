@@ -33,10 +33,11 @@ public static partial class MirrorPulseWindowsNamespaceInheritance
             Execute = (uint)(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize),
             All = (uint)FileSystemRights.FullControl,
         };
-        // NTFS volumes can contain parents created before automatic inheritance.
-        // Forcing it on adds both AI and inherited ACE flags absent on their children.
-        uint inheritance = parent.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclAutoInherited)
-            ? DaclAutoInherit : 0;
+        // Handle-based reads can retain inherited ACEs without the descriptor-wide
+        // AI bit. Predict the ACEs independently from that read-back representation.
+        bool autoInherited = parent.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclAutoInherited);
+        bool inheritedEntries = parent.DiscretionaryAcl!.Cast<GenericAce>().Any(ace => ace.IsInherited);
+        uint inheritance = autoInherited || inheritedEntries ? DaclAutoInherit : 0;
         if (!CreatePrivateObjectSecurityEx(binary, nint.Zero, out nint descriptor, nint.Zero,
             isDirectory, inheritance, creator.AccessToken, in mapping))
             throw new Win32Exception(Marshal.GetLastPInvokeError());
@@ -46,7 +47,10 @@ public static partial class MirrorPulseWindowsNamespaceInheritance
             if (length is 0 or > 65_536) throw new InvalidDataException("Windows returned an unbounded inherited descriptor.");
             byte[] inherited = new byte[length];
             Marshal.Copy(descriptor, inherited, 0, inherited.Length);
-            return new RawSecurityDescriptor(inherited, 0).GetSddlForm(AccessControlSections.Access);
+            var result = new RawSecurityDescriptor(inherited, 0);
+            if (!autoInherited && inheritedEntries)
+                result.SetFlags(result.ControlFlags & ~ControlFlags.DiscretionaryAclAutoInherited);
+            return result.GetSddlForm(AccessControlSections.Access);
         }
         finally { _ = DestroyPrivateObjectSecurity(ref descriptor); }
     }
