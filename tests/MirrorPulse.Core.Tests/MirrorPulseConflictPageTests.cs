@@ -102,6 +102,8 @@ public sealed class MirrorPulseConflictPageTests
         await fixture.SaveAsync(original);
         var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
         string matching = MirrorPulseProductCatalog.ConflictSnapshot(original);
+        await Assert.ThrowsExactlyAsync<ConflictSnapshotChangedException>(() =>
+            fixture.Catalog.EnqueueObservedConflictAsync(new(request.CommandId, Guid.NewGuid(), action), matching));
         string changed = MirrorPulseProductCatalog.ConflictSnapshot(new MirrorPulseConflictRecord(
             original.ConflictId, original.InstanceId, original.ChangeId, original.RelativePath, original.Reason,
             original.VersionComparison, original.LocalRevision, "different", original.DetectedAt));

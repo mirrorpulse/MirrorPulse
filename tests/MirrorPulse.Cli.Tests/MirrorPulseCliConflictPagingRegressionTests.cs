@@ -41,6 +41,11 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
             Assert.AreEqual(conflict.RelativePath, row.RelativePath);
             Assert.AreEqual(MirrorPulseProductCatalog.ConflictSnapshot(conflict), row.Snapshot);
             Assert.AreEqual(present ? null : "ConflictRemoteEvidenceUnavailable", row.ActionBlockReason);
+            Assert.IsNotNull(row.BlockedActions);
+            Assert.HasCount(present ? 5 : 6, row.BlockedActions);
+            foreach (string action in new[] { "Retry", "DeleteLocal", "DeleteRemote" })
+                Assert.AreEqual(present ? "ConflictUploadRequired" : "ConflictRemoteEvidenceUnavailable", row.BlockedActions[action]);
+            Assert.IsFalse(row.BlockedActions.ContainsKey("Defer"));
             if (present) Assert.AreEqual("KeepLocal", row.Actions!.Single());
             else Assert.IsEmpty(row.Actions!);
         }

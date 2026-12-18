@@ -123,7 +123,9 @@ public sealed partial class MirrorPulseProductCatalog
                 """;
             if (await command.ExecuteScalarAsync(token).ConfigureAwait(false) is not null) throw new ConflictChoiceBusyException();
             var original = await FindPendingConflictCoreAsync(request.ConflictId, transaction, token).ConfigureAwait(false)
-                ?? throw new FileNotFoundException("The pending conflict was not found.");
+                ?? throw (expectedSnapshot is null
+                    ? (Exception)new FileNotFoundException("The pending conflict was not found.")
+                    : new ConflictSnapshotChangedException());
             // Compare inside the same write transaction as admission. A UI preview alone
             // cannot prevent a change between the user's decision and queue insertion.
             if (expectedSnapshot is not null && ConflictSnapshot(original) != expectedSnapshot)

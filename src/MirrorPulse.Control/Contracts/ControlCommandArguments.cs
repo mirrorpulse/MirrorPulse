@@ -336,6 +336,8 @@ public sealed record MirrorPulseControlConflict(
     public string? Snapshot { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ActionBlockReason { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? BlockedActions { get; init; }
     public bool CanCancel { get; init; }
     public string? OperationAction { get; init; }
     public string? PreservedSide { get; init; }

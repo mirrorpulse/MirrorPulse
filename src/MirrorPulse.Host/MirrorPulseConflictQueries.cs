@@ -121,6 +121,26 @@ internal static class MirrorPulseConflictQueries
             !detail.Enabled ? "ConflictDeploymentUnavailable" :
             latest is { Terminal: false } ? "ConflictAlreadyOwned" :
             actions.Count != 0 ? null : upload ? "ConflictOriginalUnavailable" : "ConflictRemoteEvidenceUnavailable";
+        // Only detail resolves capabilities. Paging must never dispatch one Worker
+        // request per row or imply that an empty projection permits a choice.
+        var blocked = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var action in Enum.GetValues<MirrorPulseConflictAction>())
+        {
+            string name = action.ToString();
+            if (action == MirrorPulseConflictAction.Defer || actions.Contains(name)) continue;
+            blocked.Add(name, blockReason ?? (action switch
+            {
+                MirrorPulseConflictAction.Retry or MirrorPulseConflictAction.DeleteLocal or
+                    MirrorPulseConflictAction.DeleteRemote when !upload => "ConflictUploadRequired",
+                _ when !upload => "ConflictRemoteEvidenceUnavailable",
+                MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.DeleteRemote or
+                    MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.KeepRemote when directory => "ConflictDirectoryUnsupported",
+                MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.DeleteRemote or
+                    MirrorPulseConflictAction.KeepRemote or MirrorPulseConflictAction.KeepBoth
+                    when string.IsNullOrWhiteSpace(conflict.RemoteRevision) => "ConflictRemoteRevisionRequired",
+                _ => "ConflictOriginalUnavailable"
+            }));
+        }
         var copies = new List<MirrorPulseConflictCopyInfo>();
         if (includeCopies && paths is not null)
         {
@@ -140,7 +160,7 @@ internal static class MirrorPulseConflictQueries
             CanCancel = latest?.State == "queued", OperationAction = latest?.Intent.Request.Action.ToString(),
             Operation = latest?.Result, Copies = copies.ToArray(), Actions = actions.ToArray(),
             Snoozed = await catalog.IsConflictSnoozedAsync(id, token).ConfigureAwait(false),
-            ActionBlockReason = blockReason,
+            ActionBlockReason = blockReason, BlockedActions = blocked,
             DirectoryArchive = directory,
             PreservedSide = actions.Contains("KeepBoth") ? "Remote" : null,
             PreservedSides = actions.Contains("KeepBoth") ? upload && actions.Contains("KeepRemote") ? ["Remote", "Local"] : ["Remote"] : []

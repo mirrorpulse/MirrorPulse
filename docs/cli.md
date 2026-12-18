@@ -194,6 +194,11 @@ remote retirements include `page.count`, `page.hasMore` and, when present,
 `page.nextCursor`. The original `data` shape remains available.
 Use `conflict show --conflict-id GUID` before choosing an action. Check the
 deployment, path and both revisions. Only the listed actions are available.
+List pages carry observations. Use the detail response for current `actions`
+and the `blockedActions` reason for each unavailable choice. For example,
+`ConflictUploadRequired` means the action needs an original upload journal.
+For `ConflictRemoteEvidenceUnavailable`, reconnect the deployment and refresh
+the detail. Defer a decision with `conflict snooze`.
 Pass the displayed uppercase value as `--snapshot HEX` to `conflict resolve`
 to bind admission to that exact observation. A changed observation returns
 `ConflictSnapshotChanged` without queuing a new choice. Refresh the detail

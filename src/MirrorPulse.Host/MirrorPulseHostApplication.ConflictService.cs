@@ -47,7 +47,8 @@ public sealed partial class MirrorPulseHostApplication
                 if (snapshot is not null && snapshot != current.Snapshot)
                     return await RejectAsync("ConflictSnapshotChanged").ConfigureAwait(false);
                 if (current.Actions?.Contains(arguments.Action.ToString(), StringComparer.Ordinal) != true)
-                    return await RejectAsync(current.ActionBlockReason ?? "ConflictNotApplicable").ConfigureAwait(false);
+                    return await RejectAsync(current.BlockedActions?.GetValueOrDefault(arguments.Action.ToString()) ??
+                        current.ActionBlockReason ?? "ConflictNotApplicable").ConfigureAwait(false);
                 snapshot = current.Snapshot;
             }
             var side = arguments.PreservedSide;

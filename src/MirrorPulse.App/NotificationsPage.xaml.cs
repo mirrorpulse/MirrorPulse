@@ -154,6 +154,9 @@ public sealed partial class NotificationsPage : Page
                 $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}";
             if (!row.Enabled) Detail.Text += "\nThis deployment is unavailable.";
             if (row.ActionBlockReason is { } reason) Detail.Text += $"\n{reason}";
+            else if (row.BlockedActions is { } blocked)
+                foreach (var group in blocked.GroupBy(item => item.Value))
+                    Detail.Text += $"\nUnavailable: {string.Join(", ", group.Select(item => item.Key))} ({group.Key})";
             foreach (var copy in row.Copies ?? [])
                 Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
             if (row.Operation is { } command)
