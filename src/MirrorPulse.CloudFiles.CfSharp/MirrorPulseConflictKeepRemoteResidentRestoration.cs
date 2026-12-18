@@ -58,7 +58,7 @@ internal sealed class MirrorPulseConflictKeepRemoteResidentRestoration(CloudFile
             action.RoleSid != execution.RoleSid.Value || action.OwnerSid != execution.OwnerSid.Value ||
             action.RoleOnlyDacl != MirrorPulseNamespacePermissionPolicy.CreateOrdinaryFileBirthDacl(execution) ||
             (restoreRegistered ? originalAction.RestoreDacl != first.Original.ExpectedDacl :
-                action.RestoreDacl != MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, isDirectory: false)) ||
+                action.RestoreDacl != MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(first.Original.ExpectedDacl, first.Original.Context.Protection.RoleSid, execution.RoleSid.Value)) ||
             native.Start.SelectedPlaceholderIdentity != selected)
             throw new InvalidOperationException("Restoring access requires the original complete copies, selected identity and current role.");
         // A controlled birth retains its inherited graph descriptor. Registered restoration

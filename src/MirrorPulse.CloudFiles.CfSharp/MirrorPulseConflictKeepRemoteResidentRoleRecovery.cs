@@ -45,7 +45,7 @@ internal sealed class MirrorPulseConflictKeepRemoteResidentRoleRecovery(CloudFil
         var head = attempts.Count == 0 ? null : attempts[^1];
         string role = execution.RoleSid.Value;
         string sealedDacl = MirrorPulseNamespacePermissionPolicy.CreateOrdinaryFileBirthDacl(execution);
-        string restoredDacl = MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, isDirectory: false);
+        string restoredDacl = MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(first.Original.ExpectedDacl, first.Original.Context.Protection.RoleSid, execution.RoleSid.Value);
         if (role == action.RoleSid)
             throw new InvalidOperationException("The original role cannot enter a handoff to itself.");
         var file = fileSystem.GetFile(first.Original.Context.Location.RelativePath);

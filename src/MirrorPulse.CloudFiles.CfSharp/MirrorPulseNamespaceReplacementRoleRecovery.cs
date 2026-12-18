@@ -64,13 +64,13 @@ public sealed class MirrorPulseNamespaceReplacementRoleRecovery(MirrorPulseProdu
             Guid id = Guid.NewGuid();
             var currentAction = new MirrorPulseNamespaceReplacementAction(1, operationId, id, first.LocalObject, first.OwnerSid,
                 execution.RoleSid.Value, MirrorPulseNamespacePermissionPolicy.CreateOrdinaryFileBirthDacl(execution),
-                MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, isDirectory: false), DateTimeOffset.UtcNow);
+                MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(facts.Intent.Original.ExpectedDacl, facts.Intent.Original.Context.Protection.RoleSid, execution.RoleSid.Value), DateTimeOffset.UtcNow);
             role = await catalog.PrepareNamespaceReplacementRoleActionAsync(new(inherited ? 2 : 1, operationId, id, role?.RecoveryId,
                 first.ActionId, known.ActionId, currentAction, parentProof, observed.Dacl), cancellationToken).ConfigureAwait(false);
         }
         if (role is null || role.Action.OwnerSid != execution.OwnerSid.Value || role.Action.RoleSid != execution.RoleSid.Value ||
             role.Action.RoleOnlyDacl != MirrorPulseNamespacePermissionPolicy.CreateOrdinaryFileBirthDacl(execution) ||
-            role.Action.RestoreDacl != MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, isDirectory: false))
+            role.Action.RestoreDacl != MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(facts.Intent.Original.ExpectedDacl, facts.Intent.Original.Context.Protection.RoleSid, execution.RoleSid.Value))
             throw new InvalidDataException("The recorded current action differs from the freshly derived namespace policy.");
         await AtAsync(MirrorPulseNamespaceReplacementRoleCheckpoint.AfterActionPrepared, cancellationToken).ConfigureAwait(false);
         var after = await MirrorPulseWindowsNamespacePermissionLease.ApplyOwnedFileRoleHandoffAsync(file, router,

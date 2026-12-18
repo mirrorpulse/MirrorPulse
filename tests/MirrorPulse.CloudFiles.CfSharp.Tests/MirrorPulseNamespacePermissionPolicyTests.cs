@@ -13,6 +13,18 @@ public sealed class MirrorPulseNamespacePermissionPolicyTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    public void RecoveryPreservesOriginalAccessAndOnlyRotatesTheRecordedRole()
+    {
+        const string previous = "S-1-5-5-42-10";
+        const string current = "S-1-5-5-42-11";
+        const string original = "D:AI(A;ID;FA;;;SY)(A;ID;FR;;;BU)";
+        Assert.AreEqual(original, MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(original, previous, current));
+        string legacy = original + $"(A;ID;FA;;;{previous})";
+        Assert.AreEqual(original + $"(A;ID;FA;;;{current})",
+            MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(legacy, previous, current));
+    }
+
+    [TestMethod]
     public async Task UnmodifiedParentPredictsBothFileAndDirectoryInheritance()
     {
         var parent = Directory.CreateTempSubdirectory("mp-birth-");

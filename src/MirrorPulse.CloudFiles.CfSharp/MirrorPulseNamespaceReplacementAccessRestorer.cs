@@ -39,9 +39,9 @@ public sealed class MirrorPulseNamespaceReplacementAccessRestorer(MirrorPulsePro
             ?? throw new FileNotFoundException("The original replacement admission is missing.");
         var action = MirrorPulseNamespaceReplacementContentWriter.RequireCurrentAction(facts);
         // A controlled birth can retain its inherited registered descriptor.
-        // Only a separately verified role handoff selects the canonical recovery policy.
+        // A verified handoff must preserve every unrelated permission.
         string expectedRestoreDacl = facts.RoleActions.Count == 0 ? facts.Intent.Original.ExpectedDacl :
-            MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, isDirectory: false);
+            MirrorPulseNamespacePermissionPolicy.RestoreAfterHandoff(facts.Intent.Original.ExpectedDacl, facts.Intent.Original.Context.Protection.RoleSid, execution.RoleSid.Value);
         if (facts.RestorationResult is { ProductVerified: true } historical && facts.Restoration?.ActionId == action.ActionId &&
             action.RoleSid == execution.RoleSid.Value && !revalidateForCompletion) return historical;
         if (facts.Cancellation is not null || facts.ContentCompletion is null || execution.RoleSid.Value != action.RoleSid || execution.OwnerSid.Value != action.OwnerSid ||

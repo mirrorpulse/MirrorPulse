@@ -8,6 +8,24 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 [SupportedOSPlatform("windows10.0.26100")]
 public static class MirrorPulseNamespacePermissionPolicy
 {
+    // A handoff changes only the transient role in a legacy descriptor. Most
+    // registered descriptors contain no role and must survive recovery verbatim.
+    internal static string RestoreAfterHandoff(string registered, string previousRole, string currentRole)
+    {
+        if (previousRole == currentRole) return registered;
+        var descriptor = new RawSecurityDescriptor(registered);
+        var previous = new SecurityIdentifier(previousRole);
+        var current = new SecurityIdentifier(currentRole);
+        bool changed = false;
+        foreach (GenericAce entry in descriptor.DiscretionaryAcl ?? throw new InvalidDataException("Missing registered permissions."))
+        {
+            if (entry is not KnownAce ace || ace.SecurityIdentifier != previous) continue;
+            ace.SecurityIdentifier = current;
+            changed = true;
+        }
+        return changed ? descriptor.GetSddlForm(AccessControlSections.Access) : registered;
+    }
+
     /// <summary>Preserves ordinary content access and reserves namespace changes for the session role.</summary>
     /// <remarks>
     /// Directories grant inherited content access without ordinary namespace rights. Cloud Files
