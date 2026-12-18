@@ -917,6 +917,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                             StartWithWindows: ParseNullableBool(command.Arguments, "start-with-windows"),
                             Theme: GetOptionalOption(command.Arguments, "theme"),
                             ResetPreferences: HasFlag(command.Arguments, "reset-preferences"),
+                            PreviewRemoval: HasFlag(command.Arguments, "preview-removal"),
                             UnregisterEmptyRoot: HasFlag(command.Arguments, "unregister-empty-root"),
                             Confirmed: HasFlag(command.Arguments, "confirm")),
                             cancellationToken).ConfigureAwait(false);
@@ -925,6 +926,12 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                             await WaitForHostExitAsync(stoppedHost, cancellationToken).ConfigureAwait(false);
                             human = "Disconnected the empty edition. Starting the Host again restores registration.";
                         }
+                        else if (((MirrorPulseControlSettings)result).RemovalPreview is { } removalPreview)
+                            human = $"Resident {removalPreview.Resident}, online only {removalPreview.OnlineOnly}, partial {removalPreview.Partial}, " +
+                                $"unknown {removalPreview.Unknown}, unsynced {removalPreview.Unsynced}. " +
+                                (removalPreview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes} bytes to hydrate." : "Space estimate unavailable.");
+                        else if (HasFlag(command.Arguments, "preview-removal"))
+                            throw new NotSupportedException("This Host did not return a removal preview.");
                         else human = FormatSettings((MirrorPulseControlSettings)result);
                     }
                     break;

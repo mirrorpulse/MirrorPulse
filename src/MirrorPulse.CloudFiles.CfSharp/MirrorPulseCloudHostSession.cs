@@ -148,6 +148,10 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         ValueTask.FromException(new NotSupportedException("This runtime cannot change file availability."));
 
     [SupportedOSPlatform("windows10.0.26100")]
+    ValueTask<MirrorPulseRemovalInventory> PreviewRemovalAsync(CancellationToken token) =>
+        ValueTask.FromException<MirrorPulseRemovalInventory>(new NotSupportedException("Removal preview is unavailable."));
+
+    [SupportedOSPlatform("windows10.0.26100")]
     ValueTask<MirrorPulseNamespaceMemberInspection> InspectNamespaceMemberAsync(string relativePath,
         bool isDirectory, CancellationToken cancellationToken) =>
         ValueTask.FromException<MirrorPulseNamespaceMemberInspection>(
@@ -1640,6 +1644,15 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 error.Data["MirrorPulse.AvailabilityStage"] = service.Stage;
                 throw;
             }
+        }
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        public ValueTask<MirrorPulseRemovalInventory> PreviewRemovalAsync(CancellationToken token)
+        {
+            if (router is null || catalog is null || _namespaceExecution is null || _namespaceActor is null)
+                throw new NotSupportedException("Removal preview requires the Host namespace boundary.");
+            var inspector = new MirrorPulseNamespaceMemberInspector(fileSystem, catalog, router, _namespaceExecution, _namespaceActor);
+            return WithCurrentLibraryAsync(stop => MirrorPulseRemovalInventory.ReadAsync(fileSystem, inspector, catalog, stop), token);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
@@ -3287,6 +3300,14 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     {
         if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files Host session has not started.");
         return _runtime.ChangeFileAvailabilityAsync(relativePath, pin, beginCommit, cancellationToken);
+    }
+
+    [SupportedOSPlatform("windows10.0.26100")]
+    public ValueTask<MirrorPulseRemovalInventory> PreviewRemovalAsync(CancellationToken token)
+    {
+        _owner.EnsureHeld();
+        if (!_started || _runtime is null) throw new InvalidOperationException("The Cloud Files Host session has not started.");
+        return _runtime.PreviewRemovalAsync(token);
     }
 
     [SupportedOSPlatform("windows10.0.26100")]

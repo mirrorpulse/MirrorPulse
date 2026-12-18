@@ -59,6 +59,17 @@ function Invoke-InstalledDirectRemoval {
     $report.onlineState = (Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")).contentAvailability
     if ($report.onlineState -cne 'OnlineOnly') { throw 'The independent online item became resident.' }
 
+    $evidence.phase = 'Preview removal without hydration'
+    $report.preview = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).removalPreview
+    if ($null -eq $report.preview -or $report.preview.resident -lt 1 -or $report.preview.onlineOnly -lt 1 -or
+        $report.preview.unknown -ne 0 -or $report.preview.partial -ne 0 -or
+        $report.preview.hydrationUpperBoundBytes -lt (Get-Item -LiteralPath (Join-Path $source 'notes.txt')).Length) {
+        throw 'The local removal inventory did not account for the resident and online controls.'
+    }
+    if ((Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")).contentAvailability -cne 'OnlineOnly') {
+        throw 'The preview hydrated an online item.'
+    }
+
     $evidence.phase = 'Prepare direct removal'
     $roots = @(Get-EditionDataRoots $custom)
     $remote = $source
@@ -66,7 +77,7 @@ function Invoke-InstalledDirectRemoval {
         $report.hostRunning = (Get-EditionHost $custom) -eq $custom.HostId
         if (!$report.hostRunning) { throw 'Missing live Host.' }
     } else {
-        # Protected folders admit new names through the product's import protocol.
+        # Use the import protocol to produce an identifiable pending local file.
         # Disable the deployment first so the pending local bytes cannot be uploaded.
         . (Join-Path $PSScriptRoot 'installed-soak.ps1')
         $null = Invoke-EditionCli $custom @('--no-start','instance','disable','--instance-id',$directInstanceId)
@@ -81,6 +92,10 @@ function Invoke-InstalledDirectRemoval {
         $report.pendingUploads = Wait-SoakState $custom $directInstanceId $false $true
         if ([IO.File]::ReadAllText($dirty) -cne $pending -or (Test-Path -LiteralPath (Join-Path $source 'pending-local.txt'))) {
             throw 'The unsynced control did not remain local.'
+        }
+        $report.dirtyPreview = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).removalPreview
+        if ($report.dirtyPreview.unsynced -lt 1 -or $report.dirtyPreview.resident -le $report.preview.resident) {
+            throw 'The preview missed the new local file awaiting upload.'
         }
         $null = Invoke-EditionCli $custom @('--no-start','host','stop')
         if (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue) { throw 'Host still running.' }

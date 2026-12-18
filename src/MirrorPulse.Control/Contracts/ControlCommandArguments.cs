@@ -402,7 +402,8 @@ public sealed record MirrorPulseSettingsUpdateArguments(
     string? Theme = null,
     bool ResetPreferences = false,
     bool UnregisterEmptyRoot = false,
-    bool Confirmed = false) : IMirrorPulseControlArguments;
+    bool Confirmed = false,
+    bool PreviewRemoval = false) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlSettings(
     int SchemaVersion,
@@ -415,7 +416,11 @@ public sealed record MirrorPulseControlSettings(
     string Theme = "System",
     long UploadBudgetBytes = 0,
     long MinimumFreeBytes = 0,
-    int? UnregisteredHostProcessId = null);
+    int? UnregisteredHostProcessId = null,
+    MirrorPulseRemovalPreview? RemovalPreview = null);
+
+public sealed record MirrorPulseRemovalPreview(long Resident, long OnlineOnly, long Partial, long Unknown,
+    long Unsynced, long? HydrationUpperBoundBytes);
 
 public sealed record DiagnosticsPreviewArguments(Guid OperationId, bool IncludeLogs) : IMirrorPulseControlArguments;
 

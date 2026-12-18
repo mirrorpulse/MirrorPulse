@@ -17,6 +17,26 @@ public sealed partial class StartupSettingsPage : Page
         if (StartWithWindowsToggle.IsEnabled) await LoadSettingsAsync(StartWithWindowsToggle.IsOn);
     }
 
+    private async void PreviewRemoval_Click(object sender, RoutedEventArgs args)
+    {
+        IsEnabled = false;
+        RemovalPreviewText.Text = "Checking local files…";
+        try
+        {
+            var settings = await AppControl.Client.SetSettingsAsync(new(PreviewRemoval: true));
+            var preview = settings.RemovalPreview ?? throw new InvalidOperationException();
+            RemovalPreviewText.Text = $"Resident {preview.Resident}, online only {preview.OnlineOnly}, partial {preview.Partial}, " +
+                $"unknown {preview.Unknown}, unsynced {preview.Unsynced}. " +
+                (preview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes:N0} bytes to hydrate." : "Space estimate unavailable.") +
+                " No files were removed.";
+        }
+        catch (Exception)
+        {
+            RemovalPreviewText.Text = "Could not inspect this edition’s sync folder. Check sync status and try again.";
+        }
+        finally { IsEnabled = true; }
+    }
+
     private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
 
     private void Trust_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(DeveloperModePage));

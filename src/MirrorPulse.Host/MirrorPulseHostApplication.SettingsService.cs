@@ -17,6 +17,18 @@ public sealed partial class MirrorPulseHostApplication
             await owner._settingsChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (update.PreviewRemoval)
+                {
+                    if (update != new MirrorPulseSettingsUpdateArguments(PreviewRemoval: true))
+                        throw new ArgumentException("Request a removal preview separately.", nameof(update));
+                    var settings = await owner.ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
+                    var counts = await owner._session.PreviewRemovalAsync(cancellationToken).ConfigureAwait(false);
+                    return settings with
+                    {
+                        RemovalPreview = new(counts.Resident, counts.OnlineOnly, counts.Partial, counts.Unknown,
+                            counts.Unsynced, counts.Unknown == 0 ? counts.HydrationUpperBoundBytes : null),
+                    };
+                }
                 if (update.ResetPreferences || update.UnregisterEmptyRoot || update.Confirmed)
                 {
                     if (update == new MirrorPulseSettingsUpdateArguments(ResetPreferences: true, Confirmed: true))
