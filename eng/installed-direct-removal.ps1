@@ -43,15 +43,28 @@ function Invoke-InstalledDirectRemoval {
         $report.hostRunning = (Get-EditionHost $custom) -eq $custom.HostId
         if (!$report.hostRunning) { throw 'Missing live Host.' }
     } else {
+        # Protected folders admit new names through the product's import protocol.
+        # Disable the deployment first so the pending local bytes cannot be uploaded.
+        . (Join-Path $PSScriptRoot 'installed-soak.ps1')
+        $null = Invoke-EditionCli $custom @('--no-start','instance','disable','--instance-id',$directInstanceId)
+        $null = Wait-SoakState $custom $directInstanceId $false $false
+        $dirty = Join-Path $mediaRoot 'pending-local.txt'
+        $inputFile = Join-Path $scratch 'pending-input.txt'
+        $pending = [guid]::NewGuid().ToString('D')
+        [IO.File]::WriteAllText($inputFile, $pending)
+        $parent = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',$directLabel,'--directory')
+        $prepared = Invoke-EditionCli $custom @('--no-start','namespace','member','prepare-import',$parent.memberId,'pending-local.txt',$inputFile)
+        $null = Invoke-EditionCli $custom @('--no-start','namespace','member','import',$prepared.operationId)
+        $report.pendingUploads = Wait-SoakState $custom $directInstanceId $false $true
+        if ([IO.File]::ReadAllText($dirty) -cne $pending -or (Test-Path -LiteralPath (Join-Path $source 'pending-local.txt'))) {
+            throw 'The unsynced control did not remain local.'
+        }
         $null = Invoke-EditionCli $custom @('--no-start','host','stop')
         if (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue) { throw 'Host still running.' }
         if ($RemovalScenario -eq 'offline') {
             $remote = Join-Path $scratch 'disconnected-source'
             [IO.Directory]::Move($source, $remote)
         }
-        $dirty = Join-Path $mediaRoot 'pending-local.txt'
-        $pending = [guid]::NewGuid().ToString('D')
-        [IO.File]::WriteAllText($dirty, $pending)
     }
     if ((Invoke-ShellCheck $custom) -cne 'Present') { throw 'Missing registration before OS removal.' }
     $evidence.phase = 'Remove the custom package without unregistering'
