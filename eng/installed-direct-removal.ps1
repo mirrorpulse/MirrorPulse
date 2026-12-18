@@ -5,6 +5,29 @@ function Get-RemoteInventory([string]$Directory) {
     })
 }
 
+# Only touch a newly created marker in the disposable fixture. Test effective
+# namespace rights under the ordinary caller, independently of content hashes.
+function Test-RemovedDirectory([string]$Directory) {
+    $result = [ordered]@{ protectedAcl=$null; created=$false; renamed=$false; deleted=$false }
+    if (!(Test-Path -LiteralPath $Directory -PathType Container)) { return $result }
+    $result.protectedAcl = (Get-Acl -LiteralPath $Directory).AreAccessRulesProtected
+    $path = Join-Path $Directory ("removal-check-" + [guid]::NewGuid().ToString('N'))
+    try {
+        $handle = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
+        $handle.Dispose()
+        $result.created = $true
+        [IO.File]::Move($path, "$path.moved")
+        $result.renamed = $true
+        [IO.File]::Delete("$path.moved")
+        $result.deleted = $true
+    } catch [UnauthorizedAccessException] {
+        $result.failure = 'AccessDenied'
+    } catch [IO.IOException] {
+        $result.failure = 'IoFailure'
+    }
+    return $result
+}
+
 function Invoke-InstalledDirectRemoval {
     $report = [ordered]@{ scenario=$RemovalScenario; hostRunning=$false }
     $evidence.directRemoval = $report
@@ -88,5 +111,11 @@ function Invoke-InstalledDirectRemoval {
         !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or
         $report.remainingDataRoots -or !$report.residentPreserved -or !$report.streamPreserved -or !$report.pendingPreserved) {
         throw 'Direct removal did not preserve user data and clear managed state.'
+    }
+    $evidence.phase = 'Verify ordinary directory access after package removal'
+    $report.rootAccess = Test-RemovedDirectory $rootPath
+    $report.deploymentAccess = Test-RemovedDirectory $mediaRoot
+    if (!$report.rootAccess.deleted -or !$report.deploymentAccess.deleted) {
+        throw 'A retained directory still restricts ordinary namespace operations after removal.'
     }
 }
