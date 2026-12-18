@@ -434,6 +434,15 @@ function Invoke-CliCoalescingContentConflict {
         $saved=Join-Path (Split-Path -Parent $env:MIRRORPULSE_DATA_ROOT) 'preserved.bin'
         $preservation=@('--preserved-side',$side,'--preserved-path',$saved)
     }
+    if($requested -cin @('DeleteLocal','DeleteRemote')){
+        $detail=(& $InvokeCli @('--json','--developer-mode','--no-start','conflict','show','--conflict-id',$conflict.conflictId)).data
+        if($detail.conflictId -cne $conflict.conflictId -or $detail.instanceId -cne $InstanceId -or
+            $detail.relativePath -cne $conflict.relativePath -or $detail.snapshot -cnotmatch '^[0-9A-F]{64}$' -or
+            $detail.snapshot -cne $conflict.snapshot -or $requested -cnotin $detail.actions){
+            throw 'The original conflict no longer authorizes this deletion.'
+        }
+        $preservation=@('--snapshot',$detail.snapshot,'--confirm')
+    }
     $choice=& $ResolveChoice $conflict.conflictId $requested $preservation
     $choiceFile=if($Action -ceq 'KeepRemote'){'keep-remote.json'}elseif($Action -ceq 'KeepBoth'){'keep-both.json'}else{$Action+'.json'}
     $choice|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $originals $choiceFile) -Encoding utf8

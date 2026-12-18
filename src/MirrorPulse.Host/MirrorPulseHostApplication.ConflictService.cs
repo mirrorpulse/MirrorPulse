@@ -37,6 +37,9 @@ public sealed partial class MirrorPulseHostApplication
             // Only new choices are subject to current availability.
             if (retained is null)
             {
+                if (arguments.Action is MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.DeleteRemote &&
+                    (!arguments.ConfirmedDeletion || snapshot is null || arguments.CommandId is null))
+                    return await RejectAsync("ConflictDeletionConfirmationRequired").ConfigureAwait(false);
                 var page = await MirrorPulseConflictQueries.ReadAsync(owner._catalog, new(1, ConflictId: arguments.ConflictId),
                     token, owner._topology, owner._paths, owner._session.ReadRemoteChoicesAsync, includeCopies: false).ConfigureAwait(false);
                 var current = page.Items.SingleOrDefault();

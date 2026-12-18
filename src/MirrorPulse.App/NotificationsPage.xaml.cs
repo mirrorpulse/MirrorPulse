@@ -198,7 +198,6 @@ public sealed partial class NotificationsPage : Page
         var request = new ConflictResolveArguments(id, action, both && Destination.Text.Length > 0 ? Destination.Text : null,
             Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(ArchiveSide.SelectedItem as string ?? row.PreservedSide, out var side) ? side : null)
         { ExpectedSnapshot = row.Snapshot };
-        if (_unconfirmed is { } prior && (prior with { CommandId = request.CommandId }) == request) request = prior;
         await RunAsync(id, async () =>
         {
             var dialog = new ContentDialog
@@ -217,6 +216,9 @@ public sealed partial class NotificationsPage : Page
                 DefaultButton = ContentDialogButton.Close
             };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (action is MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.DeleteRemote)
+                request = request with { ConfirmedDeletion = true };
+            if (_unconfirmed is { } prior && (prior with { CommandId = request.CommandId }) == request) request = prior;
             _unconfirmed = request;
             var result = await AppControl.Client.ResolveConflictAsync(request);
             if (result.ConflictCommand is not { } command || command.CommandId != request.CommandId || command.ConflictId != id)

@@ -13,16 +13,20 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliConflictOutcomeTests
 {
     [TestMethod]
+    [DataRow("resolved", 0, false, "DeleteLocal")]
+    [DataRow("resolved", 0, false, "DeleteRemote")]
     [DataRow("pending", 11, false)]
     [DataRow("resolved", 0, true)]
     [DataRow("failed", 7, true)]
     [DataRow("resolved", 0, false)]
     [DataRow("failed", 7, false)]
-    public async Task CliReportsActualHostCommandStateThroughCurrentUserPipe(string state, int expectedExit, bool wait)
+    public async Task CliReportsActualHostCommandStateThroughCurrentUserPipe(string state, int expectedExit, bool wait, string action = "Retry")
     {
         Guid conflictId = Guid.NewGuid();
         Guid commandId = Guid.NewGuid();
         string pipe = "MirrorPulse-conflict-cli-test-" + Guid.NewGuid().ToString("N");
+        bool deletion = action != "Retry";
+        int calls = 0;
         var dispatcher = new MirrorPulseControlDispatcher();
         dispatcher.Register<ConflictResolveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.ConflictResolve,
             (arguments, _) =>
@@ -30,7 +34,10 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 Assert.AreEqual(conflictId, arguments.ConflictId);
                 Assert.AreEqual(commandId, arguments.CommandId);
                 string? observedSnapshot = arguments.ExpectedSnapshot;
-                if (wait) Assert.AreEqual(new string('A', 64), observedSnapshot);
+                calls++;
+                Assert.AreEqual(action, arguments.Action.ToString());
+                Assert.AreEqual(deletion, arguments.ConfirmedDeletion);
+                if (wait || deletion) Assert.AreEqual(new string('A', 64), observedSnapshot);
                 else Assert.IsNull(arguments.ExpectedSnapshot);
                 return ValueTask.FromResult(new MirrorPulseAppStatusResponse(1, 1, [], [],
                     ConflictCommand: new MirrorPulseConflictCommandResult(commandId, conflictId, wait ? "pending" : state)));
@@ -66,8 +73,23 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 using var output = new StringWriter();
                 using var error = new StringWriter();
                 string[] arguments = json
-                    ? ["--no-start", "--json", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")]
-                    : ["--no-start", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", "Retry", "--operation-id", commandId.ToString("D")];
+                    ? ["--no-start", "--json", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", action, "--operation-id", commandId.ToString("D")]
+                    : ["--no-start", "conflict", "resolve", "--conflict-id", conflictId.ToString("D"), "--action", action, "--operation-id", commandId.ToString("D")];
+                if (deletion)
+                {
+                    string snapshot = new('A', 64);
+                    foreach (string[] invalid in new string[][] {
+                        [.. arguments, "--confirm"], [.. arguments, "--snapshot", snapshot],
+                        [.. arguments, "--snapshot", snapshot, "--confirm", "--confirm"],
+                        [.. arguments[..^2], "--snapshot", snapshot, "--confirm"] })
+                    {
+                        using var rejected = new StringWriter();
+                        using var reason = new StringWriter();
+                        Assert.AreEqual(2, await MirrorPulseCliApplication.RunAsync(invalid, rejected, reason,
+                            hostOperations: operations, isPlatformSupported: () => true));
+                    }
+                    arguments = [.. arguments, "--snapshot", snapshot, "--confirm"];
+                }
                 if (wait) arguments = [.. arguments, "--snapshot", new string('A', 64), "--wait"];
                 int exit = await MirrorPulseCliApplication.RunAsync(arguments, output, error, hostOperations: operations, isPlatformSupported: () => true);
                 Assert.AreEqual(expectedExit, exit);
@@ -82,6 +104,7 @@ public sealed class MirrorPulseCliConflictOutcomeTests
                 }
                 else if (state != "resolved") StringAssert.Contains(output.ToString(), commandId.ToString("D"));
             }
+            Assert.AreEqual(2, calls);
             Assert.AreEqual(wait ? 2 : 0, reads);
         }
         finally { shutdown.Cancel(); await serve; }

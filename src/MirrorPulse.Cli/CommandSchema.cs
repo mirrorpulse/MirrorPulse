@@ -47,7 +47,7 @@ internal sealed class CommandSchema
         conflict show --conflict-id ID [--operation-id GUID]
         conflict snooze --conflict-id ID
         conflict refresh-version --conflict-id GUID --operation-id GUID
-        conflict resolve --conflict-id GUID --action ACTION [--snapshot HEX] [--operation-id GUID] [--preserved-side local|remote] [--preserved-path FILE] [--wait]
+        conflict resolve --conflict-id GUID --action ACTION [--snapshot HEX] [--operation-id GUID] [--confirm] [--preserved-side local|remote] [--preserved-path FILE] [--wait]
         operation get --operation-id GUID
         operation cancel --operation-id GUID
         operation watch --operation-id GUID [--cursor N]

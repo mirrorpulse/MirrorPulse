@@ -362,6 +362,9 @@ public sealed record ConflictResolveArguments(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ExpectedSnapshot { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ConfirmedDeletion { get; init; }
 }
 
 public sealed record OperationStartArguments(Guid OperationId, string Action,

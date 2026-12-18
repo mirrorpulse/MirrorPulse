@@ -197,7 +197,16 @@ deployment, path and both revisions. Only the listed actions are available.
 Pass the displayed uppercase value as `--snapshot HEX` to `conflict resolve`
 to bind admission to that exact observation. A changed observation returns
 `ConflictSnapshotChanged` without queuing a new choice. Refresh the detail
-and review it again. Without a snapshot the Host checks the current observation
+and review it again.
+
+For `DeleteLocal` and `DeleteRemote`, you must supply all three options
+`--snapshot HEX --operation-id GUID --confirm`. Choose a new operation ID
+before submitting. Confirm the selected deployment and file, the direction
+and the exact revision shown. DeleteLocal retains a local recovery copy
+and leaves the remote file intact. DeleteRemote affects other devices.
+Clients predating confirmation must upgrade before starting a new deletion.
+
+For other choices without a snapshot the Host checks the current observation
 at submission time. Reuse the original operation ID and arguments after an
 interrupted response. Use `conflict resolve --wait` to wait for settlement.
 

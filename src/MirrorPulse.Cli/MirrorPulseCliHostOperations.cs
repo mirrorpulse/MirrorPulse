@@ -799,7 +799,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     exitCode = refreshed.State == "resolved" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("conflict", "resolve"):
-                    var options = ParseConflictOptions(command.Arguments.Where(arg => arg != "--wait").ToArray());
+                    int confirmations = command.Arguments.Count(arg => arg == "--confirm");
+                    var options = ParseConflictOptions(command.Arguments.Where(arg => arg is not ("--wait" or "--confirm")).ToArray());
                     conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     if (!Enum.TryParse(GetRequiredOption(command.Arguments, "action"), true,
                             out MirrorPulse.Core.Conflicts.MirrorPulseConflictAction action) ||
@@ -825,9 +826,15 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     string? expectedSnapshot = options.GetValueOrDefault("--snapshot");
                     if (expectedSnapshot is not null && (expectedSnapshot.Length != 64 || !expectedSnapshot.All(char.IsAsciiHexDigitUpper)))
                         throw new ArgumentException("Use the exact snapshot returned by conflict show.");
+                    bool deletion = action is MirrorPulse.Core.Conflicts.MirrorPulseConflictAction.DeleteLocal or
+                        MirrorPulse.Core.Conflicts.MirrorPulseConflictAction.DeleteRemote;
+                    if (deletion && (confirmations != 1 || expectedSnapshot is null || requestedCommand is null))
+                        throw new ArgumentException("Review conflict show, then specify --snapshot, --operation-id and --confirm for deletion.");
+                    if (!deletion && confirmations != 0)
+                        throw new ArgumentException("Only DeleteLocal and DeleteRemote accept --confirm.");
                     result = await _client.ResolveConflictAsync(new ConflictResolveArguments(selectedId, action,
                         destination, resolveId, side)
-                    { ExpectedSnapshot = expectedSnapshot }, cancellationToken)
+                    { ExpectedSnapshot = expectedSnapshot, ConfirmedDeletion = deletion }, cancellationToken)
                         .ConfigureAwait(false);
                     MirrorPulse.Core.Conflicts.MirrorPulseConflictCommandResult? outcome =
                         ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).ConflictCommand;
