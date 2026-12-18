@@ -27,6 +27,10 @@ public sealed record MirrorPulseNamespacePermissionIntent(Guid OperationId, Guid
     MirrorPulseNamespacePermissionChangeKind Kind, string RoleSid, string ExpectedDacl,
     string TargetDacl, DateTimeOffset PreparedAt)
 {
+    /// <summary>Verify the captured descriptor in place, or return a legacy managed descriptor to its exact baseline.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PreserveOriginalAccess { get; init; }
+
     /// <summary>The completed product relocation at which this later permission change was admitted.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MirrorPulseNamespacePermissionRelocation? Relocation { get; init; }
@@ -90,6 +94,8 @@ public sealed partial class MirrorPulseProductCatalog
             ArgumentNullException.ThrowIfNull(intent);
             ValidatePermissionBaseline(baseline);
             ValidatePermissionIntent(intent);
+            if (intent.PreserveOriginalAccess && intent.TargetDacl != baseline.OriginalDacl)
+                throw new ArgumentException("Preservation requires the exact captured access descriptor.");
             if (intent.ReplacementProjection is not null)
                 throw new InvalidOperationException("Replacement projection is recorded only by the replacement completion transaction.");
             if (baseline.EvidenceId != intent.EvidenceId || baseline.LocalObject != intent.LocalObject ||
@@ -447,6 +453,7 @@ public sealed partial class MirrorPulseProductCatalog
         MirrorPulseNamespacePermissionBaseline baseline = ReadPermissionBaseline(reader, change.Intent.EvidenceId, 4);
         if (change.Intent.OperationId.ToString("D") != reader.GetString(0) || change.Intent.EvidenceId.ToString("D") != reader.GetString(1) ||
             change.Intent.LocalObject != baseline.LocalObject || change.Intent.PreparedAt < baseline.CapturedAt ||
+            change.Intent.PreserveOriginalAccess && change.Intent.TargetDacl != baseline.OriginalDacl ||
             (int)change.Phase != reader.GetInt32(2) || !Enum.IsDefined(change.Phase) ||
             change.AppliedAt is not null && change.AppliedAt < change.Intent.PreparedAt ||
             change.Phase == MirrorPulseNamespacePermissionPhase.Prepared && (change.AppliedAt is not null || change.Verification is not null) ||
@@ -511,7 +518,9 @@ public sealed partial class MirrorPulseProductCatalog
         ValidatePermissionDacl(intent.ExpectedDacl);
         ValidatePermissionDacl(intent.TargetDacl);
         if (intent.OperationId == Guid.Empty || intent.EvidenceId == Guid.Empty || intent.PreparedAt == default || !Enum.IsDefined(intent.Kind) ||
-            intent.ExpectedDacl == intent.TargetDacl)
+            !intent.PreserveOriginalAccess && intent.ExpectedDacl == intent.TargetDacl ||
+            intent.PreserveOriginalAccess && intent.Kind is not (MirrorPulseNamespacePermissionChangeKind.Protect or
+                MirrorPulseNamespacePermissionChangeKind.RotateRole))
             throw new ArgumentException("The permission change intent is invalid.");
         if (intent.Relocation is { } relocation && (relocation.MemberId == Guid.Empty || relocation.CompletedMoveOperationId == Guid.Empty ||
             intent.RootId is null))

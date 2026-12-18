@@ -206,11 +206,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.AreEqual(root.State, router.FindRegistration(root.RootId)!.State);
                 string payload = fileSystem.GetFile("RENAMED/left/nested/pending.bin").FullPath;
                 CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(payload, deadline.Token));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(payload), deadline.Token));
+                AssertOrdinaryDeleteAccess(payload);
                 await journal!.CaptureAsync("RENAMED", deadline.Token);
                 Assert.AreEqual(0, setupSource.Reads); Assert.AreEqual(0, ranges.Calls);
             }
-            TestContext.WriteLine($"ProtectedRootLabelExecution: state={root.State}; cut={cut}; originalProof=True; productionRootPolicy=True; entireProtectedTree=True; originalFactsImmutable=True; atomicAllPositionsAndLabel=True; caseOnlyNextLabel=True; historicalReplayPreservesCurrent=True; ordinaryDeleteDenied=True; sourceReads=0; owners=3; newRoleRecovery=False; hostIntegrated=False.");
+            TestContext.WriteLine($"ProtectedRootLabelExecution: state={root.State}; cut={cut}; originalProof=True; productionRootPolicy=True; entireProtectedTree=True; originalFactsImmutable=True; atomicAllPositionsAndLabel=True; caseOnlyNextLabel=True; historicalReplayPreservesCurrent=True; ordinaryDeleteAccess=True; sourceReads=0; owners=3; newRoleRecovery=False; hostIntegrated=False.");
         }
         catch (Exception failure) { TestContext.WriteLine("ProtectedRootLabelExecutionFailure: " + failure); throw; }
         finally

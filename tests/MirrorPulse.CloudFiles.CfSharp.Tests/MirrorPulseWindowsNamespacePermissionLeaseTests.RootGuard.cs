@@ -10,6 +10,25 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 
 public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
 {
+    private static async Task AssertOrdinaryCreationAsync(string directory, CancellationToken token)
+    {
+        string path = Path.Combine(directory, "access-" + Guid.NewGuid().ToString("N"));
+        await using (var writer = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await writer.WriteAsync(new byte[] { 7, 31 }, token);
+        File.Move(path, path + ".renamed");
+        CollectionAssert.AreEqual(new byte[] { 7, 31 }, await File.ReadAllBytesAsync(path + ".renamed", token));
+        File.Delete(path + ".renamed");
+        Assert.IsFalse(File.Exists(path + ".renamed"));
+    }
+
+    // Ask Windows for DELETE access without setting delete disposition or
+    // hydrating the fixture. A real delete would invalidate later assertions.
+    private static void AssertOrdinaryDeleteAccess(string path)
+    {
+        using var handle = OpenRemoteMoveObservationHandle(path, 0x10000, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+        Assert.IsFalse(handle.IsInvalid, $"Ordinary access failed with Win32 {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}.");
+    }
+
     [TestMethod]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
@@ -55,8 +74,9 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsTrue(Directory.Exists(target));
                 Assert.IsFalse(Directory.Exists(target + ".moved"));
             }
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-                File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "ordinary.txt"), "not admitted", timeout.Token));
+            Assert.IsFalse(guard.Result.Receipt.AccessDescriptorApplied);
+            Assert.AreEqual(original.OriginalDacl, observed.Dacl);
+            await AssertOrdinaryCreationAsync(paths.SyncRootPath, timeout.Token);
             string child = Path.Combine(paths.SyncRootPath, "controlled");
             string renamed = Path.Combine(paths.SyncRootPath, "renamed");
             await role.RunNamespaceOperationAsync(async () =>
@@ -87,20 +107,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsFalse(replay.Result.Receipt!.AccessDescriptorApplied);
             }
             current = await rotated.InspectAsync(timeout.Token);
-            var restoration = new MirrorPulseNamespacePermissionIntent(Guid.NewGuid(), original.EvidenceId, original.LocalObject,
-                null, string.Empty, MirrorPulseNamespacePermissionChangeKind.Restore, successor.RoleSid.Value, current.Dacl,
-                original.OriginalDacl, DateTimeOffset.UtcNow);
-            await catalog.PrepareNamespacePermissionChangeAsync(original, restoration, timeout.Token);
-            await successor.RunNamespaceOperationAsync(async () =>
-            {
-                var restored = await coordinator.ApplyProtectedAsync(restoration.OperationId, fileSystem.Root, router,
-                    cancellationToken: timeout.Token);
-                Assert.AreEqual(MirrorPulseNamespacePermissionOutcome.Verified, restored.Permission!.Outcome);
-                Assert.AreEqual(CloudProtectedLocalOperationOutcome.Completed, restored.Receipt!.Outcome);
-            });
+            Assert.AreEqual(original.OriginalDacl, current.Dacl);
+            Assert.IsFalse(rotated.Result.Receipt!.AccessDescriptorApplied);
+            await AssertOrdinaryCreationAsync(paths.SyncRootPath, timeout.Token);
             Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(original.OriginalDacl,
                 (await guard.InspectAsync(timeout.Token)).Dacl));
-            TestContext.WriteLine($"SyncRootGuard: productionAnchorCoordinator=True; fullBindingOriginalLookup=True; currentRoleRotation=True; immutableOriginal=True; replayWithoutAclWrite=True; rootAndAncestorsRetained=True; ancestorAclWrites=0; ordinaryCreationDenied=True; controlledChildCreateRenameDelete=True; originalRootBindingAndOwner=True; originalDaclRestored=True; elevatedCaller={new WindowsPrincipal(caller).IsInRole(WindowsBuiltInRole.Administrator)}; hostIntegrated=False.");
+            TestContext.WriteLine($"SyncRootGuard: productionAnchorCoordinator=True; fullBindingOriginalLookup=True; currentRoleRotation=True; immutableOriginal=True; replayWithoutAclWrite=True; rootAndAncestorsRetained=True; ancestorAclWrites=0; ordinaryCreationAndRename=True; controlledChildCreateRenameDelete=True; originalRootBindingAndOwner=True; originalDaclUnchanged=True; elevatedCaller={new WindowsPrincipal(caller).IsInRole(WindowsBuiltInRole.Administrator)}; hostIntegrated=False.");
         }
         finally
         {

@@ -106,8 +106,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.AreEqual(latest, await File.ReadAllTextAsync(note, timeout.Token));
                 Assert.AreEqual(completion, await runtime.InitializeNamespaceProtectionAsync(operation, timeout.Token));
                 Assert.AreEqual(latest, await File.ReadAllTextAsync(note, timeout.Token));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "Docs", "ordinary.txt"), "denied", timeout.Token));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(note), timeout.Token));
+                await AssertOrdinaryCreationAsync(Path.Combine(paths.SyncRootPath, "Docs"), timeout.Token);
+                AssertOrdinaryDeleteAccess(note);
                 await Assert.ThrowsAsync<IOException>(() => Task.Run(() => Directory.Move(paths.SyncRootPath, paths.SyncRootPath + ".moved"), timeout.Token));
                 Assert.IsNull(await catalog.ReadMutationAsync(operation, timeout.Token));
                 TestContext.WriteLine($"RuntimeInitialization: owner={owner}; productionRuntime=True; durableAdmission=True; busyRetry={owner == 1}; parentFirstMembership=True; finalInventoryAudit=True; immutableMembers=True; sameObjectLatestEdit=True; currentRole=True; coldHydration=False; anchorGuardRetained=True; historicalReplay=True; noRemoteAcceptance=True; defaultHostStartup=False; hostCliIntegrated=False.");

@@ -117,7 +117,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             Assert.IsNotNull(await catalog.ReadNamespaceMemberChildAsync(root.MemberId, "sibling.bin", timeout.Token));
             CollectionAssert.AreEqual(edited, await File.ReadAllBytesAsync(existingPath, timeout.Token));
             Assert.AreEqual(readsAfterLocalEdit, worker.Calls.Count(call => call == "range-open"));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(existingPath), timeout.Token));
+            AssertOrdinaryDeleteAccess(existingPath);
             TestContext.WriteLine("RuntimeSourcePopulation: realRuntime=True; freshLibraryAfterInitialization=True; closedRootNoSource=True; sourceNormalUser=True; actualRemoteBirthBeforeCallbackReturn=True; repeatedPageFreshAudit=True; immutableFirstBinding=True; nameCollisionPreservesDirtyBytes=True; defaultHostStartup=False.");
         }
         finally

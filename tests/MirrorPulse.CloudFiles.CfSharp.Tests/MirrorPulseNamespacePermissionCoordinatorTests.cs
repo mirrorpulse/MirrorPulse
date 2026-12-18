@@ -18,6 +18,62 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinatorTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public async Task OriginalAccessIsVerifiedWithoutWritingOrMigratedOnceFromVerifiedLegacyAccess(bool legacy)
+    {
+        using var fixture = new Fixture();
+        var intent = legacy ? fixture.Intent : fixture.Intent with { TargetDacl = Original, PreserveOriginalAccess = true };
+        var lease = new ObjectLease(fixture.Baseline, intent);
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
+        {
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => catalog.PrepareNamespacePermissionChangeAsync(
+                fixture.Baseline, fixture.Intent with { PreserveOriginalAccess = true }));
+            await catalog.PrepareNamespacePermissionChangeAsync(fixture.Baseline, intent);
+            await using var coordinator = new MirrorPulseNamespacePermissionCoordinator(catalog);
+            Assert.AreEqual(MirrorPulseNamespacePermissionOutcome.Verified,
+                (await coordinator.ApplyAsync(intent.OperationId, lease)).Outcome);
+            Assert.AreEqual(legacy ? 1 : 0, lease.Writes);
+        }
+
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var next = intent with
+        {
+            OperationId = Guid.NewGuid(),
+            ExpectedDacl = intent.TargetDacl,
+            TargetDacl = Original,
+            Kind = MirrorPulseNamespacePermissionChangeKind.RotateRole,
+            RoleSid = "S-1-5-5-123-789",
+            PreserveOriginalAccess = true,
+            PreparedAt = DateTimeOffset.UtcNow
+        };
+        await reopened.PrepareNamespacePermissionChangeAsync(fixture.Baseline, next);
+        await using var recovery = new MirrorPulseNamespacePermissionCoordinator(reopened);
+        Assert.AreEqual(MirrorPulseNamespacePermissionOutcome.Verified,
+            (await recovery.ApplyAsync(next.OperationId, lease)).Outcome);
+        Assert.AreEqual(Original, lease.Current.Dacl);
+        Assert.AreEqual(MirrorPulseNamespacePermissionOutcome.AlreadyVerified,
+            (await recovery.ApplyAsync(next.OperationId, lease)).Outcome);
+        Assert.AreEqual(legacy ? 2 : 0, lease.Writes);
+    }
+
+    [TestMethod]
+    public async Task PreserveAccessRefusesAnUnrecognizedDescriptorWithoutCorrectingIt()
+    {
+        using var fixture = new Fixture();
+        var intent = fixture.Intent with { TargetDacl = Original, PreserveOriginalAccess = true };
+        var lease = new ObjectLease(fixture.Baseline, intent);
+        lease.Current = lease.Current with { Dacl = Target };
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        await catalog.PrepareNamespacePermissionChangeAsync(fixture.Baseline, intent);
+        await using var coordinator = new MirrorPulseNamespacePermissionCoordinator(catalog);
+        Assert.AreEqual(MirrorPulseNamespacePermissionRecoveryReason.DaclChanged,
+            (await coordinator.ApplyAsync(intent.OperationId, lease)).RecoveryReason);
+        Assert.AreEqual(0, lease.Writes);
+        Assert.AreEqual(Target, lease.Current.Dacl);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public async Task NativeMarkerReadbackSurvivesCrashAndLaterAuditRequiresTheRecordedDescriptor(bool interruptedWrite)
     {
         using var fixture = new Fixture();

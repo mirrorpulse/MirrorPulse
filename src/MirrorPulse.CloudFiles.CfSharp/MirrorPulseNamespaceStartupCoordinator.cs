@@ -157,8 +157,8 @@ internal sealed class MirrorPulseNamespaceStartupCoordinator(CloudFileSystem fil
             anchor = await new MirrorPulseNamespaceOriginalTreeRegistration(fileSystem, catalog, router, execution, actor, scheduler)
                 .RegisterAnchorAsync(guard, cancellationToken).ConfigureAwait(false);
             progress?.Invoke("NamespaceAnchorRegistrationCompleted");
-            // Ordinary first-level creation is now denied by the anchor ACL. Detect any
-            // entry inserted during capture before admitting even the first configured root.
+            // The user retains ordinary access. Recheck the inventory after capture
+            // and require independent object validation for subsequent operations.
             _ = await ReadExistingRootsAsync(configured.Values.ToArray(), cancellationToken).ConfigureAwait(false);
             progress?.Invoke("NamespaceAnchorCompleted");
             if (configured.Count == 0)

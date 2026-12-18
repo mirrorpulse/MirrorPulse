@@ -267,7 +267,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             Assert.AreEqual(targetName, Directory.EnumerateDirectories(paths.SyncRootPath).Select(Path.GetFileName).Single());
             string payload = Path.Combine(paths.SyncRootPath, targetName, childName);
             CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(payload, deadline.Token));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(payload), deadline.Token));
+            AssertOrdinaryDeleteAccess(payload);
             if (disabled)
             {
                 Assert.IsFalse(currentWork.TryEnter([root.RootId], out var ordinary));

@@ -101,7 +101,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync(timeout.Token));
                 foreach (var member in originals) Assert.AreEqual(member, await catalog.ReadNamespaceMemberAsync(member.MemberId, timeout.Token));
                 Assert.AreEqual("first retained bytes", await File.ReadAllTextAsync(firstPath, timeout.Token));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(secondPath), timeout.Token));
+                AssertOrdinaryDeleteAccess(secondPath);
                 TestContext.WriteLine("ScopedRuntimeRecovery: sameInstanceTwoRoots=True; version4=True; newRole=True; realWriterBusy=True; " +
                     "failedRootFenceRetained=True; anchorGuardAfterFailure=True; otherRootFreshNativeAudit=True; actualControlledCreation=True; " +
                     "historicalReplayDoesNotReopenOtherRoot=True; pendingOperationResumed=True; firstBindingsAndBytesPreserved=True; " +

@@ -147,7 +147,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         Assert.IsNull(await catalog.ReadNamespaceMemberChildAsync(member.ParentMemberId.Value, "born.bin", token));
         Assert.AreEqual(member, await catalog.ReadNamespaceMemberChildAsync(destinationParent.MemberId, "member-location-probe.bin", token));
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(target.FullPath, token));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(target.FullPath), token));
+        AssertOrdinaryDeleteAccess(target.FullPath);
         CollectionAssert.IsSubsetOf(retainedJournalIds,
             (await WaitForBirthJournalAsync(feed, intent.ItemId, directoryItemId, token, reconcile)).Select(change => change.OperationId).ToArray());
         TestContext.WriteLine("ControlledMemberLocation: sharedAdmission=True; officialItemIdLookup=True; publicMoveTo=True; nativeBindingAndBytes=True; originalRegistrationUnchanged=True; journalIdsRetained=True; pendingMemberMoveFencesPoll=True; pendingMemberMoveDefersJournal=True; productionMoveCoordinator=True; productionMovePreparation=True; nativeMemberInspection=True; preparationReplay=True; changedDescriptorRejectedBeforeStart=True; nativeObservationProjectionInterruptionsRecovered=True; immutableStartAndFacts=True; currentNameCommitted=True; completedReplay=True; repeatedMoves=True; historicalReplayDoesNotRewind=True; positionFactsRequireCompletion=True; positionHistoryRetained=True; hostIntegrated=False.");

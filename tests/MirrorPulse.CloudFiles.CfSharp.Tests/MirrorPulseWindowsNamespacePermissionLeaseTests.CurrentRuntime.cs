@@ -143,7 +143,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     Assert.IsTrue(admission.IsAdmitted(registration.RootId));
                     Assert.AreEqual(bornBytes + " after completion", await File.ReadAllTextAsync(bornPath, timeout.Token));
                     await Assert.ThrowsAsync<IOException>(() => Task.Run(() => Directory.Move(paths.SyncRootPath, paths.SyncRootPath + ".moved"), timeout.Token));
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(movedPath), timeout.Token));
+                    AssertOrdinaryDeleteAccess(movedPath);
                     Assert.IsNull(await catalog.ReadMutationAsync(operation, timeout.Token));
                     TestContext.WriteLine("CurrentRuntimeRecovery: productionRuntime=True; previousRuntimeDisposed=True; movedOriginalAndBorn=True; retiredOriginalRetained=True; latestOrdinaryBytesPreserved=True; busyKeepsInitializer=True; sameOperationRetry=True; parentFirstRecovery=True; completeNativeCurrentAudit=True; currentReceiptAndOwnedFenceRelease=True; liveAnchorRetained=True; historicalReplayPreservesLaterEdit=True; rootsInitiallyClosed=True; historicalCompletionDoesNotAdmitNewHost=True; busyDoesNotAdmit=True; freshAuditAdmitsOnScopeExit=True; noRemoteAcceptance=True; defaultHostStartup=False; hostCliIntegrated=False.");
                 }

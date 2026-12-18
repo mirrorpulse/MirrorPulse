@@ -194,8 +194,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     folder = await creation.CreateAsync(Guid.NewGuid(), docs.MemberId, "retire", true, deadline.Token);
                     child = await creation.CreateAsync(Guid.NewGuid(), folder.MemberId, "latest.bin", false, deadline.Token);
                     await File.WriteAllBytesAsync(fileSystem.GetFile(child.RelativePath).FullPath, [9, 8, 7, 6], deadline.Token);
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() =>
-                        Directory.Delete(fileSystem.GetDirectory(folder.RelativePath).FullPath, true), deadline.Token));
+                    AssertOrdinaryDeleteAccess(fileSystem.GetDirectory(folder.RelativePath).FullPath);
                     CollectionAssert.AreEqual(new byte[] { 9, 8, 7, 6 }, await File.ReadAllBytesAsync(fileSystem.GetFile(child.RelativePath).FullPath, deadline.Token));
                     var preparation = new MirrorPulseNamespaceRetirementCoordinator(fileSystem, catalog, router, role, actor);
                     batch = await preparation.PrepareBatchAsync(Guid.NewGuid(), folder.MemberId, deadline.Token);

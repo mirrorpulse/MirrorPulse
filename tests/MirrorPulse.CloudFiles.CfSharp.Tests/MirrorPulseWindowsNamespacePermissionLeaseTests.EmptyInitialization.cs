@@ -48,9 +48,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync(timeout.Token)); Assert.IsEmpty(worker.Calls);
                 if (owner == 0) { original = member; firstRole = execution.RoleSid.Value; }
                 else { Assert.AreEqual(original, member); Assert.AreNotEqual(firstRole, execution.RoleSid.Value); }
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() =>
-                    Directory.CreateDirectory(Path.Combine(paths.SyncRootPath, "unowned")), timeout.Token));
-                TestContext.WriteLine($"EmptyAutomaticStartup: owner={owner}; warmedSetupLibrary=False; adapterRoots=0; actualAnchor=True; currentRole=True; immutableAnchorMember=True; normalCreationDenied=True; sourceCalls=0; defaultHostStartup=True.");
+                var ordinary = Directory.CreateDirectory(Path.Combine(paths.SyncRootPath, "unowned"));
+                await AssertOrdinaryCreationAsync(ordinary.FullName, timeout.Token);
+                ordinary.Delete();
+                TestContext.WriteLine($"EmptyAutomaticStartup: owner={owner}; warmedSetupLibrary=False; adapterRoots=0; actualAnchor=True; currentRole=True; immutableAnchorMember=True; ordinaryCreationPreserved=True; sourceCalls=0; defaultHostStartup=True.");
             }
         }
         finally
@@ -116,12 +117,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsEmpty(await catalog.ReadPendingNamespaceInitializationsAsync(timeout.Token));
                 Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync(timeout.Token));
                 Assert.IsEmpty(Directory.GetFileSystemEntries(paths.SyncRootPath));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-                    File.WriteAllTextAsync(Path.Combine(paths.SyncRootPath, "uncontrolled.txt"), "denied", timeout.Token));
+                await AssertOrdinaryCreationAsync(paths.SyncRootPath, timeout.Token);
                 await Assert.ThrowsAsync<IOException>(() => Task.Run(() =>
                     Directory.Move(paths.SyncRootPath, paths.SyncRootPath + ".moved"), timeout.Token));
                 TestContext.WriteLine($"EmptyRuntimeInitialization: owner={owner}; version=3; actualAnchor=True; noAdapterRoots=True; " +
-                    "freshNativeAudit=True; immutableAnchorBinding=True; currentRole=True; normalNamespaceDenied=True; " +
+                    "freshNativeAudit=True; immutableAnchorBinding=True; currentRole=True; ordinaryCreationPreserved=True; " +
                     "ancestorGuardRetained=True; sourceCalls=0; defaultHostStartup=False.");
             }
         }

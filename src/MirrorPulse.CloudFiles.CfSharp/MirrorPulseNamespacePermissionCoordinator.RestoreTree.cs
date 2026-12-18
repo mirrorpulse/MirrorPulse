@@ -29,7 +29,7 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinator
         await session.RunNamespaceOperationAsync(async () =>
         {
             result = await RestoreTreeCoreAsync(manifestId, session.OwnerSid.Value, session.RoleSid.Value,
-                directory => MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(session, directory), lease.InspectObjectsAsync,
+                null, lease.InspectObjectsAsync,
                 async (preparation, stop) =>
                 {
                     var change = await _catalog.ReadNamespacePermissionChangeForApplicationAsync(
@@ -48,13 +48,12 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinator
     }
 
     internal async Task<MirrorPulseNamespacePermissionTreeResult> RestoreTreeCoreAsync(Guid manifestId,
-        string ownerSid, string roleSid, Func<bool, string> targetDacl,
+        string ownerSid, string roleSid, Func<bool, string>? targetDacl,
         Func<CancellationToken, IAsyncEnumerable<MirrorPulseNamespacePermissionObject>> inspect,
         Func<MirrorPulseNamespacePermissionPreparation, CancellationToken, Task<bool>> apply, CancellationToken stop)
     {
         _ = new SecurityIdentifier(ownerSid);
         _ = new SecurityIdentifier(roleSid);
-        ArgumentNullException.ThrowIfNull(targetDacl);
         ArgumentNullException.ThrowIfNull(inspect);
         ArgumentNullException.ThrowIfNull(apply);
         int completed = 0;
@@ -92,8 +91,9 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinator
                     var verified = await _catalog.ReadNamespacePermissionChangeForApplicationAsync(current.Intent.OperationId, stop).ConfigureAwait(false);
                     if (verified.Phase != MirrorPulseNamespacePermissionPhase.Verified)
                         return Recover(MirrorPulseNamespacePermissionRecoveryReason.Interrupted);
+                    string target = targetDacl?.Invoke(current.Baseline.IsDirectory) ?? current.Baseline.OriginalDacl;
                     if (current.Intent.RoleSid == roleSid && !MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(
-                        targetDacl(current.Baseline.IsDirectory), verified.Verification!.Dacl))
+                        target, verified.Verification!.Dacl))
                         return Recover(MirrorPulseNamespacePermissionRecoveryReason.DaclChanged);
                     if (current.Intent.RoleSid != roleSid)
                     {
@@ -103,7 +103,8 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinator
                             Kind = MirrorPulseNamespacePermissionChangeKind.RotateRole,
                             RoleSid = roleSid,
                             ExpectedDacl = verified.Verification!.Dacl,
-                            TargetDacl = targetDacl(current.Baseline.IsDirectory),
+                            TargetDacl = target,
+                            PreserveOriginalAccess = targetDacl is null,
                             PreparedAt = DateTimeOffset.UtcNow,
                             ReplacementProjection = null,
                         };

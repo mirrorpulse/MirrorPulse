@@ -1,5 +1,4 @@
 using System.Runtime.Versioning;
-using System.Security.Principal;
 using CfSharp;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
@@ -84,8 +83,8 @@ public sealed class MirrorPulseNamespaceInitialTreeCapture(CloudFileSystem fileS
                             observed.RelativePath, observed.IsDirectory, observed.OwnerSid, observed.Dacl, observed.ObservedAt);
                         var intent = new MirrorPulseNamespacePermissionIntent(Guid.NewGuid(), baseline.EvidenceId, baseline.LocalObject,
                             rootId, baseline.RelativePath, MirrorPulseNamespacePermissionChangeKind.Protect, captureRole,
-                            baseline.OriginalDacl, MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution.OwnerSid,
-                                new SecurityIdentifier(captureRole), baseline.IsDirectory), DateTimeOffset.UtcNow);
+                            baseline.OriginalDacl, baseline.OriginalDacl, DateTimeOffset.UtcNow)
+                        { PreserveOriginalAccess = true };
                         Guid? parent = index == 0 ? null : parents[ParentPath(observed.RelativePath)];
                         member = new(index, parent, new(baseline, intent));
                         captured.Add(member);

@@ -147,7 +147,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                             MirrorPulseConflictReason.StaleRemoteRevision, MirrorPulseVersionComparison.Diverged, baseline, "concurrent-remote", DateTimeOffset.UtcNow);
                         await catalog.SaveUploadConflictAsync(conflict, deadline.Token); center.Upsert(conflict); conflictId = conflict.ConflictId;
                     }
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(file.FullPath), deadline.Token));
+                    AssertOrdinaryDeleteAccess(file.FullPath);
                     if (reauthorize)
                     {
                         await Assert.ThrowsExactlyAsync<MirrorPulseWorkerMutationConflictException>(() => actions.ApplyAsync(conflictId, MirrorPulseConflictAction.DeleteRemote, deadline.Token).AsTask());

@@ -110,12 +110,12 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinator(MirrorPuls
 
         if (change.Phase == MirrorPulseNamespacePermissionPhase.Prepared)
         {
-            if (observed.Dacl == change.Intent.ExpectedDacl)
+            if (observed.Dacl == change.Intent.ExpectedDacl && observed.Dacl != change.Intent.TargetDacl)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await lease.ApplyDaclAsync(change.Intent.TargetDacl, cancellationToken).ConfigureAwait(false);
             }
-            // Either the write returned successfully, or recovery observed the exact target
+            // A verified unchanged descriptor needs no write. Recovery can also observe the target
             // on the original object. Retain that fact before the separate read-back.
             change = await _catalog.RecordNamespacePermissionApplicationAsync(operationId, baseline.LocalObject,
                 DateTimeOffset.UtcNow, CancellationToken.None).ConfigureAwait(false);

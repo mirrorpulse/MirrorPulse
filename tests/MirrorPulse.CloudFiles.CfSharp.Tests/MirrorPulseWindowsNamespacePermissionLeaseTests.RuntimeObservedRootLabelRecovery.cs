@@ -113,7 +113,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     Assert.AreEqual(root.State, router.FindRegistration(root.RootId)!.State);
                     string payload = Path.Combine(paths.SyncRootPath, "Renamed", "left", "nested", "pending.bin");
                     CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(payload, deadline.Token));
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(payload), deadline.Token));
+                    AssertOrdinaryDeleteAccess(payload);
                     Assert.IsNull(await catalog.ReadPendingNamespaceMemberMoveAsync(root.RootId, deadline.Token));
                     Assert.AreEqual(0, setupSource.Reads); Assert.AreEqual(0, ranges.Calls);
                     continue;
@@ -194,7 +194,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 }
                 throw new InvalidOperationException("Unexpected runtime root recovery fixture owner.");
             }
-            TestContext.WriteLine($"RuntimeObservedRootLabelRecovery: state={root.State}; cut={cut}; actualRuntime=True; originalAtomicSettlementBeforeRoleRotation=True; differentRole=True; oldRoleAbsent=True; originalProofAndFacts=True; completeCurrentAudit=True; currentRoleProtectedTree=True; currentRootAdmitted={!disabled}; stableIDs=True; wholeBytes=True; ordinaryDeleteDenied=True; sourceReads=0; owners=3; processRestart=False; signedWorker=False; publicRenameEntry=False.");
+            TestContext.WriteLine($"RuntimeObservedRootLabelRecovery: state={root.State}; cut={cut}; actualRuntime=True; originalAtomicSettlementBeforeRoleRotation=True; differentRole=True; oldRoleAbsent=True; originalProofAndFacts=True; completeCurrentAudit=True; currentRoleProtectedTree=True; currentRootAdmitted={!disabled}; stableIDs=True; wholeBytes=True; ordinaryDeleteAccess=True; sourceReads=0; owners=3; processRestart=False; signedWorker=False; publicRenameEntry=False.");
         }
         catch (Exception failure) { TestContext.WriteLine("RuntimeObservedRootLabelRecoveryFailure: " + failure); throw; }
         finally

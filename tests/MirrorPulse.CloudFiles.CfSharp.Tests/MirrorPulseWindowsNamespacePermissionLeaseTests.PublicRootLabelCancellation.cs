@@ -372,7 +372,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             Assert.AreEqual(fileMemberId, (await runtime.InspectNamespaceMemberAsync("FinalLabel/left/nested/pending.bin", false, deadline.Token)).MemberId);
             string payload = Path.Combine(paths.SyncRootPath, "FinalLabel", "left", "nested", "pending.bin");
             CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(payload, deadline.Token));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(payload), deadline.Token));
+            AssertOrdinaryDeleteAccess(payload);
             Assert.IsNull(await currentCatalog.ReadPendingNamespaceMemberMoveAsync(root.RootId, deadline.Token));
             Assert.AreEqual(0, source.Reads); Assert.AreEqual(0, ranges.Calls);
             if (retainedPartialInitializer)

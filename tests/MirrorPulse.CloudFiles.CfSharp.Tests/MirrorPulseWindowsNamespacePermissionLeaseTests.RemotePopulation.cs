@@ -102,7 +102,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.HasCount(3, await catalog.ReadNamespaceMemberTreeAsync(initialized.Completion.AnchorMemberId, timeout.Token));
                 var snapshot = await fileSystem.GetFile("Docs/cold.bin").InspectAsync(timeout.Token);
                 Assert.AreEqual(identity, CloudPlaceholderIdentity.Decode(snapshot.PlaceholderIdentity.Span));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(Path.Combine(paths.SyncRootPath, "Docs", "cold.bin")), timeout.Token));
+                AssertOrdinaryDeleteAccess(Path.Combine(paths.SyncRootPath, "Docs", "cold.bin"));
                 var replay = await creator.CreateAsync(operation, parentMember,
                     CloudFilePlaceholderSpec.CreateBuilder("cold.bin", identity, 4).WithInSyncState(true)
                         .WithInitialAvailability(CloudAvailabilityTarget.OnlineOnly).Build(), timeout.Token);
@@ -138,7 +138,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     new MirrorPulseLocalFileBinding(offlineBinding.VolumeSerialNumber, offlineBinding.SyncRootFileId, offlineBinding.LocalFileId));
                 Assert.HasCount(6, await catalog.ReadNamespaceMemberTreeAsync(initialized.Completion.AnchorMemberId, timeout.Token));
                 Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync(timeout.Token));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => Directory.Delete(Path.Combine(paths.SyncRootPath, "More"), true), timeout.Token));
+                AssertOrdinaryDeleteAccess(Path.Combine(paths.SyncRootPath, "More"));
                 Assert.IsTrue(Directory.Exists(Path.Combine(paths.SyncRootPath, "More")));
                 Assert.IsTrue(File.Exists(Path.Combine(paths.SyncRootPath, "More", "nested.bin")));
                 rootFirst = (await catalog.ReadNamespaceBirthObservationAsync(bornRoot.OriginId, timeout.Token))!;
@@ -182,7 +182,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 await AssertOfflineDeletionDeniedAsync();
                 Assert.IsTrue(Directory.Exists(Path.Combine(paths.SyncRootPath, "Offline")));
                 Assert.AreEqual(offlineRoot.MemberId, (await runtime.InspectNamespaceMemberAsync("Offline", true, timeout.Token)).MemberId);
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => Directory.Delete(Path.Combine(paths.SyncRootPath, "More"), true), timeout.Token));
+                AssertOrdinaryDeleteAccess(Path.Combine(paths.SyncRootPath, "More"));
                 Assert.IsTrue(File.Exists(Path.Combine(paths.SyncRootPath, "More", "nested.bin")));
             }
             TestContext.WriteLine("RegisteredSourcePopulation: normalExternalEnumeration=True; sourceNormalUser=True; productionRemoteBirthCoordinator=True; beforeNativeIntentPlanStart=True; maturePublicCreationAndSqlite=True; actualFirstBinding=True; inheritedProtectionVerified=True; membershipBeforePageReturn=True; reservationReleasedWithMembership=True; replayPreservesFirstObservation=True; newTopRootProtectedBirth=True; newRootNoOriginalCapture=True; nestedBirthUsesActualNewRoot=True; freshRuntimeAndRoleRecoveredBornRoot=True; currentAdmissionVersion2=True; nativeBindingAndFirstObservationPreserved=True; disabledRootEntryCreatedWithoutSource=True; disabledRootProtectedAcrossOwners=True; disabledSourceAccessDenied=True; noFakeOriginal=True; hydration=False; defaultHostStartup=False.");

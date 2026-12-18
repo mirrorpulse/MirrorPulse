@@ -159,11 +159,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 CloudFile actual = fileSystem.GetFile("Docs/right/moved/nested/pending.bin");
                 CollectionAssert.AreEqual(payload, await File.ReadAllBytesAsync(actual.FullPath, deadline.Token));
                 Assert.AreEqual(file.LocalObject, NativeMemberBinding(await actual.InspectAsync(deadline.Token)));
-                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(actual.FullPath), deadline.Token));
+                AssertOrdinaryDeleteAccess(actual.FullPath);
                 Assert.IsFalse((await fileSystem.GetDirectory("Docs/left").InspectAsync(deadline.Token)).Exists);
             }
             Assert.AreEqual(0, source.Reads);
-            TestContext.WriteLine("ControlledDirectoryMove: publicProof=True; completeActualSubtree=True; unregisteredRejected=True; earlierChildMove=True; allPositionsAtomic=True; threeInterruptions=True; fourOwners=True; originalFactsUnchanged=True; residentBytesPreserved=True; subsequentPlacedParentCreation=True; caseOnlyRecovery=True; ordinaryDeletionDenied=True; noSourceAccess=True; hostIntegrated=False.");
+            TestContext.WriteLine("ControlledDirectoryMove: publicProof=True; completeActualSubtree=True; unregisteredRejected=True; earlierChildMove=True; allPositionsAtomic=True; threeInterruptions=True; fourOwners=True; originalFactsUnchanged=True; residentBytesPreserved=True; subsequentPlacedParentCreation=True; caseOnlyRecovery=True; ordinaryDeleteAccess=True; noSourceAccess=True; hostIntegrated=False.");
         }
         catch (Exception error) { TestContext.WriteLine("ControlledDirectoryMoveFailure: " + error); throw; }
         finally

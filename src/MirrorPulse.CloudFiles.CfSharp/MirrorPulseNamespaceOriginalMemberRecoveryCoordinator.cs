@@ -71,7 +71,8 @@ public sealed class MirrorPulseNamespaceOriginalMemberRecoveryCoordinator(CloudF
                         RelativePath = context.Location.RelativePath,
                         RoleSid = execution.RoleSid.Value,
                         ExpectedDacl = latest.Verification.Dacl,
-                        TargetDacl = MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, context.Member.IsDirectory),
+                        TargetDacl = context.Original!.OriginalDacl,
+                        PreserveOriginalAccess = true,
                         PreparedAt = DateTimeOffset.UtcNow,
                         Relocation = context.Location.CurrentPositionOperationId is { } position ? new(memberId, position) : null,
                         ReplacementProjection = null
@@ -116,8 +117,8 @@ public sealed class MirrorPulseNamespaceOriginalMemberRecoveryCoordinator(CloudF
                 MirrorPulseNamespaceBirthProtectionVerifier.RequireRegisteredPublicIdentity(await parentItem.InspectAsync(stop).ConfigureAwait(false),
                     parent.Identity, requirePlaceholder: parent.Member.Origin == MirrorPulseNamespaceMemberOrigin.ProtectedBirth);
                 if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(
-                    MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, context.Member.IsDirectory), after.Dacl))
-                    throw new InvalidDataException("The recovered original does not retain the live Host role policy.");
+                    context.Original!.OriginalDacl, after.Dacl))
+                    throw new InvalidDataException("The recovered original no longer matches the captured permissions.");
                 var snapshot = await item.InspectAsync(stop).ConfigureAwait(false);
                 if (moveIdentity is null)
                     MirrorPulseNamespaceBirthProtectionVerifier.RequireRegisteredPublicIdentity(snapshot, context.Identity, requirePlaceholder: !context.Member.IsDirectory);

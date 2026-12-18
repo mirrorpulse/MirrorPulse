@@ -90,6 +90,8 @@ function Invoke-InstalledDirectRemoval {
         }
     }
     if ((Invoke-ShellCheck $custom) -cne 'Present') { throw 'Missing registration before OS removal.' }
+    $report.rootProtectedBefore = (Get-Acl -LiteralPath $rootPath).AreAccessRulesProtected
+    $report.deploymentProtectedBefore = (Get-Acl -LiteralPath $mediaRoot).AreAccessRulesProtected
     $evidence.phase = 'Remove the custom package without unregistering'
     Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
     $evidence.phase = 'Measure direct removal before fixture cleanup'

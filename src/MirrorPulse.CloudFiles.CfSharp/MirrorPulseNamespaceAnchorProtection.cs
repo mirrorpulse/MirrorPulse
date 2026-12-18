@@ -24,7 +24,7 @@ public sealed class MirrorPulseNamespaceAnchorProtection : IAsyncDisposable
     public ValueTask DisposeAsync() => _guard.DisposeAsync();
 }
 
-/// <summary>Recovers retained sync-root evidence before rotating its owned ACL to the live Host role.</summary>
+/// <summary>Binds the current Host to the original root without imposing a persistent access policy.</summary>
 [SupportedOSPlatform("windows10.0.26100")]
 public sealed class MirrorPulseNamespaceAnchorProtectionCoordinator(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
     MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor,
@@ -81,7 +81,8 @@ public sealed class MirrorPulseNamespaceAnchorProtectionCoordinator(CloudFileSys
                                 original.LocalObject, null, string.Empty, previous is null || previous.Intent.Kind == MirrorPulseNamespacePermissionChangeKind.Restore
                                     ? MirrorPulseNamespacePermissionChangeKind.Protect : MirrorPulseNamespacePermissionChangeKind.RotateRole,
                                 execution.RoleSid.Value, previous?.Verification!.Dacl ?? original.OriginalDacl,
-                                MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, true), DateTimeOffset.UtcNow), token).ConfigureAwait(false);
+                                original.OriginalDacl, DateTimeOffset.UtcNow)
+                            { PreserveOriginalAccess = true }, token).ConfigureAwait(false);
                             site = MirrorPulseStartupFailureSite.AnchorProtectedPermission;
                             applied = await permissions.ApplyProtectedAsync(latest.Intent.OperationId, fileSystem.Root, router,
                                 cancellationToken: token).ConfigureAwait(false);
@@ -92,7 +93,7 @@ public sealed class MirrorPulseNamespaceAnchorProtectionCoordinator(CloudFileSys
                         site = MirrorPulseStartupFailureSite.AnchorVerification;
                         var final = await guard.InspectAsync(token).ConfigureAwait(false);
                         if (Verified(applied) && (final.LocalObject != original.LocalObject || final.OwnerSid != original.OwnerSid ||
-                            !MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(execution, true), final.Dacl)))
+                            !MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(original.OriginalDacl, final.Dacl)))
                             applied = applied with
                             {
                                 Permission = new(latest!.Intent.OperationId,
