@@ -69,7 +69,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         docs.MemberId, "different.bin", false, deadline.Token).AsTask());
                     await Assert.ThrowsAsync<IOException>(() => coordinator.CreateAsync(Guid.NewGuid(), docs.MemberId,
                         "original.bin", false, deadline.Token).AsTask());
-                    await AssertOrdinaryCreationAsync(fileSystem.GetDirectory("Docs").FullPath, deadline.Token);
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => File.WriteAllTextAsync(
+                        fileSystem.GetFile("Docs/uncontrolled.bin").FullPath, "uncontrolled", deadline.Token));
                 }
                 for (int index = 0; index < requests.Count; index++)
                 {
@@ -88,14 +89,14 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     if (!member.IsDirectory)
                     {
                         Assert.AreEqual(0L, new FileInfo(item.FullPath).Length);
-                        AssertOrdinaryDeleteAccess(item.FullPath);
+                        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(item.FullPath), deadline.Token));
                     }
-                    else AssertOrdinaryDeleteAccess(item.FullPath);
+                    else await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => Directory.Delete(item.FullPath, true), deadline.Token));
                     Assert.AreEqual(member, await catalog.ReadNamespaceMemberChildAsync(request.Parent, request.Name, deadline.Token));
                 }
             }
             Assert.AreEqual(0, source.Reads);
-            TestContext.WriteLine("ControlledCreation: productionCoordinator=True; emptyFile=True; emptyDirectory=True; nestedBornParent=True; twoOwners=True; stableMemberReplay=True; firstBinding=True; ordinaryCreationPreserved=True; ordinaryDeleteAccess=True; currentUserOwner=True; actualWorkerUpload=False; hostIntegrated=False.");
+            TestContext.WriteLine("ControlledCreation: productionCoordinator=True; emptyFile=True; emptyDirectory=True; nestedBornParent=True; twoOwners=True; stableMemberReplay=True; firstBinding=True; normalCreationDenied=True; recursiveDeletionDenied=True; currentUserOwner=True; actualWorkerUpload=False; hostIntegrated=False.");
         }
         catch (Exception error)
         {

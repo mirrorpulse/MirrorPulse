@@ -128,10 +128,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsFalse((await fileSystem.GetDirectory("Renamed").InspectAsync(timeout.Token)).Exists);
                 string payload = fileSystem.GetFile("Docs/left/nested/pending.bin").FullPath;
                 CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(payload, timeout.Token));
-                AssertOrdinaryDeleteAccess(payload);
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(payload), timeout.Token));
                 Assert.AreEqual(0, source.Reads);
             }
-            TestContext.WriteLine($"RootLabelSubtreePreparation: state={root.State}; originalProof=True; originalStoreAuthenticated=True; fullBindingMember=True; protectedAnchor=True; entireRegisteredTree=True; unregisteredRefused=True; clientReturnDiscarded=True; owners=3; noNativeStart=True; unmoved=True; stableIDs=True; ordinaryDeleteAccess=True; sourceReads=0; hostIntegrated=False.");
+            TestContext.WriteLine($"RootLabelSubtreePreparation: state={root.State}; originalProof=True; originalStoreAuthenticated=True; fullBindingMember=True; protectedAnchor=True; entireRegisteredTree=True; unregisteredRefused=True; clientReturnDiscarded=True; owners=3; noNativeStart=True; unmoved=True; stableIDs=True; ordinaryDeleteDenied=True; sourceReads=0; hostIntegrated=False.");
         }
         catch (Exception error) { TestContext.WriteLine("RootLabelSubtreePreparationFailure: " + error); throw; }
         finally

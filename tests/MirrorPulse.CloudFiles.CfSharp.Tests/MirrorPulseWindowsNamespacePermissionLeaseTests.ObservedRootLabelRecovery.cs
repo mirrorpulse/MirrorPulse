@@ -171,10 +171,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 }
                 string payload = fileSystem.GetFile((cut == "unstarted" ? "Docs" : "Renamed") + "/left/nested/pending.bin").FullPath;
                 CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(payload, deadline.Token));
-                AssertOrdinaryDeleteAccess(payload);
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(payload), deadline.Token));
                 Assert.AreEqual(0, setupSource.Reads); Assert.AreEqual(0, ranges.Calls);
             }
-            TestContext.WriteLine($"ObservedRootLabelRecovery: state={root.State}; cut={cut}; differentRole=True; oldRoleAbsent=True; originalProof=True; originalFactsImmutable=True; entireProtectedTree=True; noNativeMoveOnRecovery=True; noDaclWrites=True; unstartedRefused={cut == "unstarted"}; ordinaryDeleteAccess=True; sourceReads=0; owners=3; currentReadinessGranted=False; beforeNativeReadmission=False; hostIntegrated=False.");
+            TestContext.WriteLine($"ObservedRootLabelRecovery: state={root.State}; cut={cut}; differentRole=True; oldRoleAbsent=True; originalProof=True; originalFactsImmutable=True; entireProtectedTree=True; noNativeMoveOnRecovery=True; noDaclWrites=True; unstartedRefused={cut == "unstarted"}; ordinaryDeleteDenied=True; sourceReads=0; owners=3; currentReadinessGranted=False; beforeNativeReadmission=False; hostIntegrated=False.");
         }
         catch (Exception failure) { TestContext.WriteLine("ObservedRootLabelRecoveryFailure: " + failure); throw; }
         finally
