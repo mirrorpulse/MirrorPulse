@@ -45,6 +45,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
     private readonly bool _ownsScheduler;
     private readonly MirrorPulseNamespaceContentConfirmation _contentConfirmation;
     private readonly MirrorPulseNamespaceDirectoryConfirmation _directoryConfirmation;
+    private readonly MirrorPulseNamespaceObservationReview? _review;
     private readonly MirrorPulseNamespaceWorkAdmission? _namespaceWork;
     private readonly MirrorPulseJournalCoalescingRecovery _coalescingRecovery;
     private readonly MirrorPulseConflictDeletionRecovery? _deletionRecovery;
@@ -110,6 +111,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         _contentConfirmation = new(catalog, router, namespaceActor, namespaceExecution);
         _directoryConfirmation = new(catalog, router, state, namespaceActor, namespaceExecution);
         _namespaceWork = namespaceWork;
+        if (namespaceExecution is not null && namespaceActor is not null && fileSystem is not null)
+            _review = new(fileSystem, catalog, router, namespaceExecution, namespaceActor);
         if (fileSystem is not null)
         {
             var policy = new MirrorPulseFullRescanPolicy(fileSystem, feed, state, router, catalog,
@@ -296,6 +299,19 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             return await _scheduler.RunAsync(command.InstanceId, token => DispatchCoreAsync(command, token), cancellationToken).ConfigureAwait(false);
     }
 
+    private async ValueTask<bool> RequireMemberAsync(MirrorPulseWorkerChangeCommand command, string relative,
+        string? previous, CancellationToken token)
+    {
+        if (_review is null) return true;
+        var root = _router.GetRegistration(command.InstanceId, command.RootKey);
+        string? from = previous is null ? null : root.DirectoryName + "/" + previous.Replace('\\', '/');
+        if (await _review.IsRegisteredAsync(root.RootId, relative, command.IsDirectory, from, token).ConfigureAwait(false))
+            return true;
+        await _catalog.SaveBlockedLocalOperationAsync(new(command.OperationId, command.InstanceId, relative,
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, command.ObservedAt), token).ConfigureAwait(false);
+        return false;
+    }
+
     private async ValueTask<bool> DispatchCoreAsync(
         MirrorPulseWorkerChangeCommand command,
         CancellationToken cancellationToken)
@@ -344,6 +360,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 await LogDispatchBoundaryAsync(command, "MissingLocalContent", null, cancellationToken).ConfigureAwait(false);
                 return false;
             }
+            if (!await RequireMemberAsync(command, syncRootRelativePath, null, cancellationToken).ConfigureAwait(false)) return false;
             dispatchPhase = "ResolveRevision";
             string? revision = await MirrorPulseJournalUploadRevisionGuard.ResolveAsync(
                 _state.OpenStore, _stats, command, syncRootRelativePath,
@@ -443,6 +460,9 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         try
         {
             if (await CheckPreviousMutationAsync(command, cancellationToken).ConfigureAwait(false)) return true;
+            if (command.Kind != MirrorPulseWorkerChangeKind.Delete &&
+                !await RequireMemberAsync(command, syncRootRelativePath, command.PreviousRelativePath, cancellationToken).ConfigureAwait(false))
+                return false;
             string? revision;
             if (command.IsDirectory && command.Kind == MirrorPulseWorkerChangeKind.Create)
             {

@@ -59,6 +59,9 @@ public sealed partial class MirrorPulseJournalUploadPump
                     .Select(member => unstarted[member.OperationId]).ToArray();
                 string localPath = _router.ResolveUploadPath(plan.InstanceId, plan.RootKey, plan.FinalPath);
                 string relative = Path.GetRelativePath(_syncRootPath, localPath).Replace(Path.DirectorySeparatorChar, '/');
+                if (plan.Effect is not (MirrorPulseCoalescedEffect.VerifyRemoteAbsence or MirrorPulseCoalescedEffect.VerifyDirectoryAbsence) &&
+                    !await RequireMemberAsync(command, relative, plan.OriginalPath == plan.FinalPath ? null : plan.OriginalPath, token).ConfigureAwait(false))
+                    return false;
                 string? baseline = originals.Length > 0 ? originals[0].ExpectedRevision :
                     await MirrorPulseJournalUploadRevisionGuard.ReadAcknowledgedRevisionAsync(_state.OpenStore, command, relative,
                     allowTombstone: plan.Effect is MirrorPulseCoalescedEffect.DeleteFile or MirrorPulseCoalescedEffect.VerifyRemoteAbsence or MirrorPulseCoalescedEffect.VerifyDirectoryAbsence,

@@ -22,6 +22,8 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
     MirrorPulseNamespaceExecutionSession? namespaceExecution = null,
     MirrorPulseNamespaceWorkAdmission? namespaceWork = null)
 {
+    private readonly MirrorPulseNamespaceObservationReview? _review = namespaceExecution is not null && namespaceActor is not null
+        ? new(fileSystem, catalog, router, namespaceExecution, namespaceActor) : null;
     private readonly MirrorPulseMutationExecutor _executor = new(catalog);
     private readonly MirrorPulseMutationReadback _readback = new(stats, ranges, directories);
     private readonly MirrorPulseNamespaceContentConfirmation _contentConfirmation = new(catalog, router, namespaceActor, namespaceExecution);
@@ -125,6 +127,14 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
         {
             cancellationToken.ThrowIfCancellationRequested();
             MirrorPulseRoutedItem route = router.ResolvePath(path);
+            if (blockedDirectories.Any(parent => path.StartsWith(parent, StringComparison.OrdinalIgnoreCase))) continue;
+            if (_review is not null && !await _review.IsRegisteredAsync(router.GetRegistration(route.InstanceId, route.RootKey).RootId,
+                path, observation.Item.Kind == CloudItemKind.Directory, null, cancellationToken).ConfigureAwait(false))
+            {
+                await BlockAsync(route, path, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, cancellationToken).ConfigureAwait(false);
+                if (observation.Item.Kind == CloudItemKind.Directory) blockedDirectories.Add(path + "/");
+                continue;
+            }
             if (observation.Item.Kind == CloudItemKind.Directory)
             {
                 MirrorPulseMutationRecord? pendingDirectory = incomplete.SingleOrDefault(record => record.Intent.Origin == MirrorPulseMutationOrigin.Rescan &&
@@ -169,7 +179,6 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 }
                 continue;
             }
-            if (blockedDirectories.Any(parent => path.StartsWith(parent, StringComparison.OrdinalIgnoreCase))) continue;
             MirrorPulseMutationRecord? pending = incomplete.SingleOrDefault(record => record.Intent.Origin == MirrorPulseMutationOrigin.Rescan &&
                 record.Intent.InstanceId == route.InstanceId && record.Intent.RootKey == route.RootKey && record.Intent.RelativePath == route.RelativePath);
             if (pending is not null && pending.Intent.UploadBinding is null)

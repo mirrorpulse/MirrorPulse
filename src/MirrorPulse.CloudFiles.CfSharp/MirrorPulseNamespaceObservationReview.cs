@@ -1,0 +1,48 @@
+using CfSharp;
+using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.State;
+using MirrorPulse.Core.Sync;
+
+namespace MirrorPulse.CloudFiles.CfSharp;
+
+/// <summary>Rejects unregistered objects and uncommitted path changes before any Worker effect.</summary>
+/// <remarks>Does not replace the upload handle, revision preconditions or effect-specific recovery.</remarks>
+internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
+    MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor)
+{
+    internal static bool Matches(MirrorPulseNamespaceMemberInspection observed, RootId root, string path, bool directory,
+        MirrorPulseNamespaceMemberLocation location, MirrorPulseNamespaceMemberIdentity identity)
+    {
+        return observed.MemberId != Guid.Empty && observed.MemberId == location.MemberId && observed.MemberId == identity.MemberId &&
+            observed.RootId == root && observed.IsDirectory == directory && observed.RelativePath == path &&
+            location.RelativePath == path && observed.ActualParentMemberId is { } parent && parent != Guid.Empty &&
+            location.ParentMemberId == parent && observed.NativeItemId is { } item && item != Guid.Empty &&
+            identity.ItemId == item && !string.IsNullOrWhiteSpace(identity.RemoteId);
+    }
+
+    internal async ValueTask<bool> IsRegisteredAsync(RootId root, string path, bool directory, string? previous, CancellationToken token)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return false;
+        try
+        {
+            var inspector = new MirrorPulseNamespaceMemberInspector(fileSystem, catalog, router, execution, actor);
+            var observed = await inspector.InspectAsync(path, directory, token).ConfigureAwait(false);
+            var location = await catalog.ReadNamespaceMemberLocationAsync(observed.MemberId, token).ConfigureAwait(false);
+            var identity = await catalog.ReadNamespaceMemberIdentityAsync(observed.MemberId, token).ConfigureAwait(false);
+            if (!Matches(observed, root, path, directory, location, identity)) return false;
+            if (previous is null) return true;
+            if (location.CurrentPositionOperationId is not { } position) return false;
+            var move = await catalog.ReadNamespaceMemberMoveAsync(position, token).ConfigureAwait(false);
+            return move is not null && move.MemberId == observed.MemberId && move.RootId == root &&
+                move.Source.RelativePath == previous && move.Target.RelativePath == path &&
+                move.ItemId == identity.ItemId && move.RemoteId == identity.RemoteId && move.RemoteEntry is null &&
+                await catalog.ReadNamespaceMemberMoveCompletionAsync(position, token).ConfigureAwait(false) is not null;
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException or
+            InvalidDataException or UnauthorizedAccessException)
+        {
+            // No usable identity evidence. Leave the original in the feed and the file in place.
+            return false;
+        }
+    }
+}

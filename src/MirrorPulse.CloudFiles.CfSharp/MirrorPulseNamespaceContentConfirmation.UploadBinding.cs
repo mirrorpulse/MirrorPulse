@@ -24,7 +24,8 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation
         {
             namespaceActor.AssertAccess();
             var member = await catalog.ReadNamespaceMemberByBindingAsync(binding.LocalObject, token).ConfigureAwait(false);
-            if (member is null) return binding;
+            if (member is null)
+                throw new InvalidOperationException("An unregistered file requires identity review before upload.");
             if (namespaceExecution is null || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
                 throw new InvalidOperationException("Protected upload capture requires the current Windows namespace execution role.");
             return await CaptureProtectedUploadBindingAsync(file, binding, member, namespaceExecution, token).ConfigureAwait(false);
