@@ -65,12 +65,22 @@ public static partial class MirrorPulseNamespaceBirthProtectionVerifier
         if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(expectedDacl, facts.Dacl))
         {
             // Never include the object path, account identifiers or descriptors in diagnostics.
-            var predicted = new RawSecurityDescriptor(expectedDacl);
-            var actual = new RawSecurityDescriptor(facts.Dacl);
+            var principals = new List<SecurityIdentifier>();
+            string Shape(string descriptor)
+            {
+                var raw = new RawSecurityDescriptor(descriptor);
+                var entries = new List<string>();
+                foreach (GenericAce entry in raw.DiscretionaryAcl!)
+                {
+                    if (entries.Count == 8) break;
+                    if (entry is not KnownAce ace) { entries.Add("other"); continue; }
+                    if (!principals.Contains(ace.SecurityIdentifier)) principals.Add(ace.SecurityIdentifier);
+                    entries.Add($"{principals.IndexOf(ace.SecurityIdentifier)}/{(int)ace.AceType}/{(int)ace.AceFlags}/{ace.AccessMask:X}");
+                }
+                return $"{(int)raw.ControlFlags}[{string.Join(',', entries)}]";
+            }
             throw new InvalidDataException($"Birth inheritance mismatch (directory={birth.IsDirectory}, " +
-                $"parentFlags={new RawSecurityDescriptor(before.Dacl).ControlFlags}, " +
-                $"expected={predicted.ControlFlags}/{predicted.DiscretionaryAcl?.Count}, " +
-                $"actual={actual.ControlFlags}/{actual.DiscretionaryAcl?.Count}).");
+                $"parent={Shape(before.Dacl)}, expected={Shape(expectedDacl)}, actual={Shape(facts.Dacl)}).");
         }
         RequireUnchangedParent(before, await parentLease.InspectAsync(cancellationToken).ConfigureAwait(false));
         var latest = await catalog.ReadLatestNamespaceBirthProtectionAsync(birthOperationId, cancellationToken).ConfigureAwait(false);

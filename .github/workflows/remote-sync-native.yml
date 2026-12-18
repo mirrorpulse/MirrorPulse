@@ -16,6 +16,7 @@ on:
       - src/MirrorPulse.CloudFiles.CfSharp/packages.lock.json
       - eng/verify-native.ps1
       - eng/test-suites.json
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseNamespaceBirthProtectionVerifier.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseWindowsNamespaceInheritance.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseActiveRemotePoller*.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseNamespaceDirectoryPublisher.cs
