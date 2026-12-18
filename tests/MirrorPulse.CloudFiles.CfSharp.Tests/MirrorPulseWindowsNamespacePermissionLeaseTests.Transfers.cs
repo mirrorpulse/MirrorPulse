@@ -258,11 +258,20 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 }
                 if (completeOriginals || restartBeforeVerification is not null)
                 {
-                    // Current-tree recovery requires the same sealed before-write captures
-                    // as a real Host. Keep the original anchor evidence and capture each
-                    // actual root before applying any fixture protection descriptor.
+                    // Match production capture: a legacy ACL write on the anchor after
+                    // capturing the descendants would invalidate their inherited descriptors.
+                    var anchor = originals.Single(original => original.Baseline.RootId is null);
                     var captured = new List<MirrorPulseNamespacePermissionPreparation>
-                    { originals.Single(original => original.Baseline.RootId is null) };
+                    {
+                        anchor with
+                        {
+                            Intent = anchor.Intent with
+                            {
+                                TargetDacl = anchor.Baseline.OriginalDacl,
+                                PreserveOriginalAccess = true,
+                            },
+                        },
+                    };
                     await using var capturePermissions = new MirrorPulseNamespacePermissionCoordinator(catalog);
                     var capture = new MirrorPulseNamespaceInitialTreeCapture(fileSystem, catalog, router, role, actor, scheduler, capturePermissions);
                     foreach (var root in new[] { sourceRoot, targetRoot })
@@ -303,6 +312,18 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     [Instance(firstInstance), Instance(targetRoot.InstanceId)], [sourceRoot, targetRoot]), deadline.Token);
                 var members = new Dictionary<Guid, MirrorPulseNamespaceMemberRegistration>();
                 await RegisterNativeOriginalMembersAsync(fileSystem, catalog, router, role, originals, members, actor, deadline.Token);
+                if (completeOriginals || restartBeforeVerification is not null)
+                {
+                    foreach (var entry in originals)
+                    {
+                        Assert.IsTrue(entry.Intent.PreserveOriginalAccess);
+                        await using var retained = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(
+                            NativeOriginalMemberItem(fileSystem, entry.Baseline), router, deadline.Token);
+                        var actual = await retained.InspectAsync(deadline.Token);
+                        Assert.AreEqual(entry.Baseline.LocalObject, actual.LocalObject);
+                        Assert.AreEqual(entry.Baseline.OriginalDacl, actual.Dacl);
+                    }
+                }
                 var member = members.Values.Single(item => !item.IsDirectory);
                 var target = members.Values.Single(item => item.RelativePath == "Archive");
                 if (deleteSource)
