@@ -33,8 +33,12 @@ public static partial class MirrorPulseWindowsNamespaceInheritance
             Execute = (uint)(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize),
             All = (uint)FileSystemRights.FullControl,
         };
+        // NTFS volumes can contain parents created before automatic inheritance.
+        // Forcing it on adds both AI and inherited ACE flags absent on their children.
+        uint inheritance = parent.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclAutoInherited)
+            ? DaclAutoInherit : 0;
         if (!CreatePrivateObjectSecurityEx(binary, nint.Zero, out nint descriptor, nint.Zero,
-            isDirectory, DaclAutoInherit, creator.AccessToken, in mapping))
+            isDirectory, inheritance, creator.AccessToken, in mapping))
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         try
         {

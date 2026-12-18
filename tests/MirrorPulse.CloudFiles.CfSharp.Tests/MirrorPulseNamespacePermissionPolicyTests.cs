@@ -13,6 +13,19 @@ public sealed class MirrorPulseNamespacePermissionPolicyTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    public void InheritancePredictionRespectsTheParentModeAndAccessEntries()
+    {
+        foreach (bool directory in new[] { true, false })
+        {
+            string entries = directory ? "OICI" : "";
+            Assert.AreEqual($"D:(A;{entries};FA;;;SY)(A;{entries};FR;;;BU)",
+                MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl("D:(A;OICI;FA;;;SY)(A;OICI;FR;;;BU)", directory));
+            Assert.AreEqual($"D:AI(A;{entries}ID;FA;;;SY)(A;{entries}ID;FR;;;BU)",
+                MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl("D:AI(A;OICI;FA;;;SY)(A;OICI;FR;;;BU)", directory));
+        }
+    }
+
+    [TestMethod]
     public void RecoveryPreservesOriginalAccessAndOnlyRotatesTheRecordedRole()
     {
         const string previous = "S-1-5-5-42-10";

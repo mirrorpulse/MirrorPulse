@@ -12,6 +12,7 @@ on:
       - eng/namespace-nonadmin-controller.ps1
       - eng/verify-test-results.ps1
       - eng/test-suites.json
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseWindowsNamespaceInheritance.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseNamespaceTransfer*.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseNamespaceBirthProtectionVerifier.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseNamespaceMemberRegistrar.cs

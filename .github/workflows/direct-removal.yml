@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/direct-removal.yml
       - eng/installed-direct-removal.ps1
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseWindowsNamespaceInheritance.cs
 
 permissions:
   contents: read
