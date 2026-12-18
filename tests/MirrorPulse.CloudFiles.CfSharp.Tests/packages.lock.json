@@ -23,8 +23,8 @@
       },
       "CfSharp.Native": {
         "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "BY/K1iPbEF1rPjw/ljdDdtnPSsPDFmvxWxPOU9au/ijEoHsF/m41361FjxKrOdfRMkAm/eSkwo4XAUHWnHiOvA=="
+        "resolved": "1.0.1",
+        "contentHash": "r8LQ46lZfqohYu5scAV4bYETQZwYJuAyqRQ+cioD/Pole0gMgFJnqyKfW2ooTlgbupj5CQ5kG0k6Q5C1VbQI5w=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -192,8 +192,8 @@
       "mirrorpulse.cloudfiles.cfsharp": {
         "type": "Project",
         "dependencies": {
-          "CfSharp": "[1.0.0, )",
-          "CfSharp.Storage.Sqlite": "[1.0.0, )",
+          "CfSharp": "[1.0.1, )",
+          "CfSharp.Storage.Sqlite": "[1.0.1, )",
           "MirrorPulse.Adapter.Sdk": "[1.0.0, 1.0.0]",
           "MirrorPulse.Core": "[1.0.0, )"
         }
@@ -207,20 +207,20 @@
       },
       "CfSharp": {
         "type": "CentralTransitive",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "6BPRcC6918tIp5EjegBIY2SKDM9RW45L+zM36Dzmg3CQy88sZx+mdPM0tqrUHdTYmYYYwWXFFbqRmy64ddpoVA==",
+        "requested": "[1.0.1, )",
+        "resolved": "1.0.1",
+        "contentHash": "SI3mIY07mXVpQGAtMIe+EXPYl/SieV0PrcsiNdC63IA8LfEijR+RKyVzemUxVY0w3R7nvZpjl2QH+BQQ8v38/A==",
         "dependencies": {
-          "CfSharp.Native": "1.0.0"
+          "CfSharp.Native": "1.0.1"
         }
       },
       "CfSharp.Storage.Sqlite": {
         "type": "CentralTransitive",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "s40EXlLvunLS9YLsCuyctBUHTcRVnt4amNcb/CFgUX0wM4wwKVFACH5Rp913s9+xB9qyukSRzwMxB2a1fMOv/w==",
+        "requested": "[1.0.1, )",
+        "resolved": "1.0.1",
+        "contentHash": "rMIPdxX29TeoAgeQ3mSimPwMF5aFNtA+jjVdGgx9Jc3cjO5gPQzxGesffbT6Bgw1lCqnW/difkhBM2aJtFR78w==",
         "dependencies": {
-          "CfSharp": "1.0.0",
+          "CfSharp": "1.0.1",
           "Microsoft.Data.Sqlite": "8.0.31"
         }
       },

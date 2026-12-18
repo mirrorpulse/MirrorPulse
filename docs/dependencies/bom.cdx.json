@@ -6,8 +6,8 @@
     {
       "type": "library",
       "name": "CfSharp.Native",
-      "version": "1.0.0",
-      "purl": "pkg:nuget/CfSharp.Native@1.0.0",
+      "version": "1.0.1",
+      "purl": "pkg:nuget/CfSharp.Native@1.0.1",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -16,15 +16,15 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "d522bd84bb845507bfb1ccb18ac22b09a099d694b2cc1a2d239d0baf784c99971565cf0cbe83e2102dc27511ebeffb0b29331823d2a5c9ee9da4ef09d812fd85"
+          "content": "e3032b4fa93e998751c9500ce2ad2318f9c5bc4b6e202143cae8d1117ed71d8cb4b0503a6ac4a1a6d14cebcd160581790f4e6d946990b652d536e78340b0e865"
         }
       ]
     },
     {
       "type": "library",
       "name": "CfSharp.Storage.Sqlite",
-      "version": "1.0.0",
-      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@1.0.0",
+      "version": "1.0.1",
+      "purl": "pkg:nuget/CfSharp.Storage.Sqlite@1.0.1",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -33,15 +33,15 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4edf945269f834b54a1f5e6b04c3d2e19ff09270a139a2220db2cee4861514512ecd57c2d0349716dac8d323519812640beceb07d73da20af2e10f87ad8dad27"
+          "content": "865e24b01adc0b53f21f1dbf18726ecccd82888a325d53e4f934eba2637a9e7d84b04251089168ac953caa78ab00eb239a741125c01b7a6fe03b1dc7c4eaeb5e"
         }
       ]
     },
     {
       "type": "library",
       "name": "CfSharp",
-      "version": "1.0.0",
-      "purl": "pkg:nuget/CfSharp@1.0.0",
+      "version": "1.0.1",
+      "purl": "pkg:nuget/CfSharp@1.0.1",
       "licenses": [
         {
           "expression": "Apache-2.0"
@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "1cf423a3f499cd3df9624995e84f978294e126a8bf263c026be8dc2dbabbea37aa725b41352b34241a80418e2dca89de1985700219617a71777a263e71606013"
+          "content": "e797b9327369c872da049951c0a5c1f5aff5fb5c1bd7cdaaa451c8369633901206f8ac18bba018ae6f1769cf4f2d97d98a58c1692b121a40fc65696c7873b4dc"
         }
       ]
     },

@@ -4,48 +4,48 @@
   "packages": [
     {
       "id": "CfSharp.Native",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "restored",
-      "sha512": "1SK9hLuEVQe/scyxisIrCaCZ1pSyzBotI50Lr3hMmZcVZc8MvoPiEC3CdRHr7/sLKTMYI9Klye6dpO8J2BL9hQ==",
-      "nugetContentHash": "BY/K1iPbEF1rPjw/ljdDdtnPSsPDFmvxWxPOU9au/ijEoHsF/m41361FjxKrOdfRMkAm/eSkwo4XAUHWnHiOvA==",
+      "sha512": "4wMrT6k+mYdRyVAM4q0jGPnFvEtuICFDyujREX7XHYy0sFA6asShptFM680WBYF5D05tlGmQtlLVNueDQLDoZQ==",
+      "nugetContentHash": "r8LQ46lZfqohYu5scAV4bYETQZwYJuAyqRQ+cioD/Pole0gMgFJnqyKfW2ooTlgbupj5CQ5kG0k6Q5C1VbQI5w==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/de5cc9ba49ed5b6bd4b33109223da236f67bf330/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/4d14960aef01529c36452a4024e24f60a0f1a4a9/LICENSE",
       "noticeFiles": [
-        "CfSharp.Native.1.0.0.LICENSE.txt",
-        "CfSharp.Native.1.0.0.NOTICE"
+        "CfSharp.Native.1.0.1.LICENSE.txt",
+        "CfSharp.Native.1.0.1.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp.Native/1.0.0"
+      "source": "https://www.nuget.org/packages/CfSharp.Native/1.0.1"
     },
     {
       "id": "CfSharp.Storage.Sqlite",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "restored",
-      "sha512": "Tt+UUmn4NLVKH15rBMPS4Z/wknChOaIiDbLO5IYVFFEuzVfC0DSXFtrI0yNRmBJkC+zrB9c9ogry4Q+HrY2tJw==",
-      "nugetContentHash": "s40EXlLvunLS9YLsCuyctBUHTcRVnt4amNcb/CFgUX0wM4wwKVFACH5Rp913s9+xB9qyukSRzwMxB2a1fMOv/w==",
+      "sha512": "hl4ksBrcC1PyHx2/GHJuzM2CiIoyXVPk+TTromN6nn2EsEJRCJForJU8qnirAOsjmnQRJcAbem/gOx3HxOrrXg==",
+      "nugetContentHash": "rMIPdxX29TeoAgeQ3mSimPwMF5aFNtA+jjVdGgx9Jc3cjO5gPQzxGesffbT6Bgw1lCqnW/difkhBM2aJtFR78w==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/de5cc9ba49ed5b6bd4b33109223da236f67bf330/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/4d14960aef01529c36452a4024e24f60a0f1a4a9/LICENSE",
       "noticeFiles": [
-        "CfSharp.Storage.Sqlite.1.0.0.LICENSE.txt",
-        "CfSharp.Storage.Sqlite.1.0.0.NOTICE"
+        "CfSharp.Storage.Sqlite.1.0.1.LICENSE.txt",
+        "CfSharp.Storage.Sqlite.1.0.1.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp.Storage.Sqlite/1.0.0"
+      "source": "https://www.nuget.org/packages/CfSharp.Storage.Sqlite/1.0.1"
     },
     {
       "id": "CfSharp",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "kind": "restored",
-      "sha512": "HPQjo/SZzT35YkmV6E+XgpThJqi/JjwCa+jcLbq76jeqcltBNSs0JBqAQY4tyoneGYVwAhlhenF3eiY+cWBgEw==",
-      "nugetContentHash": "6BPRcC6918tIp5EjegBIY2SKDM9RW45L+zM36Dzmg3CQy88sZx+mdPM0tqrUHdTYmYYYwWXFFbqRmy64ddpoVA==",
+      "sha512": "55e5MnNpyHLaBJlRwKXB9a/1+1wb182qpFHINpYzkBIG+KwYu6AYrm8Xac9PLZfZiljBaSsSGkD8ZWlseHO03A==",
+      "nugetContentHash": "SI3mIY07mXVpQGAtMIe+EXPYl/SieV0PrcsiNdC63IA8LfEijR+RKyVzemUxVY0w3R7nvZpjl2QH+BQQ8v38/A==",
       "licenseType": "expression",
       "license": "Apache-2.0",
-      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/de5cc9ba49ed5b6bd4b33109223da236f67bf330/LICENSE",
+      "licenseTextSource": "https://raw.githubusercontent.com/mirrorpulse/cfsharp/4d14960aef01529c36452a4024e24f60a0f1a4a9/LICENSE",
       "noticeFiles": [
-        "CfSharp.1.0.0.LICENSE.txt",
-        "CfSharp.1.0.0.NOTICE"
+        "CfSharp.1.0.1.LICENSE.txt",
+        "CfSharp.1.0.1.NOTICE"
       ],
-      "source": "https://www.nuget.org/packages/CfSharp/1.0.0"
+      "source": "https://www.nuget.org/packages/CfSharp/1.0.1"
     },
     {
       "id": "Microsoft.AspNetCore.App.Runtime.win-arm64",
