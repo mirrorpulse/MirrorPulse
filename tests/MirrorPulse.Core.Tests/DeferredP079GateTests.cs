@@ -16,6 +16,8 @@ public sealed class DeferredP079GateTests
             $ErrorActionPreference='Stop'
             . (Join-Path $Repository 'eng/namespace-nonadmin-controller.ps1')
             $catalog=Get-Content (Join-Path $Repository 'eng/test-suites.json') -Raw|ConvertFrom-Json
+            $inheritanceProbe='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseNamespacePermissionPolicyTests.UnmodifiedParentPredictsBothFileAndDirectoryInheritance'
+            if(@($catalog.required.namespace|Where-Object {$_ -ceq $inheritanceProbe}).Count -ne 1){throw 'Missing independent inheritance probe.'}
             # These later recovery rows stay in S06. Retain this test's earlier
             # selection so its exact nine-execution P079 difference cannot drift.
             $fileTransferPrefix='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.'
@@ -62,7 +64,7 @@ public sealed class DeferredP079GateTests
             $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cnotin $creationMethods})
             $activeReplacement=$fileTransferPrefix+'NativeActiveReplacementRecoversPreparedOriginalAcrossHostRoles'
             $reenabledRemoteMove='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseJournalUploadSourceTests.NativeReenabledRootPreservesOfflineEditsWhenTheOriginalRemoteAddressWasMoved'
-            $catalog.required.namespace=@($catalog.required.namespace|Where-Object {$_ -cnotin @($activeReplacement,$reenabledRemoteMove)})
+            $catalog.required.namespace=@($catalog.required.namespace|Where-Object {$_ -cnotin @($activeReplacement,$reenabledRemoteMove,$inheritanceProbe)})
             $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cnotin @($activeReplacement,$reenabledRemoteMove)})
             $retirement=$fileTransferPrefix+'NativeInterruptedControlledSubtreeRetirementUsesOriginalLeafAcrossHostRoles'
             if(@($catalog.required.native|Where-Object {$_ -ceq $retirement}).Count -ne 1 -or

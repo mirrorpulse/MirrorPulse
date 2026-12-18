@@ -84,6 +84,7 @@ public sealed partial class NamespaceNonAdminControllerTests
                 $activeReplacement=$rejectionPrefix+$activeReplacementMethod
                 $activeReplacementBudget=2*65000
                 $reenabledRemoteMove='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseJournalUploadSourceTests.NativeReenabledRootPreservesOfflineEditsWhenTheOriginalRemoteAddressWasMoved'
+                $inheritanceProbe='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseNamespacePermissionPolicyTests.UnmodifiedParentPredictsBothFileAndDirectoryInheritance'
                 $reenabledRemoteMoveBudget=65000
                 $unsealedExecution=$rejectionPrefix+'NativePublicRuntimeExecutesUnsealedBornRootLabelAcrossDisposedRoles'
                 $capturedUnsealedExecution=$rejectionPrefix+'NativePublicRuntimeExecutesUnsealedCapturedRootLabelAcrossDisposedRoles'
@@ -122,7 +123,7 @@ public sealed partial class NamespaceNonAdminControllerTests
                 )|ForEach-Object {$rejectionPrefix+$_}
                 function ReadPreActiveReplacementNamespaceCatalog([string]$Path) {
                     $value=Get-Content -LiteralPath $Path -Raw|ConvertFrom-Json
-                    $value.required.namespace=@($value.required.namespace|Where-Object {$_ -cnotin @($activeReplacement,$reenabledRemoteMove)})
+                    $value.required.namespace=@($value.required.namespace|Where-Object {$_ -cnotin @($activeReplacement,$reenabledRemoteMove,$inheritanceProbe)})
                     return $value
                 }
                 function ReadPreFileTransferNamespaceCatalog([string]$Path) {
@@ -912,14 +913,18 @@ public sealed partial class NamespaceNonAdminControllerTests
                             }
                             if($activeReplacement -cin $catalog.required.deferredP079){throw 'Active replacement is part of S06.'}
                             if($reenabledRemoteMove -cin $catalog.required.deferredP079){throw 'Reenable across a remote move is part of S06.'}
-                            $beforeRemoteMoveNames=@($parameters.TestNames|Where-Object {$_ -cne $reenabledRemoteMove})
+                            $previousCatalog=@($parameters.TestNames|Where-Object {$_ -cne $inheritanceProbe})
+                            if($previousCatalog.Count -ne 179 -or $Count -ne 180){throw 'Require all prior names and the original inheritance probe.'}
+                            $beforeRemoteMoveNames=@($previousCatalog|Where-Object {$_ -cne $reenabledRemoteMove})
                             $priorNames=@($beforeRemoteMoveNames|Where-Object {$_ -cne $activeReplacement})
                             $historical=@($priorNames|ForEach-Object {if($_ -ceq $replacementWriter){'Fixture.HistoricalReplacementWriter'}else{$_}})
                             foreach($scope in @('AllRetained','S06')){
                                 $prior=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount $historical.Count -TestNames $historical -Scope $scope
                                 $beforeRestart=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount $priorNames.Count -TestNames $priorNames -Scope $scope
                                 $beforeRemoteMove=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount $beforeRemoteMoveNames.Count -TestNames $beforeRemoteMoveNames -Scope $scope
-                                $current=Get-OrdinaryUserNamespaceBudgetMilliseconds @parameters -Scope $scope
+                                $current=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount 179 -TestNames $previousCatalog -Scope $scope
+                                $expanded=Get-OrdinaryUserNamespaceBudgetMilliseconds @parameters -Scope $scope
+                                if($expanded -ne $current+15000){throw 'Require the independent inheritance probe deadline.'}
                                 if($beforeRestart -ne $prior+$replacementWriterBudgetDelta){throw 'Retain all five bounded replacement owner windows.'}
                                 if($beforeRemoteMove -ne $beforeRestart+$activeReplacementBudget){throw 'Both active replacement restart cases retain their 65-second deadlines.'}
                                 if($current -ne $beforeRemoteMove+$reenabledRemoteMoveBudget){throw 'The reenabled moved-address case retains its 65-second deadline.'}
