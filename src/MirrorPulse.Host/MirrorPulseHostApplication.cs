@@ -56,6 +56,12 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     private readonly TaskCompletionSource _startupReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _lifetimeDrained;
     private bool _disposed;
+    private readonly LifecycleService _lifecycleService;
+    private readonly SettingsService _settingsService;
+    private readonly DeploymentService _deploymentService;
+    private readonly PackageService _packageService;
+    private readonly ConflictService _conflictService;
+
 
     private MirrorPulseHostApplication(
         MirrorPulseStoragePaths paths,
@@ -90,6 +96,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         _remoteScheduler = remoteScheduler;
         _topology = topology;
         _background = new(catalog);
+        _lifecycleService = new(this);
+        _settingsService = new(this);
+        _deploymentService = new(this);
+        _packageService = new(this);
+        _conflictService = new(this);
         _conflictCommands = new(catalog, DispatchConflictAsync, _shutdown.Token);
     }
 
@@ -558,11 +569,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         _adapterAuthorization = authorization;
         _statusPipe = new MirrorPulseAppStatusPipe(
             ReadStatusAsync,
-            SnoozeConflictAsync,
-            SetInstanceEnabledAsync,
-            SelectInstallationAsync,
-            InstallAdapterAsync,
-            (request, cancellationToken) => CreateInstanceAsync(authorization, request, cancellationToken),
+            _conflictService.SnoozeConflictAsync,
+            _deploymentService.SetInstanceEnabledAsync,
+            _packageService.SelectInstallationAsync,
+            _packageService.InstallAdapterAsync,
+            (request, cancellationToken) => _deploymentService.CreateInstanceAsync(authorization, request, cancellationToken),
             ResolveConflictAsync);
         var dispatcher = new MirrorPulseControlDispatcher();
         dispatcher.Register<BlockedPageArguments, ControlBlockedPage>(
@@ -576,67 +587,36 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             MirrorPulseControlCommands.OperationStart, (request, token) => new(StartBackgroundAsync(request, token)));
         new MirrorPulseLegacyCommandBridge(
             ReadStatusAsync,
-            SnoozeConflictAsync,
+            _conflictService.SnoozeConflictAsync,
             null,
-            SetInstanceEnabledAsync,
-            SelectInstallationAsync,
-            InstallAdapterAsync,
-            (request, cancellationToken) => CreateInstanceAsync(authorization, request, cancellationToken),
+            _deploymentService.SetInstanceEnabledAsync,
+            _packageService.SelectInstallationAsync,
+            _packageService.InstallAdapterAsync,
+            (request, cancellationToken) => _deploymentService.CreateInstanceAsync(authorization, request, cancellationToken),
             _ => Task.FromResult(GetHostStatus()),
-            StartRequestedAsync,
-            StopRequestedAsync,
-            RestartRequestedAsync,
+            _lifecycleService.StartRequestedAsync,
+            _lifecycleService.StopRequestedAsync,
+            _lifecycleService.RestartRequestedAsync,
             ReadTopologyAsync,
             ReadSettingsAsync,
-            UpdateSettingsAsync,
+            _settingsService.UpdateSettingsAsync,
             (request, token) => CollectDiagnosticsAsync(request, null, token),
             (request, token) => RefreshAsync(request, false, token),
-            (instanceId, arguments, cancellationToken) => ConfigureInstanceAsync(authorization, instanceId,
+            (instanceId, arguments, cancellationToken) => _deploymentService.ConfigureInstanceAsync(authorization, instanceId,
                 arguments, cancellationToken),
-            ReadConflictsAsync,
+            _conflictService.ReadConflictsAsync,
             GetOperationAsync,
             WatchOperationAsync,
             CancelOperationAsync,
-            RemoveAdapterAsync,
+            _packageService.RemoveAdapterAsync,
             ExecuteNamespaceMemberMoveAsync,
             ExecuteNamespaceBirthRecoveryAsync)
             .Register(dispatcher);
         dispatcher.Register<ConflictResolveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.ConflictResolve,
-            (arguments, token) => new(SubmitConflictAsync(arguments, token)));
+            (arguments, token) => new(_conflictService.SubmitConflictAsync(arguments, token)));
         MirrorPulseAdapterAuthorizationCommands.Register(dispatcher, authorization);
-        dispatcher.Register<InstanceRemoveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRemove,
-            async (arguments, token) =>
-            {
-                if (arguments.Confirmed == arguments.Preview) throw new ArgumentException("Choose preview or confirmed removal.");
-                var id = InstanceId.Parse(arguments.InstanceId);
-                var install = InstallId.Parse(arguments.InstallId);
-                await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
-                try
-                {
-                    await _session.RemoveDeploymentAsync(id, async current =>
-                    {
-                        if (arguments.Preview)
-                            await _catalog.PreviewDeploymentRemovalAsync(id, install, arguments.Revision, current).ConfigureAwait(false);
-                        else
-                            _topology = await provisioner.RemoveAsync(id, install, arguments.Revision, current).ConfigureAwait(false);
-                    }, token).ConfigureAwait(false);
-                }
-                finally { _deploymentChanges.Release(); }
-                return await ReadStatusAsync(token).ConfigureAwait(false);
-            });
-        dispatcher.Register<InstanceIdArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.InstanceRetry,
-            async (arguments, token) =>
-            {
-                await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
-                try { await _workers.StartInstanceAsync(InstanceId.Parse(arguments.InstanceId), retry: true, token).ConfigureAwait(false); }
-                finally { _deploymentChanges.Release(); }
-                return await ReadStatusAsync(token).ConfigureAwait(false);
-            });
-        var updates = new AdapterUpdateCoordinator(_catalog, _workers, _paths.DataRootPath, GetAdapterRuntimeIdentifier());
-        dispatcher.Register<InstanceIdArguments, AdapterUpdateCheck>(MirrorPulseControlCommands.InstanceCheckUpdate,
-            (arguments, token) => new(updates.CheckAsync(InstanceId.Parse(arguments.InstanceId), token)));
-        dispatcher.Register<InstanceInstallUpdateArguments, AdapterUpdateInstallation>(MirrorPulseControlCommands.InstanceInstallUpdate,
-            (arguments, token) => new(updates.InstallAsync(arguments.OfferId, token)));
+        _deploymentService.Register(dispatcher, provisioner);
+        _packageService.Register(dispatcher);
         dispatcher.Register<ControlEmptyArguments, IReadOnlyList<MirrorPulseControlRootStatus>>(
             MirrorPulseControlCommands.RootList, async (_, token) => await ReadRootsAsync(token).ConfigureAwait(false));
         dispatcher.Register<ConflictRefreshVersionArguments, MirrorPulseControlConflictVersionRefresh>(
@@ -1028,105 +1008,6 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             result.Verification is not null);
     }
 
-    private async Task<MirrorPulseHostStatus> StartRequestedAsync(
-        HostLifecycleArguments arguments,
-        CancellationToken cancellationToken)
-    {
-        if (_state == MirrorPulseLifecycleState.Created)
-        {
-            await StartAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else if (_state == MirrorPulseLifecycleState.Failed)
-        {
-            throw new InvalidOperationException("The MirrorPulse Host failed during startup and must be restarted.");
-        }
-
-        return GetHostStatus();
-    }
-
-    private async Task<MirrorPulseControlSettings> UpdateSettingsAsync(
-        MirrorPulseSettingsUpdateArguments update,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(update);
-        await _settingsChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (update.ResetPreferences || update.UnregisterEmptyRoot || update.Confirmed)
-            {
-                if (update == new MirrorPulseSettingsUpdateArguments(ResetPreferences: true, Confirmed: true))
-                    return await SaveLocalSettingsAsync(new(Locale: "en-US", Theme: "System"), cancellationToken).ConfigureAwait(false);
-                if (update == new MirrorPulseSettingsUpdateArguments(UnregisterEmptyRoot: true, Confirmed: true))
-                    return await UnregisterEmptyRootAsync(cancellationToken).ConfigureAwait(false);
-                throw new ArgumentException("Confirm a single maintenance action separately.", nameof(update));
-            }
-
-            if (update.StartWithWindows.HasValue)
-            {
-                if (update != new MirrorPulseSettingsUpdateArguments(StartWithWindows: update.StartWithWindows))
-                    throw new ArgumentException("Change the Windows startup task separately from local settings.", nameof(update));
-                var state = await EditionStartup.ReadAsync(update.StartWithWindows).ConfigureAwait(false);
-                return ToControlSettings(_configuration, state);
-            }
-
-            return await SaveLocalSettingsAsync(update, cancellationToken).ConfigureAwait(false);
-        }
-        finally { _settingsChanges.Release(); }
-    }
-
-    private async Task<MirrorPulseControlSettings> UnregisterEmptyRootAsync(CancellationToken token)
-    {
-        await _deploymentChanges.WaitAsync(token).ConfigureAwait(false);
-        try
-        {
-            var settings = await ReadSettingsAsync(token).ConfigureAwait(false);
-            var topology = await _catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
-            var status = await ReadStatusAsync(token).ConfigureAwait(false);
-            if (!IsRunning || settings.StartupState == "Unavailable" || settings.StartWithWindows ||
-                topology.Instances.Count != 0 || topology.Roots.Count != 0 ||
-                status.PendingUploads != 0 || status.PendingRemoteConflicts != 0 ||
-                status.PendingUploadConflicts != 0 || status.BlockedOperationCount != 0 || status.BackgroundFailures is not null)
-                throw new InvalidOperationException("Disable sign-in startup and clear deployments and pending work before disconnecting an empty edition.");
-
-            _hostLease.EnsureHeld();
-            _session.RequireEmptyOwnedRoot();
-            token.ThrowIfCancellationRequested();
-            _state = MirrorPulseLifecycleState.Stopping;
-            try
-            {
-                await _session.DisconnectEmptyRootAsync().ConfigureAwait(false);
-                return settings with { UnregisteredHostProcessId = Environment.ProcessId };
-            }
-            finally { _ = CancelAfterResponseAsync(); }
-        }
-        finally { _deploymentChanges.Release(); }
-    }
-
-    private async Task<MirrorPulseControlSettings> SaveLocalSettingsAsync(
-        MirrorPulseSettingsUpdateArguments update, CancellationToken cancellationToken)
-    {
-        string locale = update.Locale ?? _configuration.Locale;
-        if (!LocaleCode.TryParse(locale, out LocaleCode parsedLocale))
-        {
-            throw new ArgumentException("The locale is invalid.", nameof(update));
-        }
-
-        if (update.EnabledInstallations is not null || update.SyncRootDisplayName is not null || update.DeveloperMode.HasValue)
-            throw new ArgumentException("Use deployment commands for startup and root names. Package trust is managed by the edition.", nameof(update));
-
-        var next = new MirrorPulseConfiguration(
-            MirrorPulseConfiguration.CurrentSchemaVersion,
-            parsedLocale.Value,
-            _configuration.DeveloperMode,
-            false,
-            _configuration.EnabledInstallations,
-            _configuration.SyncRootDisplayName,
-            update.Theme ?? _configuration.Theme);
-        await _configurationStore.SaveAsync(next, cancellationToken).ConfigureAwait(false);
-        _configuration = next;
-        return await ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
-    }
-
     private async Task<MirrorPulseControlDiagnosticsResult> CollectDiagnosticsAsync(
         DiagnosticsArguments arguments,
         Func<string, CancellationToken, Task>? beginCommit, CancellationToken cancellationToken)
@@ -1174,66 +1055,6 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             configuration.Theme, MirrorPulse.Core.Caching.TransferCacheDefaults.MaximumBytes,
             MirrorPulse.Core.Caching.TransferCacheDefaults.MinimumFreeBytes);
 
-    private Task<MirrorPulseHostStatus> StopRequestedAsync(
-        HostLifecycleArguments arguments,
-        CancellationToken cancellationToken) =>
-        RequestStopAsync("stop", arguments, cancellationToken);
-
-    private Task<MirrorPulseHostStatus> RestartRequestedAsync(
-        HostLifecycleArguments arguments,
-        CancellationToken cancellationToken) =>
-        RequestStopAsync("restart", arguments, cancellationToken);
-
-    private Task<MirrorPulseHostStatus> RequestStopAsync(
-        string action,
-        HostLifecycleArguments arguments,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!IsRunning && _state is not (MirrorPulseLifecycleState.Starting or MirrorPulseLifecycleState.Stopping))
-        {
-            throw new InvalidOperationException("The MirrorPulse Host is not running.");
-        }
-
-        _requestedAction = action;
-        _state = MirrorPulseLifecycleState.Stopping;
-        _ = CancelAfterResponseAsync();
-        return Task.FromResult(GetHostStatus());
-    }
-
-    private async Task CancelAfterResponseAsync()
-    {
-        try
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(100)).ConfigureAwait(false);
-            _shutdown.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-    }
-
-    private async Task<MirrorPulseAppStatusResponse> InstallAdapterAsync(
-        string packagePath,
-        CancellationToken cancellationToken)
-    {
-        string source = Path.GetFullPath(packagePath.Trim());
-        if (!string.Equals(Path.GetExtension(source), ".mpadapter", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("The Host install command accepts only .mpadapter files.", nameof(packagePath));
-        }
-
-        string signaturePath = source + ".signature.json";
-        string installationRoot = Path.Combine(_paths.DataRootPath, "adapters", "installed");
-        InstalledAdapter installed = await _catalog.InstallSignedAdapterAsync(
-            source, signaturePath, installationRoot, GetAdapterRuntimeIdentifier(), cancellationToken)
-            .ConfigureAwait(false);
-        return (await ReadStatusAsync(cancellationToken).ConfigureAwait(false)) with
-        {
-            InstalledAdapterId = installed.InstallId.ToString(),
-        };
-    }
-
     private static string GetAdapterRuntimeIdentifier() => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture switch
     {
         System.Runtime.InteropServices.Architecture.X64 => "win-x64",
@@ -1262,47 +1083,6 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             }
         }
     }
-
-    private async Task<MirrorPulseAppStatusResponse> CreateInstanceAsync(
-        AdapterAuthorizationCoordinator authorization,
-        MirrorPulseCreateInstanceRequest request,
-        CancellationToken cancellationToken)
-    {
-        AdapterInstance instance;
-        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            instance = await authorization.CreateAsync(request, request.AuthorizationIds, cancellationToken).ConfigureAwait(false);
-            _topology = await _catalog.ReadAdapterTopologyAsync(_shutdown.Token).ConfigureAwait(false);
-            await ApplyDeploymentLifecycleAsync(instance.InstanceId, instance.Enabled).ConfigureAwait(false);
-        }
-        finally { _deploymentChanges.Release(); }
-        return (await ReadStatusAsync(cancellationToken).ConfigureAwait(false)) with
-        {
-            CreatedInstanceId = instance.InstanceId.ToString(),
-        };
-    }
-
-    private async Task<MirrorPulseAppStatusResponse> ConfigureInstanceAsync(
-        AdapterAuthorizationCoordinator authorization,
-        InstanceId instanceId,
-        InstanceConfigureArguments arguments,
-        CancellationToken cancellationToken)
-    {
-        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            await authorization.ConfigureWithInputAsync(instanceId, arguments.DisplayName,
-                arguments.Configuration, arguments.RootLabels, arguments.Secret, arguments.RemoveCredential,
-                arguments.SecretFields, arguments.ExpectedConfigurationRevision, arguments.AuthorizationIds, arguments.InputReference, cancellationToken).ConfigureAwait(false);
-        }
-        finally { _deploymentChanges.Release(); }
-        return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private Task<MirrorPulseControlConflictList> ReadConflictsAsync(
-        ConflictListArguments arguments, CancellationToken cancellationToken) =>
-        MirrorPulseConflictQueries.ReadAsync(_catalog, arguments, cancellationToken, _topology, _paths, _session.ReadRemoteChoicesAsync);
 
     private async Task<MirrorPulseControlOperation> GetOperationAsync(
         OperationIdArguments arguments,
@@ -1365,57 +1145,6 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         return current with { Cancellation = current.Terminal ? "terminal" : "too-late" };
     }
 
-    private async Task<MirrorPulseAppStatusResponse> RemoveAdapterAsync(
-        AdapterRemoveArguments arguments,
-        CancellationToken cancellationToken)
-    {
-        MirrorPulseAdapterTopology topology = await _catalog.ReadAdapterTopologyAsync(cancellationToken)
-            .ConfigureAwait(false);
-        InstallId installId;
-        if (arguments.InstallId is not null)
-        {
-            installId = InstallId.Parse(arguments.InstallId);
-        }
-        else if (InstallId.TryParse(arguments.AdapterId, out InstallId direct))
-        {
-            installId = direct;
-        }
-        else if (AdapterId.TryParse(arguments.AdapterId, out AdapterId adapterId))
-        {
-            InstalledAdapter[] matches = topology.Installations.Where(item => item.AdapterId == adapterId).ToArray();
-            if (matches.Length != 1)
-                throw new InvalidOperationException("Specify --install-id when an Adapter has multiple installations.");
-            installId = matches[0].InstallId;
-        }
-        else
-        {
-            throw new ArgumentException("The Adapter or installation ID is invalid.", nameof(arguments));
-        }
-
-        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (arguments.Purge)
-                throw new ArgumentException("Package removal cannot purge deployment data.", nameof(arguments));
-            var selected = topology.Installations.SingleOrDefault(item => item.InstallId == installId)
-                ?? throw new FileNotFoundException("The selected installation is not registered.");
-            if (arguments.InstallId is not null &&
-                (!AdapterId.TryParse(arguments.AdapterId, out var requested) || requested != selected.AdapterId))
-                throw new ArgumentException("The installation belongs to another Adapter.", nameof(arguments));
-            if (_workers.IsInstallationInUse(installId))
-                throw new InvalidOperationException("Stop the Worker using this version before removing it.");
-
-            await _catalog.RemoveInstallationAsync(installId, cancellationToken).ConfigureAwait(false);
-            _topology = await _catalog.ReadAdapterTopologyAsync(CancellationToken.None).ConfigureAwait(false);
-            int pending = await _catalog.RecoverInstallationCleanupAsync(
-                Path.Combine(_paths.DataRootPath, "adapters", "installed"), installId, CancellationToken.None).ConfigureAwait(false);
-            if (pending != 0)
-                throw new IOException("The installation was removed. Locked files will be cleaned at the next Host startup.");
-        }
-        finally { _deploymentChanges.Release(); }
-        return await ReadStatusAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
     private Task? _reminderLoop;
 
     private async Task RunRemindersAsync(CancellationToken token)
@@ -1442,126 +1171,4 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
-
-    private async Task<MirrorPulseAppStatusResponse> SnoozeConflictAsync(
-        Guid conflictId,
-        CancellationToken cancellationToken)
-    {
-        if (await _catalog.FindPendingConflictAsync(conflictId, cancellationToken).ConfigureAwait(false) is null)
-        {
-            throw new FileNotFoundException("The pending conflict notification was not found.");
-        }
-
-        await _catalog.SetConflictSnoozedAsync(conflictId, true, cancellationToken)
-            .ConfigureAwait(false);
-        return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<MirrorPulseAppStatusResponse> SetInstanceEnabledAsync(
-        InstanceId instanceId,
-        bool enabled,
-        CancellationToken cancellationToken)
-    {
-        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var current = await _catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
-            var existing = current.Instances.SingleOrDefault(item => item.InstanceId == instanceId)
-                ?? throw new FileNotFoundException("The deployment does not exist.");
-            if (existing.Enabled != enabled || (enabled && !_workers.IsConnected(instanceId) &&
-                !_workers.IsQuarantined(instanceId) && current.Roots.Any(root => root.InstanceId == instanceId &&
-                    root.State == RootRegistrationState.Active && !_namespaceWork.IsAdmitted(root.RootId))))
-            {
-                _topology = await _catalog.SetInstanceEnabledAsync(instanceId, enabled, cancellationToken).ConfigureAwait(false);
-                // Finish a committed change even when the requesting client disconnects.
-                await ApplyDeploymentLifecycleAsync(instanceId, enabled).ConfigureAwait(false);
-            }
-        }
-        finally { _deploymentChanges.Release(); }
-        return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task ApplyDeploymentLifecycleAsync(InstanceId instanceId, bool enabled)
-    {
-        var token = _shutdown.Token;
-        _remotePoller.SetEnabled(instanceId, false);
-        if (!enabled) await _workers.StopInstanceAsync(instanceId, token).ConfigureAwait(false);
-        foreach (var root in _topology.Roots.Where(item => item.InstanceId == instanceId &&
-            item.State is RootRegistrationState.Active or RootRegistrationState.Disabled))
-            await _session.RefreshDeploymentRootAsync(root, token).ConfigureAwait(false);
-        if (!enabled) return;
-        await _workers.StartInstanceAsync(instanceId, retry: false, token).ConfigureAwait(false);
-        try { await _session.WaitForReconnectJournalAsync(instanceId, token).ConfigureAwait(false); }
-        finally { if (!token.IsCancellationRequested) _remotePoller.SetEnabled(instanceId, true); }
-    }
-
-    private async Task<MirrorPulseAppStatusResponse> SelectInstallationAsync(
-        InstanceId instanceId,
-        InstallId installId,
-        CancellationToken cancellationToken)
-    {
-        await _deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try { await _workers.SelectInstallationAsync(instanceId, installId, cancellationToken).ConfigureAwait(false); }
-        finally { _deploymentChanges.Release(); }
-        return await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<MirrorPulseAppStatusResponse> SubmitConflictAsync(ConflictResolveArguments arguments, CancellationToken token)
-    {
-        var commandId = arguments.CommandId ?? Guid.NewGuid();
-        var side = arguments.PreservedSide;
-        if (arguments.Action == MirrorPulseConflictAction.KeepBoth)
-        {
-            var retained = await _catalog.ReadConflictRequestAsync(commandId, token).ConfigureAwait(false);
-            if (retained is null && arguments.PreservedPath is { } destination)
-                new MirrorPulseConflictCopyStore(_paths).ValidateExportPath(destination);
-            if (side is null)
-            {
-                var conflict = retained?.Intent.Original ?? await _catalog.FindPendingConflictAsync(arguments.ConflictId, token).ConfigureAwait(false);
-                if (conflict?.Source == MirrorPulseConflictSource.CfSharpRemote &&
-                    (retained is null || retained.Intent.Request.Side == MirrorPulseConflictPreservedSide.Remote))
-                    side = MirrorPulseConflictPreservedSide.Remote;
-            }
-        }
-        var request = new ConflictRequest(commandId, arguments.ConflictId, arguments.Action, side, arguments.PreservedPath);
-        var command = await _conflictCommands.SubmitAsync(request, token).ConfigureAwait(false);
-        return (await ReadStatusAsync(token).ConfigureAwait(false)) with { ConflictCommand = command };
-    }
-
-    private async Task<MirrorPulseConflictCommandResult> ResolveConflictCoreAsync(ConflictRequestIntent intent,
-        CancellationToken cancellationToken)
-    {
-        Guid conflictId = intent.Request.ConflictId;
-        var action = intent.Request.Action;
-        if (intent.Original.Source != MirrorPulseConflictSource.Upload &&
-            action is MirrorPulseConflictAction.DeleteRemote or MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.Retry)
-            throw new NotSupportedException("This action requires an original upload journal entry.");
-        MirrorPulseConflictCommandResult command;
-        if (intent.Original.Source == MirrorPulseConflictSource.Upload)
-        {
-            MirrorPulseConflictResolution resolution = await _session.ApplyUploadConflictAsync(conflictId, action, intent, cancellationToken)
-                .ConfigureAwait(false);
-            MirrorPulseUserCommandRecord record = await _catalog.ReadUserCommandAsync(resolution.ResolutionId, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidDataException("The conflict command outcome was not persisted.");
-            command = record.State == "preserved"
-                ? new(resolution.ResolutionId, conflictId, "failed", resolution.PreservedPath, "DirectoryPreservedDecisionRequired")
-                : new(resolution.ResolutionId, conflictId, record.State, resolution.PreservedPath);
-            if (command.State == "resolved") _conflictCenter.Remove(conflictId);
-        }
-        else
-        {
-            MirrorPulseRemoteConflictActionOutcome outcome =
-                await _session.ApplyRemoteConflictAsync(conflictId, action, _catalog,
-                    intent, cancellationToken).ConfigureAwait(false);
-            if (outcome.Resolved)
-            {
-                _conflictCenter.Remove(conflictId);
-            }
-            command = new(outcome.CommandId, conflictId, outcome.Resolved ? "resolved" : outcome.CommandQueued ? "pending" : "failed",
-                outcome.PreservedPath, !outcome.Resolved && !outcome.CommandQueued ? "ConflictApplyFailed" : null);
-        }
-
-        return command;
-    }
-
 }
