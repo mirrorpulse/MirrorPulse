@@ -107,12 +107,12 @@ public sealed partial class AdapterWorkerV2SessionTests
                 await Assert.ThrowsExactlyAsync<SqliteException>(() => catalog.AcceptOriginalDirectoryRetirementAsync(operation, receipt, default));
             }
 
+            await RunRetirementCatalogSqlAsync(paths, "DROP TRIGGER interrupt_retirement;");
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths);
             var pending = await reopened.ReadOriginalDirectoryRetirementAsync(operation);
             Assert.IsNotNull(pending);
             Assert.IsNull(pending.Receipt);
             Assert.AreEqual(MirrorPulseMutationState.Executing, (await reopened.ReadMutationAsync(operation))!.State);
-            await RunRetirementCatalogSqlAsync(paths, "DROP TRIGGER interrupt_retirement;");
             await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
                 reopened.AcceptOriginalDirectoryRetirementAsync(operation, receipt with { OriginalChildGeneration = "successor" }, default));
             Assert.AreEqual(receipt.ReceiptId, (await reopened.AcceptOriginalDirectoryRetirementAsync(operation, receipt, default)).ReceiptId);

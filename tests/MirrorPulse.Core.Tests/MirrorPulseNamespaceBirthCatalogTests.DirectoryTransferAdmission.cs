@@ -186,6 +186,8 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
             Assert.IsNull(await catalog.ReadMutationAsync(plan.Members[1].DeleteOperationId));
         }
 
+        if (interruptReceipt)
+            await ExecuteSqlAsync(fixture.Paths, "DROP TRIGGER interrupt_directory_copy_receipt;");
         if (durable)
             await ExecuteSqlAsync(fixture.Paths, """
                 DROP TABLE namespace_directory_transfer_copy_preparations;
@@ -202,7 +204,6 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
             worker.Durable = false;
             await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() => retry.CopyAsync(plan.Command.CommandId, default));
             worker.Durable = true;
-            await ExecuteSqlAsync(fixture.Paths, "DROP TRIGGER interrupt_directory_copy_receipt;");
             var recovered = await retry.CopyAsync(plan.Command.CommandId, default);
             Assert.AreEqual(started.Steps[0], recovered.Steps[0]);
             Assert.AreEqual(started.Steps[1].StartedAt, recovered.Steps[1].StartedAt);

@@ -59,7 +59,7 @@ public sealed class MirrorPulseNamespaceAnchorPermissionPreparationTests
         using var fixture = new CatalogFixture();
         await using var execution = new MirrorPulseNamespaceExecutionSession();
         await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
-        if (failure == "catalog") await fixture.FailIntentInsertAsync();
+        if (failure == "catalog") await fixture.SetIntentInsertFailureAsync(true);
         var baseline = Baseline(execution);
         var original = new FileNotFoundException("Synthetic policy construction failure.");
         using var cancelled = new CancellationTokenSource();
@@ -91,6 +91,7 @@ public sealed class MirrorPulseNamespaceAnchorPermissionPreparationTests
         });
         AssertIdentity(execution, namespaceRole: false);
         await catalog.DisposeAsync();
+        if (failure == "catalog") await fixture.SetIntentInsertFailureAsync(false);
         await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
         Assert.IsNull(await reopened.ReadNamespacePermissionBaselineAsync(baseline.EvidenceId));
         Assert.HasCount(0, await reopened.ReadNamespacePermissionChangesAsync());
@@ -129,7 +130,7 @@ public sealed class MirrorPulseNamespaceAnchorPermissionPreparationTests
         public MirrorPulseStoragePaths Paths { get; }
         public CatalogFixture() => Paths = new(Path.Combine(_directory, "sync"), Path.Combine(_directory, "data"));
 
-        public async Task FailIntentInsertAsync()
+        public async Task SetIntentInsertFailureAsync(bool enabled)
         {
             await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
             {
@@ -138,7 +139,7 @@ public sealed class MirrorPulseNamespaceAnchorPermissionPreparationTests
             }.ToString());
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
-            command.CommandText = """
+            command.CommandText = !enabled ? "DROP TRIGGER fail_anchor_intent;" : """
                 CREATE TRIGGER fail_anchor_intent BEFORE INSERT ON namespace_permission_changes
                 BEGIN SELECT RAISE(ABORT, 'Synthetic permission intent insert failure.'); END;
                 """;

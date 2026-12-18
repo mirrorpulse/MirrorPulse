@@ -63,13 +63,6 @@ public sealed partial class MirrorPulseProductCatalog
         try
         {
             ThrowIfDisposed();
-            await using SqliteCommand create = _connection.CreateCommand();
-            create.CommandText = """
-                CREATE TABLE IF NOT EXISTS edition_adapter_receipts (
-                    package_sha256 TEXT PRIMARY KEY NOT NULL
-                );
-                """;
-            await create.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             await using SqliteCommand read = _connection.CreateCommand();
             read.CommandText = "SELECT 1 FROM edition_adapter_receipts WHERE package_sha256 = $digest;";
             read.Parameters.AddWithValue("$digest", digest.Hexadecimal);

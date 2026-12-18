@@ -178,12 +178,15 @@ public sealed class MirrorPulseJournalSupersedingTests
         {
             await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(paths))
                 foreach (MirrorPulseMutationIntent intent in intents) await catalog.PrepareMutationAsync(intent);
-            await ExecuteSqlAsync(paths, $"""
-                CREATE TRIGGER fail_last_coalescing_member BEFORE INSERT ON journal_coalescing_members
-                WHEN NEW.operation_id='{intents[1].OperationId:D}' BEGIN SELECT RAISE(ABORT,'Injected member-write failure'); END;
-                """);
             await using (var failing = await MirrorPulseProductCatalog.OpenAsync(paths))
+            {
+                await ExecuteSqlAsync(paths, $"""
+                    CREATE TRIGGER fail_last_coalescing_member BEFORE INSERT ON journal_coalescing_members
+                    WHEN NEW.operation_id='{intents[1].OperationId:D}' BEGIN SELECT RAISE(ABORT,'Injected member-write failure'); END;
+                    """);
                 await Assert.ThrowsExactlyAsync<SqliteException>(() => failing.PrepareJournalCoalescingWithUnstartedIntentsAsync(plan, window, intents));
+                await ExecuteSqlAsync(paths, "DROP TRIGGER fail_last_coalescing_member;");
+            }
             await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths);
             Assert.IsEmpty(await reopened.ReadJournalCoalescingPlansAsync());
             Assert.HasCount(2, await reopened.ReadIncompleteMutationsAsync());

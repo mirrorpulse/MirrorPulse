@@ -44,9 +44,9 @@ public sealed partial class MirrorPulseAtomicDirectoryJournalTests
             foreach (var original in originals)
                 Assert.AreEqual(MirrorPulseMutationState.RemoteAccepted, (await catalog.ReadMutationAsync(original.OperationId))!.State);
         }
+        if (cut == "catalog-commit") await fixture.ProductSqlAsync("DROP TRIGGER interrupt_atomic_ack;");
         await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
         await using var official = await fixture.OpenJournalAsync();
-        if (cut == "catalog-commit") await fixture.ProductSqlAsync("DROP TRIGGER interrupt_atomic_ack;");
         Assert.HasCount(1, await reopened.ReadPendingAtomicDirectoryJournalAsync(null, 4, default));
         int calls = 0;
         var recovery = new MirrorPulseAtomicDirectoryJournalAcknowledgement(reopened, official, async (ids, token) =>
