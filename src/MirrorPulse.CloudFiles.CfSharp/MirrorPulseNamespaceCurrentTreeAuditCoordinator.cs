@@ -118,8 +118,11 @@ public sealed class MirrorPulseNamespaceCurrentTreeAuditCoordinator(CloudFileSys
                 var selectedNames = roots.Select(root => root.Context.Location.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 await foreach (var item in fileSystem.Root.EnumerateLocalChildrenAsync(cancellationToken: stop).ConfigureAwait(false))
                 {
-                    if (scopeRoot is not null && !selectedNames.Contains(item.RelativePath.Replace('\\', '/'))) continue;
-                    if (item.Kind != CloudItemKind.Directory || !actualRootNames.Add(item.RelativePath.Replace('\\', '/')))
+                    string name = item.RelativePath.Replace('\\', '/');
+                    if (!selectedNames.Contains(name) && (scopeRoot is not null ||
+                        await catalog.HasUnassignedNamespaceReviewAsync(MirrorPulseNamespaceObservationReview.UnassignedNameId(name), stop).ConfigureAwait(false)))
+                        continue;
+                    if (item.Kind != CloudItemKind.Directory || !actualRootNames.Add(name))
                         throw new InvalidDataException("The actual sync-root contains an unexpected first-level entry.");
                 }
                 if (!actualRootNames.SetEquals(roots.Select(root => root.Context.Location.RelativePath)))

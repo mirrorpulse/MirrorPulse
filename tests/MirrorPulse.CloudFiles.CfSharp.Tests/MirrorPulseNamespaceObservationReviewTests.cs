@@ -7,6 +7,15 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseNamespaceObservationReviewTests
 {
     [TestMethod]
+    public void LooseRootChildrenCannotBeReclassifiedByCaseOrEscapeTheirScope()
+    {
+        Assert.AreEqual(MirrorPulseNamespaceObservationReview.UnassignedNameId("Files"),
+            MirrorPulseNamespaceObservationReview.UnassignedNameId("files"));
+        foreach (string invalid in new[] { "", ".", "..", "Files/child", @"Files\child" })
+            Assert.ThrowsExactly<InvalidDataException>(() => MirrorPulseNamespaceObservationReview.UnassignedNameId(invalid));
+    }
+
+    [TestMethod]
     public void UnregisteredReplacementsAndUnsettledMovesCannotBorrowANameOrAnIdentity()
     {
         var root = RootId.New();

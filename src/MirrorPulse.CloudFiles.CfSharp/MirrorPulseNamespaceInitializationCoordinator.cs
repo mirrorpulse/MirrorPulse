@@ -183,9 +183,14 @@ public sealed class MirrorPulseNamespaceInitializationCoordinator(CloudFileSyste
                 var expected = registrations.ToDictionary(root => root.DirectoryName, StringComparer.OrdinalIgnoreCase);
                 var observed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 await foreach (var item in fileSystem.Root.EnumerateLocalChildrenAsync(cancellationToken: stop).ConfigureAwait(false))
-                    if (item.Kind != CloudItemKind.Directory || !expected.ContainsKey(item.RelativePath.Replace('\\', '/')) ||
-                        !observed.Add(item.RelativePath.Replace('\\', '/')))
+                {
+                    string name = item.RelativePath.Replace('\\', '/');
+                    if (!expected.TryGetValue(name, out var root) &&
+                        await catalog.HasUnassignedNamespaceReviewAsync(MirrorPulseNamespaceObservationReview.UnassignedNameId(name), stop).ConfigureAwait(false))
+                        continue;
+                    if (item.Kind != CloudItemKind.Directory || root?.DirectoryName != name || !observed.Add(name))
                         throw new InvalidDataException("An unregistered sync-root entry requires explicit recovery before parent permissions can change.");
+                }
                 if (observed.Count != expected.Count)
                     throw new InvalidOperationException("Configured root entries must exist before original-tree initialization.");
             }).ConfigureAwait(false);

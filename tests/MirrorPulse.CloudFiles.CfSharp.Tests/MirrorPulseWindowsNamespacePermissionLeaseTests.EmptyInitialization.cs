@@ -48,9 +48,24 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync(timeout.Token)); Assert.IsEmpty(worker.Calls);
                 if (owner == 0) { original = member; firstRole = execution.RoleSid.Value; }
                 else { Assert.AreEqual(original, member); Assert.AreNotEqual(firstRole, execution.RoleSid.Value); }
-                var ordinary = Directory.CreateDirectory(Path.Combine(paths.SyncRootPath, "unowned"));
-                await AssertOrdinaryCreationAsync(ordinary.FullName, timeout.Token);
-                ordinary.Delete();
+                string loose = Path.Combine(paths.SyncRootPath, "unowned");
+                string marker = Path.Combine(loose, "marker.txt");
+                if (owner == 0)
+                {
+                    Directory.CreateDirectory(loose);
+                    await AssertOrdinaryCreationAsync(loose, timeout.Token);
+                    await File.WriteAllTextAsync(marker, "private", timeout.Token);
+                }
+                else
+                {
+                    Assert.AreEqual("private", await File.ReadAllTextAsync(marker, timeout.Token));
+                    var review = (await catalog.ReadBlockedLocalOperationsAsync(timeout.Token)).Single(row =>
+                        row.OperationId == MirrorPulseNamespaceObservationReview.UnassignedNameId("unowned"));
+                    Assert.IsNull(review.InstanceId);
+                    Assert.AreEqual(MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, review.Reason);
+                    Assert.IsNull(await catalog.ReadNamespaceMemberChildAsync(member.MemberId, "unowned", timeout.Token));
+                    Assert.IsEmpty(worker.Calls);
+                }
                 TestContext.WriteLine($"EmptyAutomaticStartup: owner={owner}; warmedSetupLibrary=False; adapterRoots=0; actualAnchor=True; currentRole=True; immutableAnchorMember=True; ordinaryCreationPreserved=True; sourceCalls=0; defaultHostStartup=True.");
             }
         }

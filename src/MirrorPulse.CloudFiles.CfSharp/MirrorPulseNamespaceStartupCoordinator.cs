@@ -259,9 +259,19 @@ internal sealed class MirrorPulseNamespaceStartupCoordinator(CloudFileSystem fil
         var existing = new List<RootRegistration>();
         await foreach (var child in fileSystem.Root.EnumerateLocalChildrenAsync(cancellationToken: token).ConfigureAwait(false))
         {
-            var root = configured.SingleOrDefault(root => root.DirectoryName == child.RelativePath.Replace('\\', '/'));
-            if (child.Kind != CloudItemKind.Directory || root is null)
-                throw new InvalidDataException("An unknown first-level entry prevents namespace startup.");
+            string name = child.RelativePath.Replace('\\', '/');
+            var root = configured.SingleOrDefault(root => string.Equals(root.DirectoryName, name, StringComparison.OrdinalIgnoreCase));
+            var review = MirrorPulseNamespaceObservationReview.UnassignedNameId(name);
+            if (root is null)
+            {
+                // Do not descend, import, change access or contact a Worker for a loose item.
+                await catalog.SaveBlockedLocalOperationAsync(new(review, null, name,
+                    MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, DateTimeOffset.UtcNow), token).ConfigureAwait(false);
+                continue;
+            }
+            if (child.Kind != CloudItemKind.Directory || root.DirectoryName != name ||
+                await catalog.HasUnassignedNamespaceReviewAsync(review, token).ConfigureAwait(false))
+                throw new InvalidDataException("A configured first-level name requires explicit identity review.");
             existing.Add(root);
         }
         return existing;

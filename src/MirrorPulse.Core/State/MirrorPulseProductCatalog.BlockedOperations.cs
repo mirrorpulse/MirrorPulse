@@ -121,6 +121,21 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    internal async Task<bool> HasUnassignedNamespaceReviewAsync(Guid id, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var query = _connection.CreateCommand();
+            query.CommandText = "SELECT 1 FROM blocked_local_operations WHERE operation_id=$id AND instance_id IS NULL AND reason=$review;";
+            query.Parameters.AddWithValue("$id", id.ToString("D"));
+            query.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
+            return await query.ExecuteScalarAsync(token).ConfigureAwait(false) is not null;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task ClearBlockedLocalOperationAsync(Guid operationId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);

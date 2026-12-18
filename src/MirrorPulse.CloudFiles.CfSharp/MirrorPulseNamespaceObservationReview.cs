@@ -10,6 +10,15 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
     MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor)
 {
+    // This key fences a name only. It never supplies object identity or authorizes adoption.
+    internal static Guid UnassignedNameId(string name)
+    {
+        if (string.IsNullOrEmpty(name) || name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0)
+            throw new InvalidDataException("Expected an immediate child of the sync root.");
+        return new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes("unassigned-root/" + name.ToUpperInvariant())).AsSpan(0, 16));
+    }
+
     internal static bool Matches(MirrorPulseNamespaceMemberInspection observed, RootId root, string path, bool directory,
         MirrorPulseNamespaceMemberLocation location, MirrorPulseNamespaceMemberIdentity identity)
     {
