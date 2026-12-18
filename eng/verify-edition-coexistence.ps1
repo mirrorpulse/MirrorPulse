@@ -4,6 +4,7 @@ param(
     [ValidateSet('X64', 'Arm64')][string]$ExpectedArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString(),
     [string]$DirectLocalPackagePath,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$DirectLocalPackageSha256,
+    [ValidateSet('none','running','stopped','offline')][string]$RemovalScenario = 'none',
     [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization
 )
@@ -25,6 +26,10 @@ if ([bool]$DirectLocalPackagePath -xor [bool]$DirectLocalPackageSha256) {
 }
 if ($RunInstalledSoak -and (!$DirectLocalPackagePath -or $VerifyInstalledAuthorization)) {
     throw 'The installed soak needs the signed direct Local test configuration.'
+}
+if ($RemovalScenario -ne 'none' -and (!$DirectLocalPackagePath -or $VerifyInstalledAuthorization -or
+    $RunInstalledSoak -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $architecture -ine 'Arm64')) {
+    throw 'Direct removal requires the signed Local fixture on a disposable hosted ARM64 desktop.'
 }
 $directPackage = $null
 $directManifest = $null
@@ -889,16 +894,21 @@ $directProfile
     }
 
     $evidence.phase = 'Custom edition uninstall'
-    $null = Invoke-EditionCli $custom @('--no-start', 'host', 'stop')
-    if ((Invoke-ShellCheck $custom -Unregister) -cne 'Absent') { throw 'Could not remove the test registration.' }
-    Remove-AppxPackage -Package $custom.Installed.PackageFullName
+    if ($RemovalScenario -ne 'none') {
+        . (Join-Path $PSScriptRoot 'installed-direct-removal.ps1')
+        Invoke-InstalledDirectRemoval
+    } else {
+        $null = Invoke-EditionCli $custom @('--no-start', 'host', 'stop')
+        if ((Invoke-ShellCheck $custom -Unregister) -cne 'Absent') { throw 'Could not remove the test registration.' }
+        Remove-AppxPackage -Package $custom.Installed.PackageFullName
+    }
     if ((Get-AppxPackage -Name $custom.PackageName) -or (Test-Path -LiteralPath $custom.AliasPath) -or
         (Get-EditionHost $standard) -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Present') {
         throw 'Uninstall left the custom alias or disturbed the running standard edition.'
     }
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
     if ((Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Uninstall changed the standard icon.' }
-    if ($directPackage -and [IO.File]::ReadAllText($sourceFile) -cne $content) { throw 'Uninstall changed source bytes.' }
+    if ($directPackage -and $RemovalScenario -ne 'offline' -and [IO.File]::ReadAllText($sourceFile) -cne $content) { throw 'Uninstall changed source bytes.' }
     $evidence.standardStillRunningAfterCustomUninstall = $true
     if ($VerifyInstalledAuthorization) {
         $evidence.phase = 'Installed WinUI authorization'

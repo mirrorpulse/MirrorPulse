@@ -1,0 +1,70 @@
+# Only invoked for a disposable, signed Local fixture in a fresh hosted VM.
+function Get-RemoteInventory([string]$Directory) {
+    @(Get-ChildItem -LiteralPath $Directory -Force -Recurse -File | Sort-Object FullName | ForEach-Object {
+        [IO.Path]::GetRelativePath($Directory, $_.FullName) + ':' + (Get-FileHash -LiteralPath $_.FullName).Hash
+    })
+}
+
+function Invoke-InstalledDirectRemoval {
+    $report = [ordered]@{ scenario=$RemovalScenario; hostRunning=$false }
+    $evidence.directRemoval = $report
+    $evidence.phase = 'Prepare partial and online content'
+    $before = @(Get-RemoteInventory $source)
+    if ($before.Count -lt 6) { throw 'Missing remote controls.' }
+    foreach ($file in 'stream.bin','notes.txt') {
+        $path = "$directLabel/$file"
+        $change = Invoke-EditionCli $custom @('--no-start','sync','free-space','--path',$path,'--wait','--operation-id',[guid]::NewGuid().ToString('D'))
+        $state = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',$path)
+        if ($change.state -cne 'completed' -or $state.contentAvailability -cne 'OnlineOnly') {
+            throw 'Expected an evicted fixture before the range read.'
+        }
+    }
+    $stream = Join-Path $mediaRoot 'stream.bin'
+    $handle = [IO.FileStream]::new($stream, 'Open', 'Read', 'ReadWrite, Delete', 4096, 'RandomAccess')
+    try {
+        $buffer = [byte[]]::new(4096)
+        if ($handle.Read($buffer, 0, $buffer.Length) -ne $buffer.Length) { throw 'Short range read.' }
+    } finally { $handle.Dispose() }
+    $state = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/stream.bin")
+    $report.rangeState = $state.contentAvailability
+    if ($report.rangeState -cne 'PartiallyAvailable') { throw 'The partial hydration control was not reached.' }
+
+    $evidence.phase = 'Prepare direct removal'
+    $roots = @(Get-EditionDataRoots $custom)
+    $remote = $source
+    if ($RemovalScenario -eq 'running') {
+        $report.hostRunning = (Get-EditionHost $custom) -eq $custom.HostId
+        if (!$report.hostRunning) { throw 'Missing live Host.' }
+    } else {
+        $null = Invoke-EditionCli $custom @('--no-start','host','stop')
+        if (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue) { throw 'Host still running.' }
+        if ($RemovalScenario -eq 'offline') {
+            $remote = Join-Path $scratch 'disconnected-source'
+            [IO.Directory]::Move($source, $remote)
+        }
+        $dirty = Join-Path $mediaRoot 'pending-local.txt'
+        $pending = [guid]::NewGuid().ToString('D')
+        [IO.File]::WriteAllText($dirty, $pending)
+    }
+    if ((Invoke-ShellCheck $custom) -cne 'Present') { throw 'Missing registration before OS removal.' }
+    $evidence.phase = 'Remove the custom package without unregistering'
+    Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
+    $evidence.phase = 'Measure direct removal before fixture cleanup'
+    $report.packageAbsent = !(Get-AppxPackage -Name $custom.PackageName)
+    $report.aliasAbsent = !(Test-Path -LiteralPath $custom.AliasPath)
+    $report.remainingDataRoots = @($roots | Where-Object { Test-Path -LiteralPath $_ }).Count
+    $report.hostExited = !(Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue)
+    $report.remoteUnchanged = !(Compare-Object $before @(Get-RemoteInventory $remote))
+    $report.otherEditionLive = (Get-EditionHost $standard) -eq $standard.HostId -and (Invoke-ShellCheck $standard) -ceq 'Present'
+    $report.shell = Invoke-ShellCheck $custom
+    $report.remainingReparsePoints = @(@($rootPath,$mediaRoot,$managed,$stream,(Join-Path $mediaRoot 'notes.txt')) |
+        Where-Object { (Test-Path -LiteralPath $_) -and ([IO.File]::GetAttributes($_) -band [IO.FileAttributes]::ReparsePoint) }).Count
+    $report.residentPreserved = (Test-Path -LiteralPath $managed) -and [IO.File]::ReadAllText($managed) -ceq $content
+    $report.pendingPreserved = $RemovalScenario -eq 'running' -or
+        ((Test-Path -LiteralPath $dirty) -and [IO.File]::ReadAllText($dirty) -ceq $pending)
+    if (!$report.packageAbsent -or !$report.aliasAbsent -or !$report.hostExited -or !$report.remoteUnchanged -or
+        !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or
+        $report.remainingDataRoots -or !$report.residentPreserved -or !$report.pendingPreserved) {
+        throw 'Direct removal did not preserve user data and clear managed state.'
+    }
+}

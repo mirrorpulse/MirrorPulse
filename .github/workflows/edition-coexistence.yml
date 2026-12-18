@@ -3,6 +3,9 @@ name: Installed edition coexistence
 on:
   workflow_call:
     inputs:
+      removal_scenario:
+        type: string
+        default: none
       run_installed_soak:
         type: boolean
         default: false
@@ -79,6 +82,7 @@ jobs:
       - name: Build, install and verify both editions in one account
         shell: pwsh
         env:
+          REMOVAL_SCENARIO: ${{ inputs.removal_scenario }}
           RUN_INSTALLED_SOAK: ${{ inputs.run_installed_soak }}
           VERIFY_SIGNED_DIRECT_LOCAL: ${{ inputs.verify_signed_direct_local }}
           VERIFY_INSTALLED_AUTHORIZATION: ${{ inputs.verify_installed_authorization }}
@@ -96,12 +100,13 @@ jobs:
             $arguments.VerifyInstalledAuthorization = $true
           }
           if ($env:RUN_INSTALLED_SOAK -ceq 'true') { $arguments.RunInstalledSoak = $true }
+          if ($env:REMOVAL_SCENARIO) { $arguments.RemovalScenario = $env:REMOVAL_SCENARIO }
           ./eng/verify-edition-coexistence.ps1 @arguments
       - name: Retain edition coexistence observations
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: edition-coexistence-arm64
+          name: edition-coexistence-arm64${{ inputs.removal_scenario && inputs.removal_scenario != 'none' && format('-{0}', inputs.removal_scenario) || '' }}
           path: |
             artifacts/edition-coexistence.json
             artifacts/installed-soak.json
