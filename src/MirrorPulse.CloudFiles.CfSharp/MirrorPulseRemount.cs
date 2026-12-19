@@ -110,12 +110,14 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
         if (remaining.Count != 0) throw new InvalidDataException("A retained member is missing.");
     }
 
-    internal async Task ProjectAsync(RemovalPlan plan, CancellationToken token)
+    internal async Task ProjectAsync(RemovalPlan plan, Action<RegistrationStage> phase, CancellationToken token)
     {
+        phase(RegistrationStage.InspectRetainedTree);
         await VerifyLocalTreeAsync(plan, false, token).ConfigureAwait(false);
         foreach (var row in plan.Members)
         {
             token.ThrowIfCancellationRequested();
+            phase(RegistrationStage.Project);
             CloudItem item = row.Directory ? fileSystem.GetDirectory(row.Path) : fileSystem.GetFile(row.Path);
             await using var lease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(item, router, token).ConfigureAwait(false);
             var facts = await lease.InspectAsync(token).ConfigureAwait(false);
@@ -129,18 +131,33 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 throw new InvalidDataException("A local member changed during remount.");
             if (row.Directory)
             {
+                phase(RegistrationStage.ConvertDirectory);
                 if (!before.IsPlaceholder)
                     await item.ConvertToPlaceholderAsync(identity, CloudPlaceholderConversionOptions.CreateBuilder()
                         .WithInSyncState().WithPopulationState(CloudDirectoryPopulationState.Partial).Build(), token).ConfigureAwait(false);
             }
             else
             {
+                phase(RegistrationStage.ConfirmFile);
                 var request = CreateRequest(plan.Root, row, before.IsPlaceholder);
                 var receipt = await ((CloudFile)item).ConfirmUploadedContentAsync(request, token).ConfigureAwait(false);
                 if (receipt.Outcome is not (CloudContentConfirmationOutcome.Confirmed or CloudContentConfirmationOutcome.AlreadyConfirmed) ||
                     !receipt.NativeConfirmationVerified || !receipt.DurableProjectionCommitted || receipt.BytesVerified != row.Length)
+                {
+                    phase(receipt.Outcome switch
+                    {
+                        CloudContentConfirmationOutcome.Busy => RegistrationStage.FileBusy,
+                        CloudContentConfirmationOutcome.IdentityMismatch or CloudContentConfirmationOutcome.LocalObjectMismatch =>
+                            RegistrationStage.FileIdentityChanged,
+                        CloudContentConfirmationOutcome.ContentMismatch => RegistrationStage.FileContentChanged,
+                        CloudContentConfirmationOutcome.NotFullyLocal => RegistrationStage.FileUnavailable,
+                        _ when receipt.NativeConfirmationVerified => RegistrationStage.FileProjectionFailed,
+                        _ => RegistrationStage.ConfirmFile
+                    });
                     throw new IOException("Windows did not confirm the original content and identity.");
+                }
             }
+            phase(RegistrationStage.ReadBackMember);
             var after = await item.InspectAsync(token).ConfigureAwait(false);
             if (after.LocalBinding != binding || !after.IsPlaceholder || !after.PlaceholderIdentity.Span.SequenceEqual(row.Identity) ||
                 after.SynchronizationState != CloudSynchronizationState.InSync)

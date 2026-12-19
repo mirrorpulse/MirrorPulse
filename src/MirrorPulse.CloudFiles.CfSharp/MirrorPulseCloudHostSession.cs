@@ -1663,9 +1663,9 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             await register().ConfigureAwait(false);
             // The journal, upload pump, remote poller and ordinary namespace admission
             // remain stopped until the next independent Host startup.
-            phase(RegistrationStage.Project);
+            phase(RegistrationStage.StartProjection);
             await StartLibraryAsync(token).ConfigureAwait(false);
-            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.ProjectAsync(plan, token)).ConfigureAwait(false);
+            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.ProjectAsync(plan, phase, token)).ConfigureAwait(false);
             phase(RegistrationStage.VerifyProjection);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyOriginalsAsync(plan, token)).ConfigureAwait(false);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyLocalTreeAsync(plan, true, token)).ConfigureAwait(false);

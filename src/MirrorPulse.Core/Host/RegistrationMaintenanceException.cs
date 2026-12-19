@@ -4,7 +4,9 @@ public enum RegistrationStage
 {
     CheckStatus, Preview, Recall, Drain, CheckWork, CheckJournal, CheckRoot, CheckInventory,
     CheckMembership, CheckRevision, CheckRemote, CheckResident, Commit, StopRuntime, Unregister,
-    VerifyOrdinaryFiles, StartWorkers, CheckOriginals, Register, Project, VerifyProjection
+    VerifyOrdinaryFiles, StartWorkers, CheckOriginals, Register, Project, VerifyProjection,
+    StartProjection, InspectRetainedTree, ConvertDirectory, ConfirmFile, ReadBackMember,
+    FileBusy, FileIdentityChanged, FileContentChanged, FileUnavailable, FileProjectionFailed
 }
 
 /// <summary>Only a bounded maintenance stage crosses the control boundary.</summary>
