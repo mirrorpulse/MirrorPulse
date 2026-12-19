@@ -2,6 +2,11 @@ name: Direct MSIX removal on disposable ARM64 desktops
 
 on:
   workflow_dispatch:
+    inputs:
+      remount_only:
+        description: Check only populated disconnect and remount during diagnosis
+        type: boolean
+        default: false
   push:
     branches: [develop]
     paths:
@@ -17,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [running, stopped, offline, remount]
+        scenario: ${{ fromJSON(inputs.remount_only && '["remount"]' || '["running","stopped","offline","remount"]') }}
     uses: ./.github/workflows/edition-coexistence.yml
     with:
       verify_signed_direct_local: true
