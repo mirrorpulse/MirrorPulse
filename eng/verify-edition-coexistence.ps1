@@ -910,6 +910,9 @@ $directProfile
     if ((Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Uninstall changed the standard icon.' }
     if ($directPackage -and $RemovalScenario -ne 'offline' -and [IO.File]::ReadAllText($sourceFile) -cne $content) { throw 'Uninstall changed source bytes.' }
     $evidence.standardStillRunningAfterCustomUninstall = $true
+    if ($RemovalScenario -eq 'running') {
+        Test-PopulatedReinstall
+    }
     if ($VerifyInstalledAuthorization) {
         $evidence.phase = 'Installed WinUI authorization'
         . (Join-Path $PSScriptRoot 'installed-authorization-fixture.ps1')

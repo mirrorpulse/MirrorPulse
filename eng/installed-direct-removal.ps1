@@ -78,6 +78,12 @@ function Invoke-InstalledDirectRemoval {
             remoteConflicts=$status.pendingRemoteConflicts; uploadConflicts=$status.pendingUploadConflicts
             backgroundFailure=[bool]$status.backgroundFailures
         }
+        if ($status.blockedOperationCount -gt 0) {
+            $blocked = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
+            $report.beforeDisconnect.blockedReasons = @($blocked.items | Group-Object reason | ForEach-Object {
+                [ordered]@{ reason=$_.Name; count=$_.Count }
+            })
+        }
         $digest = $report.preview.inventorySha256
         if ($digest -cnotmatch '^[0-9A-F]{64}$' -or $report.preview.unsynced -ne 0) { throw 'Missing clean preview.' }
         $memberBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
@@ -174,4 +180,59 @@ function Invoke-InstalledDirectRemoval {
     if (!$report.rootAccess.deleted -or !$report.deploymentAccess.deleted) {
         throw 'A retained directory still restricts ordinary namespace operations after removal.'
     }
+}
+
+# Run after all direct-uninstall assertions and before fixture cleanup. No
+# registration helper or shutdown command may prepare the reverse uninstall.
+function Test-PopulatedReinstall {
+    $report = $evidence.directRemoval
+    $evidence.phase = 'Reinstall over retained user files without a catalog'
+    $retained = @(Get-RemoteInventory $rootPath)
+    $originals = @(Get-RemoteInventory $source)
+    if (!$retained.Count -or (Get-FileHash -LiteralPath $upgrade.FullName).Hash -cne $upgradeHash) {
+        throw 'Missing retained data or original signed package.'
+    }
+    $family = $custom.Installed.PackageFamilyName
+    Add-AppxPackage -Path $upgrade.FullName -ErrorAction Stop
+    $custom.Installed = Get-AppxPackage -Name $custom.PackageName
+    if (!$custom.Installed -or $custom.Installed.PackageFamilyName -cne $family) {
+        throw 'Reinstall changed the package identity.'
+    }
+    $null = Invoke-EditionCli $custom @('--timeout','120','host','start')
+    $custom.HostId = Get-EditionHost $custom
+    $review = $null
+    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(90)
+    do {
+        $page = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
+        $review = @($page.items | Where-Object {
+            $_.relativePath -ceq $directLabel -and $_.reason -ceq 'NamespaceIdentityReviewRequired'
+        })
+        if ($review.Count) { break }
+        Start-Sleep -Milliseconds 500
+    } while ([DateTimeOffset]::UtcNow -lt $deadline)
+    $status = Invoke-EditionCli $custom @('--no-start','status')
+    if ($review.Count -ne 1 -or !$review[0].operationId -or @($status.instances | Where-Object { $_ }).Count -or
+        $status.pendingUploads -ne 0 -or (Invoke-ShellCheck $custom) -cne 'Present' -or
+        (Compare-Object $retained @(Get-RemoteInventory $rootPath)) -or
+        (Compare-Object $originals @(Get-RemoteInventory $source)) -or
+        (Get-EditionHost $standard) -ne $standard.HostId) {
+        throw 'Reinstall failed to isolate the retained directory or disturbed existing data.'
+    }
+    $report.retainedDirectoryHeldForReview = $true
+
+    $evidence.phase = 'Remove running standard edition while reinstalled custom stays live'
+    $roots = @(Get-EditionDataRoots $standard)
+    if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing standard registration.' }
+    Remove-AppxPackage -Package $standard.Installed.PackageFullName -ErrorAction Stop
+    $again = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
+    if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath) -or
+        (Get-Process -Id $standard.HostId -ErrorAction SilentlyContinue) -or
+        @($roots | Where-Object { Test-Path -LiteralPath $_ }).Count -or
+        (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or
+        (Get-EditionHost $custom) -ne $custom.HostId -or $review[0].operationId -cnotin $again.items.operationId -or
+        (Compare-Object $retained @(Get-RemoteInventory $rootPath)) -or
+        (Compare-Object $originals @(Get-RemoteInventory $source))) {
+        throw 'Reverse removal left managed state or disturbed retained user data.'
+    }
+    $report.reverseDirectRemoval = $true
 }
