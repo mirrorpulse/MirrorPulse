@@ -428,7 +428,7 @@ try {
     }
 
     if ($Coalescing) {
-        $coalescingEvidence = Invoke-CliCoalescingContentConflict -InvokeCli { param($arguments) Invoke-MirrorPulseCli $arguments } `
+        $coalescingEvidence = Invoke-CliCoalescingContentConflict -InvokeCli { param($arguments,[int]$exitCode=0) Invoke-MirrorPulseCli -Arguments $arguments -ExpectedExitCode @($exitCode) } `
             -WaitHostStopped { Wait-MirrorPulseHostStopped } `
             -ReadStoppedAudit { param($completed) Invoke-CliStoppedCoalescingOracle -ProbeAssembly $script:probeAssembly -FixtureRoot $runRoot -Completed $completed -Action $CoalescingAction -ControlledCreate:$CreateConflict -MovedFile:$MoveConflict -MoveOnly:$MoveOnlyConflict } `
             -ReadStoppedEdit {

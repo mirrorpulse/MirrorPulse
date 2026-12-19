@@ -425,6 +425,18 @@ function Invoke-CliCoalescingContentConflict {
         $state|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $originals 'rejected-retry.json') -Encoding utf8
         $conflict=$nextChoice
     }
+    function Assert-RejectedChoice([string]$Snapshot,[string]$Reason) {
+        $attempt=[guid]::NewGuid().ToString('D')
+        $response=& $InvokeCli @('--json','--developer-mode','--no-start','conflict','resolve',
+            '--conflict-id',$conflict.conflictId,'--action',$requested,'--operation-id',$attempt,
+            '--snapshot',$Snapshot,'--confirm') 7
+        $refusal=$response.data.conflictCommand
+        if($response.kind -cne 'result' -or $refusal.commandId -cne $attempt -or
+            $refusal.conflictId -cne $conflict.conflictId -or $refusal.state -cne 'failed' -or $refusal.errorCode -cne $Reason){
+            throw "The signed CLI did not reject the independent choice with $Reason."
+        }
+        $refusal|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $originals "$Reason.json") -Encoding utf8
+    }
     $requested=$Action
     $preservation=@()
     if($ArchiveLocal -or $Action -ceq 'KeepBoth'){
@@ -441,6 +453,10 @@ function Invoke-CliCoalescingContentConflict {
             $detail.snapshot -cne $conflict.snapshot -or $requested -cnotin $detail.actions){
             throw 'The original conflict no longer authorizes this deletion.'
         }
+        $changed=if($detail.snapshot[0] -ceq '0'){'1'}else{'0'}
+        Assert-RejectedChoice ($changed+$detail.snapshot.Substring(1)) 'ConflictSnapshotChanged'
+        Assert-CoalescingHash $source $remoteHash $false
+        Assert-CoalescingHash $local $latestHash $false
         $preservation=@('--snapshot',$detail.snapshot,'--confirm')
     }
     $choice=& $ResolveChoice $conflict.conflictId $requested $preservation
@@ -506,6 +522,16 @@ function Invoke-CliCoalescingContentConflict {
         Start-Sleep -Milliseconds 100
     }while([DateTimeOffset]::UtcNow -lt $deadline)
     if($connected.Count -ne 1){throw 'The actual signed Worker did not reconnect after the choice.'}
+    if($requested -cin @('DeleteLocal','DeleteRemote')){
+        Assert-RejectedChoice $conflict.snapshot 'ConflictNoLongerPending'
+    }
+    if($Action -ceq 'KeepLocal'){
+        $retired=& $InvokeCli @('--json','--developer-mode','--no-start','operation','get','--operation-id',$retryId)
+        if($retired.data.operationId -cne $retryId -or $retired.data.state -cne 'superseded' -or
+            $retired.data.targetId -cne $retry.data.conflictCommand.conflictId -or $retired.data.action -cne 'retry'){
+            throw 'Restart lost the exact superseded Retry receipt.'
+        }
+    }
     $replayed=& $InvokeCli (@('--json','--developer-mode','--no-start','conflict','resolve','--conflict-id',$conflict.conflictId,'--action',$requested,'--operation-id',$command.ToString('D'))+$preservation)
     $history=& $InvokeCli @('--json','--developer-mode','--no-start','conflict','list','--history','--limit','10')
     $record=@($history.data.items|Where-Object {$_.operation.commandId -ceq $command.ToString('D')})
@@ -556,6 +582,8 @@ function Invoke-CliCoalescingContentConflict {
     if($Action -ceq 'KeepLocal'){$report.rejectedRetryCommandId=$retryId}
     if($Action -cin @('DeleteLocal','DeleteRemote')){
         $report.preservedLocalSha256=$before.preservedLocalSha256
+        $report.staleSnapshotRejected=$true
+        $report.freshDuplicateRejectedAfterRestart=$true
         $report.localAbsent=$true
         $report.remoteAbsent=($Action -ceq 'DeleteRemote')
     }
