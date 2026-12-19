@@ -547,7 +547,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         return ToControlSettings(_configuration, await EditionStartup.ReadAsync().ConfigureAwait(false))
-            with { RemovalState = _session.RemovalState };
+            with
+        { RemovalState = _session.RemovalState };
     }
 
     public async Task<IReadOnlyList<MirrorPulseControlRootStatus>> ReadRootsAsync(CancellationToken cancellationToken = default)

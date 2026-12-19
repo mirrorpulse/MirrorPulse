@@ -13,7 +13,8 @@ public sealed class MirrorPulseNamespaceObservationReviewTests
         var member = Guid.NewGuid();
         var item = Guid.NewGuid();
         var observed = new MirrorPulseNamespaceMemberInspection(member, Guid.NewGuid(), RootId.New(), "Docs/file",
-            false, null, DateTimeOffset.UtcNow) { OrdinaryFileId = 98 };
+            false, null, DateTimeOffset.UtcNow)
+        { OrdinaryFileId = 98 };
         var identity = new MirrorPulseNamespaceMemberIdentity(member, item, "remote", null, null, null);
         CloudItemState Saved(long? local = 98, string? revision = "revision", string path = "Docs/file",
             string remote = "remote", bool deleted = false) =>
