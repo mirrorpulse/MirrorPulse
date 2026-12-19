@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using MirrorPulse.Core.Configuration;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Core.Tests;

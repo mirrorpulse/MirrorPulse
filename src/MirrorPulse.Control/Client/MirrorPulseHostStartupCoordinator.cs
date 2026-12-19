@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Host;
-using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Control.Client;
 
@@ -52,7 +51,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
     {
         var kind = (CatalogRecoveryKind)exitCode;
         if (Enum.IsDefined(kind))
-            return new("mp.catalog." + kind, CatalogRecoveryException.Guidance(kind), Core.Contracts.ErrorCategory.Storage,
+            return new("mp.catalog." + kind, CatalogRecoveryGuidance.For(kind), Core.Contracts.ErrorCategory.Storage,
                 retryable: kind == CatalogRecoveryKind.CatalogInUse);
         return new(MirrorPulseControlErrorCodes.HostStartFailed,
             "The MirrorPulse Host exited before opening its control channel.",
