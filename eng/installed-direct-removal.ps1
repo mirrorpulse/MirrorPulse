@@ -28,6 +28,15 @@ function Test-RemovedDirectory([string]$Directory) {
     return $result
 }
 
+# Inspect only the two disposable registration IDs. Never modify Explorer state.
+function Get-EditionRegistrationCount($Edition) {
+    $registration = "$($Edition.Prefix)!$sid!Default"
+    $suffix = "SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager\$registration"
+    return @('HKLM:', 'HKCU:' | Where-Object {
+        Test-Path -LiteralPath "$_\$suffix" -PathType Container -ErrorAction Stop
+    }).Count
+}
+
 function Invoke-InstalledDirectRemoval {
     $report = [ordered]@{ scenario=$RemovalScenario; hostRunning=$false }
     $evidence.directRemoval = $report
@@ -150,12 +159,19 @@ function Invoke-InstalledDirectRemoval {
         }
     }
     if ((Invoke-ShellCheck $custom) -cne 'Present') { throw 'Missing registration before OS removal.' }
+    $report.registrationKeysBefore = Get-EditionRegistrationCount $custom
+    $standardKeys = Get-EditionRegistrationCount $standard
+    if (!$report.registrationKeysBefore -or !$standardKeys) { throw 'Missing Explorer registration control.' }
     $report.rootProtectedBefore = (Get-Acl -LiteralPath $rootPath).AreAccessRulesProtected
     $report.deploymentProtectedBefore = (Get-Acl -LiteralPath $mediaRoot).AreAccessRulesProtected
     $evidence.phase = 'Remove the custom package without unregistering'
     Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
     $evidence.phase = 'Measure direct removal before fixture cleanup'
     $report.packageAbsent = !(Get-AppxPackage -Name $custom.PackageName)
+    $report.registrationKeysAfter = Get-EditionRegistrationCount $custom
+    if ($report.registrationKeysAfter -or (Get-EditionRegistrationCount $standard) -ne $standardKeys) {
+        throw 'Custom removal left a registration or changed the standard registration.'
+    }
     $report.aliasAbsent = !(Test-Path -LiteralPath $custom.AliasPath)
     $report.remainingDataRoots = @($roots | Where-Object { Test-Path -LiteralPath $_ }).Count
     $report.hostExited = !(Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue)
@@ -224,6 +240,10 @@ function Test-PopulatedReinstall {
     $roots = @(Get-EditionDataRoots $standard)
     if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing standard registration.' }
     Remove-AppxPackage -Package $standard.Installed.PackageFullName -ErrorAction Stop
+    $report.standardRegistrationKeysAfter = Get-EditionRegistrationCount $standard
+    if ($report.standardRegistrationKeysAfter -or (Get-EditionRegistrationCount $custom) -ne $report.registrationKeysBefore) {
+        throw 'Standard removal left a registration or changed the custom registration.'
+    }
     $again = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
     if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath) -or
         (Get-Process -Id $standard.HostId -ErrorAction SilentlyContinue) -or
