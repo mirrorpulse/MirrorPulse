@@ -25,6 +25,20 @@ control channel opens. The CLI returns exit code `9` for these storage errors.
 | `mp.catalog.CatalogCorrupt` | Keep the database, journal and backups together. Contact support before restoring anything. |
 | `mp.catalog.CatalogRecoveryRequired` | Leave the stored schema unchanged and give support the recovery code. |
 
+With the Host stopped, choose **Back up catalog locally** in the recovery
+banner or run `mp host backup`. This command uses the installed Host without
+starting synchronization. It checks the edition’s exclusive catalog lease,
+copies committed SQLite data including WAL changes, then reopens and checks
+the copy before publishing it. It never upgrades the original schema.
+A successful operation creates a separate `state/product.db.recovery-*.backup`
+in the edition’s private data folder. This only covers the product catalog.
+It cannot restore file contents, protected credentials or the Cloud Files
+journal. Uninstalling the edition can remove this copy.
+
+If the integrity check fails, leave the original files in place. For help,
+[report the recovery code](https://github.com/mirrorpulse/MirrorPulse/issues)
+and app version. Do not attach your database, backups, logs or private paths.
+
 Keep the original files and backups private. Do not delete journal files,
 reset version numbers or reinstall to clear a startup error.
 

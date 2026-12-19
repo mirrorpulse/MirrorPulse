@@ -90,6 +90,13 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         try
         {
+            if (action.Equals("backup", StringComparison.OrdinalIgnoreCase))
+            {
+                await _startup.BackupCatalogAsync(cancellationToken).ConfigureAwait(false);
+                await MirrorPulseCliOutputFormatter.WriteDataAsync(new { CatalogBackupVerified = true },
+                    MirrorPulseHostStartupCoordinator.BackupComplete, json, output, cancellationToken).ConfigureAwait(false);
+                return MirrorPulseControlExitCodes.Success;
+            }
             MirrorPulseHostStatus status = action.ToLowerInvariant() switch
             {
                 "status" => await _client.GetHostStatusAsync(cancellationToken).ConfigureAwait(false),

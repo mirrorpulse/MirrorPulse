@@ -12,9 +12,9 @@ if (!MirrorPulsePlatform.IsCurrentSupported())
     return 8;
 }
 
-if (args.Length > 1 || (args.Length == 1 && args[0] != "--run-once"))
+if (args.Length > 1 || (args.Length == 1 && args[0] is not ("--run-once" or "--backup-catalog")))
 {
-    Console.Error.WriteLine("Usage: MirrorPulse.Host [--run-once]");
+    Console.Error.WriteLine("Usage: MirrorPulse.Host [--run-once | --backup-catalog]");
     return 2;
 }
 
@@ -29,6 +29,11 @@ var paths = new MirrorPulseStoragePaths(syncRoot, dataRoot);
 
 try
 {
+    if (args is ["--backup-catalog"])
+    {
+        await MirrorPulseProductCatalog.BackupForHostAsync(paths);
+        return 0;
+    }
     var application = await MirrorPulseHostApplication.CreateAsync(paths);
     using var shutdown = new CancellationTokenSource();
     ConsoleCancelEventHandler cancel = (_, eventArgs) =>

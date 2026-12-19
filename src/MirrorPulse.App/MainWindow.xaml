@@ -55,7 +55,11 @@
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <InfoBar x:Name="RecoveryBar" Grid.Row="1" IsOpen="False" Severity="Error"
-                         AutomationProperties.AutomationId="CatalogRecovery" AutomationProperties.LiveSetting="Assertive" />
+                         AutomationProperties.AutomationId="CatalogRecovery" AutomationProperties.LiveSetting="Assertive">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="BackupCatalog" Content="Back up catalog locally" Click="BackupCatalog_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
                 <Frame x:Name="RootFrame" Grid.Row="2" />
             </Grid>
         </NavigationView>

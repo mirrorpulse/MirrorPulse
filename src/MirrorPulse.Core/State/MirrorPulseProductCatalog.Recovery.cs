@@ -19,12 +19,60 @@ public sealed partial class MirrorPulseProductCatalog
     private const string UnsupportedVersion = "The MP product catalog schema is outside the supported version range.";
 
     /// <summary>Classify failures at the Host boundary before starting any synchronization work.</summary>
-    public static async Task<MirrorPulseProductCatalog> OpenForHostAsync(
-        MirrorPulseStoragePaths paths, CancellationToken cancellationToken = default)
+    public static Task<MirrorPulseProductCatalog> OpenForHostAsync(
+        MirrorPulseStoragePaths paths, CancellationToken cancellationToken = default) =>
+        WithRecoveryGuidanceAsync(() => OpenAsync(paths, cancellationToken));
+
+    /// <summary>Back up an offline catalog without applying DDL or starting any sync service.</summary>
+    public static Task<string> BackupForHostAsync(MirrorPulseStoragePaths paths, CancellationToken token = default) =>
+        WithRecoveryGuidanceAsync(async () =>
+        {
+            token.ThrowIfCancellationRequested();
+            string path = paths.ProductCatalogDatabasePath;
+            if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                throw new InvalidDataException("No stored catalog is available.");
+            using var owner = new FileStream(path + ".owner", FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                FileShare.None, 1, FileOptions.DeleteOnClose);
+            string target = path + ".recovery-" + Guid.NewGuid().ToString("N") + ".backup";
+            string pending = target + ".working";
+            var options = new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Mode = SqliteOpenMode.ReadOnly,
+                Cache = SqliteCacheMode.Private,
+                Pooling = false
+            };
+            await using var source = new SqliteConnection(options.ToString());
+            await source.OpenAsync(token).ConfigureAwait(false);
+            long version = await ReadCatalogPragmaAsync(source, "PRAGMA user_version;", token).ConfigureAwait(false);
+            bool created = false;
+            try
+            {
+                await using (var copy = await CopyNewDatabaseAsync(source, pending, () => created = true, token).ConfigureAwait(false))
+                {
+                    await SealSnapshotAsync(copy, version, token).ConfigureAwait(false);
+                }
+                options.DataSource = pending;
+                await using (var readback = new SqliteConnection(options.ToString()))
+                {
+                    await readback.OpenAsync(token).ConfigureAwait(false);
+                    await CheckSnapshotAsync(readback, version, token).ConfigureAwait(false);
+                }
+                token.ThrowIfCancellationRequested();
+                File.Move(pending, target);
+                return target;
+            }
+            finally
+            {
+                if (created && File.Exists(pending)) File.Delete(pending);
+            }
+        });
+
+    private static async Task<T> WithRecoveryGuidanceAsync<T>(Func<Task<T>> operation)
     {
         try
         {
-            return await OpenAsync(paths, cancellationToken).ConfigureAwait(false);
+            return await operation().ConfigureAwait(false);
         }
         catch (InvalidDataException failure) when (failure.Message == UnsupportedVersion)
         {

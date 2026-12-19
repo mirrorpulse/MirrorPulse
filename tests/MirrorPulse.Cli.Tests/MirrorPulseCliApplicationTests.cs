@@ -167,6 +167,7 @@ public sealed class MirrorPulseCliApplicationTests
     [TestMethod]
     [DataRow("status")]
     [DataRow("host start")]
+    [DataRow("host backup")]
     [DataRow("--no-start status")]
     [DataRow("--developer-mode status")]
     public async Task UnsupportedPlatformRejectsBeforeAnyHostOperation(string command)

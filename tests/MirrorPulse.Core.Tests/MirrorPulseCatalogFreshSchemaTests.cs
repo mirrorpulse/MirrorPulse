@@ -109,7 +109,47 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
         await File.WriteAllBytesAsync(paths.ProductCatalogDatabasePath, bytes);
         var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
         Assert.AreEqual("CatalogCorrupt", error.Code);
+        var refused = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.BackupForHostAsync(paths));
+        Assert.AreEqual(CatalogRecoveryKind.CatalogCorrupt, refused.Kind);
+        Assert.IsEmpty(Directory.GetFiles(Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!, "*.backup"));
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath));
+    }
+
+    [TestMethod]
+    public async Task OfflineBackupIncludesCommittedWalWithoutMigratingAnUnknownSchema()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("manual");
+        var directory = Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!;
+        await using (var active = await MirrorPulseProductCatalog.OpenAsync(paths))
+        {
+            var blocked = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.BackupForHostAsync(paths));
+            Assert.AreEqual(CatalogRecoveryKind.CatalogInUse, blocked.Kind);
+            Assert.IsEmpty(Directory.GetFiles(directory, "*.backup"));
+        }
+        await using var writer = Connection(paths);
+        await writer.OpenAsync();
+        await using var command = writer.CreateCommand();
+        command.CommandText = """
+            PRAGMA wal_autocheckpoint=0;
+            CREATE TABLE future_data(value TEXT NOT NULL);
+            INSERT INTO future_data VALUES('retained');
+            PRAGMA user_version=50000;
+            """;
+        await command.ExecuteNonQueryAsync();
+        Assert.IsTrue(File.Exists(paths.ProductCatalogDatabasePath + "-wal"));
+        string backup = await MirrorPulseProductCatalog.BackupForHostAsync(paths);
+        Assert.AreNotEqual(backup, await MirrorPulseProductCatalog.BackupForHostAsync(paths));
+        Assert.IsEmpty(Directory.GetFiles(directory, "*.working"));
+        await using var restored = new SqliteConnection(new SqliteConnectionStringBuilder
+        { DataSource = backup, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        await restored.OpenAsync();
+        await using var read = restored.CreateCommand();
+        read.CommandText = "SELECT value FROM future_data;";
+        Assert.AreEqual("retained", await read.ExecuteScalarAsync());
+        read.CommandText = command.CommandText = "PRAGMA user_version;";
+        Assert.AreEqual(50000L, await read.ExecuteScalarAsync());
+        Assert.AreEqual(50000L, await command.ExecuteScalarAsync());
     }
 
     [TestMethod]

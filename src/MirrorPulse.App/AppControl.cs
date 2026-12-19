@@ -14,6 +14,12 @@ internal static class AppControl
         await Client.WaitForHostReadyAsync(token).ConfigureAwait(false);
     }
 
+    public static async Task BackupCatalogAsync(CancellationToken token)
+    {
+        await using var startup = new MirrorPulseHostStartupCoordinator(options: new() { InstalledHostPath = InstalledHost });
+        await startup.BackupCatalogAsync(token);
+    }
+
     public static MirrorPulseControlClient Client { get; } = CreateClient();
 
     private static MirrorPulseControlClient CreateClient()

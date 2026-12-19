@@ -78,6 +78,23 @@ public sealed partial class MainWindow : Window
         return true;
     }
 
+    private async void BackupCatalog_Click(object sender, RoutedEventArgs args)
+    {
+        BackupCatalog.IsEnabled = false;
+        try
+        {
+            await AppControl.BackupCatalogAsync(_windowLifetime);
+            if (!_windowLifetime.IsCancellationRequested)
+                RecoveryBar.Message = MirrorPulseHostStartupCoordinator.BackupComplete;
+        }
+        catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
+        catch (MirrorPulseControlException error)
+        {
+            RecoveryBar.Message = error.Error.Message;
+            BackupCatalog.IsEnabled = true;
+        }
+    }
+
     internal void NavigateHome() => RootFrame.Navigate(typeof(MainPage));
 
     internal void ApplyTheme(string theme)

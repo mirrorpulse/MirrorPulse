@@ -25,17 +25,13 @@ public sealed partial class MirrorPulseProductCatalog
         string backup = prefix + ".backup";
         long generation = await ReadCatalogPragmaAsync(source, "PRAGMA data_version;", token).ConfigureAwait(false);
         bool publishing = false;
+        bool createdBackup = false;
+        bool createdWorking = false;
         try
         {
-            await using (var snapshot = await CopyNewDatabaseAsync(source, backup, token).ConfigureAwait(false))
+            await using (var snapshot = await CopyNewDatabaseAsync(source, backup, () => createdBackup = true, token).ConfigureAwait(false))
             {
-                // A read-only reopen of a WAL database can leave sidecars next to
-                // the retained backup. Keep the recovery image self-contained.
-                await using var journal = snapshot.CreateCommand();
-                journal.CommandText = "PRAGMA journal_mode=DELETE;";
-                if (await journal.ExecuteScalarAsync(token).ConfigureAwait(false) is not "delete")
-                    throw new IOException("The catalog backup could not be sealed.");
-                await CheckSnapshotAsync(snapshot, originalVersion, token).ConfigureAwait(false);
+                await SealSnapshotAsync(snapshot, originalVersion, token).ConfigureAwait(false);
             }
 
             // Prove that restoration does not depend on the live connection.
@@ -47,7 +43,7 @@ public sealed partial class MirrorPulseProductCatalog
             }.ToString()))
             {
                 await retained.OpenAsync(token).ConfigureAwait(false);
-                await using var copy = await CopyNewDatabaseAsync(retained, working, token).ConfigureAwait(false);
+                await using var copy = await CopyNewDatabaseAsync(retained, working, () => createdWorking = true, token).ConfigureAwait(false);
                 await CheckSnapshotAsync(copy, originalVersion, token).ConfigureAwait(false);
                 if (originalVersion < CurrentSchemaVersion)
                     await CheckLegacySourcesAsync(copy, paths, edition, token).ConfigureAwait(false);
@@ -68,15 +64,26 @@ public sealed partial class MirrorPulseProductCatalog
         }
         finally
         {
-            File.Delete(working);
-            if (!publishing) File.Delete(backup);
+            if (createdWorking) File.Delete(working);
+            if (createdBackup && !publishing) File.Delete(backup);
         }
     }
 
-    private static async Task<SqliteConnection> CopyNewDatabaseAsync(SqliteConnection source, string target, CancellationToken token)
+    private static async Task SealSnapshotAsync(SqliteConnection snapshot, long version, CancellationToken token)
+    {
+        // A read-only reopen of a WAL database can leave sidecars next to
+        // the retained backup. Keep the recovery image self-contained.
+        await using var journal = snapshot.CreateCommand();
+        journal.CommandText = "PRAGMA journal_mode=DELETE;";
+        if (await journal.ExecuteScalarAsync(token).ConfigureAwait(false) is not "delete")
+            throw new IOException("The catalog backup could not be sealed.");
+        await CheckSnapshotAsync(snapshot, version, token).ConfigureAwait(false);
+    }
+
+    private static async Task<SqliteConnection> CopyNewDatabaseAsync(SqliteConnection source, string target, Action created, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        using (new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+        using (new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { created(); }
         var destination = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = target,

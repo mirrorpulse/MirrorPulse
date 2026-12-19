@@ -13,6 +13,7 @@ internal sealed class CommandSchema
         host start
         host stop
         host restart
+        host backup
         sync status
         sync blocked [--limit N] [--cursor CURSOR]
         sync pin --path RELATIVE_PATH [--operation-id GUID] [--wait] [--detach]
