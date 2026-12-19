@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using CfSharp;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
@@ -57,6 +58,17 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
     internal async ValueTask<bool> IsRegisteredAsync(RootId root, string path, bool directory, string? previous, CancellationToken token) =>
         await ReviewAsync(root, path, directory, previous, token).ConfigureAwait(false) == NamespaceReviewResult.MemberVerified;
 
+    // CfSharp creation and conversion rows may omit the scalar local index.
+    // The inspector independently matched the complete registered volume/root/file
+    // tuple against the retained handle. Only an exact NTFS reference fits here.
+    private static bool MatchesRegisteredIndex(MirrorPulseLocalFileBinding? binding, long index)
+    {
+        if (binding is null || binding.SyncRootFileId == Guid.Empty || index == 0) return false;
+        Span<byte> id = stackalloc byte[16];
+        binding.LocalFileId.TryWriteBytes(id);
+        return BinaryPrimitives.ReadInt64LittleEndian(id) == index && BinaryPrimitives.ReadInt64LittleEndian(id[8..]) == 0;
+    }
+
     internal static bool MatchesOrdinaryUpdate(MirrorPulseNamespaceMemberInspection observed,
         MirrorPulseNamespaceMemberIdentity identity, CloudItemState? saved, Guid? originalItem)
     {
@@ -65,7 +77,8 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             identity.ItemId == item && !string.IsNullOrWhiteSpace(identity.RemoteId) &&
             saved is { IsTombstone: false, Kind: CloudItemKind.File } && saved.ItemId == item &&
             saved.RemoteId == identity.RemoteId && !string.IsNullOrWhiteSpace(saved.RemoteRevision) &&
-            saved.RelativePath.Replace('\\', '/') == observed.RelativePath && saved.LocalFileId == local;
+            saved.RelativePath.Replace('\\', '/') == observed.RelativePath && (saved.LocalFileId is null || saved.LocalFileId == local) &&
+            MatchesRegisteredIndex(observed.RegisteredBinding, local);
     }
 
     internal async ValueTask<NamespaceReviewResult> ReviewAsync(RootId root, string path, bool directory, string? previous,
@@ -92,7 +105,7 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
                     entry.Sequence == update.Sequence && entry.ItemId == item;
                 await tx.RollbackAsync(token).ConfigureAwait(false);
                 if (!original) return NamespaceReviewResult.MemberJournalMismatch;
-                if (saved?.LocalFileId != observed.OrdinaryFileId) return NamespaceReviewResult.MemberFileIndexMismatch;
+                if (saved?.LocalFileId is long index && index != observed.OrdinaryFileId) return NamespaceReviewResult.MemberFileIndexMismatch;
                 return MatchesOrdinaryUpdate(observed, identity, saved, item) ? NamespaceReviewResult.MemberVerified : NamespaceReviewResult.MemberOrdinaryUnverified;
             }
             if (result != NamespaceReviewResult.MemberVerified || previous is null) return result;

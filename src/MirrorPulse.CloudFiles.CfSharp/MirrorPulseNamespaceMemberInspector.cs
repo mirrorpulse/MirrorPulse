@@ -12,6 +12,7 @@ public sealed record MirrorPulseNamespaceMemberInspection(Guid MemberId, Guid? A
     string? ContentAvailability = null, string? PinState = null)
 {
     // Internal admission evidence only. Do not expose backend IDs on the control contract.
+    internal MirrorPulseLocalFileBinding? RegisteredBinding { get; init; }
     internal long? OrdinaryFileId { get; init; }
     internal string? NativeRemoteId { get; init; }
 }
@@ -64,6 +65,7 @@ public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSyst
                 facts.IsDirectory, native?.ItemId, facts.ObservedAt, snapshot.ContentAvailability.ToString(), snapshot.PinState.ToString())
             {
                 NativeRemoteId = native?.RemoteId,
+                RegisteredBinding = member.LocalObject,
                 OrdinaryFileId = !isDirectory && !snapshot.IsPlaceholder && snapshot.PlaceholderIdentity.IsEmpty &&
                     snapshot.Attributes is { } attributes && !attributes.HasFlag(FileAttributes.ReparsePoint)
                     ? lease.ReadOrdinaryFileIndex() : null,

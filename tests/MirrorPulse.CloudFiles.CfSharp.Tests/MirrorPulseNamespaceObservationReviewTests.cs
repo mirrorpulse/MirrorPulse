@@ -14,7 +14,7 @@ public sealed class MirrorPulseNamespaceObservationReviewTests
         var item = Guid.NewGuid();
         var observed = new MirrorPulseNamespaceMemberInspection(member, Guid.NewGuid(), RootId.New(), "Docs/file",
             false, null, DateTimeOffset.UtcNow)
-        { OrdinaryFileId = 98 };
+        { OrdinaryFileId = 98, RegisteredBinding = new(4, Guid.NewGuid(), new Guid(98, 0, 0, new byte[8])) };
         var identity = new MirrorPulseNamespaceMemberIdentity(member, item, "remote", null, null, null);
         CloudItemState Saved(long? local = 98, string? revision = "revision", string path = "Docs/file",
             string remote = "remote", bool deleted = false) =>
@@ -23,7 +23,15 @@ public sealed class MirrorPulseNamespaceObservationReviewTests
         bool Matches(CloudItemState? row) => MirrorPulseNamespaceObservationReview.MatchesOrdinaryUpdate(observed, identity, row, item);
         Assert.IsTrue(Matches(saved));
         Assert.IsFalse(Matches(null));
-        Assert.IsFalse(Matches(Saved(local: null)));
+        Assert.IsTrue(Matches(Saved(local: null)));
+        foreach (var mismatch in new[]
+        {
+            observed with { RegisteredBinding = null },
+            observed with { RegisteredBinding = observed.RegisteredBinding with { LocalFileId = new Guid(98, 0, 0, [1, 0, 0, 0, 0, 0, 0, 0]) } },
+            observed with { OrdinaryFileId = 99 },
+            observed with { OrdinaryFileId = null }
+        })
+            Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryUpdate(mismatch, identity, Saved(local: null), item));
         Assert.IsFalse(Matches(Saved(local: 99)));
         Assert.IsFalse(Matches(Saved(revision: null)));
         Assert.IsFalse(Matches(Saved(path: "Docs/File")));
