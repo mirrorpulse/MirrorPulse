@@ -278,6 +278,30 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLease : IMirror
     private const uint ShareRead = 1, ShareWrite = 2, OpenExisting = 3;
     private const uint OpenNoRecall = 0x00100000, OpenReparsePoint = 0x00200000, BackupSemantics = 0x02000000;
     private const uint DirectoryAttribute = 0x10, ReparseAttribute = 0x400;
+    // CloudItemSnapshot.LocalFileId can come from durable state for ordinary files.
+    // Read the live file index from the same handle used for the full membership check.
+    internal long ReadOrdinaryFileIndex()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_isDirectory || (ReadAttributes(_target).Attributes & ReparseAttribute) != 0 ||
+            ValidateRetainedHandle(_target) != 1)
+            throw new InvalidDataException("Expected a single ordinary file.");
+        if (!GetFileInformationByHandle(_target, out var info)) throw new Win32Exception(Marshal.GetLastPInvokeError());
+        return ((long)info.FileIndexHigh << 32) | info.FileIndexLow;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HandleInformation
+    {
+        public uint Attributes, CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
+        public uint Volume, SizeHigh, SizeLow, Links, FileIndexHigh, FileIndexLow;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandle(SafeFileHandle handle, out HandleInformation data);
+
     private const int StandardInformation = 1, AttributeTagInformation = 9, FileIdInformation = 18;
 
     [StructLayout(LayoutKind.Sequential)]

@@ -66,7 +66,7 @@ public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSyst
                 NativeRemoteId = native?.RemoteId,
                 OrdinaryFileId = !isDirectory && !snapshot.IsPlaceholder && snapshot.PlaceholderIdentity.IsEmpty &&
                     snapshot.Attributes is { } attributes && !attributes.HasFlag(FileAttributes.ReparsePoint)
-                    ? snapshot.LocalFileId : null,
+                    ? lease.ReadOrdinaryFileIndex() : null,
             };
         }).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }

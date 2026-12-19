@@ -12,6 +12,9 @@ internal enum NamespaceReviewResult
     MemberParentMismatch,
     MemberLocationMismatch,
     MemberItemMismatch,
+    MemberNativeAbsent,
+    MemberJournalMismatch,
+    MemberFileIndexMismatch,
     MemberOrdinaryUnverified,
     MemberRemoteMismatch,
     MemberMoveUnverified,
@@ -44,7 +47,8 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
         if (observed.RelativePath != path || location.RelativePath != path) return NamespaceReviewResult.MemberLocationMismatch;
         if (observed.ActualParentMemberId is not { } parent || parent == Guid.Empty || location.ParentMemberId != parent)
             return NamespaceReviewResult.MemberParentMismatch;
-        if (observed.NativeItemId is not { } item || item == Guid.Empty || identity.ItemId != item)
+        if (observed.NativeItemId is not { } item) return NamespaceReviewResult.MemberNativeAbsent;
+        if (item == Guid.Empty || identity.ItemId != item)
             return NamespaceReviewResult.MemberItemMismatch;
         return string.IsNullOrWhiteSpace(identity.RemoteId) || identity.RemoteId != observed.NativeRemoteId
             ? NamespaceReviewResult.MemberRemoteMismatch : NamespaceReviewResult.MemberVerified;
@@ -77,18 +81,19 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             var result = Compare(observed, root, path, directory, location, identity);
             // An in-place save can turn a registered placeholder into an ordinary file.
             // Never infer this transition from a path, a fresh creation, or a missing journal item.
-            if (result == NamespaceReviewResult.MemberItemMismatch && observed.OrdinaryFileId is not null &&
+            if (result == NamespaceReviewResult.MemberNativeAbsent && observed.OrdinaryFileId is not null &&
                 previous is null && store is not null &&
                 update is { Kind: MirrorPulseWorkerChangeKind.ContentUpdate, IsDirectory: false, ItemId: Guid item })
             {
                 await using var tx = await store.BeginTransactionAsync(token).ConfigureAwait(false);
                 var entry = await tx.Operations.GetAsync(update.OperationId, token).ConfigureAwait(false);
                 var saved = await tx.Items.GetByItemIdAsync(item, token).ConfigureAwait(false);
-                bool verified = entry is { Kind: CloudStateOperationKind.ContentUpdate } &&
-                    entry.Sequence == update.Sequence && entry.ItemId == item &&
-                    MatchesOrdinaryUpdate(observed, identity, saved, item);
+                bool original = entry is { Kind: CloudStateOperationKind.ContentUpdate } &&
+                    entry.Sequence == update.Sequence && entry.ItemId == item;
                 await tx.RollbackAsync(token).ConfigureAwait(false);
-                return verified ? NamespaceReviewResult.MemberVerified : NamespaceReviewResult.MemberOrdinaryUnverified;
+                if (!original) return NamespaceReviewResult.MemberJournalMismatch;
+                if (saved?.LocalFileId != observed.OrdinaryFileId) return NamespaceReviewResult.MemberFileIndexMismatch;
+                return MatchesOrdinaryUpdate(observed, identity, saved, item) ? NamespaceReviewResult.MemberVerified : NamespaceReviewResult.MemberOrdinaryUnverified;
             }
             if (result != NamespaceReviewResult.MemberVerified || previous is null) return result;
             if (location.CurrentPositionOperationId is not { } position) return NamespaceReviewResult.MemberMoveUnverified;
