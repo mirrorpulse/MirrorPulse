@@ -17,6 +17,21 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseControlContractTests
 {
     [TestMethod]
+    public void EarlyHostExitMapsOnlyReservedCatalogResultsToLocalGuidance()
+    {
+        foreach (var kind in Enum.GetValues<Core.State.CatalogRecoveryKind>())
+        {
+            var failure = MirrorPulseHostStartupCoordinator.StartupExit((int)kind);
+            Assert.AreEqual("mp.catalog." + kind, failure.Code);
+            Assert.AreEqual(Core.State.CatalogRecoveryException.Guidance(kind), failure.Message);
+            Assert.AreEqual(ErrorCategory.Storage, failure.Category);
+            Assert.AreEqual(kind == Core.State.CatalogRecoveryKind.CatalogInUse, failure.Retryable);
+        }
+        foreach (int code in new[] { -1, 0, 1, 2, 8, 40, 46, 70 })
+            Assert.AreEqual(MirrorPulseControlErrorCodes.HostStartFailed, MirrorPulseHostStartupCoordinator.StartupExit(code).Code);
+    }
+
+    [TestMethod]
     public void RegistrationErrorsExposeOnlyKnownStagesWithClientOwnedText()
     {
         foreach (var stage in Enum.GetNames<RegistrationStage>())

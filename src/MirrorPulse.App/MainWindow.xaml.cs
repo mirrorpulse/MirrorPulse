@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Host;
@@ -58,6 +59,13 @@ public sealed partial class MainWindow : Window
             await AppControl.EnsureReadyAsync(_windowLifetime);
             var settings = await AppControl.Client.GetSettingsAsync(_windowLifetime);
             if (!_windowLifetime.IsCancellationRequested) ApplyTheme(settings.Theme);
+        }
+        catch (MirrorPulseControlException failure) when (failure.Error.Code.StartsWith("mp.catalog.", StringComparison.Ordinal))
+        {
+            if (_windowLifetime.IsCancellationRequested) return false;
+            RecoveryBar.Title = failure.Error.Code;
+            RecoveryBar.Message = failure.Error.Message;
+            RecoveryBar.IsOpen = true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

@@ -94,5 +94,5 @@ catch (Exception exception)
         // Preserve the original startup failure when local diagnostics are unavailable.
     }
     Console.Error.WriteLine($"{ProductInfo.Name} Host failed: {exception.Message}");
-    return 1;
+    return exception is CatalogRecoveryException catalogFailure ? (int)catalogFailure.Kind : 1;
 }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Control.Client;
 
@@ -46,6 +47,17 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Process? _startedProcess;
     private bool _disposed;
+
+    internal static ControlError StartupExit(int exitCode)
+    {
+        var kind = (CatalogRecoveryKind)exitCode;
+        if (Enum.IsDefined(kind))
+            return new("mp.catalog." + kind, CatalogRecoveryException.Guidance(kind), Core.Contracts.ErrorCategory.Storage,
+                retryable: kind == CatalogRecoveryKind.CatalogInUse);
+        return new(MirrorPulseControlErrorCodes.HostStartFailed,
+            "The MirrorPulse Host exited before opening its control channel.",
+            Core.Contracts.ErrorCategory.Native, retryable: true);
+    }
 
     public MirrorPulseHostStartupCoordinator(
         MirrorPulseHostLocator? locator = null,
@@ -125,12 +137,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 if (process.HasExited)
                 {
-                    throw new MirrorPulseControlException(
-                        new ControlError(
-                            MirrorPulseControlErrorCodes.HostStartFailed,
-                            "The MirrorPulse Host exited before opening its control channel.",
-                            MirrorPulse.Core.Contracts.ErrorCategory.Native,
-                            retryable: true));
+                    throw new MirrorPulseControlException(StartupExit(process.ExitCode));
                 }
 
                 if (await _locator.IsRunningAsync(

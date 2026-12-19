@@ -3,13 +3,34 @@ using MirrorPulse.Core.Configuration;
 
 namespace MirrorPulse.Core.State;
 
+/// <summary>Host-only process results for clients that cannot yet open the control channel.</summary>
+public enum CatalogRecoveryKind
+{
+    CatalogVersionUnsupported = 41,
+    CatalogStorageFull = 42,
+    CatalogInUse = 43,
+    CatalogCorrupt = 44,
+    CatalogRecoveryRequired = 45,
+}
+
 /// <summary>Stable startup failure without database paths, SQL or user-controlled schema names.</summary>
 public sealed class CatalogRecoveryException : IOException
 {
-    public string Code { get; }
+    public CatalogRecoveryKind Kind { get; }
+    public string Code => Kind.ToString();
 
-    internal CatalogRecoveryException(string code, string guidance, Exception cause)
-        : base($"{code}. {guidance}", cause) => Code = code;
+    internal CatalogRecoveryException(CatalogRecoveryKind kind, Exception cause)
+        : base($"{kind}. {Guidance(kind)}", cause) => Kind = kind;
+
+    public static string Guidance(CatalogRecoveryKind kind) => kind switch
+    {
+        CatalogRecoveryKind.CatalogVersionUnsupported => "Keep the existing data and open it with a compatible version of the app.",
+        CatalogRecoveryKind.CatalogStorageFull => "Free space outside the app data directory, then restart the app.",
+        CatalogRecoveryKind.CatalogInUse => "Wait for the other owner to exit before restarting the app.",
+        CatalogRecoveryKind.CatalogCorrupt => "Keep the database, journal and backups together. Contact support before restoring.",
+        CatalogRecoveryKind.CatalogRecoveryRequired => "Keep the database and backups. Contact support before changing the stored schema.",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
 }
 
 public sealed partial class MirrorPulseProductCatalog
@@ -26,30 +47,25 @@ public sealed partial class MirrorPulseProductCatalog
         }
         catch (InvalidDataException failure) when (failure.Message == UnsupportedVersion)
         {
-            throw new CatalogRecoveryException("CatalogVersionUnsupported",
-                "Keep the existing data and open it with a compatible version of the app.", failure);
+            throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogVersionUnsupported, failure);
         }
         catch (Exception failure) when (failure is SqliteException { SqliteErrorCode: 13 } ||
             failure is IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) })
         {
-            throw new CatalogRecoveryException("CatalogStorageFull",
-                "Free space outside the app data directory, then restart the app.", failure);
+            throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogStorageFull, failure);
         }
         catch (Exception failure) when (failure is SqliteException { SqliteErrorCode: 5 or 6 } ||
             failure is IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) })
         {
-            throw new CatalogRecoveryException("CatalogInUse",
-                "Wait for the other owner to exit before restarting the app.", failure);
+            throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogInUse, failure);
         }
         catch (SqliteException failure) when (failure.SqliteErrorCode is 11 or 26)
         {
-            throw new CatalogRecoveryException("CatalogCorrupt",
-                "Keep the database, journal and backups together. Contact support before restoring.", failure);
+            throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogCorrupt, failure);
         }
         catch (Exception failure) when (failure is InvalidDataException or SqliteException { SqliteErrorCode: 1 or 17 or 19 })
         {
-            throw new CatalogRecoveryException("CatalogRecoveryRequired",
-                "Keep the database and backups. Contact support before changing the stored schema.", failure);
+            throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogRecoveryRequired, failure);
         }
     }
 }
