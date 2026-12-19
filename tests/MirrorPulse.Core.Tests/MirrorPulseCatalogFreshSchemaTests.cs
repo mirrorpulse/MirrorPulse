@@ -12,6 +12,45 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseCatalogFreshSchemaTests
 {
     [TestMethod]
+    [DataRow("namespace_directory_transfer_source_deletions", 113)]
+    [DataRow("namespace_directory_transfer_durable_copies", 117)]
+    [DataRow("namespace_directory_transfer_copy_preparations", 118)]
+    [DataRow("namespace_directory_transfer_start_recoveries", 120)]
+    public async Task DirectoryTransferHistoryIsCreatedOnlyBeforeItsIntroduction(string table, int introduced)
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("transfer");
+        var id = Guid.NewGuid();
+        await using (var catalog = await MirrorPulseProductCatalog.OpenForHostAsync(paths))
+            await catalog.SaveUserCommandAsync(new(id, "status", "original", "pending"));
+        var expected = await ReadSchemaAsync(paths);
+        await RemoveTableAsync(introduced - 1);
+        await using (var migrated = await MirrorPulseProductCatalog.OpenForHostAsync(paths))
+            Assert.AreEqual("original", (await migrated.ReadUserCommandAsync(id))!.TargetId);
+        var actual = await ReadSchemaAsync(paths);
+        CollectionAssert.AreEqual(expected.Definitions, actual.Definitions);
+        Assert.AreEqual(0L, actual.Rows[table]);
+        Assert.AreEqual(expected.Version, actual.Version);
+        await RemoveTableAsync(introduced);
+        var before = await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath);
+        var failure = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(async () =>
+        {
+            await using var unexpected = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        });
+        Assert.AreEqual(CatalogRecoveryKind.CatalogRecoveryRequired, failure.Kind);
+        CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath));
+
+        async Task RemoveTableAsync(int version)
+        {
+            await using var writer = Connection(paths);
+            await writer.OpenAsync();
+            await using var query = writer.CreateCommand();
+            query.CommandText = $"PRAGMA journal_mode=DELETE; DROP TABLE {table}; PRAGMA user_version={version};";
+            await query.ExecuteNonQueryAsync();
+        }
+    }
+
+    [TestMethod]
     [DataRow("PRAGMA user_version=9999;", "CatalogVersionUnsupported")]
     [DataRow("ALTER TABLE user_commands ADD COLUMN private_user_field TEXT;", "CatalogRecoveryRequired")]
     [DataRow("CREATE TRIGGER private_user_trigger AFTER INSERT ON user_commands BEGIN SELECT 1; END;", "CatalogRecoveryRequired")]
