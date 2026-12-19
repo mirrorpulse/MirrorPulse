@@ -4,7 +4,7 @@ using MirrorPulse.Core.Sync;
 namespace MirrorPulse.Core.Conflicts;
 
 /// <summary>
-/// Applies the explicit KeepRemote decision after the caller's safety checks.
+/// Checks whether a rejected upload can enter protected KeepRemote execution.
 /// </summary>
 public static class MirrorPulseConflictKeepRemote
 {
@@ -20,14 +20,4 @@ public static class MirrorPulseConflictKeepRemote
                 rejected.RelativePath == plan.FinalPath && plan.OriginalPath != plan.FinalPath,
             _ => false,
         });
-
-    public static MirrorPulseConflictResolutionResult Apply(
-        MirrorPulseConflictRecord conflict,
-        DateTimeOffset appliedAt,
-        Guid? resolutionId = null) =>
-        MirrorPulseConflictResolutionPlanner.Apply(
-            conflict,
-            MirrorPulseConflictAction.KeepRemote,
-            appliedAt,
-            resolutionId: resolutionId);
 }

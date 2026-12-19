@@ -14,6 +14,36 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    [DataRow(MirrorPulseConflictAction.Retry)]
+    [DataRow(MirrorPulseConflictAction.DeleteLocal)]
+    [DataRow(MirrorPulseConflictAction.DeleteRemote)]
+    [DataRow(MirrorPulseConflictAction.KeepLocal)]
+    [DataRow(MirrorPulseConflictAction.KeepRemote)]
+    [DataRow(MirrorPulseConflictAction.KeepBoth)]
+    public async Task AcceptedChoiceCannotResolveOrChangeDirectionByReplayAfterRestart(MirrorPulseConflictAction action)
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, false);
+        await fixture.SaveAsync(original);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
+        if (action == MirrorPulseConflictAction.KeepBoth)
+            request = request with { Side = MirrorPulseConflictPreservedSide.Local, Destination = Path.Combine(Path.GetTempPath(), "copy.bin") };
+        var snapshot = MirrorPulseProductCatalog.ConflictSnapshot(original);
+        var first = await fixture.Catalog.EnqueueObservedConflictAsync(request, snapshot);
+        await fixture.Catalog.DisposeAsync();
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        Assert.AreEqual("queued", first.State);
+        Assert.AreEqual(first, await catalog.EnqueueObservedConflictAsync(request, snapshot));
+        var other = action == MirrorPulseConflictAction.DeleteRemote ? MirrorPulseConflictAction.DeleteLocal : MirrorPulseConflictAction.DeleteRemote;
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            catalog.EnqueueObservedConflictAsync(new(request.CommandId, original.ConflictId, other), snapshot));
+        await Assert.ThrowsExactlyAsync<ConflictChoiceBusyException>(() =>
+            catalog.EnqueueObservedConflictAsync(new(Guid.NewGuid(), original.ConflictId, other), snapshot));
+        Assert.IsTrue(await catalog.HasPendingUploadConflictAsync(original.ConflictId));
+        Assert.AreEqual(first, await catalog.ReadConflictRequestAsync(request.CommandId));
+    }
+
+    [TestMethod]
     public async Task DisconnectDistinguishesRoutedMetadataHistoryFromOutstandingReviewWithoutDiscardingEither()
     {
         await using var fixture = await Fixture.OpenAsync();
