@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -520,6 +521,27 @@ public sealed class MirrorPulseControlContractTests
             await coordinator.EnsureStartedAsync());
 
         Assert.AreEqual(MirrorPulseControlErrorCodes.HostExecutableNotFound, exception.Error.Code);
+    }
+
+    [TestMethod]
+    public async Task ColdStartObserverUsesNewlyReadyPipeWhileStartupOwnerIsStillBusy()
+    {
+        string pipe = $"MirrorPulse-startup-ready-{Guid.NewGuid():N}";
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pipe.ToUpperInvariant())));
+        using var owner = CurrentUserOwnerLock.Create("host-startup-" + key);
+        Assert.IsTrue(owner.TryAcquire(TimeSpan.Zero));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var observer = new MirrorPulseHostStartupCoordinator(new(pipe), new()
+        {
+            StartTimeout = TimeSpan.FromSeconds(5),
+            InstalledHostPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "Host.exe")
+        });
+        Task observed = observer.EnsureStartedAsync(timeout.Token);
+        await Task.Delay(500, timeout.Token);
+        Assert.IsFalse(observed.IsCompleted);
+        await using var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await Task.WhenAll(server.WaitForConnectionAsync(timeout.Token), observed);
     }
 
     [TestMethod]

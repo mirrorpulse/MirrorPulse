@@ -18,7 +18,7 @@ public sealed record MirrorPulseHostStartupOptions
 
     public bool DeveloperMode { get; init; }
 
-    public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(10);
+    public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromMilliseconds(100);
 
@@ -91,7 +91,13 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                         MirrorPulseControlErrorCodes.HostStartTimeout,
                         "Another client did not complete Host startup before the startup timeout.",
                         MirrorPulse.Core.Contracts.ErrorCategory.Network, retryable: true));
-                await Task.Delay(_options.PollInterval, cancellationToken).ConfigureAwait(false);
+                // Another client can still own startup after the Host opens the pipe.
+                // Observe readiness without competing to launch a second process.
+                var remaining = _options.StartTimeout - lockWait.Elapsed;
+                if (remaining > TimeSpan.Zero && await _locator.IsRunningAsync(
+                        remaining < _options.PollInterval ? remaining : _options.PollInterval,
+                        cancellationToken).ConfigureAwait(false))
+                    return;
             }
 
             if (await _locator.IsRunningAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
@@ -130,8 +136,8 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
             _startedProcess = process;
             // Initialization belongs to the edition once launched. A caller
             // deadline or Ctrl+C stops only this observer.
-            DateTimeOffset deadline = DateTimeOffset.UtcNow + _options.StartTimeout;
-            while (DateTimeOffset.UtcNow < deadline)
+            var startup = Stopwatch.StartNew();
+            while (startup.Elapsed < _options.StartTimeout)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (process.HasExited)
