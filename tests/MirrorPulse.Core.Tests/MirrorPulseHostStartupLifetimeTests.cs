@@ -11,6 +11,19 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseHostStartupLifetimeTests
 {
     [TestMethod]
+    public void MaintenanceFailuresExposeTheStageWithoutTheUnderlyingPrivateMessage()
+    {
+        foreach (var stage in Enum.GetValues<RegistrationStage>())
+        {
+            var failure = new RegistrationMaintenanceException(stage, new IOException("private-filename"));
+            var result = MirrorPulseControlErrorMapper.FromException(failure);
+            Assert.AreEqual("mp.registration." + stage, result.Code);
+            Assert.DoesNotContain("private-filename", result.Message);
+            Assert.IsFalse(result.Retryable);
+        }
+    }
+
+    [TestMethod]
     public void SuspendedRegistrationClosesSyncMutationsButKeepsManagementAvailable()
     {
         ControlResponseEnvelope? Reject(string command) => MirrorPulseControlStartupAdmission.Reject(

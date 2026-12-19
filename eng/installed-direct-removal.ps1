@@ -72,6 +72,12 @@ function Invoke-InstalledDirectRemoval {
 
     if ($RemovalScenario -eq 'remount') {
         $evidence.phase = 'Disconnect the populated edition with the current preview'
+        $status = Invoke-EditionCli $custom @('--no-start','status')
+        $report.beforeDisconnect = [ordered]@{
+            pendingUploads=$status.pendingUploads; blocked=$status.blockedOperationCount
+            remoteConflicts=$status.pendingRemoteConflicts; uploadConflicts=$status.pendingUploadConflicts
+            backgroundFailure=[bool]$status.backgroundFailures
+        }
         $digest = $report.preview.inventorySha256
         if ($digest -cnotmatch '^[0-9A-F]{64}$' -or $report.preview.unsynced -ne 0) { throw 'Missing clean preview.' }
         $memberBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")

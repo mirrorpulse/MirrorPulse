@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using CfSharp;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.CloudFiles.CfSharp;
@@ -10,7 +11,7 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 internal interface IRemovalPreparation
 {
     [SupportedOSPlatform("windows10.0.26100")]
-    ValueTask PrepareRemovalAsync(string digest, bool releaseOnline, Action<RemovalPlan> commit,
+    ValueTask PrepareRemovalAsync(string digest, bool releaseOnline, Action<RemovalPlan> commit, Action<RegistrationStage> phase,
         CancellationToken token);
 }
 
@@ -21,7 +22,7 @@ internal sealed class MirrorPulseRemovalProof(CloudFileSystem fileSystem, Mirror
     MirrorPulseFileAvailability availability, Func<InstanceId, bool> mayDispatch)
 {
     internal async Task<RemovalPlan> VerifyAsync(IReadOnlyList<MirrorPulseRemovalInventory.Entry> entries,
-        bool releaseOnline, CancellationToken token)
+        bool releaseOnline, Action<RegistrationStage> phase, CancellationToken token)
     {
         var rootSnapshot = await fileSystem.Root.InspectAsync(token).ConfigureAwait(false);
         if (rootSnapshot.LocalBinding is not { } anchor || anchor.LocalFileId != anchor.SyncRootFileId)
@@ -32,6 +33,7 @@ internal sealed class MirrorPulseRemovalProof(CloudFileSystem fileSystem, Mirror
         var verifier = new MirrorPulseTransferTargetVerifier(catalog, workers.Stats, workers.Ranges, workers.Directories);
         foreach (var entry in entries)
         {
+            phase(RegistrationStage.CheckMembership);
             token.ThrowIfCancellationRequested();
             if (entry.Binding.SyncRootFileId != anchor.LocalFileId || entry.Binding.VolumeSerialNumber != anchor.VolumeSerialNumber)
                 throw new InvalidDataException("A removal candidate changed roots.");
@@ -73,7 +75,9 @@ internal sealed class MirrorPulseRemovalProof(CloudFileSystem fileSystem, Mirror
             }
             if (entry.Length is not long length || string.IsNullOrWhiteSpace(entry.Revision))
                 throw new InvalidDataException("Missing file length or revision.");
+            phase(RegistrationStage.CheckRevision);
             await availability.RequireReleasableAsync(store, root, address, facts, snapshot, item, token).ConfigureAwait(false);
+            phase(RegistrationStage.CheckRemote);
             var proof = await verifier.ReadStableFileAsync(route, address.RelativePath, length, entry.Revision, null, token).ConfigureAwait(false);
             if (!MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, proof.Entry.RemoteId,
                 CloudPlaceholderIdentity.Decode(snapshot.PlaceholderIdentity.Span)))
@@ -83,6 +87,7 @@ internal sealed class MirrorPulseRemovalProof(CloudFileSystem fileSystem, Mirror
             if (release) continue;
             if (snapshot.ContentAvailability != CloudContentAvailability.FullyAvailable)
                 throw new InvalidOperationException("Retained files must first be fully hydrated.");
+            phase(RegistrationStage.CheckResident);
             await using var data = MirrorPulseTransferSourceDataLease.Open(file.FullPath);
             data.RequireBinding(entry.Binding);
             await data.VerifyAsync(length, proof.Sha256, token).ConfigureAwait(false);

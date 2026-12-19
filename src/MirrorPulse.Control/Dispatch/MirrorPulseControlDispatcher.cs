@@ -99,6 +99,8 @@ public static class MirrorPulseControlErrorMapper
         ArgumentNullException.ThrowIfNull(exception);
         return exception switch
         {
+            MirrorPulse.Core.Host.RegistrationMaintenanceException maintenance => new ControlError(
+                "mp.registration." + maintenance.Stage, maintenance.Message, ErrorCategory.Native),
             MirrorPulse.Core.Sync.MirrorPulseTransferAdmissionBusyException => new ControlError(
                 MirrorPulseControlErrorCodes.HostBusy,
                 "Original local work must settle before a new transfer can be admitted.",

@@ -1,6 +1,7 @@
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Host;
@@ -65,6 +66,7 @@ public sealed partial class MirrorPulseHostApplication
         private async Task<MirrorPulseControlSettings> ChangeRegistrationAsync(string? digest, CancellationToken token)
         {
             await owner._deploymentChanges.WaitAsync(token).ConfigureAwait(false);
+            var stage = RegistrationStage.CheckStatus;
             try
             {
                 owner._hostLease.EnsureHeld();
@@ -79,6 +81,7 @@ public sealed partial class MirrorPulseHostApplication
                     if (status.PendingUploads != 0 || status.PendingRemoteConflicts != 0 || status.PendingUploadConflicts != 0 ||
                         status.BlockedOperationCount != 0 || status.BackgroundFailures is not null)
                         throw new InvalidOperationException("Resolve pending work before disconnecting this edition.");
+                    stage = RegistrationStage.Preview;
                     var preview = await owner._session.PreviewRemovalAsync(token).ConfigureAwait(false);
                     if (preview.InventorySha256 != digest || preview.Unknown != 0 || preview.Unsynced != 0)
                         throw new InvalidOperationException("Inspect this edition again and resolve pending changes.");
@@ -89,14 +92,19 @@ public sealed partial class MirrorPulseHostApplication
                 {
                     if (restore)
                     {
+                        stage = RegistrationStage.StartWorkers;
                         await owner._workers.StartAsync(owner._topology).ConfigureAwait(false);
-                        await owner._session.RestoreVerifiedRootAsync(token).ConfigureAwait(false);
+                        await owner._session.RestoreVerifiedRootAsync(current => stage = current, token).ConfigureAwait(false);
                     }
                     else
-                        await owner._session.DisconnectVerifiedRootAsync(Guid.NewGuid(), digest!, false, token).ConfigureAwait(false);
+                        await owner._session.DisconnectVerifiedRootAsync(Guid.NewGuid(), digest!, false, current => stage = current, token).ConfigureAwait(false);
                     return settings with { UnregisteredHostProcessId = Environment.ProcessId, RemovalState = restore ? null : "Disconnected" };
                 }
                 finally { _ = owner._lifecycleService.CancelAfterResponseAsync(); }
+            }
+            catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+            {
+                throw new RegistrationMaintenanceException(stage, error);
             }
             finally { owner._deploymentChanges.Release(); }
         }

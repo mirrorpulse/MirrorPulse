@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using CfSharp;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.CloudFiles.CfSharp;
@@ -8,7 +9,7 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 [SupportedOSPlatform("windows10.0.26100")]
 internal interface IRemovalRecovery
 {
-    Task RestoreAsync(RemovalPlan plan, Func<Task> register, CancellationToken token);
+    Task RestoreAsync(RemovalPlan plan, Func<Task> register, Action<RegistrationStage> phase, CancellationToken token);
 }
 
 /// <summary>Remount runs without the feed or upload pump. A failure leaves the edition suspended.</summary>

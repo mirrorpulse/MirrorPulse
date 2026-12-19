@@ -1651,23 +1651,27 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
-        public async Task RestoreAsync(RemovalPlan plan, Func<Task> register, CancellationToken token)
+        public async Task RestoreAsync(RemovalPlan plan, Func<Task> register, Action<RegistrationStage> phase, CancellationToken token)
         {
             if (router is null || catalog is null || _namespaceExecution is null || transfers is null)
                 throw new NotSupportedException("Remount requires a complete Host runtime.");
+            phase(RegistrationStage.CheckOriginals);
             var restore = new MirrorPulseRemount(fileSystem, catalog, router, transfers);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyOriginalsAsync(plan, token)).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
+            phase(RegistrationStage.Register);
             await register().ConfigureAwait(false);
             // The journal, upload pump, remote poller and ordinary namespace admission
             // remain stopped until the next independent Host startup.
+            phase(RegistrationStage.Project);
             await StartLibraryAsync(token).ConfigureAwait(false);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.ProjectAsync(plan, token)).ConfigureAwait(false);
+            phase(RegistrationStage.VerifyProjection);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyOriginalsAsync(plan, token)).ConfigureAwait(false);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
-        public async ValueTask PrepareRemovalAsync(string digest, bool releaseOnline, Action<RemovalPlan> commit,
+        public async ValueTask PrepareRemovalAsync(string digest, bool releaseOnline, Action<RemovalPlan> commit, Action<RegistrationStage> phase,
             CancellationToken token)
         {
             if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || router is null || catalog is null ||
@@ -1679,10 +1683,12 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 root.IsRetired || !namespaceWork.IsAdmitted(root.RootId) || !mayDispatch(root.InstanceId)))
                 throw new InvalidOperationException("All deployed roots must be active before removal.");
             var inspector = new MirrorPulseNamespaceMemberInspector(fileSystem, catalog, router, _namespaceExecution, _namespaceActor);
+            phase(RegistrationStage.Preview);
             var candidates = new List<MirrorPulseRemovalInventory.Entry>();
             var preview = await WithCurrentLibraryAsync(stop =>
                 MirrorPulseRemovalInventory.ReadAsync(fileSystem, inspector, catalog, stop, candidates), token).ConfigureAwait(false);
             preview.RequireConfirmed(digest);
+            phase(RegistrationStage.Recall);
             long required = MirrorPulseRemovalInventory.RequiredHydrationBytes(candidates, releaseOnline);
             if (required > 0 && new DriveInfo(Path.GetPathRoot(syncRootPath)!).AvailableFreeSpace < required)
                 throw new IOException("There is not enough free space to retain the requested files.");
@@ -1702,26 +1708,34 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                     await file.HydrateAsync(CloudFileRange.WholeFile, token).ConfigureAwait(false);
                 }).ConfigureAwait(false);
             }
+            phase(RegistrationStage.Drain);
             await using var drain = await namespaceWork.BeginRecoveryAsync(roots.Select(root => root.RootId), token).ConfigureAwait(false);
             await WithAdmittedInstancesLibraryAsync(roots.Select(root => root.InstanceId).Distinct(), async (_, stop) =>
             {
+                phase(RegistrationStage.CheckWork);
                 if (!router.Registrations.SequenceEqual(roots) ||
                     (await catalog.ReadNamespaceDispatchFencedRootsAsync(stop).ConfigureAwait(false)).Count != 0 ||
                     await catalog.AnyIncompleteMutationAsync(_ => true, stop).ConfigureAwait(false) ||
                     (await catalog.ReadPendingConflictPageAsync(1, null, stop).ConfigureAwait(false)).Items.Count != 0)
                     throw new InvalidOperationException("Resolve pending work before disconnecting.");
+                phase(RegistrationStage.CheckJournal);
                 await RequireQuietFeedAsync(feed, stop).ConfigureAwait(false);
+                phase(RegistrationStage.CheckRoot);
                 await MirrorPulseNamespaceCurrentRootSelector.SelectAsync(fileSystem, catalog, roots, stop).ConfigureAwait(false);
+                phase(RegistrationStage.CheckInventory);
                 var entries = new List<MirrorPulseRemovalInventory.Entry>();
                 var current = await MirrorPulseRemovalInventory.ReadAsync(fileSystem, inspector, catalog, stop, entries).ConfigureAwait(false);
                 current.RequireMaterialized(candidates, entries, releaseOnline);
                 var availability = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch);
                 var proof = new MirrorPulseRemovalProof(fileSystem, catalog, router, state.OpenStore, transfers, availability, mayDispatch);
-                var expected = await _namespaceExecution.RunNormalUserOperationAsync(() => proof.VerifyAsync(entries, releaseOnline, stop)).ConfigureAwait(false);
+                var expected = await _namespaceExecution.RunNormalUserOperationAsync(() => proof.VerifyAsync(entries, releaseOnline, phase, stop)).ConfigureAwait(false);
+                phase(RegistrationStage.CheckJournal);
                 await RequireQuietFeedAsync(feed, stop).ConfigureAwait(false);
+                phase(RegistrationStage.CheckInventory);
                 var final = await MirrorPulseRemovalInventory.ReadAsync(fileSystem, inspector, catalog, stop).ConfigureAwait(false);
                 final.RequireConfirmed(current.InventorySha256!);
                 stop.ThrowIfCancellationRequested();
+                phase(RegistrationStage.Commit);
                 commit(expected);
                 return true;
             }, token).ConfigureAwait(false);
@@ -3759,7 +3773,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     }
 
     [SupportedOSPlatform("windows10.0.26100")]
-    public async Task RestoreVerifiedRootAsync(CancellationToken token)
+    public async Task RestoreVerifiedRootAsync(Action<RegistrationStage> phase, CancellationToken token)
     {
         _owner.EnsureHeld();
         if (_started || _runtime is not null || !IsRegistrationSuspended)
@@ -3787,7 +3801,8 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
             }
             await _registration.EnsureRegisteredAsync(_definition, _profile, token).ConfigureAwait(false);
             MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);
-        }, token).ConfigureAwait(false);
+        }, phase, token).ConfigureAwait(false);
+        phase(RegistrationStage.StopRuntime);
         await _runtime.DisposeAsync().ConfigureAwait(false);
         _runtime = null;
         _owner.EnsureHeld();
@@ -3799,7 +3814,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     // The Host serializes deployment and settings changes, and stops this session
     // after any attempt that enters exclusive recovery (including failed drains).
     [SupportedOSPlatform("windows10.0.26100")]
-    public async Task DisconnectVerifiedRootAsync(Guid operationId, string digest, bool releaseOnline, CancellationToken token)
+    public async Task DisconnectVerifiedRootAsync(Guid operationId, string digest, bool releaseOnline, Action<RegistrationStage> phase, CancellationToken token)
     {
         _owner.EnsureHeld();
         if (releaseOnline) throw new NotSupportedException("This remount path requires retaining every original object.");
@@ -3815,15 +3830,18 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
             token.ThrowIfCancellationRequested();
             checkpoint = journal.Begin(operationId, digest, expected);
             RemovalState = checkpoint.Phase.ToString();
-        }, token).ConfigureAwait(false);
+        }, phase, token).ConfigureAwait(false);
         if (checkpoint is null) throw new InvalidOperationException("Removal preparation did not commit.");
         // The checkpoint now owns recovery even if the caller leaves or disposal fails.
         _started = false;
+        phase(RegistrationStage.StopRuntime);
         await _runtime.DisposeAsync().ConfigureAwait(false);
         _runtime = null;
         _owner.EnsureHeld();
         MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);
+        phase(RegistrationStage.Unregister);
         _registration.UnregisterForRemoval(_definition, _profile);
+        phase(RegistrationStage.VerifyOrdinaryFiles);
         await VerifyDisconnectedAsync(journal, checkpoint, CancellationToken.None).ConfigureAwait(false);
     }
 
