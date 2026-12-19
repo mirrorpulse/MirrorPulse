@@ -12,6 +12,7 @@ internal enum NamespaceReviewResult
     MemberParentMismatch,
     MemberLocationMismatch,
     MemberItemMismatch,
+    MemberOrdinaryUnverified,
     MemberRemoteMismatch,
     MemberMoveUnverified,
     MemberVerified,
@@ -52,7 +53,19 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
     internal async ValueTask<bool> IsRegisteredAsync(RootId root, string path, bool directory, string? previous, CancellationToken token) =>
         await ReviewAsync(root, path, directory, previous, token).ConfigureAwait(false) == NamespaceReviewResult.MemberVerified;
 
-    internal async ValueTask<NamespaceReviewResult> ReviewAsync(RootId root, string path, bool directory, string? previous, CancellationToken token)
+    internal static bool MatchesOrdinaryUpdate(MirrorPulseNamespaceMemberInspection observed,
+        MirrorPulseNamespaceMemberIdentity identity, CloudItemState? saved, Guid? originalItem)
+    {
+        return !observed.IsDirectory && observed.NativeItemId is null && observed.NativeRemoteId is null &&
+            observed.OrdinaryFileId is long local && originalItem is Guid item && item != Guid.Empty &&
+            identity.ItemId == item && !string.IsNullOrWhiteSpace(identity.RemoteId) &&
+            saved is { IsTombstone: false, Kind: CloudItemKind.File } && saved.ItemId == item &&
+            saved.RemoteId == identity.RemoteId && !string.IsNullOrWhiteSpace(saved.RemoteRevision) &&
+            saved.RelativePath.Replace('\\', '/') == observed.RelativePath && saved.LocalFileId == local;
+    }
+
+    internal async ValueTask<NamespaceReviewResult> ReviewAsync(RootId root, string path, bool directory, string? previous,
+        CancellationToken token, MirrorPulseWorkerChangeCommand? update = null, ICloudStateStore? store = null)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return NamespaceReviewResult.MemberUnavailable;
         try
@@ -62,6 +75,21 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             var location = await catalog.ReadNamespaceMemberLocationAsync(observed.MemberId, token).ConfigureAwait(false);
             var identity = await catalog.ReadNamespaceMemberIdentityAsync(observed.MemberId, token).ConfigureAwait(false);
             var result = Compare(observed, root, path, directory, location, identity);
+            // An in-place save can turn a registered placeholder into an ordinary file.
+            // Never infer this transition from a path, a fresh creation, or a missing journal item.
+            if (result == NamespaceReviewResult.MemberItemMismatch && observed.OrdinaryFileId is not null &&
+                previous is null && store is not null &&
+                update is { Kind: MirrorPulseWorkerChangeKind.ContentUpdate, IsDirectory: false, ItemId: Guid item })
+            {
+                await using var tx = await store.BeginTransactionAsync(token).ConfigureAwait(false);
+                var entry = await tx.Operations.GetAsync(update.OperationId, token).ConfigureAwait(false);
+                var saved = await tx.Items.GetByItemIdAsync(item, token).ConfigureAwait(false);
+                bool verified = entry is { Kind: CloudStateOperationKind.ContentUpdate } &&
+                    entry.Sequence == update.Sequence && entry.ItemId == item &&
+                    MatchesOrdinaryUpdate(observed, identity, saved, item);
+                await tx.RollbackAsync(token).ConfigureAwait(false);
+                return verified ? NamespaceReviewResult.MemberVerified : NamespaceReviewResult.MemberOrdinaryUnverified;
+            }
             if (result != NamespaceReviewResult.MemberVerified || previous is null) return result;
             if (location.CurrentPositionOperationId is not { } position) return NamespaceReviewResult.MemberMoveUnverified;
             var move = await catalog.ReadNamespaceMemberMoveAsync(position, token).ConfigureAwait(false);

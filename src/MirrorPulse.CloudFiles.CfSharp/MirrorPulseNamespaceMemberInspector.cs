@@ -12,6 +12,7 @@ public sealed record MirrorPulseNamespaceMemberInspection(Guid MemberId, Guid? A
     string? ContentAvailability = null, string? PinState = null)
 {
     // Internal admission evidence only. Do not expose backend IDs on the control contract.
+    internal long? OrdinaryFileId { get; init; }
     internal string? NativeRemoteId { get; init; }
 }
 
@@ -61,7 +62,12 @@ public sealed class MirrorPulseNamespaceMemberInspector(CloudFileSystem fileSyst
             actor.AssertAccess();
             return new MirrorPulseNamespaceMemberInspection(member.MemberId, parentId, member.RootId, facts.RelativePath,
                 facts.IsDirectory, native?.ItemId, facts.ObservedAt, snapshot.ContentAvailability.ToString(), snapshot.PinState.ToString())
-            { NativeRemoteId = native?.RemoteId };
+            {
+                NativeRemoteId = native?.RemoteId,
+                OrdinaryFileId = !isDirectory && !snapshot.IsPlaceholder && snapshot.PlaceholderIdentity.IsEmpty &&
+                    snapshot.Attributes is { } attributes && !attributes.HasFlag(FileAttributes.ReparsePoint)
+                    ? snapshot.LocalFileId : null,
+            };
         }).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 }

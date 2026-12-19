@@ -1,3 +1,4 @@
+using CfSharp;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
 
@@ -6,6 +7,32 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 [TestClass]
 public sealed class MirrorPulseNamespaceObservationReviewTests
 {
+    [TestMethod]
+    public void OrdinarySaveRequiresTheOriginalLiveRemoteIdentityVersionPathAndLocalFile()
+    {
+        var member = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        var observed = new MirrorPulseNamespaceMemberInspection(member, Guid.NewGuid(), RootId.New(), "Docs/file",
+            false, null, DateTimeOffset.UtcNow) { OrdinaryFileId = 98 };
+        var identity = new MirrorPulseNamespaceMemberIdentity(member, item, "remote", null, null, null);
+        CloudItemState Saved(long? local = 98, string? revision = "revision", string path = "Docs/file",
+            string remote = "remote", bool deleted = false) =>
+            new(item, remote, path, CloudItemKind.File, revision, local, deleted, DateTimeOffset.UtcNow);
+        var saved = Saved();
+        bool Matches(CloudItemState? row) => MirrorPulseNamespaceObservationReview.MatchesOrdinaryUpdate(observed, identity, row, item);
+        Assert.IsTrue(Matches(saved));
+        Assert.IsFalse(Matches(null));
+        Assert.IsFalse(Matches(Saved(local: null)));
+        Assert.IsFalse(Matches(Saved(local: 99)));
+        Assert.IsFalse(Matches(Saved(revision: null)));
+        Assert.IsFalse(Matches(Saved(path: "Docs/File")));
+        Assert.IsFalse(Matches(Saved(remote: "other")));
+        Assert.IsFalse(Matches(Saved(deleted: true)));
+        Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryUpdate(observed, identity, saved, Guid.NewGuid()));
+        Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryUpdate(
+            observed with { NativeItemId = Guid.NewGuid() }, identity, saved, item));
+    }
+
     [TestMethod]
     public void LooseRootChildrenCannotBeReclassifiedByCaseOrEscapeTheirScope()
     {
