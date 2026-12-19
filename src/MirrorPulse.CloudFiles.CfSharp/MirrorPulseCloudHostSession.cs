@@ -1733,6 +1733,8 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 await RequireQuietFeedAsync(feed, stop).ConfigureAwait(false);
                 phase(RegistrationStage.CheckInventory);
                 var final = await MirrorPulseRemovalInventory.ReadAsync(fileSystem, inspector, catalog, stop).ConfigureAwait(false);
+                if (await catalog.HasDisconnectBlockerAsync(stop).ConfigureAwait(false))
+                    throw new InvalidOperationException("Resolve blocked local work before disconnecting.");
                 final.RequireConfirmed(current.InventorySha256!);
                 stop.ThrowIfCancellationRequested();
                 phase(RegistrationStage.Commit);

@@ -18,6 +18,26 @@ public sealed record BlockedOperationPage(IReadOnlyList<MirrorPulseBlockedLocalO
 
 public sealed partial class MirrorPulseProductCatalog
 {
+    // Unsupported metadata is a durable outcome retained after acknowledgement.
+    // This check is only for disconnect. The drained feed must independently prove
+    // that no original (including an unacknowledged metadata observation) remains.
+    public async Task<bool> HasDisconnectBlockerAsync(CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT EXISTS(SELECT 1 FROM blocked_local_operations
+                    WHERE reason IS NOT $metadata OR instance_id IS NULL);
+                """;
+            command.Parameters.AddWithValue("$metadata", (int)MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange);
+            return Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture) != 0;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task SaveBlockedLocalOperationAsync(MirrorPulseBlockedLocalOperation operation,
         CancellationToken cancellationToken = default)
     {

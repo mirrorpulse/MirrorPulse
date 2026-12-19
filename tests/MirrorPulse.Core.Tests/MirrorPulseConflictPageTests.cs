@@ -14,6 +14,33 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task DisconnectDistinguishesRoutedMetadataHistoryFromOutstandingReviewWithoutDiscardingEither()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+        var metadata = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Docs/item",
+            MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange, DateTimeOffset.UtcNow);
+        await catalog.SaveBlockedLocalOperationAsync(metadata);
+        Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+        var unrouted = metadata with { OperationId = Guid.NewGuid(), InstanceId = null };
+        await catalog.SaveBlockedLocalOperationAsync(unrouted);
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+        await catalog.ClearBlockedLocalOperationAsync(unrouted.OperationId);
+        foreach (var reason in Enum.GetValues<MirrorPulseLocalOperationBlockReason>()
+            .Where(reason => reason != metadata.Reason).OrderBy(reason => reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired))
+        {
+            var pending = metadata with { OperationId = Guid.NewGuid(), Reason = reason };
+            Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+            await catalog.SaveBlockedLocalOperationAsync(pending);
+            Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default), reason.ToString());
+            await catalog.ClearBlockedLocalOperationAsync(pending.OperationId);
+        }
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+        Assert.Contains(metadata, await catalog.ReadBlockedLocalOperationsAsync());
+    }
+
+    [TestMethod]
     public async Task AutomaticReadmissionCannotClearOrReplaceDeletionReview()
     {
         await using var fixture = await Fixture.OpenAsync();

@@ -1,7 +1,7 @@
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Contracts;
-using MirrorPulse.Core.State;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Host;
@@ -79,7 +79,7 @@ public sealed partial class MirrorPulseHostApplication
                 {
                     var status = await owner.ReadStatusAsync(token).ConfigureAwait(false);
                     if (status.PendingUploads != 0 || status.PendingRemoteConflicts != 0 || status.PendingUploadConflicts != 0 ||
-                        status.BlockedOperationCount != 0 || status.BackgroundFailures is not null)
+                        status.BackgroundFailures is not null || await owner._catalog.HasDisconnectBlockerAsync(token).ConfigureAwait(false))
                         throw new InvalidOperationException("Resolve pending work before disconnecting this edition.");
                     stage = RegistrationStage.Preview;
                     var preview = await owner._session.PreviewRemovalAsync(token).ConfigureAwait(false);
