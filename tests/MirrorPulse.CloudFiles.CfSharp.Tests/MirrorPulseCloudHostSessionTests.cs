@@ -14,6 +14,7 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseCloudHostSessionTests
 {
     [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
     public async Task RemovalRecoveryNeverStartsRegistrationOrCallbacksBeforeVerifiedReconnect()
     {
         var root = Directory.CreateTempSubdirectory("mp-removal-");
@@ -30,11 +31,15 @@ public sealed class MirrorPulseCloudHostSessionTests
             Assert.IsNull(journal.Read());
             var id = Guid.NewGuid();
             string digest = new('A', 64);
-            var current = journal.Begin(id, digest);
-            Assert.AreEqual(current, journal.Begin(id, digest));
-            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Begin(Guid.NewGuid(), digest));
-            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Advance(current, RemovalPhase.Connected));
-            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Advance(current with { InventorySha256 = new('B', 64) }, RemovalPhase.Disconnected));
+            Directory.CreateDirectory(paths.SyncRootPath);
+            string file = Path.Combine(paths.SyncRootPath, "retained");
+            await File.WriteAllTextAsync(file, "data");
+            var tree = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(paths.SyncRootPath, default);
+            var current = journal.Begin(id, digest, tree);
+            Assert.AreEqual(current, journal.Begin(id, digest, tree));
+            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Begin(Guid.NewGuid(), digest, tree));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => journal.AdvanceAsync(current, RemovalPhase.Connected, default));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => journal.AdvanceAsync(current with { InventorySha256 = new('B', 64) }, RemovalPhase.Disconnected, default));
             var foreign = new MirrorPulseRemovalJournal(paths, initial.ShellProfile with { RegistrationId = "another-edition" });
             Assert.ThrowsExactly<InvalidDataException>(() => foreign.Read());
             foreach (var next in new[] { RemovalPhase.Disconnected, RemovalPhase.Reconnecting, RemovalPhase.Connected })
@@ -51,8 +56,16 @@ public sealed class MirrorPulseCloudHostSessionTests
                 }
                 Assert.IsFalse(owner.IsHeld);
                 var previous = current;
-                current = journal.Advance(previous, next);
-                Assert.AreEqual(current, journal.Advance(previous, next));
+                if (next != RemovalPhase.Connected)
+                {
+                    await File.WriteAllTextAsync(file, "edit");
+                    await Assert.ThrowsExactlyAsync<InvalidDataException>(() => journal.AdvanceAsync(previous, next, default));
+                    Assert.AreEqual(previous, journal.Read());
+                    Assert.AreEqual("edit", await File.ReadAllTextAsync(file));
+                    await File.WriteAllTextAsync(file, "data");
+                }
+                current = await journal.AdvanceAsync(previous, next, default);
+                Assert.AreEqual(current, await journal.AdvanceAsync(previous, next, default));
             }
             await using var connected = Create(new());
             await connected.StartAsync();
