@@ -94,6 +94,7 @@ public sealed partial class MirrorPulseHostApplication
                     {
                         stage = RegistrationStage.StartWorkers;
                         await owner._workers.StartAsync(owner._topology).ConfigureAwait(false);
+                        await owner._workers.WaitForMaintenanceConnectionsAsync(owner._topology, token).ConfigureAwait(false);
                         await owner._session.RestoreVerifiedRootAsync(current => stage = current, token).ConfigureAwait(false);
                     }
                     else

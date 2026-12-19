@@ -27,8 +27,11 @@ public sealed partial class AdapterWorkerV2SessionTests
             await using var supervisor = new AdapterInstanceProcessSupervisor(catalog, new WindowsCredentialManagerStore());
             await supervisor.StartAsync(topology);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            while ((await catalog.ReadInstanceRuntimeStateAsync(instanceId, timeout.Token))?.Phase != "Connected")
-                await Task.Delay(25, timeout.Token);
+            await supervisor.WaitForMaintenanceConnectionsAsync(topology, timeout.Token);
+            Assert.AreEqual(2, supervisor.GetConnectedProtocolVersion(instanceId));
+            await Assert.ThrowsAsync<OperationCanceledException>(() => supervisor.WaitForMaintenanceConnectionsAsync(topology, new(true)));
+            var stale = topology with { Instances = [topology.Instances.Single() with { ConfigurationRevision = Guid.NewGuid() }] };
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => supervisor.WaitForMaintenanceConnectionsAsync(stale, timeout.Token));
             Assert.IsFalse(supervisor.SupportsDurableDirectoryMove(instanceId));
             foreach (string key in new[] { "left", "right" })
             {

@@ -85,6 +85,40 @@ public sealed partial class AdapterInstanceProcessSupervisor :
             await LaunchAsync(topology, instance).ConfigureAwait(false);
     }
 
+    // Launch schedules supervision. Only a published Connected handshake
+    // authorizes a maintenance read against the selected installation.
+    public async Task WaitForMaintenanceConnectionsAsync(MirrorPulseAdapterTopology topology, CancellationToken token)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, _shutdown.Token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+        var required = topology.Instances.Where(instance => instance.Enabled).ToArray();
+        try
+        {
+            while (true)
+            {
+                deadline.Token.ThrowIfCancellationRequested();
+                bool ready = true;
+                foreach (var instance in required)
+                {
+                    var id = instance.InstanceId;
+                    if (!_workers.TryGetValue(id, out var run) || run.Completion.IsCompleted ||
+                        run.Token.IsCancellationRequested || IsQuarantined(id))
+                        throw new AdapterWorkerOperationException("Offline");
+                    var connection = ReadConnection(id);
+                    if (connection is null) ready = false;
+                    else if (connection.InstallId != instance.InstallId || connection.ConfigurationRevision != instance.ConfigurationRevision)
+                        throw new InvalidOperationException("The active Adapter configuration changed.");
+                }
+                if (ready) return;
+                await Task.Delay(50, deadline.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested && !_shutdown.IsCancellationRequested)
+        {
+            throw new TimeoutException("The Adapter connection did not become ready for maintenance.");
+        }
+    }
+
     public bool IsQuarantined(InstanceId id) => _quarantined.ContainsKey(id);
 
     public bool HasFailures => !_quarantined.IsEmpty || _workers.Values.Any(run =>
