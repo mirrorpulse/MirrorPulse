@@ -12,7 +12,8 @@ public sealed partial class MirrorPulseHostApplication
     {
         internal Task<MirrorPulseControlConflictList> ReadConflictsAsync(
             ConflictListArguments arguments, CancellationToken cancellationToken) =>
-            MirrorPulseConflictQueries.ReadAsync(owner._catalog, arguments, cancellationToken, owner._topology, owner._paths, owner._session.ReadRemoteChoicesAsync);
+            MirrorPulseConflictQueries.ReadAsync(owner._catalog, arguments, cancellationToken, owner._topology, owner._paths, owner._session.ReadRemoteChoicesAsync,
+                readUpload: owner._session.ReadUploadEvidenceAsync);
 
         internal async Task<MirrorPulseAppStatusResponse> SnoozeConflictAsync(
             Guid conflictId,
@@ -41,7 +42,7 @@ public sealed partial class MirrorPulseHostApplication
                     (!arguments.ConfirmedDeletion || snapshot is null || arguments.CommandId is null))
                     return await RejectAsync("ConflictDeletionConfirmationRequired").ConfigureAwait(false);
                 var page = await MirrorPulseConflictQueries.ReadAsync(owner._catalog, new(1, ConflictId: arguments.ConflictId),
-                    token, owner._topology, owner._paths, owner._session.ReadRemoteChoicesAsync, includeCopies: false).ConfigureAwait(false);
+                    token, owner._topology, owner._paths, owner._session.ReadRemoteChoicesAsync, includeCopies: false, readUpload: owner._session.ReadUploadEvidenceAsync).ConfigureAwait(false);
                 var current = page.Items.SingleOrDefault();
                 if (current is null) return await RejectAsync("ConflictNoLongerPending").ConfigureAwait(false);
                 if (snapshot is not null && snapshot != current.Snapshot)

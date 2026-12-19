@@ -9,6 +9,45 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 public sealed partial class MirrorPulseUploadConflictActions
 {
+    internal async ValueTask<UploadConflictEvidence> ReadEvidenceAsync(MirrorPulseConflictRecord conflict,
+        MirrorPulseJournalCoalescingPlan? group, CancellationToken token)
+    {
+        if (_router is null || !conflict.IsPending || !Guid.TryParse(conflict.ChangeId, out var id) || id == Guid.Empty ||
+            conflict.Source != MirrorPulseConflictSource.Upload) return default;
+        var route = _router.ResolvePath(conflict.RelativePath);
+        if (route.InstanceId != conflict.InstanceId || route.RelativePath.Length == 0) return default;
+        long sequence;
+        Guid? item;
+        bool content;
+        await using (var read = await _state.OpenStore.BeginTransactionAsync(token).ConfigureAwait(false))
+        {
+            var original = await read.Operations.GetAsync(id, token).ConfigureAwait(false);
+            if (original is null || original.Sequence <= 0) return default;
+            sequence = original.Sequence;
+            item = original.ItemId;
+            content = original.Kind == CloudStateOperationKind.ContentUpdate;
+            if (group is not null)
+            {
+                if (group.InstanceId != route.InstanceId || group.RootKey != route.RootKey || group.FinalPath != route.RelativePath ||
+                    group.ItemId == Guid.Empty || item != group.ItemId || !group.Members.Any(row => row.OperationId == id)) return default;
+                foreach (var member in group.Members)
+                {
+                    var row = await read.Operations.GetAsync(member.OperationId, token).ConfigureAwait(false);
+                    if (row is null || row.ItemId != item || row.Sequence != member.Sequence) return default;
+                }
+            }
+            await read.RollbackAsync(token).ConfigureAwait(false);
+        }
+        if (group is not null) return new(true, group.IsDirectory, content, true);
+        var scan = await _feed.BeginScanAsync(token).ConfigureAwait(false);
+        if (scan.RequiresFullRescan || sequence > scan.ThroughSequence) return default;
+        var page = await _feed.ReadPageAsync(scan, sequence - 1, 1, token).ConfigureAwait(false);
+        var change = page.Changes.SingleOrDefault(row => row.OperationId == id && row.Sequence == sequence);
+        if (page.RequiresFullRescan || change is null || change.ItemId != item) return default;
+        var current = _router.ResolvePath(change.RelativePath);
+        return current == route ? new(true, change.IsDirectory, content, item.HasValue && item != Guid.Empty) : default;
+    }
+
     private async ValueTask<MirrorPulseConflictResolution> ApplyExistingDeletionAsync(Guid decisionId,
         MirrorPulseConflictRecord conflict, RootId? admittedRoot, Guid? requestedCommand, CancellationToken token)
     {

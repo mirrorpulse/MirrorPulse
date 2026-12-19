@@ -147,6 +147,17 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                             MirrorPulseConflictReason.StaleRemoteRevision, MirrorPulseVersionComparison.Diverged, baseline, "concurrent-remote", DateTimeOffset.UtcNow);
                         await catalog.SaveUploadConflictAsync(conflict, deadline.Token); center.Upsert(conflict); conflictId = conflict.ConflictId;
                     }
+                    var pendingChoice = await catalog.FindPendingConflictAsync(conflictId, deadline.Token);
+                    Assert.IsNotNull(pendingChoice);
+                    var choiceGroup = await catalog.ReadJournalCoalescingOwnerAsync(Guid.Parse(pendingChoice.ChangeId), deadline.Token);
+                    var evidence = await actions.ReadEvidenceAsync(pendingChoice, choiceGroup, deadline.Token);
+                    Assert.IsTrue(evidence.Present && evidence.Bound && !evidence.Directory);
+                    if (choiceGroup is not null)
+                    {
+                        var changed = choiceGroup.Members.Select(member => member with { Sequence = member.Sequence + 1 }).ToArray();
+                        var stale = await actions.ReadEvidenceAsync(pendingChoice, choiceGroup with { Members = changed }, deadline.Token);
+                        Assert.IsFalse(stale.Present);
+                    }
                     await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(file.FullPath), deadline.Token));
                     if (reauthorize)
                     {

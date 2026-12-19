@@ -287,6 +287,10 @@ public interface IMirrorPulseCloudRuntime : IAsyncDisposable
         ValueTask.FromException<MirrorPulseConflictResolution>(
             new NotSupportedException("This Cloud Files runtime does not resolve upload conflicts."));
 
+    ValueTask<UploadConflictEvidence> ReadUploadEvidenceAsync(MirrorPulseConflictRecord conflict,
+        MirrorPulseJournalCoalescingPlan? group, CancellationToken token) =>
+        ValueTask.FromResult(default(UploadConflictEvidence));
+
     ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(MirrorPulseConflictRecord conflict,
         CancellationToken token) => ValueTask.FromResult((false, false, false));
 
@@ -2693,6 +2697,11 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             }, cancellationToken).ConfigureAwait(false);
         }
 
+        public ValueTask<UploadConflictEvidence> ReadUploadEvidenceAsync(MirrorPulseConflictRecord conflict,
+            MirrorPulseJournalCoalescingPlan? group, CancellationToken token) =>
+            WithInstanceLibraryAsync(conflict.InstanceId, stop =>
+                _conflictActions?.ReadEvidenceAsync(conflict, group, stop) ?? ValueTask.FromResult(default(UploadConflictEvidence)), token);
+
         public ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
             MirrorPulseConflictRecord conflict, CancellationToken token) =>
             WithInstanceLibraryAsync<(bool, bool, bool)>(conflict.InstanceId, async stop =>
@@ -3706,6 +3715,11 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
 
         return _runtime.ApplyUploadConflictAsync(conflictId, action, intent, cancellationToken);
     }
+
+    public ValueTask<UploadConflictEvidence> ReadUploadEvidenceAsync(MirrorPulseConflictRecord conflict,
+        MirrorPulseJournalCoalescingPlan? group, CancellationToken token) =>
+        _started && _runtime is not null ? _runtime.ReadUploadEvidenceAsync(conflict, group, token) :
+            ValueTask.FromResult(default(UploadConflictEvidence));
 
     public ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)> ReadRemoteChoicesAsync(
         MirrorPulseConflictRecord conflict, CancellationToken token) =>

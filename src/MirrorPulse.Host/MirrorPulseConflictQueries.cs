@@ -3,6 +3,7 @@ using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.Host;
 
@@ -12,7 +13,8 @@ internal static class MirrorPulseConflictQueries
         ConflictListArguments arguments, CancellationToken token, MirrorPulseAdapterTopology? topology = null,
         MirrorPulseStoragePaths? paths = null,
         Func<MirrorPulseConflictRecord, CancellationToken, ValueTask<(bool CanDismiss, bool CanApplyDelete, bool CanCopyRemote)>>? readChoices = null,
-        bool includeCopies = true)
+        bool includeCopies = true,
+        Func<MirrorPulseConflictRecord, MirrorPulseJournalCoalescingPlan?, CancellationToken, ValueTask<UploadConflictEvidence>>? readUpload = null)
     {
         var roots = topology?.Roots.ToLookup(root => root.InstanceId);
         MirrorPulseControlConflict Project(MirrorPulseConflictRecord record)
@@ -67,7 +69,7 @@ internal static class MirrorPulseConflictQueries
         {
             if (!upload)
             {
-                if (readChoices is not null)
+                if (conflict.Source == MirrorPulseConflictSource.CfSharpRemote && readChoices is not null)
                 {
                     try
                     {
@@ -83,7 +85,7 @@ internal static class MirrorPulseConflictQueries
                     }
                 }
             }
-            else if (Guid.TryParse(conflict.ChangeId, out var original))
+            else if (Guid.TryParse(conflict.ChangeId, out var original) && original != Guid.Empty)
             {
                 if (await catalog.ReadConflictDeletionOwnerAsync(original, token).ConfigureAwait(false) is { } owner)
                 {
@@ -94,25 +96,36 @@ internal static class MirrorPulseConflictQueries
                     await catalog.ReadConflictKeepRemoteOwnerAsync(original, token).ConfigureAwait(false) is null &&
                     await catalog.ReadConflictKeepBothOwnerAsync(original, token).ConfigureAwait(false) is null)
                 {
-                    bool grouped = await catalog.ReadJournalCoalescingOwnerAsync(original, token).ConfigureAwait(false) is not null;
-                    if (grouped || original == id && await catalog.ReadMutationAsync(original, token).ConfigureAwait(false) is null)
+                    var group = await catalog.ReadJournalCoalescingOwnerAsync(original, token).ConfigureAwait(false);
+                    UploadConflictEvidence evidence = default;
+                    if (readUpload is not null)
                     {
-                        actions.Add("Retry");
-                        if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("KeepLocal");
+                        try { evidence = await readUpload(conflict, group, token).ConfigureAwait(false); }
+                        catch (Exception error) when (error is IOException or InvalidOperationException or InvalidDataException or
+                            UnauthorizedAccessException or KeyNotFoundException)
+                        {
+                            // Keep retained copies readable when live journal evidence is unavailable.
+                        }
                     }
-                    directory = paths is not null && !Path.IsPathRooted(conflict.RelativePath) &&
-                        SourceDirectoryPathNormalizer.IsWithin(paths.SyncRootPath, Path.Combine(paths.SyncRootPath, conflict.RelativePath)) &&
-                        Directory.Exists(Path.Combine(paths.SyncRootPath, conflict.RelativePath));
-                    if (directory)
+                    directory |= evidence.Directory;
+                    if (evidence.Present)
                     {
-                        actions.Remove("KeepLocal");
-                        if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("KeepBoth");
-                    }
-                    else
-                    {
-                        if (grouped && !string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.AddRange(["KeepRemote", "KeepBoth"]);
-                        actions.Add("DeleteLocal");
-                        if (!string.IsNullOrWhiteSpace(conflict.RemoteRevision)) actions.Add("DeleteRemote");
+                        bool versioned = !string.IsNullOrWhiteSpace(conflict.RemoteRevision);
+                        if (group is not null || original == id && await catalog.ReadMutationAsync(original, token).ConfigureAwait(false) is null)
+                        {
+                            actions.Add("Retry");
+                            if (!directory && versioned && (group is not null || evidence.ContentUpdate)) actions.Add("KeepLocal");
+                        }
+                        if (directory)
+                        {
+                            if (versioned && evidence.Bound) actions.Add("KeepBoth");
+                        }
+                        else if (evidence.Bound)
+                        {
+                            if (group is not null && versioned) actions.AddRange(["KeepRemote", "KeepBoth"]);
+                            actions.Add("DeleteLocal");
+                            if (versioned) actions.Add("DeleteRemote");
+                        }
                     }
                 }
             }

@@ -23,6 +23,9 @@ public enum MirrorPulseConflictStatus
     Dismissed,
 }
 
+/// <summary>Read-only evidence about the current official upload journal. Does not authorize an effect.</summary>
+public readonly record struct UploadConflictEvidence(bool Present, bool Directory, bool ContentUpdate, bool Bound);
+
 public enum MirrorPulseConflictSource
 {
     Upload,

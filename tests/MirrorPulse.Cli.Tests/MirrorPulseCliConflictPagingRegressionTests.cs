@@ -17,6 +17,43 @@ namespace MirrorPulse.Cli.Tests;
 [TestClass]
 public sealed class MirrorPulseCliConflictPagingRegressionTests
 {
+    private static readonly string[] OriginalFileActions = ["Retry", "KeepLocal", "DeleteLocal", "DeleteRemote"];
+    private static readonly string[] UnboundActions = ["Retry"];
+    private static readonly string[] DirectoryActions = ["Retry", "KeepBoth"];
+
+    [TestMethod]
+    public async Task UploadActionsRequireCurrentOriginalEvidenceAndNeverInferDirectoryFromPath()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var id = Guid.NewGuid();
+        var instanceId = InstanceId.New();
+        var conflict = new MirrorPulseConflictRecord(id, instanceId, id.ToString("D"), "Docs/item",
+            MirrorPulseConflictReason.Content, MirrorPulseVersionComparison.Unknown, "local", "version",
+            DateTimeOffset.UtcNow, source: MirrorPulseConflictSource.Upload);
+        await fixture.Catalog.SaveUploadConflictAsync(conflict);
+        var adapter = AdapterId.Parse("example.protocolfixture");
+        var instance = new AdapterInstance(adapter, InstallId.New(), instanceId, "Fixture",
+            new Dictionary<string, string>(), [], Path.Combine(fixture.Paths.DataRootPath, "files"),
+            Path.Combine(fixture.Paths.DataRootPath, "transfers"), true, AdapterLifecycleState.Enabled, null, DateTimeOffset.UtcNow);
+        var root = new RootRegistration(adapter, instanceId, RootId.New(), "files", "Docs", "Docs",
+            false, RootRegistrationState.Active, DateTimeOffset.UtcNow);
+        var topology = new MirrorPulseAdapterTopology([], [instance], [root]);
+        async Task<MirrorPulseControlConflict> Read(UploadConflictEvidence evidence) =>
+            (await MirrorPulse.Host.MirrorPulseConflictQueries.ReadAsync(fixture.Catalog, new(ConflictId: id), default,
+                topology, fixture.Paths, readUpload: (_, _, _) => ValueTask.FromResult(evidence))).Items.Single();
+        var missing = await Read(default);
+        Assert.IsEmpty(missing.Actions!);
+        Assert.AreEqual("ConflictOriginalUnavailable", missing.ActionBlockReason);
+        var file = await Read(new(true, false, true, true));
+        CollectionAssert.AreEquivalent(OriginalFileActions, file.Actions!.ToArray());
+        var unbound = await Read(new(true, false, false, false));
+        CollectionAssert.AreEqual(UnboundActions, unbound.Actions!.ToArray());
+        var directory = await Read(new(true, true, false, true));
+        CollectionAssert.AreEquivalent(DirectoryActions, directory.Actions!.ToArray());
+        Assert.AreEqual("ConflictDirectoryUnsupported", directory.BlockedActions!["DeleteRemote"]);
+        Assert.IsEmpty((await Read(default)).Actions!);
+    }
+
     [TestMethod]
     public async Task MissingRemoteEpochKeepsDetailWithoutAdvertisingDismissal()
     {
