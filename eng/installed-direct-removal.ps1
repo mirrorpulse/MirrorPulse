@@ -70,10 +70,43 @@ function Invoke-InstalledDirectRemoval {
         throw 'The preview hydrated an online item.'
     }
 
+    if ($RemovalScenario -eq 'remount') {
+        $evidence.phase = 'Disconnect the populated edition with the current preview'
+        $digest = $report.preview.inventorySha256
+        if ($digest -cnotmatch '^[0-9A-F]{64}$' -or $report.preview.unsynced -ne 0) { throw 'Missing clean preview.' }
+        $memberBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
+        $detached = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remove-placeholders',$digest,'--confirm')
+        if ($detached.removalState -cne 'Disconnected' -or $detached.unregisteredHostProcessId -ne $custom.HostId -or
+            (Invoke-ShellCheck $custom) -cne 'Absent') { throw 'Disconnect did not retire the original Host and registration.' }
+        $evidence.phase = 'Check ordinary files before restarting the Host'
+        foreach ($name in $mediaNames) {
+            $path = Join-Path $mediaRoot $name
+            if (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
+                (Get-FileHash -LiteralPath $path).Hash -cne $mediaHashes[$name]) { throw 'A retained file changed.' }
+        }
+        if (Compare-Object $before @(Get-RemoteInventory $source)) { throw 'Disconnect changed the remote tree.' }
+        $report.detachedBytesVerified = $true
+        $evidence.phase = 'Check suspended startup and explicit remount'
+        $paused = Invoke-EditionCli $custom @('--timeout','120','config')
+        if ($paused.removalState -cne 'Disconnected' -or (Invoke-ShellCheck $custom) -cne 'Absent' -or
+            (Get-EditionHost $standard) -ne $standard.HostId) { throw 'Startup lost suspension or disturbed the other edition.' }
+        $report.suspendedAfterRestart = $true
+        $restored = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remount','--confirm')
+        if ($restored.removalState -or (Invoke-ShellCheck $custom) -cne 'Present') { throw 'Remount did not restore registration.' }
+        $evidence.phase = 'Verify resumed membership and original remote bytes'
+        $null = Invoke-EditionCli $custom @('--timeout','120','host','start')
+        $custom.HostId = Get-EditionHost $custom
+        $memberAfter = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
+        if (!$memberBefore.memberId -or $memberBefore.memberId -ne $memberAfter.memberId -or
+            $memberBefore.nativeItemId -ne $memberAfter.nativeItemId -or $memberAfter.contentAvailability -cne 'FullyAvailable' -or
+            (Compare-Object $before @(Get-RemoteInventory $source))) { throw 'Remount changed identity or remote content.' }
+        $report.remountedOriginalMember = $true
+    }
+
     $evidence.phase = 'Prepare direct removal'
     $roots = @(Get-EditionDataRoots $custom)
     $remote = $source
-    if ($RemovalScenario -eq 'running') {
+    if ($RemovalScenario -in 'running','remount') {
         $report.hostRunning = (Get-EditionHost $custom) -eq $custom.HostId
         if (!$report.hostRunning) { throw 'Missing live Host.' }
     } else {
@@ -122,7 +155,7 @@ function Invoke-InstalledDirectRemoval {
     $report.residentPreserved = (Test-Path -LiteralPath $managed) -and [IO.File]::ReadAllText($managed) -ceq $content
     $report.streamPreserved = (Test-Path -LiteralPath $stream) -and
         (Get-FileHash -LiteralPath $stream).Hash -ceq $mediaHashes['stream.bin']
-    $report.pendingPreserved = $RemovalScenario -eq 'running' -or
+    $report.pendingPreserved = $RemovalScenario -in 'running','remount' -or
         ((Test-Path -LiteralPath $dirty) -and [IO.File]::ReadAllText($dirty) -ceq $pending)
     if (!$report.packageAbsent -or !$report.aliasAbsent -or !$report.hostExited -or !$report.remoteUnchanged -or
         !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or
