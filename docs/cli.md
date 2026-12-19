@@ -12,6 +12,22 @@ During startup, `mp --json --no-start host status` can report `Starting` with
 an optional startup phase. Requests that need the storage session may return
 `mp.control.hostBusy` until startup finishes.
 
+### If the Host cannot open local storage
+
+The app and CLI report a recovery code even when the Host exits before the
+control channel opens. The CLI returns exit code `9` for these storage errors.
+
+| Code | What to do |
+| --- | --- |
+| `mp.catalog.CatalogVersionUnsupported` | Open the existing data with a compatible app version. Keep the edition installed. |
+| `mp.catalog.CatalogStorageFull` | Free space outside the app data folder and restart the app. |
+| `mp.catalog.CatalogInUse` | Wait for the current owner to exit before trying again. |
+| `mp.catalog.CatalogCorrupt` | Keep the database, journal and backups together. Contact support before restoring anything. |
+| `mp.catalog.CatalogRecoveryRequired` | Leave the stored schema unchanged and give support the recovery code. |
+
+Keep the original files and backups private. Do not delete journal files,
+reset version numbers or reinstall to clear a startup error.
+
 ## Connect an Adapter
 
 Install an official signed `.mpadapter` package, find its installation ID,
@@ -114,6 +130,29 @@ it for retries or status queries.
 | `mp namespace transfer prepare OPERATION_ID SOURCE_MEMBER_ID TARGET_PARENT_ID NAME` | Prepare a transfer for later execution. |
 | `mp namespace transfer resume OPERATION_ID` | Continue the original transfer, including after a Host restart. |
 | `mp namespace transfer status OPERATION_ID`, `mp namespace transfer list ROOT_ID` | Inspect transfer progress. |
+
+### Disconnect and reconnect a populated edition
+
+Run `mp --json config --preview-removal` to inspect the local inventory without
+downloading content. Review the file counts and hydration space estimate under
+`data.removalPreview`. Resolve unsynced or unknown items first. Keep all
+deployments enabled, their sources reachable and enough free space for every
+online file. Close editors before confirming.
+
+To retain the files locally and disconnect **the whole edition**, run
+`mp config --remove-placeholders DIGEST --confirm` with the exact
+`inventorySha256` from that preview. This operation can download all online
+content. If the inventory changes, review a new preview. A failed command
+does not prove that the folder is detached. Check `mp config` for its
+registration state before making further changes.
+
+A successful disconnect stops the Host. Starting the Host while disconnected
+leaves synchronization suspended. Keep the same directory and deployment
+settings. Run `mp config --remount --confirm` to verify the retained files
+and remote revisions, then `mp host start` to resume. Unexpected files,
+changed content or a different remote identity can prevent reconnecting.
+Preserve both copies for review. The empty-root command has a separate
+lifecycle and automatically registers again on startup.
 
 ### Namespace recovery
 
