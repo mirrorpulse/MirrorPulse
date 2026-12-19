@@ -134,8 +134,15 @@ function Invoke-InstalledDirectRemoval {
         $restored = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remount','--confirm')
         if ($restored.removalState -or (Invoke-ShellCheck $custom) -cne 'Present') { throw 'Remount did not restore registration.' }
         $evidence.phase = 'Verify resumed membership and original remote bytes'
-        $null = Invoke-EditionCli $custom @('--timeout','120','host','start')
-        $custom.HostId = Get-EditionHost $custom
+        $resumed = Invoke-EditionCli $custom @('--timeout','120','host','start')
+        if ($resumed.processId -le 0 -or $resumed.state -cnotin @('Running','Degraded')) {
+            throw 'The remounted Host did not start.'
+        }
+        Assert-EditionProcess $custom $resumed.processId 'host\MirrorPulse.Host.exe'
+        $custom.HostId = $resumed.processId
+        Wait-DirectHostAdmission 'remountObservation'
+        if ((Get-EditionHost $custom) -ne $resumed.processId) { throw 'The remounted Host changed identity.' }
+        Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
         $memberAfter = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
         if (!$memberBefore.memberId -or $memberBefore.memberId -ne $memberAfter.memberId -or
             $memberBefore.nativeItemId -ne $memberAfter.nativeItemId -or $memberAfter.contentAvailability -cne 'FullyAvailable' -or

@@ -196,6 +196,25 @@ function Assert-EditionProcess($Edition, [int]$ProcessId, [string]$RelativePath)
     } finally { $process.Dispose() }
 }
 
+function Wait-DirectHostAdmission([string]$Observation) {
+    # The control plane can accept queries before the deployment is admitted.
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    do {
+        $current = Invoke-EditionCli $custom @('--no-start','host','status')
+        if ($current.processId -ne $custom.HostId) { throw 'The restarted Host changed identity.' }
+        if ($current.state -ceq 'Running') { break }
+        $view = @(Invoke-EditionCli $custom @('--no-start','root','list') | Where-Object { $_.root.rootId -ceq $directRootId })
+        $status = Invoke-EditionCli $custom @('--no-start','status')
+        $evidence[$Observation] = @{
+            state=$current.state; namespaceReady=$view.namespaceReady; recoveryCode=$view.namespaceRecoveryCode
+            backgroundFailureCount=@($status.backgroundFailures | Where-Object { $_ }).Count
+            workerPhase=$status.instances.phase; workerError=$status.instances.lastErrorCode
+        }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'The restarted Host did not reach Running.' }
+        Start-Sleep -Milliseconds 500
+    } while ($true)
+}
+
 function Get-EditionHost($Edition) {
     $hostStatus = Invoke-EditionCli $Edition @('--no-start', 'host', 'status')
     if ($hostStatus.state -cne 'Running' -or $hostStatus.processId -le 0 -or
@@ -535,22 +554,7 @@ $directProfile
     Assert-EditionProcess $custom $restarted.processId 'host\MirrorPulse.Host.exe'
     $custom.HostId = $restarted.processId
     if ($directPackage) {
-        # The control plane can accept queries before the deployment is admitted.
-        $deadline = [DateTime]::UtcNow.AddSeconds(60)
-        do {
-            $current = Invoke-EditionCli $custom @('--no-start','host','status')
-            if ($current.processId -ne $custom.HostId) { throw 'The restarted Host changed identity.' }
-            if ($current.state -ceq 'Running') { break }
-            $view = @(Invoke-EditionCli $custom @('--no-start','root','list') | Where-Object { $_.root.rootId -ceq $directRootId })
-            $status = Invoke-EditionCli $custom @('--no-start','status')
-            $evidence.restartObservation = @{
-                state=$current.state; namespaceReady=$view.namespaceReady; recoveryCode=$view.namespaceRecoveryCode
-                backgroundFailureCount=@($status.backgroundFailures | Where-Object { $_ }).Count
-                workerPhase=$status.instances.phase; workerError=$status.instances.lastErrorCode
-            }
-            if ([DateTime]::UtcNow -ge $deadline) { throw 'The restarted Host did not reach Running.' }
-            Start-Sleep -Milliseconds 500
-        } while ($true)
+        Wait-DirectHostAdmission 'restartObservation'
     }
     $custom.HostId = Get-EditionHost $custom
     if ($custom.HostId -ne $restarted.processId -or (Get-EditionHost $standard) -ne $standard.HostId -or
