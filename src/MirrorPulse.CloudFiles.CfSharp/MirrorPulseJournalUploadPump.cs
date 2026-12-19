@@ -300,12 +300,12 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
     }
 
     private async ValueTask<bool> RequireMemberAsync(MirrorPulseWorkerChangeCommand command, string relative,
-        string? previous, CancellationToken token)
+        string? previous, CancellationToken token, IReadOnlyList<MirrorPulseWorkerChangeCommand>? moves = null)
     {
         if (_review is null) return true;
         var root = _router.GetRegistration(command.InstanceId, command.RootKey);
         string? from = previous is null ? null : root.DirectoryName + "/" + previous.Replace('\\', '/');
-        var result = await _review.ReviewAsync(root.RootId, relative, command.IsDirectory, from, token, command, _state.OpenStore).ConfigureAwait(false);
+        var result = await _review.ReviewAsync(root.RootId, relative, command.IsDirectory, from, token, command, _state.OpenStore, moves).ConfigureAwait(false);
         if (result == NamespaceReviewResult.MemberVerified) return true;
         await LogDispatchBoundaryAsync(command, result.ToString(), null, token).ConfigureAwait(false);
         await _catalog.SaveBlockedLocalOperationAsync(new(command.OperationId, command.InstanceId, relative,

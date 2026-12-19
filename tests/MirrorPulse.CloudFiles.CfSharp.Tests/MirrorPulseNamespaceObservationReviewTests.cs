@@ -1,12 +1,51 @@
 using CfSharp;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 
 [TestClass]
 public sealed class MirrorPulseNamespaceObservationReviewTests
 {
+    [TestMethod]
+    public async Task CoalescedMovesRequireEveryCompletedOriginalPositionInOrder()
+    {
+        var root = new RootRegistration(AdapterId.Parse("example.moves"), InstanceId.New(), RootId.New(), "docs",
+            "Docs", "Docs", false, RootRegistrationState.Active, DateTimeOffset.UtcNow);
+        var member = Guid.NewGuid();
+        var parent = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        var local = new MirrorPulseLocalFileBinding(1, Guid.NewGuid(), Guid.NewGuid());
+        var identity = new MirrorPulseNamespaceMemberIdentity(member, item, "remote", null, null, null);
+        var observed = new MirrorPulseNamespaceMemberInspection(member, parent, root.RootId, "Docs/end", false, item,
+            DateTimeOffset.UtcNow)
+        { RegisteredBinding = local, NativeRemoteId = "remote" };
+        MirrorPulseNamespaceMoveEndpoint At(string name) => new(parent, local, Guid.NewGuid(), "Docs/" + name);
+        MirrorPulseNamespaceMemberMoveIntent Move(string from, string to) => new(1, Guid.NewGuid(), member, Guid.NewGuid(),
+            root.RootId, local, item, "remote", "owner", "role", At(from), At(to), DateTimeOffset.UtcNow);
+        var first = Move("start", "middle");
+        var last = Move("middle", "end") with { PreviousMoveOperationId = first.OperationId };
+        var location = new MirrorPulseNamespaceMemberLocation(member, parent, "Docs/end", last.OperationId);
+        MirrorPulseWorkerChangeCommand Change(long index, string from, string to) =>
+            new(Guid.NewGuid(), index, root.InstanceId, root.UniquenessKey, MirrorPulseWorkerChangeKind.Move, to,
+                root.UniquenessKey, from, false, item, DateTimeOffset.UtcNow);
+        var one = Change(1, "start", "middle");
+        var two = Change(2, "middle", "end");
+        ValueTask<bool> Check(MirrorPulseNamespaceMemberMoveIntent? original, params MirrorPulseWorkerChangeCommand[] moves) =>
+            MirrorPulseNamespaceObservationReview.MatchesMoveChainAsync(observed, identity, location, root, "Docs/start", moves,
+                id => ValueTask.FromResult(id == last.OperationId ? last : id == first.OperationId ? original : null));
+        Assert.IsTrue(await Check(first, one, two));
+        Assert.IsFalse(await Check(null, one, two));
+        Assert.IsFalse(await Check(first, two));
+        Assert.IsFalse(await Check(first, two, one));
+        Assert.IsFalse(await Check(first, one, two with { PreviousRelativePath = "start" }));
+        Assert.IsFalse(await Check(first, one with { PreviousInstanceId = InstanceId.New() }, two));
+        Assert.IsFalse(await Check(first with { RemoteId = "replaced" }, one, two));
+        Assert.IsFalse(await Check(first with { LocalObject = local with { LocalFileId = Guid.NewGuid() } }, one, two));
+        Assert.IsFalse(await Check(first with { Target = At("wrong") }, one, two));
+    }
+
     [TestMethod]
     public void OrdinarySaveRequiresTheOriginalLiveRemoteIdentityVersionPathAndLocalFile()
     {

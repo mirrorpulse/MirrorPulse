@@ -82,7 +82,8 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
     }
 
     internal async ValueTask<NamespaceReviewResult> ReviewAsync(RootId root, string path, bool directory, string? previous,
-        CancellationToken token, MirrorPulseWorkerChangeCommand? update = null, ICloudStateStore? store = null)
+        CancellationToken token, MirrorPulseWorkerChangeCommand? update = null, ICloudStateStore? store = null,
+        IReadOnlyList<MirrorPulseWorkerChangeCommand>? moves = null)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return NamespaceReviewResult.MemberUnavailable;
         try
@@ -109,6 +110,15 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
                 return MatchesOrdinaryUpdate(observed, identity, saved, item) ? NamespaceReviewResult.MemberVerified : NamespaceReviewResult.MemberOrdinaryUnverified;
             }
             if (result != NamespaceReviewResult.MemberVerified || previous is null) return result;
+            if (moves is { Count: > 0 } && update is not null)
+            {
+                var registration = router.GetRegistration(update.InstanceId, update.RootKey);
+                return await MatchesMoveChainAsync(observed, identity, location, registration, previous, moves, async id =>
+                {
+                    if (await catalog.ReadNamespaceMemberMoveCompletionAsync(id, token).ConfigureAwait(false) is null) return null;
+                    return await catalog.ReadNamespaceMemberMoveAsync(id, token).ConfigureAwait(false);
+                }).ConfigureAwait(false) ? NamespaceReviewResult.MemberVerified : NamespaceReviewResult.MemberMoveUnverified;
+            }
             if (location.CurrentPositionOperationId is not { } position) return NamespaceReviewResult.MemberMoveUnverified;
             var move = await catalog.ReadNamespaceMemberMoveAsync(position, token).ConfigureAwait(false);
             return move is not null && move.MemberId == observed.MemberId && move.RootId == root &&
@@ -123,5 +133,38 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             // No usable identity evidence. Leave the original in the feed and the file in place.
             return NamespaceReviewResult.MemberUnavailable;
         }
+    }
+
+    // A coalesced rename may cross several completed positions, including a return to
+    // the original name. Walk the exact journal edges backwards from the live member.
+    internal static async ValueTask<bool> MatchesMoveChainAsync(MirrorPulseNamespaceMemberInspection observed,
+        MirrorPulseNamespaceMemberIdentity identity, MirrorPulseNamespaceMemberLocation location, RootRegistration root,
+        string previous, IReadOnlyList<MirrorPulseWorkerChangeCommand> moves,
+        Func<Guid, ValueTask<MirrorPulseNamespaceMemberMoveIntent?>> completed)
+    {
+        var position = location.CurrentPositionOperationId;
+        var parent = location.ParentMemberId;
+        string path = location.RelativePath;
+        var visited = new HashSet<Guid>();
+        for (int i = moves.Count - 1; i >= 0; i--)
+        {
+            var row = moves[i];
+            if (position is not Guid id || !visited.Add(id) || row.Kind != MirrorPulseWorkerChangeKind.Move ||
+                row.InstanceId != root.InstanceId || row.RootKey != root.UniquenessKey ||
+                (row.PreviousInstanceId ?? row.InstanceId) != row.InstanceId || (row.PreviousRootKey ?? row.RootKey) != row.RootKey ||
+                row.ItemId != identity.ItemId || row.IsDirectory != observed.IsDirectory || row.PreviousRelativePath is null ||
+                row.Sequence <= 0 || i > 0 && row.Sequence <= moves[i - 1].Sequence) return false;
+            var move = await completed(id).ConfigureAwait(false);
+            if (move is null || move.OperationId != id || move.RemoteEntry is not null || move.MemberId != observed.MemberId ||
+                move.LocalObject != observed.RegisteredBinding || move.RootId != root.RootId ||
+                move.ItemId != identity.ItemId || move.RemoteId != identity.RemoteId ||
+                move.Target.ParentMemberId != parent || move.Target.RelativePath != path ||
+                path != root.DirectoryName + "/" + row.RelativePath.Replace('\\', '/') ||
+                move.Source.RelativePath != root.DirectoryName + "/" + row.PreviousRelativePath.Replace('\\', '/')) return false;
+            path = move.Source.RelativePath;
+            parent = move.Source.ParentMemberId;
+            position = move.SourcePositionOperationId ?? move.PreviousMoveOperationId;
+        }
+        return moves.Count != 0 && path == previous;
     }
 }
