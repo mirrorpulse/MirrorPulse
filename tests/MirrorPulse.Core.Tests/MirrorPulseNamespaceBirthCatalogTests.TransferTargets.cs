@@ -9,6 +9,28 @@ namespace MirrorPulse.Core.Tests;
 public sealed partial class MirrorPulseNamespaceBirthCatalogTests
 {
     [TestMethod]
+    public async Task StableFileReadbackBindsEveryRangeWithoutPublishingATransferReceipt()
+    {
+        using var fixture = new Fixture();
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var bytes = new byte[1_048_583];
+        bytes[^1] = 9;
+        var plan = await PrepareAcceptedTransferTargetAsync(catalog, bytes);
+        var target = new TransferTarget(bytes) { Plan = plan };
+        var verifier = new MirrorPulseTransferTargetVerifier(catalog, target, target, target);
+        var proof = await verifier.ReadStableFileAsync(plan.TargetRoute, "moved.txt", bytes.Length,
+            "accepted-target-v1", "original-target-id", default);
+        Assert.AreEqual(plan.Sha256, proof.Sha256);
+        Assert.AreEqual("original-target-id", proof.Entry.RemoteId);
+        Assert.AreEqual(2, target.Reads);
+        target.Failure = "replaced-id";
+        await Assert.ThrowsExactlyAsync<IOException>(() => verifier.ReadStableFileAsync(plan.TargetRoute,
+            "moved.txt", bytes.Length, "accepted-target-v1", "original-target-id", default));
+        Assert.IsNull((await catalog.ReadNamespaceTransferAsync(plan.OperationId))!.TargetVerification);
+        Assert.IsNull(await catalog.ReadMutationAsync(plan.DeleteOperationId));
+    }
+
+    [TestMethod]
     [DataRow(false, 0)]
     [DataRow(false, 131_089)]
     [DataRow(true, 1_048_583)]

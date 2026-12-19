@@ -47,6 +47,18 @@ public sealed class MirrorPulseTransferTargetVerifier(MirrorPulseProductCatalog 
     internal async Task<MirrorPulseWorkerDirectoryEntry> VerifyFileAsync(MirrorPulseTransferRoute route, string path, long length,
         string sha256, string acceptedRevision, string? originalRemoteId, CancellationToken token)
     {
+        var (entry, digest) = await ReadStableFileAsync(route, path, length, acceptedRevision, originalRemoteId, token).ConfigureAwait(false);
+        if (digest != sha256) throw new IOException("Target bytes differ from the complete original transfer content.");
+        return entry;
+    }
+
+    // The caller must bind the remote object to the registered placeholder before relying on the digest.
+    internal async Task<(MirrorPulseWorkerDirectoryEntry Entry, string Sha256)> ReadStableFileAsync(
+        MirrorPulseTransferRoute route, string path, long length, string acceptedRevision, string? originalRemoteId, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentException.ThrowIfNullOrWhiteSpace(acceptedRevision);
+        token.ThrowIfCancellationRequested();
         if (await _stats.StatAsync(new(route.InstanceId, path, route.RootKey), token).ConfigureAwait(false) != acceptedRevision)
             throw new IOException("The transfer target no longer has its original accepted revision.");
         var before = await ReadMetadataAsync(route, path, length, acceptedRevision, token).ConfigureAwait(false);
@@ -66,15 +78,13 @@ public sealed class MirrorPulseTransferTargetVerifier(MirrorPulseProductCatalog 
             hash.AppendData(buffer.AsSpan(0, count));
             offset += count;
         }
-        if (Convert.ToHexString(hash.GetHashAndReset()) != sha256)
-            throw new IOException("Target bytes differ from the complete original transfer content.");
         var after = await ReadMetadataAsync(route, path, length, acceptedRevision, token).ConfigureAwait(false);
         if (after.RemoteId != before.RemoteId ||
             await _stats.StatAsync(new(route.InstanceId, path, route.RootKey), token).ConfigureAwait(false) != acceptedRevision)
             throw new IOException("Target identity or revision changed during whole-content readback.");
         if (originalRemoteId is not null && before.RemoteId != originalRemoteId)
             throw new IOException("The original accepted transfer target was replaced by another remote identity.");
-        return before;
+        return (before, Convert.ToHexString(hash.GetHashAndReset()));
     }
 
     /// <summary>Reads one current opaque file identity at an original conditional revision through bounded Worker pages.</summary>
