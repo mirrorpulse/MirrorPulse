@@ -17,6 +17,27 @@ public sealed record MirrorPulseRemovalInventory(long Resident = 0, long OnlineO
         bool Directory, long? Length, DateTimeOffset? LastWriteTime, string Availability, string SyncState,
         string? Revision, string IdentitySha256, long? ModifiedBytes);
 
+    internal void RequireConfirmed(string digest)
+    {
+        if (Unknown != 0 || Unsynced != 0 || InventorySha256 is not { Length: 64 } || InventorySha256 != digest)
+            throw new InvalidOperationException("Resolve local changes and confirm a current removal preview.");
+    }
+
+    internal static long RequiredHydrationBytes(IEnumerable<Entry> entries, bool releaseOnline) =>
+        entries.Where(entry => !entry.Directory && (entry.Availability == nameof(CloudContentAvailability.PartiallyAvailable) ||
+            !releaseOnline && entry.Availability == nameof(CloudContentAvailability.OnlineOnly)))
+            .Sum(entry => entry.Length is >= 0 ? entry.Length.Value : throw new InvalidDataException("Missing hydration length."));
+
+    internal void RequireMaterialized(IReadOnlyList<Entry> original, IReadOnlyList<Entry> current, bool releaseOnline)
+    {
+        var expected = original.Select(entry => entry.Directory ||
+            releaseOnline && entry.Availability == nameof(CloudContentAvailability.OnlineOnly) ? entry :
+            entry with { Availability = nameof(CloudContentAvailability.FullyAvailable) });
+        RequireConfirmed(Fingerprint(expected));
+        if (Fingerprint(current) != InventorySha256)
+            throw new InvalidDataException("Removal inventory and materialized paths disagree.");
+    }
+
     internal static string Fingerprint(IEnumerable<Entry> entries)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -52,7 +73,7 @@ public sealed record MirrorPulseRemovalInventory(long Resident = 0, long OnlineO
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
     internal static async ValueTask<MirrorPulseRemovalInventory> ReadAsync(CloudFileSystem fileSystem,
-        MirrorPulseNamespaceMemberInspector inspector, MirrorPulseProductCatalog catalog, CancellationToken token)
+        MirrorPulseNamespaceMemberInspector inspector, MirrorPulseProductCatalog catalog, CancellationToken token, List<Entry>? verifiedEntries = null)
     {
         var inventory = new MirrorPulseRemovalInventory();
         var entries = new List<Entry>();
@@ -101,6 +122,7 @@ public sealed record MirrorPulseRemovalInventory(long Resident = 0, long OnlineO
             }
         }
         token.ThrowIfCancellationRequested();
+        if (inventory.Unknown == 0) verifiedEntries?.AddRange(entries);
         return inventory.Unknown == 0 ? inventory with { InventorySha256 = Fingerprint(entries) } : inventory;
     }
 }

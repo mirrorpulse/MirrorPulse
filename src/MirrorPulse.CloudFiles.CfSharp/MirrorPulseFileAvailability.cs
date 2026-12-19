@@ -85,7 +85,7 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
     internal static bool IsClean(CloudSynchronizationState state, long? modifiedBytes) =>
         state == CloudSynchronizationState.InSync && modifiedBytes == 0;
 
-    private async Task RequireReleasableAsync(ICloudStateStore store, RootRegistration root, MirrorPulseRoutedItem route,
+    internal async Task RequireReleasableAsync(ICloudStateStore store, RootRegistration root, MirrorPulseRoutedItem route,
         MirrorPulseNamespacePermissionObject facts, CloudItemSnapshot before, Guid itemId, CancellationToken token)
     {
         Stage = before.SynchronizationState != CloudSynchronizationState.InSync

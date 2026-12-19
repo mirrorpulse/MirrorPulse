@@ -18,6 +18,10 @@ internal sealed class MirrorPulseTransferSourceDataLease : IAsyncDisposable
         FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, 64 * 1024,
         FileOptions.Asynchronous | FileOptions.SequentialScan));
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
+    internal void RequireBinding(MirrorPulseLocalFileBinding binding) =>
+        MirrorPulseWindowsNamespacePermissionLease.RequireRetainedObject(_file.SafeFileHandle, binding);
+
     internal Task<MirrorPulseNamespaceImportContent> StageAsync(
         MirrorPulseLocalTransferContentStore store, Guid contentId, CancellationToken token) =>
         store.StageRetainedAsync(contentId, _file, token);
