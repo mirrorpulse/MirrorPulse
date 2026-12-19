@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using MirrorPulse.Core.Configuration;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Core.Tests;
@@ -30,9 +31,12 @@ public sealed class MirrorPulseCatalogBootstrapTests
                 await seed.ExecuteNonQueryAsync();
             }
 
-            // An incompatible pre-existing table fails inside the real base DDL batch.
-            // Failure must not leave unrelated newly created tables behind.
-            await Assert.ThrowsExactlyAsync<SqliteException>(() => MirrorPulseProductCatalog.OpenAsync(paths));
+            // Either preflight or the base DDL batch can reject an unknown definition.
+            // Both must expose the same recoverable Host state without partial changes.
+            byte[] before = await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath);
+            var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+            Assert.AreEqual(CatalogRecoveryKind.CatalogRecoveryRequired, error.Kind);
+            CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(paths.ProductCatalogDatabasePath));
 
             await using var verify = new SqliteConnection(connectionString);
             await verify.OpenAsync();

@@ -1,4 +1,3 @@
-using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -539,8 +538,7 @@ public sealed class MirrorPulseControlContractTests
         Task observed = observer.EnsureStartedAsync(timeout.Token);
         await Task.Delay(500, timeout.Token);
         Assert.IsFalse(observed.IsCompleted);
-        await using var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await using var server = SecureNamedPipeServerFactory.Create(new NamedPipeServerOptions(pipe));
         await Task.WhenAll(server.WaitForConnectionAsync(timeout.Token), observed);
     }
 
