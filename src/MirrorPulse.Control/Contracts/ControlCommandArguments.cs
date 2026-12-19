@@ -403,7 +403,9 @@ public sealed record MirrorPulseSettingsUpdateArguments(
     bool ResetPreferences = false,
     bool UnregisterEmptyRoot = false,
     bool Confirmed = false,
-    bool PreviewRemoval = false) : IMirrorPulseControlArguments;
+    bool PreviewRemoval = false,
+    string? RemovalDigest = null,
+    bool Remount = false) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlSettings(
     int SchemaVersion,

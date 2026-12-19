@@ -917,6 +917,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                             StartWithWindows: ParseNullableBool(command.Arguments, "start-with-windows"),
                             Theme: GetOptionalOption(command.Arguments, "theme"),
                             ResetPreferences: HasFlag(command.Arguments, "reset-preferences"),
+                            RemovalDigest: GetOptionalOption(command.Arguments, "remove-placeholders"),
+                            Remount: HasFlag(command.Arguments, "remount"),
                             PreviewRemoval: HasFlag(command.Arguments, "preview-removal"),
                             UnregisterEmptyRoot: HasFlag(command.Arguments, "unregister-empty-root"),
                             Confirmed: HasFlag(command.Arguments, "confirm")),
@@ -924,12 +926,17 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         if (((MirrorPulseControlSettings)result).UnregisteredHostProcessId is int stoppedHost)
                         {
                             await WaitForHostExitAsync(stoppedHost, cancellationToken).ConfigureAwait(false);
-                            human = "Disconnected the empty edition. Starting the Host again restores registration.";
+                            human = HasFlag(command.Arguments, "remount") ? "Remounted this edition. Start the Host to resume sync." :
+                                ((MirrorPulseControlSettings)result).RemovalState == "Disconnected" ?
+                                "Disconnected this edition. All files were retained. Use config --remount --confirm to reconnect." :
+                                "Disconnected the empty edition. Starting the Host again restores registration.";
                         }
                         else if (((MirrorPulseControlSettings)result).RemovalPreview is { } removalPreview)
                             human = $"Resident {removalPreview.Resident}, online only {removalPreview.OnlineOnly}, partial {removalPreview.Partial}, " +
                                 $"unknown {removalPreview.Unknown}, unsynced {removalPreview.Unsynced}. " +
-                                (removalPreview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes} bytes to hydrate." : "Space estimate unavailable.");
+                                (removalPreview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes} bytes to hydrate." : "Space estimate unavailable.") +
+                                (removalPreview.InventorySha256 is string digest && removalPreview.Unsynced == 0 ?
+                                    $" To download all content, keep ordinary files and disconnect, run config --remove-placeholders {digest} --confirm." : "");
                         else if (HasFlag(command.Arguments, "preview-removal"))
                             throw new NotSupportedException("This Host did not return a removal preview.");
                         else human = FormatSettings((MirrorPulseControlSettings)result);
@@ -1087,7 +1094,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     private static string FormatSettings(MirrorPulseControlSettings settings) =>
         $"Adapter language: {settings.Locale}, theme: {settings.Theme} (reopen the app after CLI changes), " +
         $"upload budget: {settings.UploadBudgetBytes} bytes, disk reserve: {settings.MinimumFreeBytes} bytes, " +
-        $"start with Windows: {settings.StartWithWindows} ({settings.StartupState})";
+        $"start with Windows: {settings.StartWithWindows} ({settings.StartupState})" +
+        (settings.RemovalState is string state ? $". Registration: {state}. Use config --remount --confirm to verify and reconnect." : "");
 
     private static string GetRequiredValue(
         IReadOnlyList<string> arguments,

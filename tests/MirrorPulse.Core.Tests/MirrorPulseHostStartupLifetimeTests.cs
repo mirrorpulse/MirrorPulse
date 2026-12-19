@@ -22,6 +22,13 @@ public sealed class MirrorPulseHostStartupLifetimeTests
         Assert.IsNotNull(Reject(MirrorPulseControlCommands.OperationStart));
         Assert.IsNotNull(Reject(MirrorPulseControlCommands.InstanceConfigure));
         Assert.IsNotNull(Reject(MirrorPulseControlCommands.SettingsSet));
+        ControlResponseEnvelope? Update(MirrorPulseSettingsUpdateArguments args) => MirrorPulseControlStartupAdmission.Reject(
+            MirrorPulseLifecycleState.Degraded, new ControlRequestEnvelope(1, Guid.NewGuid(), MirrorPulseControlCommands.SettingsSet,
+                System.Text.Json.JsonSerializer.SerializeToElement(args)), registrationSuspended: true);
+        Assert.IsNull(Update(new(Confirmed: true, Remount: true)));
+        Assert.IsNotNull(Update(new(Remount: true)));
+        Assert.IsNotNull(Update(new(Confirmed: true, Remount: true, Theme: "Dark")));
+        Assert.IsNotNull(Update(new(Confirmed: true, RemovalDigest: new string('A', 64))));
     }
 
     [TestMethod]

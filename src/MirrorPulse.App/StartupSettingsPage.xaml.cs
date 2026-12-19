@@ -6,6 +6,9 @@ namespace MirrorPulse.App;
 
 public sealed partial class StartupSettingsPage : Page
 {
+    private string? _confirmedInventory;
+    private bool _suspended;
+
     public StartupSettingsPage()
     {
         InitializeComponent();
@@ -20,6 +23,8 @@ public sealed partial class StartupSettingsPage : Page
     private async void PreviewRemoval_Click(object sender, RoutedEventArgs args)
     {
         IsEnabled = false;
+        _confirmedInventory = null;
+        RegistrationAction.IsEnabled = false;
         RemovalPreviewText.Text = "Checking local files…";
         try
         {
@@ -29,10 +34,50 @@ public sealed partial class StartupSettingsPage : Page
                 $"unknown {preview.Unknown}, unsynced {preview.Unsynced}. " +
                 (preview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes:N0} bytes to hydrate." : "Space estimate unavailable.") +
                 " No files were removed.";
+            if (preview is { Unsynced: 0, Unknown: 0, InventorySha256.Length: 64 })
+            {
+                _confirmedInventory = preview.InventorySha256;
+                RegistrationAction.IsEnabled = true;
+            }
         }
         catch (Exception)
         {
             RemovalPreviewText.Text = "Could not inspect this edition’s sync folder. Check sync status and try again.";
+        }
+        finally { IsEnabled = true; }
+    }
+
+    private async void RegistrationAction_Click(object sender, RoutedEventArgs args)
+    {
+        bool remount = _suspended;
+        string? digest = _confirmedInventory;
+        if (!remount && digest is null) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = remount ? "Reconnect this sync folder?" : "Keep all files and disconnect?",
+            Content = remount
+                ? "Check local files and remote versions before restoring placeholders. Changed files need review. Reopen the app after verification to resume sync."
+                : "Download online content, verify every file and stop sync for this edition. Files remain on this PC. Remote files, deployments and credentials stay unchanged. Reconnect explicitly in Settings.",
+            PrimaryButtonText = remount ? "Verify and reconnect" : "Download and disconnect",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        IsEnabled = false;
+        _confirmedInventory = null;
+        RegistrationAction.IsEnabled = false;
+        RemovalPreviewText.Text = "Verifying files and remote versions…";
+        try
+        {
+            var result = await AppControl.Client.SetSettingsAsync(new(Confirmed: true, RemovalDigest: remount ? null : digest, Remount: remount));
+            if (result.UnregisteredHostProcessId is null || result.RemovalState != (remount ? null : "Disconnected"))
+                throw new InvalidOperationException();
+            ((App)Application.Current).CurrentWindow.Close();
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            RemovalPreviewText.Text = "Could not verify completion. Reopen Settings to check registration. Review local changes, free space and Adapter connectivity before retrying.";
         }
         finally { IsEnabled = true; }
     }
@@ -68,6 +113,15 @@ public sealed partial class StartupSettingsPage : Page
             if (apply)
                 await AppControl.Client.SetSettingsAsync(new(Locale: AdapterLanguage.Text, Theme: (string)Appearance.SelectedItem));
             var settings = await AppControl.Client.GetSettingsAsync();
+            _suspended = settings.RemovalState is not null;
+            PreviewRemoval.IsEnabled = DisconnectEmpty.IsEnabled = !_suspended;
+            RegistrationAction.Content = _suspended ? "Verify and reconnect" : "Download and disconnect";
+            RegistrationAction.IsEnabled = _suspended || _confirmedInventory is not null;
+            if (_suspended)
+            {
+                editable = false;
+                RemovalPreviewText.Text = $"Registration: {settings.RemovalState}. Sync is paused. Review your files before reconnecting.";
+            }
             if (editable)
             {
                 AdapterLanguage.Text = settings.Locale;
@@ -79,7 +133,7 @@ public sealed partial class StartupSettingsPage : Page
                 $"{settings.MinimumFreeBytes >> 20} MiB free on disk. Temporary files are reclaimed after transfer.";
             StartWithWindowsToggle.IsOn = settings.StartWithWindows;
             SyncRootNameText.Text = settings.SyncRootDisplayName;
-            StartWithWindowsToggle.IsEnabled = settings.StartupState is "Enabled" or "Disabled";
+            StartWithWindowsToggle.IsEnabled = !_suspended && settings.StartupState is ("Enabled" or "Disabled");
             StartupStatusBar.Severity = InfoBarSeverity.Informational;
             StartupStatusBar.Message = settings.StartupState switch
             {

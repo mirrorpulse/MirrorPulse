@@ -28,9 +28,10 @@
             <Button Content="Adapter package trust" Click="Trust_Click" />
             <TextBlock Text="Edition maintenance" Style="{StaticResource SubtitleTextBlockStyle}" />
             <Button Content="Reset language and theme" Click="Reset_Click" />
-            <Button Content="Preview placeholder removal" Click="PreviewRemoval_Click" />
+            <Button x:Name="PreviewRemoval" Content="Preview placeholder removal" Click="PreviewRemoval_Click" />
             <TextBlock x:Name="RemovalPreviewText" TextWrapping="Wrap" />
-            <Button Content="Disconnect empty sync folder" Click="Disconnect_Click" />
+            <Button x:Name="RegistrationAction" Content="Download and disconnect" IsEnabled="False" Click="RegistrationAction_Click" />
+            <Button x:Name="DisconnectEmpty" Content="Disconnect empty sync folder" Click="Disconnect_Click" />
             <TextBlock Text="Local diagnostics" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock Text="The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder." TextWrapping="Wrap" />
             <CheckBox x:Name="Logs" Content="Include filtered diagnostic logs" />

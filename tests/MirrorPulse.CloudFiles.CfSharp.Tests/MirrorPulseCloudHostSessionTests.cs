@@ -15,6 +15,24 @@ public sealed class MirrorPulseCloudHostSessionTests
 {
     [TestMethod]
     [SupportedOSPlatform("windows10.0.26100")]
+    public void RemountConfirmsOriginalFileBytesWithoutReplacingAnIdentityOnReplay()
+    {
+        var anchor = new DetachedMember("", 4, Guid.NewGuid(), true, null);
+        var row = new RemovalProjection("Docs/draft", Guid.NewGuid(), Guid.NewGuid(), false,
+            new CloudPlaceholderIdentity(Guid.NewGuid(), "remote", "v1").Encode(), new string('A', 64), 17, new string('B', 64), false);
+        var first = MirrorPulseRemount.CreateRequest(anchor, row, false);
+        Assert.AreEqual(CloudContentPreparation.ConvertRegularFile, first.Preparation);
+        var expectedBinding = new CloudLocalFileBinding(4, anchor.FileId, row.FileId);
+        Assert.AreEqual(expectedBinding, first.ExpectedBinding);
+        Assert.AreEqual(17L, first.ExpectedLength);
+        Assert.AreEqual(row.Sha256, Convert.ToHexString(first.ExpectedSha256.Span));
+        Assert.AreEqual(CloudContentPreparation.None, MirrorPulseRemount.CreateRequest(anchor, row, true).Preparation);
+        Assert.ThrowsExactly<InvalidDataException>(() => MirrorPulseRemount.CreateRequest(anchor, row with { Released = true }, false));
+        Assert.ThrowsExactly<InvalidDataException>(() => MirrorPulseRemount.CreateRequest(anchor, row with { Directory = true }, false));
+    }
+
+    [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
     public async Task RemovalRecoveryNeverStartsRegistrationOrCallbacksBeforeVerifiedReconnect()
     {
         var root = Directory.CreateTempSubdirectory("mp-removal-");

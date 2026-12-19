@@ -17,6 +17,17 @@ public sealed partial class MirrorPulseHostApplication
             await owner._settingsChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (update.Remount || update.RemovalDigest is not null)
+                {
+                    if (update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, Remount: true))
+                        return await ChangeRegistrationAsync(null, cancellationToken).ConfigureAwait(false);
+                    if (update.RemovalDigest is { Length: 64 } digest && digest.All(char.IsAsciiHexDigitUpper) &&
+                        update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, RemovalDigest: digest))
+                        return await ChangeRegistrationAsync(digest, cancellationToken).ConfigureAwait(false);
+                    throw new ArgumentException("Confirm one registration change with its current preview.", nameof(update));
+                }
+                if (owner._session.IsRegistrationSuspended)
+                    throw new InvalidOperationException("Remount this edition before changing settings.");
                 if (update.PreviewRemoval)
                 {
                     if (update != new MirrorPulseSettingsUpdateArguments(PreviewRemoval: true))
@@ -49,6 +60,45 @@ public sealed partial class MirrorPulseHostApplication
                 return await SaveLocalSettingsAsync(update, cancellationToken).ConfigureAwait(false);
             }
             finally { owner._settingsChanges.Release(); }
+        }
+
+        private async Task<MirrorPulseControlSettings> ChangeRegistrationAsync(string? digest, CancellationToken token)
+        {
+            await owner._deploymentChanges.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                owner._hostLease.EnsureHeld();
+                bool restore = digest is null;
+                if (owner._session.IsRegistrationSuspended != restore ||
+                    (restore ? owner._state != MirrorPulseLifecycleState.Degraded : !owner.IsRunning))
+                    throw new InvalidOperationException("The registration state changed.");
+                var settings = await owner.ReadSettingsAsync(token).ConfigureAwait(false);
+                if (!restore)
+                {
+                    var status = await owner.ReadStatusAsync(token).ConfigureAwait(false);
+                    if (status.PendingUploads != 0 || status.PendingRemoteConflicts != 0 || status.PendingUploadConflicts != 0 ||
+                        status.BlockedOperationCount != 0 || status.BackgroundFailures is not null)
+                        throw new InvalidOperationException("Resolve pending work before disconnecting this edition.");
+                    var preview = await owner._session.PreviewRemovalAsync(token).ConfigureAwait(false);
+                    if (preview.InventorySha256 != digest || preview.Unknown != 0 || preview.Unsynced != 0)
+                        throw new InvalidOperationException("Inspect this edition again and resolve pending changes.");
+                }
+                token.ThrowIfCancellationRequested();
+                owner._state = MirrorPulseLifecycleState.Stopping;
+                try
+                {
+                    if (restore)
+                    {
+                        await owner._workers.StartAsync(owner._topology).ConfigureAwait(false);
+                        await owner._session.RestoreVerifiedRootAsync(token).ConfigureAwait(false);
+                    }
+                    else
+                        await owner._session.DisconnectVerifiedRootAsync(Guid.NewGuid(), digest!, false, token).ConfigureAwait(false);
+                    return settings with { UnregisteredHostProcessId = Environment.ProcessId, RemovalState = restore ? null : "Disconnected" };
+                }
+                finally { _ = owner._lifecycleService.CancelAfterResponseAsync(); }
+            }
+            finally { owner._deploymentChanges.Release(); }
         }
 
         private async Task<MirrorPulseControlSettings> UnregisterEmptyRootAsync(CancellationToken token)

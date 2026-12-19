@@ -417,7 +417,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         Action<CloudPlaceholderCreationReceipt>? transferCreationReceiptReady,
         Func<MirrorPulseNamespaceRetirementCheckpoint, ValueTask>? controlledRetirementCheckpoint,
         Action<CloudFileSystem, MirrorPulseCfSharpStateSession>? transferJournalOwnerReady)
-        : IMirrorPulseCloudRuntime, IRemovalPreparation
+        : IMirrorPulseCloudRuntime, IRemovalPreparation, IRemovalRecovery
     {
         private MirrorPulseJournalUploadPump? _uploadPump;
         private CloudLocalChangeFeed? _transferJournal;
@@ -1644,6 +1644,22 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 error.Data["MirrorPulse.AvailabilityStage"] = service.Stage;
                 throw;
             }
+        }
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        public async Task RestoreAsync(RemovalPlan plan, Func<Task> register, CancellationToken token)
+        {
+            if (router is null || catalog is null || _namespaceExecution is null || transfers is null)
+                throw new NotSupportedException("Remount requires a complete Host runtime.");
+            var restore = new MirrorPulseRemount(fileSystem, catalog, router, transfers);
+            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyOriginalsAsync(plan, token)).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            await register().ConfigureAwait(false);
+            // The journal, upload pump, remote poller and ordinary namespace admission
+            // remain stopped until the next independent Host startup.
+            await StartLibraryAsync(token).ConfigureAwait(false);
+            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.ProjectAsync(plan, token)).ConfigureAwait(false);
+            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyOriginalsAsync(plan, token)).ConfigureAwait(false);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
@@ -3728,12 +3744,51 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         lock (_sessionDisposal) return new(_sessionDisposeTask ??= DisposeSessionCoreAsync());
     }
 
+    [SupportedOSPlatform("windows10.0.26100")]
+    public async Task RestoreVerifiedRootAsync(CancellationToken token)
+    {
+        _owner.EnsureHeld();
+        if (_started || _runtime is not null || !IsRegistrationSuspended)
+            throw new InvalidOperationException("Explicit remount requires a suspended Host.");
+        var journal = new MirrorPulseRemovalJournal(_paths, _profile);
+        var checkpoint = journal.Read() ?? throw new InvalidDataException("Missing removal checkpoint.");
+        if (checkpoint.Phase == RemovalPhase.Disconnecting)
+        {
+            await VerifyDisconnectedAsync(journal, checkpoint, token).ConfigureAwait(false);
+            checkpoint = journal.Read()!;
+        }
+        if (checkpoint.Phase is not (RemovalPhase.Disconnected or RemovalPhase.Reconnecting))
+            throw new InvalidOperationException("This edition is not disconnected.");
+        var plan = journal.ReadPlan(checkpoint);
+        _runtime = _runtimeFactory.Create(_paths);
+        if (_runtime is not IRemovalRecovery recovery) throw new NotSupportedException("Remount requires the original provider.");
+        await recovery.RestoreAsync(plan, async () =>
+        {
+            _owner.EnsureHeld();
+            if (checkpoint.Phase == RemovalPhase.Disconnected)
+            {
+                MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+                checkpoint = await journal.AdvanceAsync(checkpoint, RemovalPhase.Reconnecting, token).ConfigureAwait(false);
+                RemovalState = checkpoint.Phase.ToString();
+            }
+            await _registration.EnsureRegisteredAsync(_definition, _profile, token).ConfigureAwait(false);
+            MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);
+        }, token).ConfigureAwait(false);
+        await _runtime.DisposeAsync().ConfigureAwait(false);
+        _runtime = null;
+        _owner.EnsureHeld();
+        MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);
+        await journal.AdvanceAsync(checkpoint, RemovalPhase.Connected, token).ConfigureAwait(false);
+        // Keep this management-only process suspended until it exits.
+    }
+
     // The Host serializes deployment and settings changes, and stops this session
     // after any attempt that enters exclusive recovery (including failed drains).
     [SupportedOSPlatform("windows10.0.26100")]
-    internal async Task DisconnectVerifiedRootAsync(Guid operationId, string digest, bool releaseOnline, CancellationToken token)
+    public async Task DisconnectVerifiedRootAsync(Guid operationId, string digest, bool releaseOnline, CancellationToken token)
     {
         _owner.EnsureHeld();
+        if (releaseOnline) throw new NotSupportedException("This remount path requires retaining every original object.");
         if (!_started || _runtime is not IRemovalPreparation preparation || operationId == Guid.Empty)
             throw new InvalidOperationException("An active Host and a removal operation are required.");
         MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);

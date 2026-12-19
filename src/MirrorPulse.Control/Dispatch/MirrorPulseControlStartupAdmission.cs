@@ -11,6 +11,17 @@ public static class MirrorPulseControlStartupAdmission
         ArgumentNullException.ThrowIfNull(request);
         if (registrationSuspended && state == MirrorPulseLifecycleState.Degraded &&
             request.Command == MirrorPulseControlCommands.SettingsGet) return null;
+        if (registrationSuspended && state == MirrorPulseLifecycleState.Degraded &&
+            request.Command == MirrorPulseControlCommands.SettingsSet)
+        {
+            try
+            {
+                var update = MirrorPulseControlJsonCodec.Deserialize<MirrorPulseSettingsUpdateArguments>(
+                    System.Text.Encoding.UTF8.GetBytes(request.Arguments.GetRawText()));
+                if (update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, Remount: true)) return null;
+            }
+            catch (InvalidDataException) { /* Keep malformed requests outside the management boundary. */ }
+        }
         if (!registrationSuspended && state is (MirrorPulseLifecycleState.Running or MirrorPulseLifecycleState.Degraded) ||
             request.Command is MirrorPulseControlCommands.HostStatus or MirrorPulseControlCommands.HostStart or
                 MirrorPulseControlCommands.HostStop or MirrorPulseControlCommands.HostRestart) return null;
