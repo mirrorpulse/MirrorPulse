@@ -26,7 +26,7 @@ public sealed partial class MirrorPulseHostApplication
                     return settings with
                     {
                         RemovalPreview = new(counts.Resident, counts.OnlineOnly, counts.Partial, counts.Unknown,
-                            counts.Unsynced, counts.Unknown == 0 ? counts.HydrationUpperBoundBytes : null),
+                            counts.Unsynced, counts.Unknown == 0 ? counts.HydrationUpperBoundBytes : null, counts.InventorySha256),
                     };
                 }
                 if (update.ResetPreferences || update.UnregisterEmptyRoot || update.Confirmed)

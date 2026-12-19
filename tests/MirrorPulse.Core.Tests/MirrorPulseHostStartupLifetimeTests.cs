@@ -11,6 +11,20 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseHostStartupLifetimeTests
 {
     [TestMethod]
+    public void SuspendedRegistrationClosesSyncMutationsButKeepsManagementAvailable()
+    {
+        ControlResponseEnvelope? Reject(string command) => MirrorPulseControlStartupAdmission.Reject(
+            MirrorPulseLifecycleState.Degraded, new ControlRequestEnvelope(1, Guid.NewGuid(), command,
+                System.Text.Json.JsonSerializer.SerializeToElement(new { })), registrationSuspended: true);
+        Assert.IsNull(Reject(MirrorPulseControlCommands.HostStatus));
+        Assert.IsNull(Reject(MirrorPulseControlCommands.HostStop));
+        Assert.IsNull(Reject(MirrorPulseControlCommands.SettingsGet));
+        Assert.IsNotNull(Reject(MirrorPulseControlCommands.OperationStart));
+        Assert.IsNotNull(Reject(MirrorPulseControlCommands.InstanceConfigure));
+        Assert.IsNotNull(Reject(MirrorPulseControlCommands.SettingsSet));
+    }
+
+    [TestMethod]
     public void ExistingVersionOneHostStatusDoesNotRequireTheNewStartupPhaseField()
     {
         var status = MirrorPulseControlJsonCodec.Deserialize<MirrorPulseHostStatus>("""

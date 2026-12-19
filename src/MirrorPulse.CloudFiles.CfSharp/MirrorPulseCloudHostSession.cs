@@ -3061,6 +3061,9 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
 
     public MirrorPulseSyncRootDefinition Definition => _definition;
 
+    public string? RemovalState { get; private set; }
+    public bool IsRegistrationSuspended => RemovalState is not null;
+
     public MirrorPulseShellRegistrationProfile ShellProfile => _profile;
     public IReadOnlyList<MirrorPulseNamespaceStartupRoot> NamespaceStartupResults => _runtime?.NamespaceStartupResults ?? [];
 
@@ -3161,6 +3164,14 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         try
         {
             _owner.EnsureHeld();
+            var checkpoint = new MirrorPulseRemovalJournal(_paths, _profile).Read();
+            if (checkpoint is { Phase: not RemovalPhase.Connected })
+            {
+                // Even a crash before the first native effect requires explicit recovery.
+                // Keep the lease and allow only the management plane to start.
+                RemovalState = checkpoint.Phase.ToString();
+                return;
+            }
             await _registration.EnsureRegisteredAsync(_definition, _profile, cancellationToken).ConfigureAwait(false);
             _runtime = _runtimeFactory.Create(_paths);
             await _runtime.StartAsync(cancellationToken).ConfigureAwait(false);

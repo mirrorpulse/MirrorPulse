@@ -323,6 +323,14 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             await _session.StartAsync(stop.Token).ConfigureAwait(false);
             stop.Token.ThrowIfCancellationRequested();
             if (_state == MirrorPulseLifecycleState.Stopping) return;
+            if (_session.IsRegistrationSuspended)
+            {
+                _startupPhase = null;
+                _state = MirrorPulseLifecycleState.Degraded;
+                // Leave the legacy mutating pipe closed. Only the versioned management
+                // commands below are available until the edition is explicitly remounted.
+                return;
+            }
             _startupPhase = "Adapters";
             await _workers.StartAsync(_topology).ConfigureAwait(false);
             stop.Token.ThrowIfCancellationRequested();
@@ -538,7 +546,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ToControlSettings(_configuration, await EditionStartup.ReadAsync().ConfigureAwait(false));
+        return ToControlSettings(_configuration, await EditionStartup.ReadAsync().ConfigureAwait(false))
+            with { RemovalState = _session.RemovalState };
     }
 
     public async Task<IReadOnlyList<MirrorPulseControlRootStatus>> ReadRootsAsync(CancellationToken cancellationToken = default)
@@ -686,7 +695,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         dispatcher.Register<NamespaceMemberMoveStatusArguments, MirrorPulseControlNamespaceMemberMoveStatus>(
             MirrorPulseControlCommands.NamespaceMemberMoveStatus, ReadNamespaceMemberMoveStatusAsync);
         _controlPipe = new MirrorPulseControlPipeServer((request, token) =>
-            MirrorPulseControlStartupAdmission.Reject(_state, request) is { } rejection
+            MirrorPulseControlStartupAdmission.Reject(_state, request, _session.IsRegistrationSuspended) is { } rejection
                 ? ValueTask.FromResult(rejection) : dispatcher.DispatchAsync(request, token));
     }
 

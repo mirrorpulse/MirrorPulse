@@ -417,10 +417,11 @@ public sealed record MirrorPulseControlSettings(
     long UploadBudgetBytes = 0,
     long MinimumFreeBytes = 0,
     int? UnregisteredHostProcessId = null,
-    MirrorPulseRemovalPreview? RemovalPreview = null);
+    MirrorPulseRemovalPreview? RemovalPreview = null,
+    string? RemovalState = null);
 
 public sealed record MirrorPulseRemovalPreview(long Resident, long OnlineOnly, long Partial, long Unknown,
-    long Unsynced, long? HydrationUpperBoundBytes);
+    long Unsynced, long? HydrationUpperBoundBytes, string? InventorySha256 = null);
 
 public sealed record DiagnosticsPreviewArguments(Guid OperationId, bool IncludeLogs) : IMirrorPulseControlArguments;
 

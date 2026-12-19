@@ -6,10 +6,12 @@ namespace MirrorPulse.Control.Dispatch;
 /// <summary>Keeps SDK-dependent requests closed while exposing lifecycle observation and cancellation.</summary>
 public static class MirrorPulseControlStartupAdmission
 {
-    public static ControlResponseEnvelope? Reject(MirrorPulseLifecycleState state, ControlRequestEnvelope request)
+    public static ControlResponseEnvelope? Reject(MirrorPulseLifecycleState state, ControlRequestEnvelope request, bool registrationSuspended = false)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (state is MirrorPulseLifecycleState.Running or MirrorPulseLifecycleState.Degraded ||
+        if (registrationSuspended && state == MirrorPulseLifecycleState.Degraded &&
+            request.Command == MirrorPulseControlCommands.SettingsGet) return null;
+        if (!registrationSuspended && state is (MirrorPulseLifecycleState.Running or MirrorPulseLifecycleState.Degraded) ||
             request.Command is MirrorPulseControlCommands.HostStatus or MirrorPulseControlCommands.HostStart or
                 MirrorPulseControlCommands.HostStop or MirrorPulseControlCommands.HostRestart) return null;
         return ControlResponseEnvelope.Failure(request.RequestId, new ControlError(MirrorPulseControlErrorCodes.HostBusy,

@@ -14,6 +14,57 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseCloudHostSessionTests
 {
     [TestMethod]
+    public async Task RemovalRecoveryNeverStartsRegistrationOrCallbacksBeforeVerifiedReconnect()
+    {
+        var root = Directory.CreateTempSubdirectory("mp-removal-");
+        try
+        {
+            var paths = new MirrorPulseStoragePaths(Path.Combine(root.FullName, "sync"), Path.Combine(root.FullName, "data"));
+            var shell = new RecordingShellRegistry();
+            var cloud = new RecordingCloudRegistry();
+            var factory = new RecordingRuntimeFactory();
+            MirrorPulseCloudHostSession Create(RecordingOwnerLock owner) =>
+                new(paths, new(shell, cloud), factory, new(owner), "S-1-5-21-123", "MirrorPulse");
+            await using var initial = Create(new());
+            var journal = new MirrorPulseRemovalJournal(paths, initial.ShellProfile);
+            Assert.IsNull(journal.Read());
+            var id = Guid.NewGuid();
+            string digest = new('A', 64);
+            var current = journal.Begin(id, digest);
+            Assert.AreEqual(current, journal.Begin(id, digest));
+            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Begin(Guid.NewGuid(), digest));
+            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Advance(current, RemovalPhase.Connected));
+            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Advance(current with { InventorySha256 = new('B', 64) }, RemovalPhase.Disconnected));
+            var foreign = new MirrorPulseRemovalJournal(paths, initial.ShellProfile with { RegistrationId = "another-edition" });
+            Assert.ThrowsExactly<InvalidDataException>(() => foreign.Read());
+            foreach (var next in new[] { RemovalPhase.Disconnected, RemovalPhase.Reconnecting, RemovalPhase.Connected })
+            {
+                var owner = new RecordingOwnerLock();
+                await using (var restarted = Create(owner))
+                {
+                    await restarted.StartAsync();
+                    Assert.IsTrue(owner.IsHeld);
+                    Assert.AreEqual(current.Phase.ToString(), restarted.RemovalState);
+                    Assert.IsEmpty(shell.Profiles);
+                    Assert.IsEmpty(cloud.Registered);
+                    Assert.IsEmpty(factory.Runtimes);
+                }
+                Assert.IsFalse(owner.IsHeld);
+                var previous = current;
+                current = journal.Advance(previous, next);
+                Assert.AreEqual(current, journal.Advance(previous, next));
+            }
+            await using var connected = Create(new());
+            await connected.StartAsync();
+            Assert.IsFalse(connected.IsRegistrationSuspended);
+            Assert.HasCount(1, shell.Profiles);
+            Assert.HasCount(1, cloud.Registered);
+            Assert.HasCount(1, factory.Runtimes);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task RuntimeCleanupFailureReleasesThePersistentRootOwnerAndPreservesStartupFailure(bool failStart)
