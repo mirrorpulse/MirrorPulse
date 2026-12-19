@@ -43,9 +43,10 @@ public sealed class WindowsCredentialManagerStore : ISecureCredentialStore
     {
         ValidateReference(reference);
         cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(_api.TryRead(GetTargetName(reference), out var secret)
-            ? new SecureCredentialValue(reference, secret)
-            : null);
+        if (!_api.TryRead(GetTargetName(reference), out var secret))
+            return ValueTask.FromResult<SecureCredentialValue?>(null);
+        try { return ValueTask.FromResult<SecureCredentialValue?>(new SecureCredentialValue(reference, secret)); }
+        finally { CryptographicOperations.ZeroMemory(secret); }
     }
 
     public ValueTask DeleteAsync(

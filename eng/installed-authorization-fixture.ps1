@@ -132,10 +132,10 @@ function Invoke-InstalledAuthorization($Edition) {
             $renewed.revision -ceq $original.revision -or $renewed.credential -ceq $original.credential) {
             throw 'Reauthorization changed the deployment or did not advance its credential revision.'
         }
-        $evidence.authorization.phase = 'Verify Windows Credential Manager'
+        $evidence.authorization.phase = 'Verify protected edition storage'
         Stop-AuthorizationHost
         & dotnet $probeAssembly --desktop-authorization-finish $syncRoot $dataRoot $receipt.installId $original.credential | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Could not verify the test credential in Windows Credential Manager.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Could not verify the test credential in protected edition storage.' }
         $evidence.authorization.phase = 'Remove the paused deployment'
         $null = Invoke-EditionCli $Edition @('status')
         Wait-AuthorizationHost

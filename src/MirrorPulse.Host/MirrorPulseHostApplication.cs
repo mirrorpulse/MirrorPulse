@@ -179,7 +179,8 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
                     if (!await catalog.IsConflictSnoozedAsync(record.ConflictId, token).ConfigureAwait(false))
                         await systemNotifications.PublishAsync(record, token).ConfigureAwait(false);
                 });
-            var credentialStore = new WindowsCredentialManagerStore();
+            var credentialStore = await EditionCredentialStore.OpenAsync(catalog, paths.DataRootPath, cancellationToken)
+                .ConfigureAwait(false);
             await new MirrorPulseAdapterInstanceProvisioner(catalog, credentialStore, paths.DataRootPath)
                 .RecoverPendingCredentialsAsync(cancellationToken).ConfigureAwait(false);
             MirrorPulseCloudHostSession? currentSession = null;

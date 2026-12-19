@@ -83,7 +83,7 @@ public sealed class SignedSmbV2WorkerProcessTests
             else
             {
                 Assert.AreEqual("smb", installed.Manifest.RootDefinitions.Single().Key);
-                var signedCredentials = new MirrorPulseAdapterInstanceProvisionerTests.MemoryCredentialStore();
+                var signedCredentials = EditionCredentialStore.ForDataRoot(paths.DataRootPath);
                 var provisioner = new MirrorPulseAdapterInstanceProvisioner(catalog, signedCredentials, paths.DataRootPath);
                 Task<AdapterInstance> CreateNamedDeploymentAsync(string key) => provisioner.CreateAsync(new(installed.InstallId.ToString(), key,
                     new Dictionary<string, string>

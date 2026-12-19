@@ -58,7 +58,7 @@ public sealed partial class InstanceConfigurationPage : Page
             UsernameTextBox.Visibility = showCredentialInputs ? Visibility.Visible : Visibility.Collapsed;
             SecretBox.Visibility = showCredentialInputs ? Visibility.Visible : Visibility.Collapsed;
             SecretHintText.Visibility = showCredentialInputs ? Visibility.Visible : Visibility.Collapsed;
-            SecretHintText.Text = "Optional password or token. MirrorPulse stores it in Windows Credential Manager.";
+            SecretHintText.Text = "Optional password or token. Windows protects it for your account in this edition’s app data.";
 
             if (form.Presentation is not null)
             {

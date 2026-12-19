@@ -77,7 +77,7 @@ public sealed class SignedWebDavV2WorkerProcessTests
             else
             {
                 Assert.AreEqual("webdav", installed.Manifest.RootDefinitions.Single().Key);
-                var signedCredentials = new MirrorPulseAdapterInstanceProvisionerTests.MemoryCredentialStore();
+                var signedCredentials = EditionCredentialStore.ForDataRoot(paths.DataRootPath);
                 var provisioner = new MirrorPulseAdapterInstanceProvisioner(catalog, signedCredentials, paths.DataRootPath);
                 leftDeployment = await provisioner.CreateAsync(new(installed.InstallId.ToString(), "left", new Dictionary<string, string>
                 {

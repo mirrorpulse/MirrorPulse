@@ -81,10 +81,13 @@ internal static class DesktopAuthorizationProbe
         if (installed.InstallId != expected || installed.AdapterId.Value != AdapterId || !installed.IsSigned)
             throw new InvalidDataException("The desktop fixture does not match the signed installation.");
         if (previousReference == "cleanup" && topology.Instances.Count == 0) return;
+        var store = EditionCredentialStore.ForDataRoot(paths.DataRootPath);
+        var legacy = new WindowsCredentialManagerStore();
         if (previousReference.StartsWith("removed-", StringComparison.Ordinal))
         {
-            using var retained = await new WindowsCredentialManagerStore().TryGetAsync(Reference(previousReference[8..]));
-            if (retained is not null || topology.Instances.Count != 0 || !topology.Roots.Single().IsRetired)
+            using var retained = await store.TryGetAsync(Reference(previousReference[8..]));
+            using var orphan = await legacy.TryGetAsync(Reference(previousReference[8..]));
+            if (retained is not null || orphan is not null || topology.Instances.Count != 0 || !topology.Roots.Single().IsRetired)
                 throw new InvalidDataException("Removal did not release the deployment and credential while retaining its offline route.");
             return;
         }
@@ -94,14 +97,15 @@ internal static class DesktopAuthorizationProbe
             instance.CredentialBindings is not { Count: 1 } references || !references.TryGetValue("token", out string? current))
             throw new InvalidDataException("The saved deployment does not match the desktop fixture.");
 
-        var store = new WindowsCredentialManagerStore();
         CredentialReference currentReference = Reference(current);
         try
         {
             if (previousReference == "cleanup") return;
             using SecureCredentialValue? old = await store.TryGetAsync(Reference(previousReference));
             using SecureCredentialValue? replacement = await store.TryGetAsync(currentReference);
-            if (old is not null || replacement is null || !replacement.Value.Span.SequenceEqual("fixture-authorization"u8))
+            using var external = await legacy.TryGetAsync(currentReference);
+            using var previous = await legacy.TryGetAsync(Reference(previousReference));
+            if (external is not null || previous is not null || old is not null || replacement is null || !replacement.Value.Span.SequenceEqual("fixture-authorization"u8))
                 throw new InvalidDataException("The saved credential did not replace the previous authorization.");
             Console.WriteLine("Credential replacement verified.");
         }
