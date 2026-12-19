@@ -88,7 +88,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                             var preparation = members.Single(member => member.Preparation.Baseline.RelativePath == items[index].RelativePath.Replace('\\', '/')).Preparation;
                             originals[index] = preparation.Baseline; protections[index] = preparation.Intent;
                             Assert.AreEqual(fixtureUser.User!.Value, originals[index].OwnerSid);
-                            Assert.AreNotEqual(originals[index].OriginalDacl, protections[index].TargetDacl);
+                            Assert.IsTrue(protections[index].PreserveOriginalAccess);
+                            Assert.AreEqual(originals[index].OriginalDacl, protections[index].TargetDacl);
                         }
                         TestContext.WriteLine("ProtectedOwnedCapture: productionCapture=True; sharedSchedulerAndActor=True; originalsBeforeAcl=True; completeLocalInventory=True; noContentRead=True; noExecutableChanges=True; immutableSealReplay=True.");
                     }
@@ -168,8 +169,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     Assert.AreEqual(directoryBeforeProtection.ItemId, retainedDirectoryIdentity.ItemId);
                     Assert.AreEqual(directoryBeforeProtection.RemoteId, retainedDirectoryIdentity.RemoteId);
                     Assert.AreEqual(originals[2].LocalObject, retainedDirectoryIdentity.LocalObject);
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Delete(filePath), timeout.Token));
-                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => File.Move(filePath, filePath + ".renamed"), timeout.Token));
+                    // Exercise ordinary access on a disposable sibling without moving the original journal subject.
+                    await File.WriteAllTextAsync(addedPath, "ordinary caller", timeout.Token);
+                    File.Move(addedPath, addedPath + ".renamed");
+                    Assert.AreEqual("ordinary caller", await File.ReadAllTextAsync(addedPath + ".renamed", timeout.Token));
+                    File.Delete(addedPath + ".renamed");
+                    Assert.IsFalse(File.Exists(addedPath + ".renamed"));
                     latest = "latest in-place unsent bytes after protection, before restart";
                     await File.WriteAllTextAsync(filePath, latest, timeout.Token);
                     CloudItemSnapshot edited = await items[0].InspectAsync(timeout.Token);
@@ -217,7 +222,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         Assert.HasCount(2, history);
                         Assert.AreEqual(MirrorPulseNamespacePermissionChangeKind.RotateRole, history[^1].Intent.Kind);
                         Assert.AreEqual(role.RoleSid.Value, history[^1].Intent.RoleSid);
-                        Assert.AreNotEqual(history[^1].Intent.ExpectedDacl, history[^1].Intent.TargetDacl);
+                        Assert.IsTrue(history[^1].Intent.PreserveOriginalAccess);
+                        Assert.AreEqual(originals[index].OriginalDacl, history[^1].Intent.TargetDacl);
                         var rotated = await ApplyOwnedAsync(history[^1].Intent, items[index], null);
                         Assert.AreEqual(MirrorPulseNamespacePermissionOutcome.AlreadyVerified, rotated.Permission!.Outcome);
                         Assert.IsFalse(rotated.Receipt!.AccessDescriptorApplied);
@@ -273,7 +279,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 }
             }
             using WindowsIdentity user = WindowsIdentity.GetCurrent();
-            TestContext.WriteLine($"ProtectedOwnedCoordinator: architecture={RuntimeInformation.ProcessArchitecture}; twoOfficialSqliteOwners=True; productCatalogPhases=True; originalBindingAndDaclRetained=True; actualDesiredDaclApplied=True; ordinaryDeleteRenameDenied=True; inPlaceEditReprepared=True; knownIdentityRetained=True; coldAccessOnly=True; coldSourceReads=0; acceptedRevisionRetained=True; roleRotation=True; falseRemoteAcceptance=False; hostTreeEnforcement=False; installedIdentity=False; elevatedCaller={new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator)}; OS={Environment.OSVersion.Version}.");
+            TestContext.WriteLine($"ProtectedOwnedCoordinator: architecture={RuntimeInformation.ProcessArchitecture}; twoOfficialSqliteOwners=True; productCatalogPhases=True; originalBindingAndDaclRetained=True; originalAccessVerified=True; ordinarySiblingRenameDelete=True; inPlaceEditReprepared=True; knownIdentityRetained=True; coldAccessOnly=True; coldSourceReads=0; acceptedRevisionRetained=True; roleRotation=True; falseRemoteAcceptance=False; hostTreeEnforcement=False; installedIdentity=False; elevatedCaller={new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator)}; OS={Environment.OSVersion.Version}.");
         }
         finally
         {

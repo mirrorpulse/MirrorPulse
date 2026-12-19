@@ -109,8 +109,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 .GetSecurityDescriptorSddlForm(AccessControlSections.Access);
             var difference = MirrorPulseRootLabelCancellationObjectInspection.Observe(MirrorPulseCancellationObjectScope.Root,
                 MirrorPulseCancellationObjectOrigin.ProtectedBirth, retainedRoot.Context.Verification.Dacl, actual, currentRole.RoleSid.Value);
-            Assert.AreEqual(MirrorPulseCancellationDescriptorDifference.Principals, difference.Difference);
-            Assert.AreEqual(MirrorPulseCancellationRoleReference.Present, difference.CurrentExecutionRoleReference);
+            Assert.AreEqual(MirrorPulseCancellationDescriptorDifference.Same, difference.Difference);
+            Assert.AreEqual(MirrorPulseCancellationRoleReference.Absent, difference.CurrentExecutionRoleReference);
             Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(
                 MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl(before.Anchor.Context.Verification.Dacl, true), actual));
 
@@ -175,7 +175,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             AssertOrdinaryDeleteAccess(payload);
             Assert.AreEqual(0, source.Reads); Assert.AreEqual(0, ranges.Calls);
             TestContext.WriteLine($"PublicBornRootCancellationActual: disabled={disabled}; originalProtectedBirth=True; independentRoleDisposed=True; " +
-                $"originalPreparedWithoutInitializer=True; inheritedPrincipalTransitionVerified=True; exactPersistentCancellationPurpose=True; " +
+                $"originalPreparedWithoutInitializer=True; ordinaryInheritedAccessUnchanged=True; exactPersistentCancellationPurpose=True; " +
                 $"actualPublicNotMoved=True; completeMembers=4; noMoveAdmission=True; sameInitializerFreshlyCompleted=True; " +
                 $"firstObservationsAndBindingsPreserved=True; latestLabelAndBytesPreserved=True; sourceReads=0; independentHostRestart=False; signedWorker=False.");
         }

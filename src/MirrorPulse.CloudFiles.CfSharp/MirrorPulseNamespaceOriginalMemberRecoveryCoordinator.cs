@@ -60,7 +60,10 @@ public sealed class MirrorPulseNamespaceOriginalMemberRecoveryCoordinator(CloudF
                     before = await guard.InspectAsync(stop).ConfigureAwait(false); RequireOriginalObject(context, before);
                     currentRoleScopeCompleted = latest.Intent.RoleSid == execution.RoleSid.Value;
                 }
-                if (before.Dacl != latest.Verification!.Dacl)
+                // A temporary KeepRemote seal can cause Windows to set AI on restoration.
+                // Only a new role may attest that normalized descriptor in a fresh epoch.
+                if (!MatchesPriorVerification(latest.Verification!.Dacl, before.Dacl, latest.Intent.PreserveOriginalAccess,
+                    latest.Intent.RoleSid != execution.RoleSid.Value))
                     throw new InvalidDataException("The original object's current descriptor differs from its retained verified protection.");
                 if (latest.Intent.RoleSid != execution.RoleSid.Value)
                 {
@@ -140,6 +143,10 @@ public sealed class MirrorPulseNamespaceOriginalMemberRecoveryCoordinator(CloudF
             ? permissions.ApplyProtectedAsync(operationId, item, router, cancellationToken: token)
             : permissions.RotateDirectoryMoveMemberAsync(operationId, item, router, moveIdentity, token);
     }
+
+    internal static bool MatchesPriorVerification(string verified, string observed, bool preserved, bool rotating) =>
+        verified == observed || preserved && rotating &&
+        MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(verified, observed);
 
     private static void RequireOriginalObject(MirrorPulseNamespaceMemberRecoveryContext context, MirrorPulseNamespacePermissionObject facts)
     {

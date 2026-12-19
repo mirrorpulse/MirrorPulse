@@ -35,7 +35,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 RelativePath = context.Location.RelativePath,
                 RoleSid = pendingRole.RoleSid.Value,
                 ExpectedDacl = context.Permission.Verification!.Dacl,
-                TargetDacl = MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(pendingRole, true),
+                TargetDacl = context.Original!.OriginalDacl,
+                PreserveOriginalAccess = true,
                 PreparedAt = DateTimeOffset.UtcNow,
                 Relocation = context.Location.CurrentPositionOperationId is { } position ? new(member.MemberId, position) : null,
                 ReplacementProjection = null

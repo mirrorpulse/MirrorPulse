@@ -331,7 +331,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                             Kind = MirrorPulseNamespacePermissionChangeKind.RotateRole,
                             RoleSid = currentRole.RoleSid.Value,
                             ExpectedDacl = originalVerification.Dacl,
-                            TargetDacl = MirrorPulseNamespacePermissionPolicy.CreateProtectedDacl(currentRole, true),
+                            TargetDacl = pendingOriginalIntent.TargetDacl,
+                            PreserveOriginalAccess = true,
                             PreparedAt = cancellationPermission.Intent.PreparedAt
                         };
                         Assert.AreEqual(expectedSuccessor, cancellationPermission.Intent);

@@ -125,7 +125,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.AreEqual(originalPreparation!.Action, settled!.Action);
                 Assert.AreEqual(originalPreparation.Start, settled.Start);
                 var handoff = settled.RoleActions.Single();
-                Assert.AreEqual(2, handoff.Version);
+                // The original access descriptor is unchanged across roles. Version 2
+                // is reserved for a legacy descriptor with inherited role substitution.
+                Assert.AreEqual(1, handoff.Version);
+                Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(
+                    originalPreparation.Action!.RestoreDacl, handoff.ExpectedOwnedDacl));
                 Assert.AreEqual(handoff.RecoveryId, settled.RoleHandoff!.RecoveryId);
                 Assert.AreEqual(recoveryRole, handoff.Parent.Context.Protection.RoleSid);
                 if (originalHandoff is { } retainedHandoff) Assert.AreEqual(retainedHandoff, handoff.RecoveryId);

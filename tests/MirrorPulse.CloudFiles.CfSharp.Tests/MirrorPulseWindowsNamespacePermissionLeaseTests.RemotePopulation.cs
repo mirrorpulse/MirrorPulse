@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Security.Principal;
 using CfSharp;
 using MirrorPulse.CloudFiles.CfSharp;
@@ -33,26 +32,6 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         MirrorPulseNamespaceMemberRegistration bornRoot = null!, nested = null!, offlineRoot = null!;
         MirrorPulseNamespaceBirthObservation rootFirst = null!, nestedFirst = null!;
         string firstRole = string.Empty;
-        async Task AssertOfflineDeletionDeniedAsync()
-        {
-            Exception denied;
-            try
-            {
-                await Task.Run(() => Directory.Delete(Path.Combine(paths.SyncRootPath, "Offline")), timeout.Token);
-                Assert.Fail("The protected offline root was deleted."); return;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { denied = error; }
-            // Directory.Delete deliberately maps ERROR_ACCESS_DENIED to a generic
-            // IOException without its native status. Probe the actual Win32 call
-            // separately; a missing, nonempty or unavailable root is not evidence.
-            bool removed = RemoveBirthDirectory(Path.Combine(paths.SyncRootPath, "Offline"));
-            int nativeError = removed ? 0 : Marshal.GetLastPInvokeError();
-            TestContext.WriteLine($"OfflineRootDelete: managedHRESULT=0x{denied.HResult:X8}; nativeRemoved={removed}; Win32={nativeError}.");
-            Assert.IsFalse(removed, "The protected offline root was deleted by the native call.");
-            Assert.IsTrue(nativeError is 5 or 32 or 395,
-                $"Expected access denial, a retained sharing guard or Cloud Files access denial; nativeError={nativeError}.");
-            Assert.IsTrue(Directory.Exists(Path.Combine(paths.SyncRootPath, "Offline")));
-        }
         try
         {
             registry.Register(new(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
@@ -130,7 +109,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.AreEqual(MirrorPulseNamespaceMemberOrigin.ProtectedBirth, offlineRoot.Origin);
                 Assert.ThrowsExactly<IOException>(() => router.Resolve("Offline", offlineSpec.Identity.Encode()));
                 Assert.AreEqual(1, worker.Calls.Count(call => call == "directory")); Assert.AreEqual(0, worker.Calls.Count(call => call == "range-open"));
-                await AssertOfflineDeletionDeniedAsync();
+                AssertOrdinaryDeleteAccess(Path.Combine(paths.SyncRootPath, "Offline"));
                 Assert.IsTrue(Directory.Exists(Path.Combine(paths.SyncRootPath, "Offline")));
                 var offlineBinding = (await fileSystem.GetDirectory("Offline").InspectAsync(timeout.Token)).LocalBinding;
                 Assert.IsNotNull(offlineBinding);
@@ -179,13 +158,13 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 Assert.AreEqual(offlineRoot.MemberId, actualOffline.MemberId); Assert.AreEqual(anchorMember, actualOffline.ActualParentMemberId);
                 var offlineSpec = router.CreateRootPage().Children.Single(spec => spec.Name == "Offline");
                 Assert.ThrowsExactly<IOException>(() => router.Resolve("Offline", offlineSpec.Identity.Encode()));
-                await AssertOfflineDeletionDeniedAsync();
+                AssertOrdinaryDeleteAccess(Path.Combine(paths.SyncRootPath, "Offline"));
                 Assert.IsTrue(Directory.Exists(Path.Combine(paths.SyncRootPath, "Offline")));
                 Assert.AreEqual(offlineRoot.MemberId, (await runtime.InspectNamespaceMemberAsync("Offline", true, timeout.Token)).MemberId);
                 AssertOrdinaryDeleteAccess(Path.Combine(paths.SyncRootPath, "More"));
                 Assert.IsTrue(File.Exists(Path.Combine(paths.SyncRootPath, "More", "nested.bin")));
             }
-            TestContext.WriteLine("RegisteredSourcePopulation: normalExternalEnumeration=True; sourceNormalUser=True; productionRemoteBirthCoordinator=True; beforeNativeIntentPlanStart=True; maturePublicCreationAndSqlite=True; actualFirstBinding=True; inheritedProtectionVerified=True; membershipBeforePageReturn=True; reservationReleasedWithMembership=True; replayPreservesFirstObservation=True; newTopRootProtectedBirth=True; newRootNoOriginalCapture=True; nestedBirthUsesActualNewRoot=True; freshRuntimeAndRoleRecoveredBornRoot=True; currentAdmissionVersion2=True; nativeBindingAndFirstObservationPreserved=True; disabledRootEntryCreatedWithoutSource=True; disabledRootProtectedAcrossOwners=True; disabledSourceAccessDenied=True; noFakeOriginal=True; hydration=False; defaultHostStartup=False.");
+            TestContext.WriteLine("RegisteredSourcePopulation: normalExternalEnumeration=True; sourceNormalUser=True; productionRemoteBirthCoordinator=True; beforeNativeIntentPlanStart=True; maturePublicCreationAndSqlite=True; actualFirstBinding=True; inheritedAccessVerified=True; membershipBeforePageReturn=True; reservationReleasedWithMembership=True; replayPreservesFirstObservation=True; newTopRootProtectedBirth=True; newRootNoOriginalCapture=True; nestedBirthUsesActualNewRoot=True; freshRuntimeAndRoleRecoveredBornRoot=True; currentAdmissionVersion2=True; nativeBindingAndFirstObservationPreserved=True; disabledRootEntryCreatedWithoutSource=True; disabledRootBoundAcrossOwners=True; disabledSourceAccessDenied=True; noFakeOriginal=True; hydration=False; defaultHostStartup=False.");
         }
         finally
         {

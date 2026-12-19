@@ -16,6 +16,24 @@ public sealed partial class MirrorPulseNamespacePermissionCoordinatorTests
     private static readonly string Unowned = Canonical($"D:P(A;;FR;;;{Owner})");
 
     [TestMethod]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
+    public void RestoredOriginalCanAcquireOnlyTheNativeAutoInheritanceFlagOnRoleChange()
+    {
+        string prior = Canonical($"D:(A;ID;FA;;;{Owner})");
+        string after = Canonical($"D:AI(A;ID;FA;;;{Owner})");
+        static bool Matches(string verified, string current, bool preserve = true, bool rotate = true) =>
+            MirrorPulseNamespaceOriginalMemberRecoveryCoordinator.MatchesPriorVerification(verified, current, preserve, rotate);
+        Assert.IsTrue(Matches(prior, after));
+        Assert.IsTrue(Matches(prior, prior, false, false));
+        Assert.IsFalse(Matches(after, prior));
+        Assert.IsFalse(Matches(prior, after, false));
+        Assert.IsFalse(Matches(prior, after, rotate: false));
+        Assert.IsFalse(Matches(prior, Canonical($"D:AI(A;ID;FR;;;{Owner})")));
+        Assert.IsFalse(Matches(prior, Canonical($"D:PAI(A;ID;FA;;;{Owner})")));
+        Assert.IsFalse(Matches(prior, Canonical($"D:AI(A;;FA;;;{Owner})")));
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task OriginalAccessIsVerifiedWithoutWritingOrMigratedOnceFromVerifiedLegacyAccess(bool legacy)
