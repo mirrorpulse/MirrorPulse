@@ -50,7 +50,7 @@ public sealed partial class MirrorPulseProductCatalog
                 await using var copy = await CopyNewDatabaseAsync(retained, working, token).ConfigureAwait(false);
                 await CheckSnapshotAsync(copy, originalVersion, token).ConfigureAwait(false);
                 if (originalVersion < CurrentSchemaVersion)
-                    await CheckLegacyTriggersAsync(copy, paths, edition, token).ConfigureAwait(false);
+                    await CheckLegacySourcesAsync(copy, paths, edition, token).ConfigureAwait(false);
                 await RestoreDerivedObjectsAsync(copy, repairs, token).ConfigureAwait(false);
             }
 

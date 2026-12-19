@@ -7,6 +7,26 @@ namespace MirrorPulse.Core.Tests;
 public sealed partial class MirrorPulseNamespaceBirthCatalogTests
 {
     [TestMethod]
+    [DataRow("ALTER TABLE namespace_birth_intents ADD COLUMN unknown_evidence TEXT;")]
+    [DataRow("ALTER TABLE namespace_birth_reservations ADD COLUMN unknown_evidence TEXT;")]
+    [DataRow("ALTER TABLE namespace_birth_protections ADD COLUMN unknown_evidence TEXT;")]
+    [DataRow("CREATE INDEX unknown_evidence ON namespace_birth_reservations(operation_id);")]
+    public async Task Schema31RebuildCannotDiscardUnknownEvidence(string change)
+    {
+        using var fixture = new Fixture();
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths)) { }
+        await MakeSchema31Async(fixture.Paths);
+        await ExecuteSqlAsync(fixture.Paths, "PRAGMA journal_mode=DELETE; " + change);
+        byte[] before = await File.ReadAllBytesAsync(fixture.Paths.ProductCatalogDatabasePath);
+        var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(async () =>
+        {
+            await using var unexpected = await MirrorPulseProductCatalog.OpenForHostAsync(fixture.Paths);
+        });
+        Assert.AreEqual(CatalogRecoveryKind.CatalogRecoveryRequired, error.Kind);
+        CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(fixture.Paths.ProductCatalogDatabasePath));
+    }
+
+    [TestMethod]
     public async Task Schema31MigrationPreservesOriginalBytesBindingsEpochsAndReservations()
     {
         using var fixture = new Fixture();
@@ -26,6 +46,7 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
             parent = parent with { Protection = nextEpoch };
         }
         await MakeSchema31Async(fixture.Paths);
+        await ExecuteSqlAsync(fixture.Paths, "UPDATE sqlite_sequence SET seq=9001 WHERE name='namespace_birth_protections';");
         string[] before = await ReadBirthArtifactBytesAsync(fixture.Paths);
         await using (var second = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
         {
@@ -44,6 +65,8 @@ public sealed partial class MirrorPulseNamespaceBirthCatalogTests
             await queryConnection.OpenAsync();
             await using var version = queryConnection.CreateCommand(); version.CommandText = "PRAGMA user_version;";
             Assert.AreEqual(MirrorPulseProductCatalog.CurrentSchemaVersion, await version.ExecuteScalarAsync());
+            version.CommandText = "SELECT seq FROM sqlite_sequence WHERE name='namespace_birth_protections';";
+            Assert.AreEqual(9001L, await version.ExecuteScalarAsync());
             version.CommandText = "PRAGMA foreign_key_check;";
             Assert.IsNull(await version.ExecuteScalarAsync());
         }

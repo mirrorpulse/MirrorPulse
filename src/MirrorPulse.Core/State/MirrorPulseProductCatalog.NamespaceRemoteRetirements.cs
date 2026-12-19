@@ -304,7 +304,7 @@ public sealed partial class MirrorPulseProductCatalog
             definition.CommandText = "SELECT sql FROM sqlite_master WHERE type='table' AND name='namespace_member_retirements';";
             var original = await definition.ExecuteScalarAsync(token).ConfigureAwait(false) as string
                 ?? throw new InvalidDataException("The original member retirement schema is missing.");
-            if (original.Contains("phase IN (0,1,2,3)", StringComparison.Ordinal))
+            if (SameCatalogDefinition("namespace_member_retirements", LegacyRetirementTable, original))
             {
                 using var transaction = connection.BeginTransaction();
                 await using var migrate = connection.CreateCommand(); migrate.Transaction = transaction;

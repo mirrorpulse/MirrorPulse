@@ -54,22 +54,71 @@ public sealed partial class MirrorPulseProductCatalog
         }
     }
 
-    // An old trigger can run during a backfill and disappear on a later table
-    // rebuild. Validate executable schema before the first migration write.
-    private static async Task CheckLegacyTriggersAsync(SqliteConnection db, MirrorPulseStoragePaths paths,
+    // These tables are replaced by INSERT ... SELECT and DROP. Unknown columns
+    // and indexes disappear during that step, so check the source before copying.
+    private const string LegacyRetirementTable = """
+        CREATE TABLE namespace_member_retirements(
+            operation_id TEXT NOT NULL PRIMARY KEY,member_id TEXT NOT NULL REFERENCES namespace_members(member_id),
+            payload BLOB NOT NULL,fingerprint BLOB NOT NULL CHECK(length(fingerprint)=32),
+            phase INTEGER NOT NULL CHECK(phase IN (0,1,2,3)))
+        """;
+
+    private static readonly Dictionary<string, string> LegacyRebuildSources = new(StringComparer.Ordinal)
+    {
+        ["namespace_member_retirements"] = LegacyRetirementTable,
+        ["namespace_initialization_roots"] = """
+            CREATE TABLE namespace_initialization_roots(
+                root_id TEXT PRIMARY KEY, operation_id TEXT NOT NULL REFERENCES namespace_initialization_intents(operation_id),
+                manifest_id TEXT NOT NULL UNIQUE)
+            """,
+        ["namespace_birth_intents"] = """
+            CREATE TABLE namespace_birth_intents(
+                operation_id TEXT PRIMARY KEY,
+                parent_evidence_id TEXT NOT NULL REFERENCES namespace_permission_baselines(evidence_id),
+                parent_operation_id TEXT NOT NULL REFERENCES namespace_permission_changes(operation_id),
+                relative_path_key TEXT NOT NULL, payload BLOB NOT NULL,
+                fingerprint BLOB NOT NULL CHECK(length(fingerprint)=32))
+            """,
+        ["namespace_birth_reservations"] = """
+            CREATE TABLE namespace_birth_reservations(
+                parent_evidence_id TEXT NOT NULL REFERENCES namespace_permission_baselines(evidence_id),
+                child_name_key TEXT NOT NULL,
+                operation_id TEXT NOT NULL UNIQUE REFERENCES namespace_birth_intents(operation_id),
+                PRIMARY KEY(parent_evidence_id,child_name_key))
+            """,
+        ["namespace_birth_protections"] = """
+            CREATE TABLE namespace_birth_protections(
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                protection_id TEXT NOT NULL UNIQUE,
+                birth_operation_id TEXT NOT NULL REFERENCES namespace_birth_observations(operation_id),
+                previous_protection_id TEXT NULL UNIQUE REFERENCES namespace_birth_protections(protection_id),
+                parent_permission_operation_id TEXT NOT NULL REFERENCES namespace_permission_changes(operation_id),
+                payload BLOB NOT NULL, fingerprint BLOB NOT NULL CHECK(length(fingerprint)=32))
+            """
+    };
+
+    private static async Task CheckLegacySourcesAsync(SqliteConnection db, MirrorPulseStoragePaths paths,
         MirrorPulseEdition edition, CancellationToken token)
     {
         var expected = await GetReferenceSchemaAsync(paths, edition, token).ConfigureAwait(false);
-        await using var query = db.CreateCommand();
-        query.CommandText = "SELECT name,tbl_name,sql FROM sqlite_schema WHERE type='trigger';";
-        await using var rows = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
-        while (await rows.ReadAsync(token).ConfigureAwait(false))
+        var legacyBirthTables = 0;
+        foreach (var (name, found) in await ReadDefinitionsAsync(db, token).ConfigureAwait(false))
         {
-            string name = rows.GetString(0);
-            if (!expected.TryGetValue(name, out var known) || known.Kind != "trigger" ||
-                known.Owner != rows.GetString(1) || !SameCatalogDefinition(name, known.Sql, rows.GetString(2)))
-                throw new InvalidDataException("Unrecognized trigger in the historical product catalog.");
+            bool rebuilt = LegacyRebuildSources.ContainsKey(found.Owner) ||
+                found.Owner is "remote_identity_generation_history" or "remote_identity_generations";
+            // Trigger bodies can run during backfill. The generation migrator already
+            // checks both versions of its tables, but not their attached indexes.
+            if (found.Kind != "trigger" && !(rebuilt && found.Kind == "index") && !LegacyRebuildSources.ContainsKey(name))
+                continue;
+            if (expected.TryGetValue(name, out var known) && known.Kind == found.Kind &&
+                known.Owner == found.Owner && SameCatalogDefinition(name, known.Sql, found.Sql)) continue;
+            if (found.Kind != "table" || !LegacyRebuildSources.TryGetValue(name, out var legacy) ||
+                !SameCatalogDefinition(name, legacy, found.Sql))
+                throw new InvalidDataException("Unrecognized historical catalog definition before migration.");
+            if (name.StartsWith("namespace_birth_", StringComparison.Ordinal)) legacyBirthTables++;
         }
+        if (legacyBirthTables is not (0 or 3))
+            throw new InvalidDataException("The catalog mixes different generations of birth evidence.");
     }
 
     private static async Task<IReadOnlyList<string>> InspectCurrentSchemaAsync(SqliteConnection db,

@@ -70,6 +70,11 @@ public sealed partial class MirrorPulseProductCatalog
                         previous_protection_id,parent_permission_operation_id,payload,fingerprint)
                     SELECT sequence,protection_id,birth_operation_id,previous_protection_id,parent_permission_operation_id,payload,fingerprint
                         FROM namespace_birth_protections;
+                    -- Explicit row insertion only advances the new counter to the
+                    -- highest surviving row. Preserve any higher historical owner.
+                    UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE(
+                        (SELECT seq FROM sqlite_sequence WHERE name='namespace_birth_protections'), 0))
+                        WHERE name='namespace_birth_protections_parent_migration';
                     DROP TABLE namespace_birth_reservations;
                     DROP TABLE namespace_birth_intents;
                     DROP TABLE namespace_birth_protections;
