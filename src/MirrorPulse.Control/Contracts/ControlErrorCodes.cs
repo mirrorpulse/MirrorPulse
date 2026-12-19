@@ -29,6 +29,9 @@ public static class MirrorPulseControlErrorCodes
     public const string StorageFailure = "mp.control.storageFailure";
     public const string InternalFailure = "mp.control.internalFailure";
 
+    private static readonly HashSet<string> RegistrationCodes = Enum.GetNames<Core.Host.RegistrationStage>()
+        .Select(stage => "mp.registration." + stage).ToHashSet(StringComparer.Ordinal);
+
     // Host text and diagnostic strings are never display authority for either client.
     internal static ControlError ForClient(ControlError error)
     {
@@ -52,6 +55,7 @@ public static class MirrorPulseControlErrorCodes
             Unsupported => "The requested operation is not supported.",
             StorageFailure => "The storage operation failed.",
             InternalFailure => "The Host could not complete the operation.",
+            _ when RegistrationCodes.Contains(error.Code) => "Registration maintenance stopped. Check pending changes and the current registration before retrying.",
             _ => null
         };
         if (message is null)

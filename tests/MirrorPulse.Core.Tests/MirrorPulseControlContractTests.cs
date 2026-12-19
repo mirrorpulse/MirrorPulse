@@ -17,6 +17,23 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseControlContractTests
 {
     [TestMethod]
+    public void RegistrationErrorsExposeOnlyKnownStagesWithClientOwnedText()
+    {
+        foreach (var stage in Enum.GetNames<RegistrationStage>())
+        {
+            string code = "mp.registration." + stage;
+            var error = MirrorPulseControlErrorCodes.ForClient(new(code, "private details", ErrorCategory.Native));
+            Assert.AreEqual(code, error.Code);
+            Assert.IsFalse(error.Message.Contains("private details", StringComparison.Ordinal));
+        }
+        foreach (string suffix in new[] { "0", "checkStatus", "CheckStatus.private", "unknown" })
+        {
+            var error = MirrorPulseControlErrorCodes.ForClient(new("mp.registration." + suffix, "private details", ErrorCategory.Native));
+            Assert.AreEqual(MirrorPulseControlErrorCodes.InternalFailure, error.Code);
+        }
+    }
+
+    [TestMethod]
     public void CommandCatalogContainsUniqueStableNames()
     {
         var names = MirrorPulseControlCommands.Catalog.Select(command => command.Name).ToArray();
