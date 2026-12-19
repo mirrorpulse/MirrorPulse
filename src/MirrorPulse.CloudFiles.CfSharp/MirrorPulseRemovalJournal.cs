@@ -98,6 +98,19 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
 
     private static bool IsDigest(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigitUpper);
 
+    // A crash may leave the original registration intact. Only an explicit
+    // remount can resume it, still suspended until the full projection is verified.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
+    internal RemovalCheckpoint ResumeRegistered(RemovalCheckpoint expected, CancellationToken token)
+    {
+        if (expected.Phase != RemovalPhase.Disconnecting || Read() != expected)
+            throw new InvalidOperationException("The interrupted disconnect changed.");
+        _ = ReadPlan(expected);
+        MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(profile);
+        token.ThrowIfCancellationRequested();
+        return Publish(expected with { Phase = RemovalPhase.Reconnecting });
+    }
+
     [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
     internal async Task<RemovalCheckpoint> AdvanceAsync(RemovalCheckpoint expected, RemovalPhase phase, CancellationToken token)
     {
@@ -112,12 +125,19 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
         _ = ReadPlan(expected);
         if (phase is RemovalPhase.Disconnected or RemovalPhase.Reconnecting)
         {
-            var actual = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(paths.SyncRootPath, token).ConfigureAwait(false);
-            if (Fingerprint(actual) != expected.DetachedSha256)
-                throw new InvalidDataException("The detached files changed. Review them before reconnecting.");
+            await RequireDetachedAsync(expected, token).ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
         return current == next ? next : Publish(next);
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
+    internal async Task RequireDetachedAsync(RemovalCheckpoint expected, CancellationToken token)
+    {
+        Validate(expected);
+        var actual = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(paths.SyncRootPath, token).ConfigureAwait(false);
+        if (Fingerprint(actual) != expected.DetachedSha256)
+            throw new InvalidDataException("The detached files changed. Review them before reconnecting.");
     }
 
     private void Validate(RemovalCheckpoint value)

@@ -1668,6 +1668,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.ProjectAsync(plan, token)).ConfigureAwait(false);
             phase(RegistrationStage.VerifyProjection);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyOriginalsAsync(plan, token)).ConfigureAwait(false);
+            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyLocalTreeAsync(plan, true, token)).ConfigureAwait(false);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
@@ -3784,8 +3785,17 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         var checkpoint = journal.Read() ?? throw new InvalidDataException("Missing removal checkpoint.");
         if (checkpoint.Phase == RemovalPhase.Disconnecting)
         {
-            await VerifyDisconnectedAsync(journal, checkpoint, token).ConfigureAwait(false);
-            checkpoint = journal.Read()!;
+            phase(RegistrationStage.CheckRoot);
+            if (MirrorPulseShellSyncRootRegistrar.TryGetRegisteredPath(_profile.RegistrationId, out _))
+            {
+                checkpoint = journal.ResumeRegistered(checkpoint, token);
+                RemovalState = checkpoint.Phase.ToString();
+            }
+            else
+            {
+                await VerifyDisconnectedAsync(journal, checkpoint, token).ConfigureAwait(false);
+                checkpoint = journal.Read()!;
+            }
         }
         if (checkpoint.Phase is not (RemovalPhase.Disconnected or RemovalPhase.Reconnecting))
             throw new InvalidOperationException("This edition is not disconnected.");
@@ -3800,6 +3810,17 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
                 MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
                 checkpoint = await journal.AdvanceAsync(checkpoint, RemovalPhase.Reconnecting, token).ConfigureAwait(false);
                 RemovalState = checkpoint.Phase.ToString();
+            }
+            else if (MirrorPulseShellSyncRootRegistrar.TryGetRegisteredPath(_profile.RegistrationId, out _))
+            {
+                MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);
+                return;
+            }
+            else
+            {
+                // A reconnect interrupted before registration still has an ordinary tree.
+                MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+                await journal.RequireDetachedAsync(checkpoint, token).ConfigureAwait(false);
             }
             await _registration.EnsureRegisteredAsync(_definition, _profile, token).ConfigureAwait(false);
             MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(_profile);

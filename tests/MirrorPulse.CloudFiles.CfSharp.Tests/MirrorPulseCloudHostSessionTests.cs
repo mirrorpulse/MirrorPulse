@@ -81,6 +81,17 @@ public sealed class MirrorPulseCloudHostSessionTests
                 }
                 Assert.IsFalse(owner.IsHeld);
                 var previous = current;
+                if (previous.Phase == RemovalPhase.Reconnecting)
+                {
+                    Assert.ThrowsExactly<InvalidOperationException>(() => journal.ResumeRegistered(previous, default));
+                    string extra = Path.Combine(paths.SyncRootPath, "unconfirmed");
+                    await File.WriteAllTextAsync(extra, "local only");
+                    await Assert.ThrowsExactlyAsync<InvalidDataException>(() => journal.RequireDetachedAsync(previous, default));
+                    Assert.AreEqual(previous, journal.Read());
+                    Assert.AreEqual("local only", await File.ReadAllTextAsync(extra));
+                    File.Delete(extra);
+                    await journal.RequireDetachedAsync(previous, default);
+                }
                 if (next != RemovalPhase.Connected)
                 {
                     await File.WriteAllTextAsync(file, "edit");

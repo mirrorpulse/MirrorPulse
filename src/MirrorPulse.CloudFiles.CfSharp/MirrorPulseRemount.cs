@@ -65,11 +65,54 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
         }
     }
 
-    internal async Task ProjectAsync(RemovalPlan plan, CancellationToken token)
+    // Registration can survive a crash partway through conversion. Enumerate
+    // local entries only, and never descend into an unexpected directory.
+    internal async Task VerifyLocalTreeAsync(RemovalPlan plan, bool projected, CancellationToken token)
     {
         var root = await fileSystem.Root.InspectAsync(token).ConfigureAwait(false);
         if (root.LocalBinding != new CloudLocalFileBinding(plan.Root.Volume, plan.Root.FileId, plan.Root.FileId))
             throw new InvalidDataException("The sync directory was replaced.");
+        var remaining = plan.Members.ToDictionary(row => row.Path, StringComparer.Ordinal);
+        var pending = new Queue<CloudDirectory>();
+        pending.Enqueue(fileSystem.Root);
+        while (pending.TryDequeue(out var folder))
+        {
+            await using var guard = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(folder, router, token).ConfigureAwait(false);
+            await foreach (var child in folder.EnumerateLocalChildrenAsync(cancellationToken: token).ConfigureAwait(false))
+            {
+                string name = child.RelativePath.Replace('\\', '/');
+                if (!remaining.Remove(name, out var row) || row.Directory != (child.Kind == CloudItemKind.Directory))
+                    throw new InvalidDataException("An unexpected member requires review before reconnecting.");
+                await using var lease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(child, router, token).ConfigureAwait(false);
+                var facts = await lease.InspectAsync(token).ConfigureAwait(false);
+                var snapshot = await child.InspectAsync(token).ConfigureAwait(false);
+                var binding = new MirrorPulseLocalFileBinding(plan.Root.Volume, plan.Root.FileId, row.FileId);
+                if (facts.LinkCount != 1 || facts.RelativePath != row.Path || facts.LocalObject != binding ||
+                    !snapshot.Exists || snapshot.IsTombstone || snapshot.Kind != child.Kind ||
+                    snapshot.LocalBinding != new CloudLocalFileBinding(plan.Root.Volume, plan.Root.FileId, row.FileId) ||
+                    snapshot.Attributes is not { } attributes ||
+                    !snapshot.IsPlaceholder && (projected || attributes.HasFlag(FileAttributes.ReparsePoint)) ||
+                    snapshot.IsPlaceholder && (!snapshot.PlaceholderIdentity.Span.SequenceEqual(row.Identity) ||
+                        snapshot.SynchronizationState != CloudSynchronizationState.InSync ||
+                        !row.Directory && snapshot.ContentAvailability != CloudContentAvailability.FullyAvailable))
+                    throw new InvalidDataException("The local member requires review before reconnecting.");
+                if (row.Directory)
+                {
+                    pending.Enqueue(fileSystem.GetDirectory(name));
+                    continue;
+                }
+                await using var data = MirrorPulseTransferSourceDataLease.Open(child.FullPath);
+                data.RequireBinding(binding);
+                await data.VerifyAsync(row.Length!.Value, row.Sha256!, token).ConfigureAwait(false);
+                data.RequireBinding(binding);
+            }
+        }
+        if (remaining.Count != 0) throw new InvalidDataException("A retained member is missing.");
+    }
+
+    internal async Task ProjectAsync(RemovalPlan plan, CancellationToken token)
+    {
+        await VerifyLocalTreeAsync(plan, false, token).ConfigureAwait(false);
         foreach (var row in plan.Members)
         {
             token.ThrowIfCancellationRequested();
@@ -86,8 +129,9 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 throw new InvalidDataException("A local member changed during remount.");
             if (row.Directory)
             {
-                await item.ConvertToPlaceholderAsync(identity, CloudPlaceholderConversionOptions.CreateBuilder()
-                    .WithInSyncState().WithPopulationState(CloudDirectoryPopulationState.Partial).Build(), token).ConfigureAwait(false);
+                if (!before.IsPlaceholder)
+                    await item.ConvertToPlaceholderAsync(identity, CloudPlaceholderConversionOptions.CreateBuilder()
+                        .WithInSyncState().WithPopulationState(CloudDirectoryPopulationState.Partial).Build(), token).ConfigureAwait(false);
             }
             else
             {
