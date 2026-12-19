@@ -37,6 +37,12 @@ function Get-EditionRegistrationCount($Edition) {
     }).Count
 }
 
+function Assert-EditionHandlers($Edition, [ValidateSet('present','absent')][string]$Expected) {
+    $result = & dotnet $probeAssembly --edition-handlers $Edition.Fixture $Edition.Installed.PackageFamilyName $Expected
+    if ($LASTEXITCODE -ne 0) { throw "Unexpected $($Edition.Fixture) handlers ($Expected): $result" }
+    return $result
+}
+
 function Invoke-InstalledDirectRemoval {
     $report = [ordered]@{ scenario=$RemovalScenario; hostRunning=$false }
     $evidence.directRemoval = $report
@@ -112,6 +118,19 @@ function Invoke-InstalledDirectRemoval {
         if ($paused.removalState -cne 'Disconnected' -or (Invoke-ShellCheck $custom) -cne 'Absent' -or
             (Get-EditionHost $standard) -ne $standard.HostId) { throw 'Startup lost suspension or disturbed the other edition.' }
         $report.suspendedAfterRestart = $true
+        $evidence.phase = 'Review detached changes without registering or uploading'
+        $extra = Join-Path $mediaRoot 'offline-review.txt'
+        [IO.File]::WriteAllText($extra, 'local only')
+        $changed = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).detachedReview
+        if ($changed.conflictCount -ne 1 -or $changed.conflicts[0].reason -cne 'Added' -or
+            $changed.conflicts[0].relativePath -cne "$directLabel/offline-review.txt" -or
+            (Invoke-ShellCheck $custom) -cne 'Absent' -or [IO.File]::ReadAllText($extra) -cne 'local only' -or
+            (Compare-Object $before @(Get-RemoteInventory $source))) { throw 'Detached changes were not isolated.' }
+        [IO.File]::Move($extra, (Join-Path $scratch 'reviewed-local-copy.txt'))
+        $clean = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).detachedReview
+        if ($null -eq $clean -or $clean.conflictCount -ne 0) { throw 'The restored inventory still differs.' }
+        $report.detachedReviewVerified = $true
+        $evidence.phase = 'Reconnect reviewed original files'
         $restored = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remount','--confirm')
         if ($restored.removalState -or (Invoke-ShellCheck $custom) -cne 'Present') { throw 'Remount did not restore registration.' }
         $evidence.phase = 'Verify resumed membership and original remote bytes'
@@ -159,6 +178,8 @@ function Invoke-InstalledDirectRemoval {
         }
     }
     if ((Invoke-ShellCheck $custom) -cne 'Present') { throw 'Missing registration before OS removal.' }
+    $report.customHandlersBefore = Assert-EditionHandlers $custom present
+    $report.standardHandlersBefore = Assert-EditionHandlers $standard present
     $report.registrationKeysBefore = Get-EditionRegistrationCount $custom
     $standardKeys = Get-EditionRegistrationCount $standard
     if (!$report.registrationKeysBefore -or !$standardKeys) { throw 'Missing Explorer registration control.' }
@@ -172,6 +193,8 @@ function Invoke-InstalledDirectRemoval {
     if ($report.registrationKeysAfter -or (Get-EditionRegistrationCount $standard) -ne $standardKeys) {
         throw 'Custom removal left a registration or changed the standard registration.'
     }
+    $report.customHandlersAfter = Assert-EditionHandlers $custom absent
+    $report.standardHandlersRetained = Assert-EditionHandlers $standard present
     $report.aliasAbsent = !(Test-Path -LiteralPath $custom.AliasPath)
     $report.remainingDataRoots = @($roots | Where-Object { Test-Path -LiteralPath $_ }).Count
     $report.hostExited = !(Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue)
@@ -240,6 +263,8 @@ function Test-PopulatedReinstall {
     $roots = @(Get-EditionDataRoots $standard)
     if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing standard registration.' }
     Remove-AppxPackage -Package $standard.Installed.PackageFullName -ErrorAction Stop
+    $report.standardHandlersAfter = Assert-EditionHandlers $standard absent
+    $report.customHandlersReinstalled = Assert-EditionHandlers $custom present
     $report.standardRegistrationKeysAfter = Get-EditionRegistrationCount $standard
     if ($report.standardRegistrationKeysAfter -or (Get-EditionRegistrationCount $custom) -ne $report.registrationKeysBefore) {
         throw 'Standard removal left a registration or changed the custom registration.'

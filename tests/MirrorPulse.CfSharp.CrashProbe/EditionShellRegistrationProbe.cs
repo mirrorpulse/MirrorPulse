@@ -10,6 +10,26 @@ namespace MirrorPulse.CfSharp.CrashProbe;
 [SupportedOSPlatform("windows10.0.26100")]
 internal static class EditionShellRegistrationProbe
 {
+    internal static async Task<int> CheckHandlersAsync(string edition, string family, bool expected)
+    {
+        var protocol = edition switch
+        {
+            "standard" => "mirrorpulse-standard",
+            "custom" => "mirrorpulse-sample-drive",
+            _ => throw new ArgumentException("Unknown edition fixture.", nameof(edition))
+        };
+        // Query the Shell, independently of the package manifest and default association.
+        // Do not expose any unrelated handlers in the retained evidence.
+        var links = await Windows.System.Launcher.FindUriSchemeHandlersAsync(protocol);
+        var files = await Windows.System.Launcher.FindFileHandlersAsync(".mpadapter");
+        bool Matches(Windows.ApplicationModel.AppInfo app) =>
+            string.Equals(app.PackageFamilyName, family, StringComparison.OrdinalIgnoreCase);
+        bool link = links.Any(Matches);
+        bool file = files.Any(Matches);
+        Console.WriteLine($"Protocol={link} FileAssociation={file}");
+        return link == expected && file == expected ? 0 : 1;
+    }
+
     internal static int Run(string edition, bool unregister, bool inspectIcon)
     {
         var (prefix, provider) = edition switch

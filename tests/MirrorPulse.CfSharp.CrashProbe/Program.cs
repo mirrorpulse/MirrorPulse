@@ -23,6 +23,12 @@ if (args is [var authorizationAction, var authorizationSync, var authorizationDa
     }
 }
 
+if (args is ["--edition-handlers", var handlerEdition, var packageFamily, var expectation])
+{
+    if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || expectation is not ("present" or "absent")) return 2;
+    return await EditionShellRegistrationProbe.CheckHandlersAsync(handlerEdition, packageFamily, expectation == "present");
+}
+
 if (args is ["--edition-shell-registration", var edition, var action])
 {
     if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || action is not ("read" or "unregister" or "icon")) return 2;
