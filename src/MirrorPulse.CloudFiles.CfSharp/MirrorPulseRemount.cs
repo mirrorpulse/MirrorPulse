@@ -142,7 +142,8 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 var request = CreateRequest(plan.Root, row, before.IsPlaceholder);
                 var receipt = await ((CloudFile)item).ConfirmUploadedContentAsync(request, token).ConfigureAwait(false);
                 if (receipt.Outcome is not (CloudContentConfirmationOutcome.Confirmed or CloudContentConfirmationOutcome.AlreadyConfirmed) ||
-                    !receipt.NativeConfirmationVerified || !receipt.DurableProjectionCommitted || receipt.BytesVerified != row.Length)
+                    !receipt.NativeConfirmationVerified || !receipt.DurableProjectionCommitted ||
+                    !HasCompleteProof(request.ExpectedLength, receipt.NativeIdentityPrepared, receipt.BytesVerified))
                 {
                     phase(receipt.Outcome switch
                     {
@@ -151,7 +152,8 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                             RegistrationStage.FileIdentityChanged,
                         CloudContentConfirmationOutcome.ContentMismatch => RegistrationStage.FileContentChanged,
                         CloudContentConfirmationOutcome.NotFullyLocal => RegistrationStage.FileUnavailable,
-                        _ when receipt.NativeConfirmationVerified => RegistrationStage.FileProjectionFailed,
+                        _ when receipt.NativeConfirmationVerified && !receipt.DurableProjectionCommitted => RegistrationStage.FileProjectionFailed,
+                        _ when receipt.NativeConfirmationVerified => RegistrationStage.FileProofIncomplete,
                         _ => RegistrationStage.ConfirmFile
                     });
                     throw new IOException("Windows did not confirm the original content and identity.");
@@ -164,6 +166,11 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 throw new InvalidDataException("Remount did not restore the registered placeholder.");
         }
     }
+
+    // CfSharp counts the complete hash pass before preparation and another after
+    // changing identity. A replay with the original identity needs just one pass.
+    internal static bool HasCompleteProof(long length, bool prepared, long verified)
+        => length >= 0 && verified >= length && verified - length == (prepared ? length : 0);
 
     internal static CloudContentConfirmationRequest CreateRequest(DetachedMember root, RemovalProjection row, bool replay)
     {

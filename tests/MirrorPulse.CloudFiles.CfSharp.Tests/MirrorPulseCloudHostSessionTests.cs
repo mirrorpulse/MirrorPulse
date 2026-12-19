@@ -15,6 +15,19 @@ public sealed class MirrorPulseCloudHostSessionTests
 {
     [TestMethod]
     [SupportedOSPlatform("windows10.0.26100")]
+    [DataRow(17L, true, 34L, true)]
+    [DataRow(17L, true, 17L, false)]
+    [DataRow(17L, true, 33L, false)]
+    [DataRow(17L, false, 17L, true)]
+    [DataRow(17L, false, 34L, false)]
+    [DataRow(0L, true, 0L, true)]
+    [DataRow(0L, false, 0L, true)]
+    [DataRow(long.MaxValue, true, long.MaxValue, false)]
+    public void RemountRequiresEachCompleteHashPass(long length, bool prepared, long verified, bool expected)
+        => Assert.AreEqual(expected, MirrorPulseRemount.HasCompleteProof(length, prepared, verified));
+
+    [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
     public void RemountConfirmsOriginalFileBytesWithoutReplacingAnIdentityOnReplay()
     {
         var anchor = new DetachedMember("", 4, Guid.NewGuid(), true, null);

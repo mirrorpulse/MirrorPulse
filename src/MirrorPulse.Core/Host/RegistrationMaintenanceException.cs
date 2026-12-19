@@ -6,7 +6,7 @@ public enum RegistrationStage
     CheckMembership, CheckRevision, CheckRemote, CheckResident, Commit, StopRuntime, Unregister,
     VerifyOrdinaryFiles, StartWorkers, CheckOriginals, Register, Project, VerifyProjection,
     StartProjection, InspectRetainedTree, ConvertDirectory, ConfirmFile, ReadBackMember,
-    FileBusy, FileIdentityChanged, FileContentChanged, FileUnavailable, FileProjectionFailed
+    FileBusy, FileIdentityChanged, FileContentChanged, FileUnavailable, FileProjectionFailed, FileProofIncomplete
 }
 
 /// <summary>Only a bounded maintenance stage crosses the control boundary.</summary>
