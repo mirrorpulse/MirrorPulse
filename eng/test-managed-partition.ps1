@@ -14,7 +14,9 @@ if ($LASTEXITCODE -ne 0 -or $preparation.sourceSha -cne $source -or
 }
 
 $catalogPrefix = 'MirrorPulse.Core.Tests.MirrorPulseNamespaceBirthCatalogTests.'
-$catalogA = @('D','E','F','J','L','M','P','R','S','V')
+# Keep B as the exact complement, including future method names. Rebalance
+# with summed TRX durations; the number of catalog cases is a poor cost proxy.
+$catalogA = @('D','E','F','J','L','M','P','R')
 $filter = switch ($Partition) {
     'CatalogA' { ($catalogA | ForEach-Object { "FullyQualifiedName~$catalogPrefix$_" }) -join '|' }
     'CatalogB' { (@("FullyQualifiedName~$catalogPrefix") + @($catalogA | ForEach-Object { "FullyQualifiedName!~$catalogPrefix$_" })) -join '&' }
