@@ -22,70 +22,32 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         Guid memberId = plan.BornMembers[0];
         var before = await catalog.ReadNamespaceInitializationStatusAsync(plan.Owner.InitializationOperationId, token);
         var originalHistory = await catalog.ReadNamespaceBornMemberRecoveryActionsAsync(memberId, token);
-        bool reached = false, seededOriginalDescriptor = false;
+        bool reached = false, verifiedOriginalDescriptor = false;
         var recovery = new MirrorPulseRootLabelCancellationRecoveryCoordinator(fileSystem, catalog, router, execution, actor, scheduler, permissions)
         {
             BornCheckpoint = async (point, stop) =>
             {
-                if (point == MirrorPulseNamespaceBornMemberRecoveryCheckpoint.AfterActionPrepared && cut != point)
+                if (point == MirrorPulseNamespaceBornMemberRecoveryCheckpoint.AfterActionPrepared)
                 {
-                    // Root rotation can already propagate the target inherited ACL. Seed
-                    // the exact retained old descriptor on this one fixture object so
-                    // the following production scope must perform a real Access write.
+                    // A new role must not change the user's inherited access. Inspect
+                    // the original object without manufacturing an ACL change.
                     var actions = await catalog.ReadNamespaceBornMemberRecoveryActionsAsync(memberId, stop);
-                    var preparedAction = actions[^1];
-                    try
-                    {
-                        Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=Prepared; " +
-                            $"sameOriginalOwner={preparedAction.RootLabelRecoveryOwner == new MirrorPulseNamespaceBornRootLabelRecoveryOwner(operationId, plan.Owner)}; " +
-                            $"targetMatchesRetained={MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(preparedAction.TargetDacl, preparedAction.Child.BirthProtection!.Verification.Dacl)}; diagnosticOnly=True.");
-                    }
-                    catch (Exception diagnosticFailure) when (diagnosticFailure is not OutOfMemoryException)
-                    { Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=Prepared; observationUnavailable=True; failureKind={diagnosticFailure.GetType().Name}; diagnosticOnly=True."); }
-                    Assert.AreEqual(new MirrorPulseNamespaceBornRootLabelRecoveryOwner(operationId, plan.Owner), preparedAction.RootLabelRecoveryOwner);
-                    Assert.IsFalse(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(preparedAction.TargetDacl, preparedAction.Child.BirthProtection!.Verification.Dacl));
-                    CloudItem item = preparedAction.Child.Member.IsDirectory ? fileSystem.GetDirectory(preparedAction.Child.Location.RelativePath) : fileSystem.GetFile(preparedAction.Child.Location.RelativePath);
-                    var seed = await permissions.RunAdmittedBornMemberRecoveryAsync(preparedAction.ActionId, (current, admitted) =>
-                        MirrorPulseWindowsNamespacePermissionLease.RunOwnedProtectedAsync(item, router, current.Child.Member.LocalObject,
-                            async (lease, scopeToken) =>
-                            {
-                                var actual = await lease.InspectAsync(scopeToken);
-                                try
-                                {
-                                    Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=BeforeSeed; " +
-                                        $"sameBinding={current.Child.Member.LocalObject == actual.LocalObject}; sameOwner={current.Child.Member.OwnerSid == actual.OwnerSid}; " +
-                                        $"samePath={current.Child.Location.RelativePath == actual.RelativePath}; sameRoot={current.Child.Member.RootId == actual.RootId}; " +
-                                        $"sameKind={current.Child.Member.IsDirectory == actual.IsDirectory}; singleLink={actual.LinkCount == 1}; " +
-                                        $"targetMatchesNative={MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.TargetDacl, actual.Dacl)}; " +
-                                        $"retainedMatchesNative={MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.Child.BirthProtection!.Verification.Dacl, actual.Dacl)}; diagnosticOnly=True.");
-                                }
-                                catch (Exception diagnosticFailure) when (diagnosticFailure is not OutOfMemoryException)
-                                { Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=BeforeSeed; observationUnavailable=True; failureKind={diagnosticFailure.GetType().Name}; diagnosticOnly=True."); }
-                                Assert.AreEqual(current.Child.Member.LocalObject, actual.LocalObject); Assert.AreEqual(current.Child.Member.OwnerSid, actual.OwnerSid);
-                                Assert.AreEqual(current.Child.Location.RelativePath, actual.RelativePath); Assert.AreEqual(current.Child.Member.RootId, actual.RootId);
-                                Assert.AreEqual(current.Child.Member.IsDirectory, actual.IsDirectory); Assert.AreEqual(1u, actual.LinkCount);
-                                Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.TargetDacl, actual.Dacl) ||
-                                    MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.Child.BirthProtection!.Verification.Dacl, actual.Dacl));
-                                scopeToken.ThrowIfCancellationRequested();
-                                SeedRetainedInheritedCancellationFixtureDacl(item, current.Child.BirthProtection!.Verification.Dacl);
-                                var seedReadback = await lease.InspectAsync(scopeToken);
-                                try
-                                {
-                                    Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=SeedReadback; " +
-                                        $"sameBinding={current.Child.Member.LocalObject == seedReadback.LocalObject}; sameOwner={current.Child.Member.OwnerSid == seedReadback.OwnerSid}; " +
-                                        $"targetMatchesNative={MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.TargetDacl, seedReadback.Dacl)}; " +
-                                        $"retainedMatchesNative={MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.Child.BirthProtection.Verification.Dacl, seedReadback.Dacl)}; diagnosticOnly=True.");
-                                }
-                                catch (Exception diagnosticFailure) when (diagnosticFailure is not OutOfMemoryException)
-                                { Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=SeedReadback; observationUnavailable=True; failureKind={diagnosticFailure.GetType().Name}; diagnosticOnly=True."); }
-                                Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.Child.BirthProtection.Verification.Dacl,
-                                    seedReadback.Dacl));
-                                Assert.IsFalse(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(current.TargetDacl, seedReadback.Dacl));
-                                Assert.AreEqual(actual.LocalObject, seedReadback.LocalObject); Assert.AreEqual(actual.OwnerSid, seedReadback.OwnerSid);
-                            }, admitted), stop);
-                    Console.WriteLine($"CancellationBornSeedObservation: cut={cut}; stage=ScopeResult; scopeCompleted={seed.Outcome == CloudProtectedLocalOperationOutcome.Completed}; drained={seed.Drained}; diagnosticOnly=True.");
-                    Assert.AreEqual(CloudProtectedLocalOperationOutcome.Completed, seed.Outcome); Assert.IsTrue(seed.Drained);
-                    seededOriginalDescriptor = true;
+                    var prepared = actions[^1];
+                    Assert.AreEqual(new MirrorPulseNamespaceBornRootLabelRecoveryOwner(operationId, plan.Owner), prepared.RootLabelRecoveryOwner);
+                    var child = prepared.Child;
+                    Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(
+                        prepared.TargetDacl, child.BirthProtection!.Verification.Dacl));
+                    CloudItem item = child.Member.IsDirectory ? fileSystem.GetDirectory(child.Location.RelativePath) : fileSystem.GetFile(child.Location.RelativePath);
+                    await using var lease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(item, router, stop);
+                    var actual = await lease.InspectAsync(stop);
+                    Assert.AreEqual(child.Member.LocalObject, actual.LocalObject);
+                    Assert.AreEqual(child.Member.OwnerSid, actual.OwnerSid);
+                    Assert.AreEqual(child.Location.RelativePath, actual.RelativePath);
+                    Assert.AreEqual(child.Member.RootId, actual.RootId);
+                    Assert.AreEqual(child.Member.IsDirectory, actual.IsDirectory);
+                    Assert.AreEqual(1u, actual.LinkCount);
+                    Assert.IsTrue(MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(prepared.TargetDacl, actual.Dacl));
+                    verifiedOriginalDescriptor = true;
                 }
                 if (point != cut) return;
                 reached = true;
@@ -103,7 +65,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             }, token).AsTask());
         }
         Assert.IsTrue(reached); Assert.IsFalse(work.IsAdmitted(root.RootId));
-        Assert.AreEqual(cut != MirrorPulseNamespaceBornMemberRecoveryCheckpoint.AfterActionPrepared, seededOriginalDescriptor);
+        Assert.IsTrue(verifiedOriginalDescriptor);
         var history = await catalog.ReadNamespaceBornMemberRecoveryActionsAsync(memberId, token);
         Assert.HasCount(originalHistory.Count + 1, history);
         foreach (var original in originalHistory)
