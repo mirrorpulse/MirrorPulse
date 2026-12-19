@@ -35,9 +35,16 @@ public sealed class MirrorPulseCloudHostSessionTests
             string file = Path.Combine(paths.SyncRootPath, "retained");
             await File.WriteAllTextAsync(file, "data");
             var tree = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(paths.SyncRootPath, default);
-            var current = journal.Begin(id, digest, tree);
-            Assert.AreEqual(current, journal.Begin(id, digest, tree));
-            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Begin(Guid.NewGuid(), digest, tree));
+            var projection = new RemovalProjection("retained", Guid.NewGuid(), tree[1].FileId, false,
+                new CloudPlaceholderIdentity(Guid.NewGuid(), "original", "revision").Encode(), digest, 4, tree[1].Sha256, false);
+            var plan = new RemovalPlan(tree[0], [projection]);
+            var current = journal.Begin(id, digest, plan);
+            CollectionAssert.AreEqual(projection.Identity, journal.ReadPlan(current).Members.Single().Identity);
+            Assert.ThrowsExactly<InvalidDataException>(() => journal.ReadPlan(current with { PlanSha256 = new('C', 64) }));
+            Assert.ThrowsExactly<InvalidDataException>(() => (plan with { Members = [projection with { Path = "../outside" }] }).ExpectedTree());
+            Assert.ThrowsExactly<InvalidDataException>(() => (plan with { Members = [projection, projection] }).ExpectedTree());
+            Assert.AreEqual(current, journal.Begin(id, digest, plan));
+            Assert.ThrowsExactly<InvalidOperationException>(() => journal.Begin(Guid.NewGuid(), digest, plan));
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => journal.AdvanceAsync(current, RemovalPhase.Connected, default));
             await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => journal.AdvanceAsync(current with { InventorySha256 = new('B', 64) }, RemovalPhase.Disconnected, default));
             var foreign = new MirrorPulseRemovalJournal(paths, initial.ShellProfile with { RegistrationId = "another-edition" });

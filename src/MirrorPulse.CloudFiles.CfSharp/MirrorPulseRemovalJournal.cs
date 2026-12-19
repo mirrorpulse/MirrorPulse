@@ -8,7 +8,7 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 internal enum RemovalPhase { Disconnecting = 1, Disconnected, Reconnecting, Connected }
 
 internal sealed record RemovalCheckpoint(int Version, Guid OperationId, string RegistrationId, string Root,
-    Guid ProviderId, string InventorySha256, string DetachedSha256, RemovalPhase Phase);
+    Guid ProviderId, string InventorySha256, string DetachedSha256, string PlanSha256, RemovalPhase Phase);
 
 /// <summary>One atomic checkpoint per edition. The session owns the root lease for every transition.</summary>
 internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, MirrorPulseShellRegistrationProfile profile)
@@ -32,16 +32,51 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
         catch (JsonException error) { throw new InvalidDataException("The removal checkpoint requires recovery.", error); }
     }
 
-    internal RemovalCheckpoint Begin(Guid operationId, string inventorySha256, IReadOnlyList<DetachedMember> expectedTree)
+    internal RemovalCheckpoint Begin(Guid operationId, string inventorySha256, RemovalPlan plan)
     {
-        var next = new RemovalCheckpoint(2, operationId, profile.RegistrationId, paths.SyncRootPath,
-            profile.ProviderId, inventorySha256, Fingerprint(expectedTree), RemovalPhase.Disconnecting);
+        var tree = plan.ExpectedTree();
+        string digest = Digest(plan);
+        var next = new RemovalCheckpoint(3, operationId, profile.RegistrationId, paths.SyncRootPath,
+            profile.ProviderId, inventorySha256, Fingerprint(tree), digest, RemovalPhase.Disconnecting);
         Validate(next);
         var previous = Read();
-        if (previous == next) return previous;
+        if (previous == next)
+        {
+            _ = ReadPlan(previous);
+            return previous;
+        }
         if (previous is not null && (previous.OperationId == operationId || previous.Phase != RemovalPhase.Connected))
             throw new InvalidOperationException("Another removal checkpoint requires recovery.");
+        string file = PlanFile(next);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        string temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(stream, plan, Options);
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temporary, file, overwrite: true);
+        _ = ReadPlan(next);
         return Publish(next);
+    }
+
+    private string PlanFile(RemovalCheckpoint checkpoint) => _file + "." + checkpoint.OperationId.ToString("N") + ".plan";
+
+    private static string Digest(RemovalPlan plan) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(plan, Options)));
+
+    internal RemovalPlan ReadPlan(RemovalCheckpoint checkpoint)
+    {
+        Validate(checkpoint);
+        using var file = new FileStream(PlanFile(checkpoint), FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (file.Length is <= 0 or > 268435456 || Convert.ToHexString(SHA256.HashData(file)) != checkpoint.PlanSha256)
+            throw new InvalidDataException("The original removal plan is missing or changed.");
+        file.Position = 0;
+        var plan = JsonSerializer.Deserialize<RemovalPlan>(file, Options)
+            ?? throw new InvalidDataException("Missing removal plan.");
+        if (Digest(plan) != checkpoint.PlanSha256 || Fingerprint(plan.ExpectedTree()) != checkpoint.DetachedSha256)
+            throw new InvalidDataException("The retained identities disagree with the confirmed removal.");
+        return plan;
     }
 
     internal static string Fingerprint(IReadOnlyList<DetachedMember> tree)
@@ -74,6 +109,7 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
         var current = Read();
         if (current != next && current != expected) throw new InvalidOperationException("The confirmed inventory or operation changed.");
         token.ThrowIfCancellationRequested();
+        _ = ReadPlan(expected);
         if (phase is RemovalPhase.Disconnected or RemovalPhase.Reconnecting)
         {
             var actual = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(paths.SyncRootPath, token).ConfigureAwait(false);
@@ -86,9 +122,9 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
 
     private void Validate(RemovalCheckpoint value)
     {
-        if (value.Version != 2 || value.OperationId == Guid.Empty || !Enum.IsDefined(value.Phase) ||
+        if (value.Version != 3 || value.OperationId == Guid.Empty || !Enum.IsDefined(value.Phase) ||
             value.RegistrationId != profile.RegistrationId || value.ProviderId != profile.ProviderId ||
-            value.Root != paths.SyncRootPath || !IsDigest(value.InventorySha256) || !IsDigest(value.DetachedSha256))
+            value.Root != paths.SyncRootPath || !IsDigest(value.InventorySha256) || !IsDigest(value.DetachedSha256) || !IsDigest(value.PlanSha256))
             throw new InvalidDataException("The removal checkpoint is incompatible with this edition.");
     }
 

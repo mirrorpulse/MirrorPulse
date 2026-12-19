@@ -1647,7 +1647,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
-        public async ValueTask PrepareRemovalAsync(string digest, bool releaseOnline, Action<IReadOnlyList<DetachedMember>> commit,
+        public async ValueTask PrepareRemovalAsync(string digest, bool releaseOnline, Action<RemovalPlan> commit,
             CancellationToken token)
         {
             if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || router is null || catalog is null ||
