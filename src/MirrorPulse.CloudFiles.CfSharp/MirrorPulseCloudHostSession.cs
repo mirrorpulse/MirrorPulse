@@ -3434,6 +3434,23 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     }
 
     [SupportedOSPlatform("windows10.0.26100")]
+    public async Task<DetachedTreeReview> ReviewDetachedAsync(CancellationToken token)
+    {
+        _owner.EnsureHeld();
+        var journal = new MirrorPulseRemovalJournal(_paths, _profile);
+        if (_started || _runtime is not null || RemovalState != nameof(RemovalPhase.Disconnected) ||
+            journal.Read() is not { Phase: RemovalPhase.Disconnected } checkpoint)
+            throw new InvalidOperationException("Review requires a disconnected edition.");
+        MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+        var plan = journal.ReadPlan(checkpoint);
+        var actual = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(_paths.SyncRootPath, token).ConfigureAwait(false);
+        _owner.EnsureHeld();
+        MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+        if (journal.Read() != checkpoint) throw new InvalidOperationException("The registration changed during review.");
+        return plan.CompareDetached(actual);
+    }
+
+    [SupportedOSPlatform("windows10.0.26100")]
     public ValueTask<MirrorPulseRemovalInventory> PreviewRemovalAsync(CancellationToken token)
     {
         _owner.EnsureHeld();

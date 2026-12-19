@@ -18,7 +18,8 @@ public static class MirrorPulseControlStartupAdmission
             {
                 var update = MirrorPulseControlJsonCodec.Deserialize<MirrorPulseSettingsUpdateArguments>(
                     System.Text.Encoding.UTF8.GetBytes(request.Arguments.GetRawText()));
-                if (update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, Remount: true)) return null;
+                if (update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, Remount: true) ||
+                    update == new MirrorPulseSettingsUpdateArguments(PreviewRemoval: true)) return null;
             }
             catch (InvalidDataException) { /* Keep malformed requests outside the management boundary. */ }
         }

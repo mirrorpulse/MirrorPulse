@@ -14,6 +14,25 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseCloudHostSessionTests
 {
     [TestMethod]
+    public void DetachedReviewDoesNotTreatSameBytesOrRenamesAsProofOfIdentity()
+    {
+        var root = new DetachedMember("", 4, Guid.NewGuid(), true, null);
+        RemovalProjection Member(string name) => new(name, Guid.NewGuid(), Guid.NewGuid(), false,
+            new CloudPlaceholderIdentity(Guid.NewGuid(), name, "v1").Encode(), new string('A', 64), 17, new string('B', 64), false);
+        var plan = new RemovalPlan(root, [Member("one"), Member("two"), Member("three")]);
+        var tree = plan.ExpectedTree();
+        Assert.AreEqual(0, plan.CompareDetached(tree).ConflictCount);
+        var review = plan.CompareDetached([root, tree[1] with { FileId = Guid.NewGuid() },
+            tree[2] with { Sha256 = new string('C', 64) }, tree[3] with { RelativePath = "renamed" }]);
+        Assert.AreEqual(4, review.ConflictCount);
+        Assert.AreEqual("Replaced,ContentChanged,Added,Missing", string.Join(',', review.Conflicts.Select(item => item.Reason)));
+        var many = plan.CompareDetached(tree.Concat(Enumerable.Range(0, 40)
+            .Select(i => tree[1] with { RelativePath = $"extra-{i}" })).ToArray());
+        Assert.AreEqual(40, many.ConflictCount);
+        Assert.HasCount(16, many.Conflicts);
+    }
+
+    [TestMethod]
     [SupportedOSPlatform("windows10.0.26100")]
     [DataRow(17L, true, 34L, true)]
     [DataRow(17L, true, 17L, false)]

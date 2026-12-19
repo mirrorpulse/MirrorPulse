@@ -39,6 +39,9 @@ public sealed class MirrorPulseHostStartupLifetimeTests
             MirrorPulseLifecycleState.Degraded, new ControlRequestEnvelope(1, Guid.NewGuid(), MirrorPulseControlCommands.SettingsSet,
                 System.Text.Json.JsonSerializer.SerializeToElement(args)), registrationSuspended: true);
         Assert.IsNull(Update(new(Confirmed: true, Remount: true)));
+        Assert.IsNull(Update(new(PreviewRemoval: true)));
+        Assert.IsNotNull(Update(new(PreviewRemoval: true, Remount: true, Confirmed: true)));
+        Assert.IsNotNull(Update(new(PreviewRemoval: true, StartWithWindows: true)));
         Assert.IsNotNull(Update(new(Remount: true)));
         Assert.IsNotNull(Update(new(Confirmed: true, Remount: true, Theme: "Dark")));
         Assert.IsNotNull(Update(new(Confirmed: true, RemovalDigest: new string('A', 64))));

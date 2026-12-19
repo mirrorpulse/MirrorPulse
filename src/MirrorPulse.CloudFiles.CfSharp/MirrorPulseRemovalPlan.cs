@@ -1,4 +1,5 @@
 using CfSharp;
+using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.CloudFiles.CfSharp;
 
@@ -32,6 +33,33 @@ internal sealed record RemovalPlan(DetachedMember Root, RemovalProjection[] Memb
             if (!row.Released) result.Add(new(row.Path, Root.Volume, row.FileId, row.Directory, row.Sha256));
         }
         return result;
+    }
+
+    internal DetachedTreeReview CompareDetached(IReadOnlyList<DetachedMember> actual)
+    {
+        var expected = ExpectedTree().ToDictionary(row => row.RelativePath, StringComparer.Ordinal);
+        int count = 0;
+        var conflicts = new List<DetachedTreeConflict>();
+        void Add(string path, string reason)
+        {
+            count++;
+            // Keep the control reply bounded even for long Windows paths.
+            if (conflicts.Count < 16)
+                conflicts.Add(new(path.Length > 512 ? path[..510] + "…" : path, reason));
+        }
+
+        foreach (var item in actual)
+        {
+            if (!expected.Remove(item.RelativePath, out var prior))
+                Add(item.RelativePath, "Added");
+            else if (prior.Volume != item.Volume || prior.FileId != item.FileId || prior.IsDirectory != item.IsDirectory)
+                Add(item.RelativePath, "Replaced");
+            else if (prior.Sha256 != item.Sha256)
+                Add(item.RelativePath, "ContentChanged");
+        }
+        foreach (var path in expected.Keys.Order(StringComparer.Ordinal))
+            Add(path, "Missing");
+        return new(count, conflicts);
     }
 
     private static bool IsDigest(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigitUpper);

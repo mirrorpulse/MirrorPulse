@@ -420,7 +420,8 @@ public sealed record MirrorPulseControlSettings(
     long MinimumFreeBytes = 0,
     int? UnregisteredHostProcessId = null,
     MirrorPulseRemovalPreview? RemovalPreview = null,
-    string? RemovalState = null);
+    string? RemovalState = null,
+    DetachedTreeReview? DetachedReview = null);
 
 public sealed record MirrorPulseRemovalPreview(long Resident, long OnlineOnly, long Partial, long Unknown,
     long Unsynced, long? HydrationUpperBoundBytes, string? InventorySha256 = null);

@@ -28,7 +28,13 @@ public sealed partial class MirrorPulseHostApplication
                     throw new ArgumentException("Confirm one registration change with its current preview.", nameof(update));
                 }
                 if (owner._session.IsRegistrationSuspended)
-                    throw new InvalidOperationException("Remount this edition before changing settings.");
+                {
+                    if (update != new MirrorPulseSettingsUpdateArguments(PreviewRemoval: true))
+                        throw new InvalidOperationException("Remount this edition before changing settings.");
+                    var settings = await owner.ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
+                    var review = await owner._session.ReviewDetachedAsync(cancellationToken).ConfigureAwait(false);
+                    return settings with { DetachedReview = review };
+                }
                 if (update.PreviewRemoval)
                 {
                     if (update != new MirrorPulseSettingsUpdateArguments(PreviewRemoval: true))

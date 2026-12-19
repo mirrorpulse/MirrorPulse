@@ -29,6 +29,13 @@ public sealed partial class StartupSettingsPage : Page
         try
         {
             var settings = await AppControl.Client.SetSettingsAsync(new(PreviewRemoval: true));
+            if (_suspended)
+            {
+                var review = settings.DetachedReview ?? throw new InvalidOperationException();
+                RemovalPreviewText.Text = DetachedReviewText.Format(review);
+                RegistrationAction.IsEnabled = review.ConflictCount == 0;
+                return;
+            }
             var preview = settings.RemovalPreview ?? throw new InvalidOperationException();
             RemovalPreviewText.Text = $"Resident {preview.Resident}, online only {preview.OnlineOnly}, partial {preview.Partial}, " +
                 $"unknown {preview.Unknown}, unsynced {preview.Unsynced}. " +
@@ -114,7 +121,9 @@ public sealed partial class StartupSettingsPage : Page
                 await AppControl.Client.SetSettingsAsync(new(Locale: AdapterLanguage.Text, Theme: (string)Appearance.SelectedItem));
             var settings = await AppControl.Client.GetSettingsAsync();
             _suspended = settings.RemovalState is not null;
-            PreviewRemoval.IsEnabled = DisconnectEmpty.IsEnabled = !_suspended;
+            DisconnectEmpty.IsEnabled = !_suspended;
+            PreviewRemoval.IsEnabled = !_suspended || settings.RemovalState == "Disconnected";
+            PreviewRemoval.Content = _suspended ? "Review local changes" : "Preview placeholder removal";
             RegistrationAction.Content = _suspended ? "Verify and reconnect" : "Download and disconnect";
             RegistrationAction.IsEnabled = _suspended || _confirmedInventory is not null;
             if (_suspended)

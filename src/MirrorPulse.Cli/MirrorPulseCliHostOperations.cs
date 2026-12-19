@@ -931,6 +931,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                                 "Disconnected this edition. All files were retained. Use config --remount --confirm to reconnect." :
                                 "Disconnected the empty edition. Starting the Host again restores registration.";
                         }
+                        else if (((MirrorPulseControlSettings)result).DetachedReview is { } review)
+                            human = DetachedReviewText.Format(review);
                         else if (((MirrorPulseControlSettings)result).RemovalPreview is { } removalPreview)
                             human = $"Resident {removalPreview.Resident}, online only {removalPreview.OnlineOnly}, partial {removalPreview.Partial}, " +
                                 $"unknown {removalPreview.Unknown}, unsynced {removalPreview.Unsynced}. " +

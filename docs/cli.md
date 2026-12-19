@@ -148,7 +148,16 @@ registration state before making further changes.
 
 A successful disconnect stops the Host. Starting the Host while disconnected
 leaves synchronization suspended. Keep the same directory and deployment
-settings. Run `mp config --remount --confirm` to verify the retained files
+settings. While disconnected, use **Review local changes** in Settings or
+`mp config --preview-removal` to compare ordinary files with the original
+inventory. The report gives a total and up to 16 relative paths, shortened
+for display. A rename can appear as a missing path and an added path.
+Keep a separate copy of your changes. Recreating a missing file with the
+same name and bytes does not restore its original Windows file identity.
+If the identity changed, keep sync paused and request recovery assistance.
+The review does not change files or contact the Adapter.
+
+Run `mp config --remount --confirm` to verify the retained files
 and remote revisions, then `mp host start` to resume. Unexpected files,
 changed content or a different remote identity can prevent reconnecting.
 Preserve both copies for review. The empty-root command has a separate
