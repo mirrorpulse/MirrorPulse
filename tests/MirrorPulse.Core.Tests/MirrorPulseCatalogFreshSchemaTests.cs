@@ -13,11 +13,12 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseCatalogFreshSchemaTests
 {
     [TestMethod]
+    [DataRow("original_atomic_directory_journal", 108)]
     [DataRow("namespace_directory_transfer_source_deletions", 113)]
     [DataRow("namespace_directory_transfer_durable_copies", 117)]
     [DataRow("namespace_directory_transfer_copy_preparations", 118)]
     [DataRow("namespace_directory_transfer_start_recoveries", 120)]
-    public async Task DirectoryTransferHistoryIsCreatedOnlyBeforeItsIntroduction(string table, int introduced)
+    public async Task DirectoryHistoryIsCreatedOnlyBeforeItsIntroduction(string table, int introduced)
     {
         using var fixture = new Fixture();
         var paths = fixture.Paths("transfer");
