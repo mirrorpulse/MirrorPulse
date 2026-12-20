@@ -45,6 +45,7 @@ internal static class EditionShellRegistrationProbe
         profile = profile with { RegistrationId = string.Concat(prefix, profile.RegistrationId.AsSpan("MirrorPulse".Length)) };
         if (!IsRegistered(profile.RegistrationId))
         {
+            if (Directory.Exists(path)) RequireNoCloudRegistration(path);
             Console.WriteLine("Absent");
             return 0;
         }
@@ -72,10 +73,26 @@ internal static class EditionShellRegistrationProbe
         {
             MirrorPulseSyncRootRegistrationCoordinator.CreateDefault().UnregisterForRemoval(definition, profile);
             if (IsRegistered(profile.RegistrationId)) throw new InvalidDataException("The edition Shell registration remained after cleanup.");
+            RequireNoCloudRegistration(path);
         }
 
         Console.WriteLine(unregister ? "Absent" : "Present");
         return 0;
+    }
+
+    private static void RequireNoCloudRegistration(string path)
+    {
+        const int notUnderSyncRoot = unchecked((int)0x80070186);
+        const int noCloudFilesMetadata = unchecked((int)0x80070001);
+        try
+        {
+            _ = CloudSyncRoot.Open(path).GetInfo();
+        }
+        catch (CloudFilesException exception) when (exception.HResult is notUnderSyncRoot or noCloudFilesMetadata)
+        {
+            return;
+        }
+        throw new InvalidDataException("The edition folder still lies under a Cloud Files registration.");
     }
 
     private static bool IsRegistered(string id) => StorageProviderSyncRootManager.GetCurrentSyncRoots()
