@@ -12,7 +12,7 @@ function Invoke-CliCoalescingContentConflict {
         [Parameter(Mandatory)][scriptblock]$InspectOnlineSeed,
         [Parameter(Mandatory)][scriptblock]$ResolveChoice,
         [Parameter(Mandatory)][scriptblock]$RecordControlledMove,
-        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
+        [ValidateSet('KeepBoth','KeepRemote','KeepLocal','Retry','DeleteLocal','DeleteRemote', IgnoreCase = $false)][string]$Action = 'KeepBoth',
         [switch]$ArchiveLocal,
         [switch]$ControlledCreate,
         [switch]$EmptyCreate,
@@ -203,6 +203,7 @@ function Invoke-CliCoalescingContentConflict {
         [IO.File]::WriteAllBytes($source,$seed)
         Assert-CoalescingHash $local $seedHash $true
     }
+    $seedWriteTime = if ($Action -ceq 'Retry') { [IO.File]::GetLastWriteTimeUtc($source) }
     Invoke-CoalescingCli 'disable' @('--json','--developer-mode','instance','disable','--instance-id',$InstanceId)|Out-Null
     Invoke-CoalescingCli 'disabled-restart' @('--json','--developer-mode','host','restart')|Out-Null
     $disabled=Invoke-CoalescingCli 'disabled-status' @('--json','--developer-mode','status')
@@ -459,6 +460,19 @@ function Invoke-CliCoalescingContentConflict {
         Assert-CoalescingHash $local $latestHash $false
         $preservation=@('--snapshot',$detail.snapshot,'--confirm')
     }
+    if ($Action -ceq 'Retry') {
+        # Restore the original revision in place. The signed Local Worker includes
+        # native file identity, byte length, write time and content in that revision.
+        Assert-CoalescingHash $source $remoteHash $false
+        $stream = [IO.File]::Open($source, 'Open', 'Write', 'Read')
+        try {
+            $stream.SetLength($seed.Length)
+            $stream.Write($seed, 0, $seed.Length)
+            $stream.Flush($true)
+        } finally { $stream.Dispose() }
+        [IO.File]::SetLastWriteTimeUtc($source, $seedWriteTime)
+        Assert-CoalescingHash $source $seedHash $false
+    }
     $choice=& $ResolveChoice $conflict.conflictId $requested $preservation
     $choiceFile=if($Action -ceq 'KeepRemote'){'keep-remote.json'}elseif($Action -ceq 'KeepBoth'){'keep-both.json'}else{$Action+'.json'}
     $choice|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $originals $choiceFile) -Encoding utf8
@@ -580,6 +594,7 @@ function Invoke-CliCoalescingContentConflict {
     }
     if($requested -ceq 'KeepBoth'){$report.exportSide=$side;$report.exportSha256=$expectedCopy}
     if($Action -ceq 'KeepLocal'){$report.rejectedRetryCommandId=$retryId}
+    if($Action -ceq 'Retry'){$report.originalRevisionRestored=$true;$report.exactRetryReplayVerified=$true}
     if($Action -cin @('DeleteLocal','DeleteRemote')){
         $report.preservedLocalSha256=$before.preservedLocalSha256
         $report.staleSnapshotRejected=$true

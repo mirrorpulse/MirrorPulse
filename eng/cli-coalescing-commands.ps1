@@ -56,7 +56,7 @@ function Invoke-CliStoppedCoalescingOracle {
     $start=[Diagnostics.ProcessStartInfo]::new('dotnet')
     $start.UseShellExecute=$false;$start.CreateNoWindow=$true;$start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
     $mode=if(-not $Completed){'--audit-cli-coalescing-pending'}elseif($Action -ceq 'KeepRemote'){'--audit-cli-coalescing-keep-remote'}else{'--audit-cli-coalescing-completed'}
-    if($Completed -and $Action -cin @('KeepLocal','DeleteLocal','DeleteRemote')){$mode='--audit-cli-choice-completed'}
+    if($Completed -and $Action -cin @('KeepLocal','Retry','DeleteLocal','DeleteRemote')){$mode='--audit-cli-choice-completed'}
     if($ControlledCreate){
         if($Action -cne 'KeepRemote'){throw 'Controlled-Create oracle requires KeepRemote.'}
         $mode=if($Completed){'--audit-cli-create-keep-remote'}else{'--audit-cli-create-pending'}

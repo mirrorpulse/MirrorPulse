@@ -205,7 +205,7 @@ public static partial class CliCoalescingFixtureProbe
             query.CommandText = """
                 SELECT u.command_id FROM user_commands u JOIN upload_conflicts c ON c.conflict_id=u.target_id
                 JOIN journal_coalescing_members m ON c.change_id=m.operation_id
-                WHERE m.plan_id=$plan AND u.state='resolved' AND u.action IN ('keeplocal','deletelocal','deleteremote') LIMIT 2;
+                WHERE m.plan_id=$plan AND u.state='resolved' AND u.action IN ('keeplocal','retry','deletelocal','deleteremote') LIMIT 2;
                 """;
             query.Parameters.AddWithValue("$plan", plan.PlanId.ToString("D"));
             await using (var reader = await query.ExecuteReaderAsync())
@@ -220,30 +220,40 @@ public static partial class CliCoalescingFixtureProbe
             if (request.State != "resolved" || original.InstanceId != route.InstanceId ||
                 !originalIds.Contains(Guid.Parse(original.ChangeId)) || string.IsNullOrEmpty(original.RemoteRevision))
                 throw new InvalidDataException("The decision does not match this original group.");
-            if (request.Intent.Request.Action == MirrorPulseConflictAction.KeepLocal)
+            if (request.Intent.Request.Action is MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.Retry)
             {
+                bool retryOriginal = request.Intent.Request.Action == MirrorPulseConflictAction.Retry;
                 query.CommandText = "SELECT operation_id FROM journal_coalescing_retries WHERE plan_id=$plan AND command_id=$command;";
                 query.Parameters.AddWithValue("$command", commandId.Value.ToString("D"));
                 acceptedId = Guid.Parse((string)(await query.ExecuteScalarAsync())!);
                 var accepted = await catalog.ReadMutationAsync(acceptedId.Value);
                 var proof = await catalog.ReadContentAcceptanceProofAsync(acceptedId.Value);
                 var receipt = await catalog.ReadContentConfirmationReceiptAsync(acceptedId.Value);
-                if (accepted is not { State: MirrorPulseMutationState.Acknowledged } || accepted.Intent.ExpectedRevision != original.RemoteRevision ||
+                string? expectedRevision = retryOriginal ? rejected.Intent.ExpectedRevision : original.RemoteRevision;
+                if (accepted is not { State: MirrorPulseMutationState.Acknowledged } || accepted.Intent.ExpectedRevision != expectedRevision ||
                     accepted.Intent.InstanceId != route.InstanceId || accepted.Intent.RootKey != route.UniquenessKey ||
                     accepted.Intent.RelativePath != finalPath || proof is null || proof.Sha256 != accepted.Intent.ContentSha256 ||
                     proof.AcceptedRevision != accepted.AcceptedRevision || receipt is not { MayAcknowledge: true, Stage: MirrorPulseContentConfirmationStage.Complete } ||
                     receipt.BytesVerified < proof.Length || proof.UploadBinding != accepted.Intent.UploadBinding)
-                    throw new InvalidDataException("KeepLocal lost its conditional upload or native confirmation.");
+                    throw new InvalidDataException("The choice lost its conditional upload or native confirmation.");
                 localHash = proof.Sha256;
-                query.CommandText = """
-                    SELECT r.operation_id FROM journal_coalescing_retries r JOIN user_commands u USING(command_id)
-                    WHERE r.plan_id=$plan AND u.action='retry' AND u.state='superseded';
-                    """;
-                var retryId = Guid.Parse((string)(await query.ExecuteScalarAsync())!);
-                var retry = await catalog.ReadMutationAsync(retryId);
-                if (retry is not { State: MirrorPulseMutationState.Conflict } || retryId == rejectedId ||
-                    (retry.Intent with { OperationId = rejectedId }) != rejected.Intent)
-                    throw new InvalidDataException("Retry changed the rejected operation or bypassed its old revision.");
+                if (retryOriginal)
+                {
+                    if ((accepted.Intent with { OperationId = rejectedId }) != rejected.Intent || acceptedId == rejectedId)
+                        throw new InvalidDataException("Retry changed the original operation.");
+                }
+                else
+                {
+                    query.CommandText = """
+                        SELECT r.operation_id FROM journal_coalescing_retries r JOIN user_commands u USING(command_id)
+                        WHERE r.plan_id=$plan AND u.action='retry' AND u.state='superseded';
+                        """;
+                    var retryId = Guid.Parse((string)(await query.ExecuteScalarAsync())!);
+                    var retry = await catalog.ReadMutationAsync(retryId);
+                    if (retry is not { State: MirrorPulseMutationState.Conflict } || retryId == rejectedId ||
+                        (retry.Intent with { OperationId = rejectedId }) != rejected.Intent)
+                        throw new InvalidDataException("Retry changed the rejected operation or bypassed its old revision.");
+                }
             }
             else
             {

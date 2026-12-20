@@ -705,7 +705,7 @@ jobs:
           path: artifacts/evidence/cli-move-only-keep-remote/**
           if-no-files-found: ignore
 
-      - name: Verify signed ARM64 rejected Retry, KeepLocal and both deletion decisions
+      - name: Verify signed ARM64 Retry, KeepLocal and both deletion decisions
         if: (success() || failure()) && github.event_name == 'workflow_dispatch'
         shell: pwsh
         timeout-minutes: 24
@@ -715,7 +715,7 @@ jobs:
           $packages = @(Get-ChildItem -LiteralPath artifacts/official-local -Recurse -Filter '*.mpadapter' -File)
           if ($packages.Count -ne 1 -or -not (Test-Path -LiteralPath ($packages[0].FullName + '.signature.json'))) { throw 'A signed Local package is required.' }
           $failed = @()
-          foreach ($choice in 'KeepLocal','DeleteLocal','DeleteRemote','ArchiveLocal') {
+          foreach ($choice in 'KeepLocal','Retry','DeleteLocal','DeleteRemote','ArchiveLocal') {
             $out = "artifacts/evidence/cli-decisions/$choice"
             New-Item -ItemType Directory -Path $out -Force | Out-Null
             $selection = if ($choice -eq 'ArchiveLocal') { @('-CoalescingAction','KeepRemote','-ArchiveLocal') } else { @('-CoalescingAction',$choice) }

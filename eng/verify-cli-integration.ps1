@@ -6,7 +6,7 @@ param(
     [string]$PackagePath,
     [switch]$Regression,
     [switch]$Coalescing,
-    [ValidateSet('KeepBoth', 'KeepRemote', 'KeepLocal', 'DeleteLocal', 'DeleteRemote', IgnoreCase = $false)]
+    [ValidateSet('KeepBoth', 'KeepRemote', 'KeepLocal', 'Retry', 'DeleteLocal', 'DeleteRemote', IgnoreCase = $false)]
     [string]$CoalescingAction = 'KeepBoth',
     [switch]$ArchiveLocal,
     [switch]$CreateConflict,
