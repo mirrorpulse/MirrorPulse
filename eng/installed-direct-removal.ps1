@@ -215,6 +215,12 @@ function Invoke-InstalledDirectRemoval {
         $null = Invoke-EditionCli $custom @('--no-start','host','stop')
         if (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue) { throw 'Host still running.' }
         if ($RemovalScenario -eq 'offline') {
+            $evidence.phase = 'Prove a partial native range before disconnecting the fixture source'
+            $partial = & dotnet $probeAssembly --seed-partial-edition-removal $scratch
+            if ($LASTEXITCODE) { throw 'The installed Full-policy root could not retain the partial test range.' }
+            $report.partialBeforeRemoval = $partial | ConvertFrom-Json
+            if (!$report.partialBeforeRemoval.partial -or $report.partialBeforeRemoval.bytes -le 0 -or
+                $report.partialBeforeRemoval.bytes -ge $report.partialBeforeRemoval.length) { throw 'The fixture did not prove partial availability.' }
             $remote = Join-Path $scratch 'disconnected-source'
             [IO.Directory]::Move($source, $remote)
         }
@@ -269,6 +275,15 @@ function Invoke-InstalledDirectRemoval {
         $deploymentAcl.Sddl -ceq (Get-Acl -LiteralPath $mediaRoot).Sddl -and
         $residentAcl -ceq (Get-Acl -LiteralPath $managed).Sddl
     if (!$report.originalAccessDescriptorsRetained) { throw 'Removal changed a retained user access descriptor.' }
+    if ($report.partialBeforeRemoval) {
+        $partialPath = Join-Path $mediaRoot 'notes.txt'
+        $report.partialAfterRemoval = if (Test-Path -LiteralPath $partialPath) {
+            if ((Get-FileHash -LiteralPath $partialPath).Hash -cne $mediaHashes['notes.txt']) {
+                throw 'Direct removal left truncated ordinary bytes at the partial file name.'
+            }
+            'Complete'
+        } else { 'Removed' }
+    }
 }
 
 # Run after all direct-uninstall assertions and before fixture cleanup. No

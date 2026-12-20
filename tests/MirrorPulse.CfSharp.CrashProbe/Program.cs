@@ -40,6 +40,17 @@ if (args is ["--edition-shell-registration", var edition, var action])
     }
 }
 
+if (args is ["--seed-partial-edition-removal", var fixtureDirectory])
+{
+    if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return 2;
+    try { return await InstalledRemovalPartialProbe.RunAsync(fixtureDirectory); }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"Partial removal fixture failed: {error.GetType().Name}, HRESULT {error.HResult:X8}.");
+        return 1;
+    }
+}
+
 if (args.Length == 2 && args[0] == "--inspect-placeholder-visibility")
 {
     try { return await PlaceholderVisibilityProbe.RunAsync(args[1]); }
