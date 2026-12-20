@@ -324,12 +324,15 @@ public sealed class MirrorPulseConflictPageTests
     }
 
     [TestMethod]
-    public async Task ConflictRequestResumesInterruptedDispatchAndReconcilesLostTerminalReply()
+    [DataRow(MirrorPulseConflictAction.Retry)]
+    [DataRow(MirrorPulseConflictAction.DeleteLocal)]
+    [DataRow(MirrorPulseConflictAction.DeleteRemote)]
+    public async Task ConflictRequestResumesInterruptedDispatchAndReconcilesLostTerminalReply(MirrorPulseConflictAction action)
     {
         await using var fixture = await Fixture.OpenAsync();
         var original = Record(1, DateTimeOffset.UtcNow, false);
         await fixture.SaveAsync(original);
-        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.Retry);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
         int attempts = 0;
         using var interrupted = new CancellationTokenSource();
         await using (var executor = new ConflictCommandExecutor(fixture.Catalog, (_, token) =>
@@ -347,7 +350,7 @@ public sealed class MirrorPulseConflictPageTests
         {
             Assert.AreEqual(request, intent.Request);
             attempts++;
-            await catalog.SaveUserCommandAsync(new(request.CommandId, "retry", original.ConflictId.ToString("D"), "resolved"), token);
+            await catalog.SaveUserCommandAsync(new(request.CommandId, action.ToString().ToLowerInvariant(), original.ConflictId.ToString("D"), "resolved"), token);
             throw new IOException("Lost reply after durable effect");
         }, default);
         await resumed.RecoverPageAsync(default);
@@ -358,18 +361,21 @@ public sealed class MirrorPulseConflictPageTests
     }
 
     [TestMethod]
-    public async Task ConflictRequestSerializesDuplicateClientsAndDoesNotCancelAppliedEffects()
+    [DataRow(MirrorPulseConflictAction.Retry)]
+    [DataRow(MirrorPulseConflictAction.DeleteLocal)]
+    [DataRow(MirrorPulseConflictAction.DeleteRemote)]
+    public async Task ConflictRequestSerializesDuplicateClientsAndDoesNotCancelAppliedEffects(MirrorPulseConflictAction action)
     {
         await using var fixture = await Fixture.OpenAsync();
         var original = Record(1, DateTimeOffset.UtcNow, false);
         await fixture.SaveAsync(original);
-        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.Retry);
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
         int effects = 0;
         await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
         {
             await Task.Yield();
             Interlocked.Increment(ref effects);
-            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "retry", original.ConflictId.ToString("D"), "pending"), token);
+            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, action.ToString().ToLowerInvariant(), original.ConflictId.ToString("D"), "pending"), token);
             return new(intent.Request.CommandId, intent.Request.ConflictId, "pending");
         }, default);
         var queued = await fixture.Catalog.EnqueueConflictRequestAsync(request);
@@ -381,7 +387,7 @@ public sealed class MirrorPulseConflictPageTests
         Assert.AreEqual(1, effects);
         var active = (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!;
         await Assert.ThrowsExactlyAsync<ConflictChoiceBusyException>(() => executor.CancelAsync(active, default));
-        await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "retry", original.ConflictId.ToString("D"), "resolved"));
+        await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, action.ToString().ToLowerInvariant(), original.ConflictId.ToString("D"), "resolved"));
         await executor.RecoverPageAsync(default);
         Assert.AreEqual("resolved", (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!.State);
         Assert.AreEqual(1, effects);

@@ -32,7 +32,16 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
     public Task NativeSingleLocalRemovalPreservesRemoteAndRecoversAllOriginalsWithoutDeleteEcho() =>
         RunConflictDeletionAsync(grouped: false, localOnly: true);
 
-    private async Task RunConflictDeletionAsync(bool grouped, bool reauthorize = false, bool localOnly = false)
+    [TestMethod, DoNotParallelize, TestCategory("NativeCloudFiles")]
+    public Task NativeGroupLocalRemovalRecoversAfterOriginalAcknowledgement() =>
+        RunConflictDeletionAsync(grouped: true, localOnly: true, afterAcknowledgement: true);
+
+    [TestMethod, DoNotParallelize, TestCategory("NativeCloudFiles")]
+    public Task NativeGroupRemoteDeletionKeepsUnverifiedOfflineOutcomePending() =>
+        RunConflictDeletionAsync(grouped: true, offlineBeforeDelete: true);
+
+    private async Task RunConflictDeletionAsync(bool grouped, bool reauthorize = false, bool localOnly = false,
+        bool afterAcknowledgement = false, bool offlineBeforeDelete = false)
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
@@ -49,7 +58,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         var source = new ProtectedPermissionNoSourceProvider();
         var originals = new List<MirrorPulseNamespacePermissionPreparation>();
         var members = new Dictionary<Guid, MirrorPulseNamespaceMemberRegistration>();
-        var remote = new ConflictDeletionRemote(Path.Combine(paths.DataRootPath, "synthetic-remote.bin")) { RejectFirstDelete = reauthorize };
+        var remote = new ConflictDeletionRemote(Path.Combine(paths.DataRootPath, "synthetic-remote.bin"))
+        { RejectFirstDelete = reauthorize, FailBeforeFirstDelete = offlineBeforeDelete };
+        int verifiedDeletes = localOnly || offlineBeforeDelete ? 0 : 1;
+        var acknowledgementCut = afterAcknowledgement ? MirrorPulseConflictLocalRemovalCheckpoint.AfterOriginalsAcknowledged :
+            MirrorPulseConflictLocalRemovalCheckpoint.BeforeOriginalsAcknowledged;
         Guid commandId = Guid.Empty; Guid[] originalIds = []; Guid conflictId = Guid.Empty;
         byte[] expected = []; Guid logicalItemId = Guid.Empty; string? preservedPath = null; int rejectedUploadCalls = 0;
         try
@@ -82,8 +95,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     scheduler, fileSystem, actor, role, stats: remote,
                     conflictNotifications: new((conflict, _) => { announced.Add(conflict.ConflictId); return ValueTask.CompletedTask; }))
                 {
-                    LocalRemovalCheckpoint = (checkpoint, _) => owner == 0 && checkpoint == MirrorPulseConflictLocalRemovalCheckpoint.BeforeOriginalsAcknowledged
-                        ? ValueTask.FromException(new IOException("Synthetic stop after local retirement, before original acknowledgement.")) : ValueTask.CompletedTask
+                    LocalRemovalCheckpoint = (checkpoint, _) => owner == 0 && checkpoint == acknowledgementCut
+                        ? ValueTask.FromException(new IOException("Synthetic stop at the selected original acknowledgement boundary.")) : ValueTask.CompletedTask
                 };
                 if (owner == 0)
                 {
@@ -200,7 +213,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         }
                         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => actions.ApplyAsync(conflictId, MirrorPulseConflictAction.DeleteRemote, deadline.Token).AsTask());
                         await using var retained = await state.OpenStore.BeginTransactionAsync(deadline.Token);
-                        foreach (Guid id in originalIds) Assert.IsNotNull(await retained.Operations.GetAsync(id, deadline.Token));
+                        foreach (Guid id in originalIds)
+                        {
+                            var original = await retained.Operations.GetAsync(id, deadline.Token);
+                            if (afterAcknowledgement) Assert.IsNull(original);
+                            else Assert.IsNotNull(original);
+                        }
                         await retained.RollbackAsync(deadline.Token);
                         continue;
                     }
@@ -220,7 +238,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         Assert.AreEqual("later-remote", current.ExpectedRevision);
                         Assert.AreEqual(MirrorPulseMutationState.Conflict, (await catalog.ReadMutationAsync(deletion.Intent.RemoteDeletion.OperationId, deadline.Token))!.State);
                     }
-                    Assert.AreEqual(1, remote.DeleteCalls); Assert.IsFalse(File.Exists(remote.Path));
+                    Assert.AreEqual(verifiedDeletes, remote.DeleteCalls);
+                    Assert.AreEqual(offlineBeforeDelete, File.Exists(remote.Path));
                     await using var pending = await state.OpenStore.BeginTransactionAsync(deadline.Token);
                     foreach (Guid id in originalIds) Assert.IsNotNull(await pending.Operations.GetAsync(id, deadline.Token));
                     await pending.RollbackAsync(deadline.Token);
@@ -233,6 +252,25 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         // Local-only recovery must work while the source is disabled.
                         router.ReplaceRegistrations([new RootRegistration(root.AdapterId, root.InstanceId, root.RootId, root.UniquenessKey,
                             root.DirectoryName, root.Label, root.CustomEntry, RootRegistrationState.Disabled, root.RegisteredAt, root.IdentityScope)]);
+                    }
+                    if (offlineBeforeDelete)
+                    {
+                        await Assert.ThrowsExactlyAsync<IOException>(() => actions.ResumeConflictDeletionAsync(commandId, deadline.Token).AsTask());
+                        remote.RestoreConnectivity();
+                        await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() =>
+                            actions.ResumeConflictDeletionAsync(commandId, deadline.Token).AsTask());
+                        var retainedDecision = (await catalog.ReadConflictDeletionAsync(commandId, deadline.Token))!;
+                        Assert.AreEqual(MirrorPulseConflictDeletionPhase.Retired, retainedDecision.Phase);
+                        // A failed attempt is recorded, while the original conflict
+                        // and its remote outcome remain unsettled.
+                        Assert.AreEqual("failed", (await catalog.ReadUserCommandAsync(commandId, deadline.Token))!.State);
+                        Assert.IsNotNull(await catalog.FindPendingConflictAsync(conflictId, deadline.Token));
+                        Assert.AreEqual(1, remote.OfflineDeleteAttempts);
+                        Assert.AreEqual(0, remote.DeleteCalls);
+                        CollectionAssert.AreEqual(new byte[] { 6, 6, 6 }, await File.ReadAllBytesAsync(remote.Path, deadline.Token));
+                        // Only an independently observable absence can settle this unknown
+                        // effect. Recovery must not send another DELETE to produce it.
+                        File.Delete(remote.Path);
                     }
                     var result = localOnly ? await actions.ResumeConflictLocalRemovalAsync(commandId, deadline.Token) :
                         await actions.ResumeConflictDeletionAsync(commandId, deadline.Token);
@@ -256,11 +294,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 }
                 var tombstone = await fileSystem.GetFile("Docs/original.bin").InspectAsync(deadline.Token);
                 Assert.IsFalse(tombstone.Exists); Assert.IsTrue(tombstone.IsTombstone); Assert.AreEqual(logicalItemId, tombstone.ItemId);
-                Assert.AreEqual(localOnly ? 0 : 1, remote.DeleteCalls); Assert.AreEqual(rejectedUploadCalls, remote.UploadCalls);
+                Assert.AreEqual(verifiedDeletes, remote.DeleteCalls); Assert.AreEqual(rejectedUploadCalls, remote.UploadCalls);
             }
             Assert.IsNotNull(preservedPath); Assert.AreEqual(0, source.Reads);
             Assert.AreEqual(reauthorize ? 1 : 0, remote.RejectedDeletes);
-            TestContext.WriteLine($"ConflictDeletion: grouped={grouped}; localOnly={localOnly}; productionAction=True; protectedRetirement=True; latestLocalBytesArchived=True; twoSdkOwners=True; lostReplyReadback={!localOnly}; originalCount={originalIds.Length}; remoteDeleteCalls={remote.DeleteCalls}; explicitNewConflictEpoch={reauthorize}; conditionalRemoteRejections={remote.RejectedDeletes}; postDecisionUploadAttempts={remote.UploadCalls - rejectedUploadCalls}; sourceReads=0; defaultHostIntegration=False; remoteTransportFixture=True.");
+            TestContext.WriteLine($"ConflictDeletion: grouped={grouped}; localOnly={localOnly}; productionAction=True; protectedRetirement=True; latestLocalBytesArchived=True; twoSdkOwners=True; lostReplyReadback={!localOnly && !offlineBeforeDelete}; offlineBeforeEffect={offlineBeforeDelete}; localAcknowledgementCut={acknowledgementCut}; originalCount={originalIds.Length}; remoteDeleteCalls={remote.DeleteCalls}; explicitNewConflictEpoch={reauthorize}; conditionalRemoteRejections={remote.RejectedDeletes}; postDecisionUploadAttempts={remote.UploadCalls - rejectedUploadCalls}; sourceReads=0; defaultHostIntegration=False; remoteTransportFixture=True.");
         }
         finally
         {
@@ -277,11 +315,19 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         internal int DeleteCalls { get; private set; }
         internal int UploadCalls { get; private set; }
         internal bool RejectFirstDelete { get; init; }
+        internal bool FailBeforeFirstDelete { get; init; }
+        internal int OfflineDeleteAttempts { get; private set; }
         internal int RejectedDeletes { get; private set; }
+        private bool _offline;
         private string _revision = "concurrent-remote";
         internal void Seed() => File.WriteAllBytes(path, [6, 6, 6]);
+        internal void RestoreConnectivity() => _offline = false;
         public ValueTask<string?> StatAsync(MirrorPulseWorkerStatRequest request, CancellationToken token)
-        { token.ThrowIfCancellationRequested(); return ValueTask.FromResult(File.Exists(path) ? _revision : null); }
+        {
+            token.ThrowIfCancellationRequested();
+            if (_offline) throw new IOException("Synthetic source unavailable before the conditional delete.");
+            return ValueTask.FromResult(File.Exists(path) ? _revision : null);
+        }
         public ValueTask<string> UploadAsync(MirrorPulseWorkerUploadRequest request, CancellationToken token)
         { UploadCalls++; throw new MirrorPulseWorkerMutationConflictException(request.ExpectedRevision, "concurrent-remote"); }
         public ValueTask<string> MoveAsync(MirrorPulseWorkerMoveRequest request, CancellationToken token) => throw new AssertFailedException("No remote move is authorized.");
@@ -291,6 +337,13 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             string? submittedCondition = request.ExpectedRevision;
             Assert.AreEqual("docs", request.RootKey); Assert.AreEqual(_revision, submittedCondition);
             Assert.IsFalse(request.IsDirectory); Assert.IsNotNull(request.OperationId);
+            if (FailBeforeFirstDelete)
+            {
+                Assert.AreEqual(0, OfflineDeleteAttempts, "An unknown effect must not send another DELETE.");
+                OfflineDeleteAttempts++;
+                _offline = true;
+                throw new IOException("Synthetic loss of connectivity before the conditional delete.");
+            }
             if (!File.Exists(path)) throw new AssertFailedException("Lost replies must reconcile rather than delete again.");
             if (RejectFirstDelete && RejectedDeletes == 0)
             {

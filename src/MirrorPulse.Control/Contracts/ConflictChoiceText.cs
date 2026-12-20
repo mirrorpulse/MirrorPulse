@@ -13,6 +13,7 @@ public static class ConflictChoiceText
         "ConflictDeploymentUnavailable" => "This deployment is unavailable.",
         "ConflictNoLongerPending" => "This conflict is no longer pending.",
         "ConflictAlreadyOwned" => "Another choice is already being processed.",
+        "ConflictRecoveryPending" => "The previous choice is still being verified. Its outcome remains pending.",
         "ConflictSnapshotChanged" => "This conflict changed. Open it again before choosing an action.",
         "ConflictDeletionConfirmationRequired" => "Open the current conflict and explicitly confirm the deletion.",
         "ConflictNotApplicable" => "MirrorPulse could not verify the requirements for this choice.",
