@@ -141,7 +141,9 @@ internal static class MirrorPulseConflictQueries
         {
             string name = action.ToString();
             if (action == MirrorPulseConflictAction.Defer || actions.Contains(name)) continue;
-            blocked.Add(name, blockReason ?? (action switch
+            string? unavailable = blockReason is "ConflictNoLongerPending" or "ConflictDeploymentUnavailable" or "ConflictAlreadyOwned"
+                ? blockReason : null;
+            blocked.Add(name, unavailable ?? (action switch
             {
                 MirrorPulseConflictAction.Retry or MirrorPulseConflictAction.DeleteLocal or
                     MirrorPulseConflictAction.DeleteRemote when !upload => "ConflictUploadRequired",
@@ -151,7 +153,7 @@ internal static class MirrorPulseConflictQueries
                 MirrorPulseConflictAction.KeepLocal or MirrorPulseConflictAction.DeleteRemote or
                     MirrorPulseConflictAction.KeepRemote or MirrorPulseConflictAction.KeepBoth
                     when string.IsNullOrWhiteSpace(conflict.RemoteRevision) => "ConflictRemoteRevisionRequired",
-                _ => "ConflictOriginalUnavailable"
+                _ => blockReason ?? "ConflictOriginalUnavailable"
             }));
         }
         var copies = new List<MirrorPulseConflictCopyInfo>();

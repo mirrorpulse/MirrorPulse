@@ -780,10 +780,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
                         $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
                     if (selected.Snapshot is { } snapshot) human += $"\nSnapshot: {snapshot}";
-                    if (selected.ActionBlockReason is { } reason) human += $"\n{reason}";
-                    else if (selected.BlockedActions is { } blocked)
-                        foreach (var group in blocked.GroupBy(item => item.Value))
-                            human += $"\nUnavailable: {string.Join(", ", group.Select(item => item.Key))} ({group.Key})";
+                    foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected))
+                        human += $"\n{reason}";
                     if (selected.DirectoryArchive)
                         human += "\nKeepBoth archives both directory trees in one ZIP. The conflict stays open for review.";
                     else if (selected.PreservedSides is { Length: > 0 } sides)

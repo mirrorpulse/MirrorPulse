@@ -152,16 +152,13 @@ public sealed partial class NotificationsPage : Page
             SelectionTitle.Text = row.RelativePath;
             Detail.Text = $"{row.RootLabel}   {row.InstanceId}\n{row.Source}   {row.Reason}   {row.Status}\n" +
                 $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}";
-            if (!row.Enabled) Detail.Text += "\nThis deployment is unavailable.";
-            if (row.ActionBlockReason is { } reason) Detail.Text += $"\n{reason}";
-            else if (row.BlockedActions is { } blocked)
-                foreach (var group in blocked.GroupBy(item => item.Value))
-                    Detail.Text += $"\nUnavailable: {string.Join(", ", group.Select(item => item.Key))} ({group.Key})";
+            foreach (string reason in ConflictChoiceText.DescribeUnavailable(row))
+                Detail.Text += $"\n{reason}";
             foreach (var copy in row.Copies ?? [])
                 Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
             if (row.Operation is { } command)
             {
-                Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {command.ErrorCode}";
+                Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code) : "")}";
                 if (command.PreservedPath is not null) Detail.Text += $"\nSaved to {command.PreservedPath}";
                 if (command.CommandId == _unconfirmed?.CommandId) _unconfirmed = null;
             }
@@ -226,7 +223,7 @@ public sealed partial class NotificationsPage : Page
             var result = await AppControl.Client.ResolveConflictAsync(request);
             if (result.ConflictCommand is not { } command || command.CommandId != request.CommandId || command.ConflictId != id)
                 throw new InvalidDataException();
-            Message.Text = $"{command.CommandId:D}   {command.State}   {command.ErrorCode}";
+            Message.Text = $"{command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code) : "")}";
             _unconfirmed = null;
         });
     }

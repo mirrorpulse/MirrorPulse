@@ -81,7 +81,9 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
             Assert.IsNotNull(row.BlockedActions);
             Assert.HasCount(present ? 5 : 6, row.BlockedActions);
             foreach (string action in new[] { "Retry", "DeleteLocal", "DeleteRemote" })
-                Assert.AreEqual(present ? "ConflictUploadRequired" : "ConflictRemoteEvidenceUnavailable", row.BlockedActions[action]);
+                Assert.AreEqual("ConflictUploadRequired", row.BlockedActions[action]);
+            Assert.IsTrue(ConflictChoiceText.DescribeUnavailable(row)
+                .Any(text => text.Contains("needs an original upload", StringComparison.Ordinal)));
             Assert.IsFalse(row.BlockedActions.ContainsKey("Defer"));
             if (present) Assert.AreEqual("KeepLocal", row.Actions!.Single());
             else Assert.IsEmpty(row.Actions!);
