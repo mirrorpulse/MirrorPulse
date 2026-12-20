@@ -38,19 +38,24 @@ public sealed class DpapiCredentialStore : ISecureCredentialStore
         var protectedValue = _protector.Protect(secret.Span);
         var path = GetPath(reference);
         var temporary = path + $".{Guid.NewGuid():N}.tmp";
+        bool created = false;
         try
         {
             Directory.CreateDirectory(_rootDirectory);
-            await File.WriteAllBytesAsync(temporary, protectedValue, cancellationToken).ConfigureAwait(false);
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
+            {
+                created = true;
+                await output.WriteAsync(protectedValue, cancellationToken).ConfigureAwait(false);
+                output.Flush(flushToDisk: true);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, path, overwrite: true);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(protectedValue);
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
+            if (created) File.Delete(temporary);
         }
     }
 

@@ -34,9 +34,34 @@ public sealed class DpapiCredentialStoreTests
         }
     }
 
-    private sealed class XorProtector : IDpapiProtector
+    [TestMethod]
+    public async Task CancellationDuringProtectionKeepsThePreviousCredentialAndCleansItsTemporaryFile()
     {
-        public byte[] Protect(ReadOnlySpan<byte> value) => Transform(value);
+        var root = Directory.CreateTempSubdirectory("mp-protected-credential-");
+        using var stop = new CancellationTokenSource();
+        var reference = new CredentialReference("original", CredentialKind.Password, "fixture", CredentialScope.CurrentUser, DateTimeOffset.UtcNow);
+        try
+        {
+            var previous = new DpapiCredentialStore(root.FullName, new XorProtector());
+            await previous.SaveAsync(reference, "previous"u8.ToArray());
+            var canceled = new DpapiCredentialStore(root.FullName, new XorProtector(stop.Cancel));
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                canceled.SaveAsync(reference, "replacement"u8.ToArray(), stop.Token).AsTask());
+            using var retained = await previous.TryGetAsync(reference);
+            Assert.IsNotNull(retained);
+            CollectionAssert.AreEqual("previous"u8.ToArray(), retained.Value.ToArray());
+            Assert.IsEmpty(root.GetFiles("*.tmp"));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    private sealed class XorProtector(Action? protect = null) : IDpapiProtector
+    {
+        public byte[] Protect(ReadOnlySpan<byte> value)
+        {
+            protect?.Invoke();
+            return Transform(value);
+        }
 
         public byte[] Unprotect(ReadOnlySpan<byte> value) => Transform(value);
 
