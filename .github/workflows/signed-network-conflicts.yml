@@ -1,0 +1,70 @@
+name: Signed WebDAV conflict choices
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/signed-network-conflicts.yml
+      - eng/cli-coalescing-*.ps1
+      - eng/verify-cli-integration.ps1
+      - tests/MirrorPulse.CfSharp.CrashProbe/CliTransferWebDavFixture.cs
+
+permissions:
+  contents: read
+
+jobs:
+  signed-webdav:
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          global-json-file: global.json
+      - name: Restore and publish CLI and Host once
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./eng/restore-adapter-sdk.ps1
+          dotnet restore MirrorPulse.sln --locked-mode
+          if ($LASTEXITCODE) { throw 'Locked restore failed.' }
+          ./eng/verify-cli-host-publish.ps1 -Runtime win-arm64 -OutputDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64"
+      - name: Verify and freeze the official WebDAV release
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./eng/resolve-official-adapter-releases.ps1
+          ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -AdapterIds com.mirrorpulse.adapter.webdav -OutputDirectory artifacts/official-webdav
+      - name: Verify each original upload against an isolated WebDAV origin
+        shell: pwsh
+        timeout-minutes: 18
+        env:
+          MIRRORPULSE_NATIVE_TEST: '1'
+        run: |
+          ./eng/prepare-native-ci-volume.ps1
+          $packages = @(Get-ChildItem -LiteralPath artifacts/official-webdav -Recurse -Filter '*.mpadapter' -File)
+          if ($packages.Count -ne 1 -or !(Test-Path -LiteralPath ($packages[0].FullName + '.signature.json'))) {
+            throw 'The frozen signed WebDAV package is required.'
+          }
+          $failed = @()
+          foreach ($choice in 'Retry','DeleteLocal','DeleteRemote','KeepRemote') {
+            $out = "artifacts/evidence/network-conflicts/$choice"
+            New-Item -ItemType Directory -Path $out -Force | Out-Null
+            pwsh -NoProfile -File ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -CliHostPublishDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64" -PackagePath $packages[0].FullName -Coalescing -CoalescingAction $choice -WebDavConflict -EvidencePath "$out/report.json"
+            if ($LASTEXITCODE) { $failed += $choice }
+          }
+          if ($failed.Count) { throw ("Signed WebDAV scenarios failed: " + ($failed -join ', ')) }
+      - name: Preserve the original observations
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: webdav-conflicts-arm64-originals
+          path: |
+            artifacts/evidence/network-conflicts/**
+            artifacts/official-adapter-releases.json
+          if-no-files-found: warn

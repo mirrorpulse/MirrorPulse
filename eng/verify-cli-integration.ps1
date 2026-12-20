@@ -9,6 +9,7 @@ param(
     [ValidateSet('KeepBoth', 'KeepRemote', 'KeepLocal', 'Retry', 'DeleteLocal', 'DeleteRemote', IgnoreCase = $false)]
     [string]$CoalescingAction = 'KeepBoth',
     [switch]$ArchiveLocal,
+    [switch]$WebDavConflict,
     [switch]$CreateConflict,
     [switch]$EmptyCreate,
     [switch]$MoveConflict,
@@ -33,6 +34,9 @@ if ($EmptyCreate -and -not $CreateConflict) {
 }
 if ($CreateConflict -and (-not $Coalescing -or $CoalescingAction -cne 'KeepRemote')) {
     throw 'The controlled-Create fixture requires its independent KeepRemote coalescing choice.'
+}
+if ($WebDavConflict -and (!$Coalescing -or $CreateConflict -or $MoveConflict -or $MoveOnlyConflict)) {
+    throw 'WebDAV conflict verification requires the signed file update scenario.'
 }
 if ($PSBoundParameters.ContainsKey('CoalescingAction') -and -not $Coalescing) {
     throw 'A coalescing choice requires the independent coalescing fixture.'
@@ -68,6 +72,8 @@ if ($CliHostPublishDirectory) {
 . (Join-Path $PSScriptRoot 'cli-coalescing-commands.ps1')
 . (Join-Path $PSScriptRoot 'cli-coalescing-edit-witness.ps1')
 $primaryFailure = $null
+$webDavSource = $null
+$webDavEndpoint = $null
 $runRoot = Join-Path ([IO.Path]::GetTempPath()) "MirrorPulse-cli-integration-$([guid]::NewGuid().ToString('N'))"
 $cliRoot = Join-Path $runRoot "cli"
 $hostRoot = Join-Path $runRoot "host"
@@ -241,8 +247,9 @@ try {
             throw 'The synthetic CLI fixture anchor did not retain its current-user owner.'
         }
     } finally { $fixtureUser.Dispose() }
-    New-Item -ItemType Directory -Path (Join-Path $sourceRoot "nested") -Force | Out-Null
-    [IO.File]::WriteAllBytes((Join-Path $sourceRoot "nested\fixture.txt"), $fixtureBytes)
+    $initialFile = if ($WebDavConflict) { 'fixture.txt' } else { 'nested/fixture.txt' }
+    if (!$WebDavConflict) { New-Item -ItemType Directory -Path (Join-Path $sourceRoot 'nested') | Out-Null }
+    [IO.File]::WriteAllBytes((Join-Path $sourceRoot $initialFile), $fixtureBytes)
     if ($Coalescing -and $CoalescingAction -ceq 'KeepRemote' -and -not $CreateConflict -and -not $MoveOnlyConflict) {
         [IO.File]::WriteAllBytes((Join-Path $sourceRoot 'cli-roundtrip.txt'), (Get-CliCoalescingSeedBytes))
     }
@@ -281,6 +288,22 @@ try {
     $script:probeAssembly = Join-Path $probeRoot 'MirrorPulse.CfSharp.CrashProbe.dll'
     [ordered]@{schemaVersion=2;instanceId='';rootId='';rootKey='';directoryName=''} |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runRoot '.mp-cli-fixture.json') -Encoding utf8
+
+    if ($WebDavConflict) {
+        $start = [Diagnostics.ProcessStartInfo]::new('dotnet')
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardInput = $true
+        $start.RedirectStandardOutput = $true
+        foreach ($arg in @($script:probeAssembly, '--serve-cli-conflict-webdav', $runRoot)) { $start.ArgumentList.Add($arg) }
+        $webDavSource = [Diagnostics.Process]::Start($start)
+        $ready = $webDavSource.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(15)).GetAwaiter().GetResult() | ConvertFrom-Json
+        $webDavEndpoint = [uri]$ready.endpoint
+        if ($webDavEndpoint.Scheme -cne 'http' -or $webDavEndpoint.Host -cne 'localhost' -or
+            $webDavEndpoint.AbsolutePath -cne '/dav/' -or $webDavEndpoint.UserInfo -or $webDavEndpoint.Query -or $webDavEndpoint.Fragment) {
+            throw 'The fixture did not return an isolated WebDAV endpoint.'
+        }
+    }
 
     $script:cliExecutable = Join-Path $cliRoot "mp.exe"
     $hostExecutable = Join-Path $hostRoot "MirrorPulse.Host.exe"
@@ -332,9 +355,18 @@ try {
     $installId = $install.data.resultReference
     if ([string]::IsNullOrWhiteSpace($installId)) { throw "The CLI install response did not contain an installation ID." }
 
-    $instance = Invoke-MirrorPulseCli @("--json", "--developer-mode", "instance", "create",
-        "--install-id", $installId, "--name", "CLI fixture",
-        "--config", "sourceDirectory=$sourceRoot")
+    $configuration = @('--config', "sourceDirectory=$sourceRoot")
+    if ($WebDavConflict) {
+        $definition = @((Invoke-MirrorPulseCli @('--json', '--no-start', 'adapter', 'list')).data.installations |
+            Where-Object installId -CEQ $installId)
+        if ($definition.Count -ne 1 -or $definition[0].adapterId -cne 'com.mirrorpulse.adapter.webdav' -or !$definition[0].isSigned) {
+            throw 'WebDAV conflict verification requires the actual signed Worker.'
+        }
+        $key = if ($definition[0].form.presentation) { 'endpoint' } else { 'root.webdav.endpoint' }
+        $configuration = @('--root', 'webdav=Fixture files', '--config', ($key + '=' + $webDavEndpoint.AbsoluteUri))
+    }
+    $instance = Invoke-MirrorPulseCli (@('--json', '--developer-mode', 'instance', 'create',
+        '--install-id', $installId, '--name', 'CLI fixture') + $configuration)
     $instanceId = $instance.data.createdInstanceId
     if ([string]::IsNullOrWhiteSpace($instanceId)) { throw "The CLI create response did not contain an instance ID." }
     $createdTopology = Invoke-MirrorPulseCli @('--json', '--no-start', 'adapter', 'list')
@@ -363,7 +395,7 @@ try {
         $entry = @($status.data.instances) | Where-Object { $_.instanceId -eq $instanceId } | Select-Object -First 1
     } while (($null -eq $entry -or $entry.workerConnected -ne $true) -and [DateTime]::UtcNow -lt $deadline)
     if ($null -eq $entry -or $entry.workerConnected -ne $true) {
-        throw "The CLI status response did not show a connected Local Worker: $($entry | ConvertTo-Json -Compress)"
+        throw "The CLI status response did not show the connected signed Worker: $($entry | ConvertTo-Json -Compress)"
     }
 
     $topology = Invoke-MirrorPulseCli @("--json", "--developer-mode", "adapter", "list")
@@ -400,17 +432,17 @@ try {
     $initialPoll = @($initialInstance.remotePolling | Where-Object rootId -CEQ $registeredRoot.rootId)
     if ($initialPoll.Count -ne 1 -or $initialPoll[0].phase -cne 'Current' -or
         $null -ne $initialPoll[0].reason -or $null -eq $initialPoll[0].lastSuccessfulScan) {
-        throw 'The signed Local Worker did not complete its initial remote scan for the registered root.'
+        throw 'The signed Worker did not complete its initial remote scan for the registered root.'
     }
 
-    $mappedFixture = Join-Path $mappedRoot "nested\fixture.txt"
+    $mappedFixture = Join-Path $mappedRoot $initialFile
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     while (-not (Test-Path -LiteralPath $mappedFixture) -and [DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 500
         Invoke-MirrorPulseCli @("--json", "--developer-mode", "sync", "refresh") | Out-Null
     }
     if (-not (Test-Path -LiteralPath $mappedFixture)) {
-        throw "The signed Local Adapter file was not listed through the Cloud Files root."
+        throw "The signed Adapter file was not listed through the Cloud Files root."
     }
 
     $range = [byte[]]::new(5)
@@ -843,6 +875,21 @@ try {
 
     Invoke-MirrorPulseCli @("--json", "--developer-mode", "host", "stop") | Out-Null
     Wait-MirrorPulseHostStopped
+    if ($WebDavConflict) {
+        $webDavSource.StandardInput.WriteLine('stop')
+        $webDavSource.StandardInput.Flush()
+        if (!$webDavSource.WaitForExit(15000) -or $webDavSource.ExitCode -ne 0) { throw 'The fixture source could not close normally.' }
+        $http = Get-Content -LiteralPath (Join-Path $runRoot 'webdav-server.json') -Raw | ConvertFrom-Json
+        $expectedDeletes = [int]($CoalescingAction -ceq 'DeleteRemote')
+        $expectedPuts = [int]($CoalescingAction -ceq 'Retry')
+        $originalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($fixtureBytes))
+        $observedHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot $initialFile)).Hash
+        if ($http.schemaVersion -ne 1 -or !$http.stopped -or !$http.fileBacked -or $http.reads -lt 1 -or
+            $http.deletes -ne $expectedDeletes -or $http.puts -ne $expectedPuts -or $observedHash -cne $originalHash) {
+            throw 'The origin did not observe the expected mutation count and unchanged control file.'
+        }
+        $coalescingEvidence['webDav'] = $http
+    }
     Write-CliFixtureExecutionObservations -EvidencePath $EvidencePath -HydrationReads $hydrationReads.ToArray() `
         -HydrationAudits $hydrationAudits.ToArray() -NamespaceAudits $namespaceAudits.ToArray()
     Write-Output "Verified CLI -> Host -> Worker integration for $Runtime ($instanceId)."
@@ -881,6 +928,14 @@ finally {
     if ($null -ne $hostProcess -and -not $hostProcess.HasExited) {
         $hostProcess.Kill($true)
         $hostProcess.WaitForExit()
+    }
+    if ($webDavSource) {
+        try {
+            if (!$webDavSource.HasExited) {
+                $webDavSource.Kill()
+                if (!$webDavSource.WaitForExit(15000)) { throw 'Fixture origin was still running.' }
+            }
+        } finally { $webDavSource.Dispose() }
     }
     Remove-Item Env:\MIRRORPULSE_DATA_ROOT -ErrorAction SilentlyContinue
     Remove-Item Env:\MIRRORPULSE_SYNC_ROOT -ErrorAction SilentlyContinue

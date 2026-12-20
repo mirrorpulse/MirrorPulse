@@ -76,9 +76,18 @@ public static partial class CliFixtureProbe
         if (!anchorOnly)
         {
             string name = renamedRoot?.DirectoryName ?? marker.DirectoryName;
-            allowed.Add(name, true); allowed.Add(name + "/nested", true);
-            allowed.Add(name + "/nested/fixture.txt", false); allowed.Add(name + "/nested/fixture.bin", false);
-            allowed.Add(movedFile?.RelativePath ?? name + "/cli-roundtrip.txt", false); allowed.Add(name + "/queued-upload.txt", false);
+            allowed.Add(name, true);
+            if (roots.Single().AdapterId.ToString() == "com.mirrorpulse.adapter.webdav")
+            {
+                allowed.Add(name + "/fixture.txt", false);
+                allowed.Add(name + "/cli-roundtrip.txt", false);
+            }
+            else
+            {
+                allowed.Add(name + "/nested", true);
+                allowed.Add(name + "/nested/fixture.txt", false); allowed.Add(name + "/nested/fixture.bin", false);
+                allowed.Add(movedFile?.RelativePath ?? name + "/cli-roundtrip.txt", false); allowed.Add(name + "/queued-upload.txt", false);
+            }
         }
         if (replacementFile is not null) allowed.Add(replacementFile.RelativePath, false);
         return await CleanupAuthenticatedInventoryAsync(root, paths, catalog, roots, allowed, setStage, renamedRoot, replacementFile ?? movedFile);

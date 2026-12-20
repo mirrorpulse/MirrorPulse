@@ -8,15 +8,15 @@ using System.Text.Json;
 
 namespace MirrorPulse.CfSharp.CrashProbe;
 
-/// <summary>A test-only HTTP origin for the two ordinary source files of the GUID transfer fixture.</summary>
+/// <summary>A test-only HTTP origin with fixed ordinary file names for signed CLI fixtures.</summary>
 /// <remarks>No Cloud Files calls, credentials, arbitrary paths, directories, or unconditional mutations are supported.</remarks>
 public sealed class CliTransferWebDavFixture : IAsyncDisposable
 {
     private const int MaximumBytes = 16 * 1024 * 1024;
-    private static readonly string[] Names = ["reverse.bin", "forward-moved.bin"];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpListener _listener = new();
     private readonly string _source;
+    private readonly string[] _names;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Task _loop;
     private bool _disposed;
@@ -26,11 +26,15 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
     public int Deletes { get; private set; }
     public int ConditionalRejections { get; private set; }
 
-    public CliTransferWebDavFixture(string directory)
+    public CliTransferWebDavFixture(string directory) : this(directory, conflict: false) { }
+
+    private CliTransferWebDavFixture(string directory, bool conflict)
     {
-        string fixture = CliTransferFixtureLayout.RequireFixtureDirectory(directory);
-        _source = Path.Combine(fixture, "source", "right");
-        foreach (string path in new[] { fixture, Path.Combine(fixture, "source"), _source })
+        string fixture = conflict ? RequireConflictFixtureDirectory(directory) : CliTransferFixtureLayout.RequireFixtureDirectory(directory);
+        string source = Path.Combine(fixture, "source");
+        _source = conflict ? source : Path.Combine(source, "right");
+        _names = conflict ? ["fixture.txt", "cli-roundtrip.txt"] : ["reverse.bin", "forward-moved.bin"];
+        foreach (string path in new[] { fixture, source, _source })
             if (!Directory.Exists(path) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException("The WebDAV fixture requires its original ordinary private source directory.");
         using var reservation = new TcpListener(IPAddress.Loopback, 0);
@@ -40,9 +44,22 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         _loop = ServeAsync();
     }
 
-    public static async Task<int> RunAsync(string directory)
+    private static string RequireConflictFixtureDirectory(string directory)
     {
-        await using var fixture = new CliTransferWebDavFixture(directory);
+        const string prefix = "MirrorPulse-cli-integration-";
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        string name = Path.GetFileName(root);
+        string marker = Path.Combine(root, CliFixtureProbe.MarkerFileName);
+        if (!string.Equals(Path.GetDirectoryName(root), Path.TrimEndingDirectorySeparator(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase) ||
+            !name.StartsWith(prefix, StringComparison.Ordinal) || !Guid.TryParseExact(name[prefix.Length..], "N", out _) ||
+            !File.Exists(marker) || File.GetAttributes(marker).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Conflict source requires the generated CLI fixture.");
+        return root;
+    }
+
+    public static async Task<int> RunAsync(string directory, bool conflict = false)
+    {
+        await using var fixture = new CliTransferWebDavFixture(directory, conflict);
         Console.WriteLine(JsonSerializer.Serialize(new { endpoint = fixture.Endpoint.AbsoluteUri }));
         await Console.Out.FlushAsync();
         string? stop = await Console.In.ReadLineAsync();
@@ -84,12 +101,12 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         string path = request.Url!.AbsolutePath;
         if (request.Url.Query.Length != 0 || !path.StartsWith("/dav/", StringComparison.Ordinal)) { response.StatusCode = 400; return; }
         string name = path[5..];
-        if (name.Length != 0 && !Names.Contains(name, StringComparer.Ordinal)) { response.StatusCode = 404; return; }
+        if (name.Length != 0 && !_names.Contains(name, StringComparer.Ordinal)) { response.StatusCode = 404; return; }
         if (request.HttpMethod == "OPTIONS") { response.Headers["DAV"] = "1"; response.Headers["Allow"] = "OPTIONS, PROPFIND, HEAD, GET, PUT, DELETE"; return; }
         if (request.HttpMethod == "PROPFIND")
         {
             if (request.Headers["Depth"] is not ("0" or "1")) { response.StatusCode = 403; return; }
-            var entries = name.Length == 0 ? Names : [name];
+            var entries = name.Length == 0 ? _names : [name];
             var xml = new StringBuilder("<d:multistatus xmlns:d=\"DAV:\">");
             if (name.Length == 0) xml.Append("<d:response><d:href>/dav/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>");
             if (name.Length != 0 || request.Headers["Depth"] == "1")
@@ -139,7 +156,7 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
     private string FilePath(string name)
     {
         string path = Path.Combine(_source, name);
-        if (!Names.Contains(name, StringComparer.Ordinal) || File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+        if (!_names.Contains(name, StringComparer.Ordinal) || File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
             throw new InvalidDataException("The synthetic HTTP file was redirected.");
         return path;
     }

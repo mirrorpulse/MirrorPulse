@@ -66,9 +66,9 @@ if (args.Length == 3 && args[0] == "--resume-keep-remote")
     }
 }
 
-if (args.Length == 2 && args[0] == "--serve-cli-transfer-webdav")
+if (args.Length == 2 && args[0] is "--serve-cli-transfer-webdav" or "--serve-cli-conflict-webdav")
 {
-    return await CliTransferWebDavFixture.RunAsync(args[1]);
+    return await CliTransferWebDavFixture.RunAsync(args[1], conflict: args[0] == "--serve-cli-conflict-webdav");
 }
 
 if (args.Length == 4 && args[0] == "--namespace-source-consumer")
