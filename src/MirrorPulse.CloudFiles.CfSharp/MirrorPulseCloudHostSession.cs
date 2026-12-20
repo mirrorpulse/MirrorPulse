@@ -3448,6 +3448,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
             journal.Read() is not { Phase: RemovalPhase.Disconnected } checkpoint)
             throw new InvalidOperationException("Review requires a disconnected edition.");
         MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+        await _registration.RequireCloudRegistrationAbsentAsync(_definition, token).ConfigureAwait(false);
         var plan = journal.ReadPlan(checkpoint);
         var actual = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(_paths.SyncRootPath, token).ConfigureAwait(false);
         _owner.EnsureHeld();
@@ -3831,6 +3832,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
             if (checkpoint.Phase == RemovalPhase.Disconnected)
             {
                 MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+                await _registration.RequireCloudRegistrationAbsentAsync(_definition, token).ConfigureAwait(false);
                 checkpoint = await journal.AdvanceAsync(checkpoint, RemovalPhase.Reconnecting, token).ConfigureAwait(false);
                 RemovalState = checkpoint.Phase.ToString();
             }
@@ -3843,6 +3845,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
             {
                 // A reconnect interrupted before registration still has an ordinary tree.
                 MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
+                await _registration.RequireCloudRegistrationAbsentAsync(_definition, token).ConfigureAwait(false);
                 await journal.RequireDetachedAsync(checkpoint, token).ConfigureAwait(false);
             }
             await _registration.EnsureRegisteredAsync(_definition, _profile, token).ConfigureAwait(false);
@@ -3894,6 +3897,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
     private async Task VerifyDisconnectedAsync(MirrorPulseRemovalJournal journal, RemovalCheckpoint checkpoint, CancellationToken token)
     {
         _owner.EnsureHeld();
+        await _registration.RequireCloudRegistrationAbsentAsync(_definition, token).ConfigureAwait(false);
         MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
         var verified = await journal.AdvanceAsync(checkpoint, RemovalPhase.Disconnected, token).ConfigureAwait(false);
         RemovalState = verified.Phase.ToString();
@@ -3918,6 +3922,7 @@ public sealed class MirrorPulseCloudHostSession : IAsyncDisposable
         // Recheck after callback drainage, while both edition ownership leases are held.
         RequireEmptyOwnedRoot();
         _registration.UnregisterForRemoval(_definition, _profile);
+        await _registration.RequireCloudRegistrationAbsentAsync(_definition, CancellationToken.None).ConfigureAwait(false);
         MirrorPulseShellSyncRootRegistrar.RequireAbsent(_profile);
     }
 

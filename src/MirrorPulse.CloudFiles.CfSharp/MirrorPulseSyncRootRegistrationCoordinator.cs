@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using CfSharp;
+using CfSharp.Native;
 using MirrorPulse.Core.CloudFiles;
 
 namespace MirrorPulse.CloudFiles.CfSharp;
@@ -20,6 +21,8 @@ public interface IMirrorPulseCloudRootRegistry
     void Register(MirrorPulseSyncRootDefinition definition);
 
     void Unregister(string syncRootPath);
+
+    bool HasRegistration(string syncRootPath);
 }
 
 [SupportedOSPlatform("windows10.0.19041")]
@@ -78,6 +81,19 @@ public sealed class CfSharpMirrorPulseCloudRootRegistry : IMirrorPulseCloudRootR
         {
             throw new InvalidDataException("CfSharp registration metadata does not match the MirrorPulse root.");
         }
+    }
+
+    public unsafe bool HasRegistration(string syncRootPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(syncRootPath);
+        CfSyncRootBasicInfo info = default;
+        uint bytes = 0;
+        int result;
+        fixed (char* path = syncRootPath)
+            result = CfApi.CfGetSyncRootInfoByPath(path, CfSyncRootInfoClass.Basic, &info, (uint)sizeof(CfSyncRootBasicInfo), &bytes);
+        if (result is RootNotRegisteredHResult or RootHasNoCloudFilesMetadataHResult) return false;
+        if (result == 0 && bytes == sizeof(CfSyncRootBasicInfo) && info.SyncRootFileId != 0) return true;
+        throw new IOException("Windows did not return a usable Cloud Files registration state.", result);
     }
 
     public void Unregister(string syncRootPath)
@@ -161,6 +177,19 @@ public sealed class MirrorPulseSyncRootRegistrationCoordinator
         _cloud.EnsureCompatible(definition);
         _cloud.Unregister(definition.Path);
         _shell.Unregister(profile);
+    }
+
+    internal async ValueTask RequireCloudRegistrationAbsentAsync(MirrorPulseSyncRootDefinition definition, CancellationToken token)
+    {
+        // Explorer can stop listing the root while the kernel still reports its
+        // binding. Wait within the same edition lease, without another unregister.
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!_cloud.HasRegistration(definition.Path)) return;
+            if (attempt == 20) throw new IOException("Windows still reports the edition's Cloud Files registration.");
+            await Task.Delay(250, token).ConfigureAwait(false);
+        }
     }
 
     private static void ValidatePair(

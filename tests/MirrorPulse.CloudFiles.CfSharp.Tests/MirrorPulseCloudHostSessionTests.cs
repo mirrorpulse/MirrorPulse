@@ -470,6 +470,8 @@ public sealed class MirrorPulseCloudHostSessionTests
         public void Register(MirrorPulseSyncRootDefinition definition) => Registered.Add(definition);
 
         public void Unregister(string syncRootPath) => UnregisterCount++;
+
+        public bool HasRegistration(string syncRootPath) => Registered.Any(root => root.Path == syncRootPath) && UnregisterCount == 0;
     }
 
     private sealed class RecordingRuntimeFactory : IMirrorPulseCloudRuntimeFactory

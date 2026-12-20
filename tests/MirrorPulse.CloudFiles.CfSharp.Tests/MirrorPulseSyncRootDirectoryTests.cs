@@ -88,6 +88,7 @@ public sealed class MirrorPulseSyncRootDirectoryTests
         { Assert.AreEqual(path, profile.SyncRootPath); Inspect(); return ValueTask.FromResult(false); }
         public void EnsureCompatible(MirrorPulseSyncRootDefinition definition) { Assert.AreEqual(path, definition.Path); Inspect(); }
         public void Register(MirrorPulseSyncRootDefinition definition) { Assert.AreEqual(path, definition.Path); Inspect(); }
+        public bool HasRegistration(string root) => throw new AssertFailedException("Root creation does not require an absence check.");
         public void Unregister(string root) => throw new AssertFailedException("Root creation must not unregister.");
         public void Unregister(MirrorPulseShellRegistrationProfile profile) => throw new AssertFailedException("Root creation must not compensate a successful registration.");
     }

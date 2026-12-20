@@ -17,6 +17,7 @@ public sealed class MirrorPulseSyncRootRegistrationCoordinatorTests
     private static readonly string[] RemovalEvents =
         ["cloud-validate", "cloud-unregister", "shell-unregister"];
 
+    private static readonly string[] RemovalVerificationEvents = ["cloud-validate", "cloud-unregister", "shell-unregister", "cloud-read", "cloud-read"];
     private static readonly string[] FailedRemovalEvents =
         ["cloud-validate", "cloud-unregister"];
 
@@ -77,6 +78,20 @@ public sealed class MirrorPulseSyncRootRegistrationCoordinatorTests
     }
 
     [TestMethod]
+    public async Task ADelayedNativeBindingMustDisappearWithoutRepeatedUnregister()
+    {
+        var events = new List<string>();
+        var cloud = new RecordingCloudRegistry(events) { PresentReadsAfterRemoval = 1 };
+        var coordinator = new MirrorPulseSyncRootRegistrationCoordinator(new RecordingShellRegistry(events), cloud);
+        var (definition, profile) = CreateRoot();
+
+        coordinator.UnregisterForRemoval(definition, profile);
+        await coordinator.RequireCloudRegistrationAbsentAsync(definition, default);
+
+        CollectionAssert.AreEqual(RemovalVerificationEvents, events);
+    }
+
+    [TestMethod]
     public void FailedCloudRemovalLeavesShellRegistrationForRetry()
     {
         var events = new List<string>();
@@ -118,6 +133,16 @@ public sealed class MirrorPulseSyncRootRegistrationCoordinatorTests
         public bool FailRegister { get; init; }
 
         public bool FailUnregister { get; init; }
+
+        public int PresentReadsAfterRemoval { get; init; }
+
+        private int _readCount;
+
+        public bool HasRegistration(string syncRootPath)
+        {
+            events.Add("cloud-read");
+            return ++_readCount <= PresentReadsAfterRemoval;
+        }
 
         public void EnsureCompatible(MirrorPulseSyncRootDefinition definition) => events.Add("cloud-validate");
 
