@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Text;
 using CfSharp;
+using CfSharp.Native;
 using MirrorPulse.CloudFiles.CfSharp;
 using Windows.Storage.Provider;
 
@@ -54,7 +55,9 @@ internal static class EditionShellRegistrationProbe
         // readback to the independently queried CFAPI registration on this exact path.
         MirrorPulseShellSyncRootRegistrar.RequireMatchingRegistration(profile);
         CloudSyncRootInfo cloud = CloudSyncRoot.Open(path).GetInfo();
-        if (cloud.FileId == 0 || !string.Equals(cloud.Path, path, StringComparison.OrdinalIgnoreCase) ||
+        var native = ReadNativeBinding(path);
+        if (cloud.FileId == 0 || native.HResult != 0 || native.Bytes != sizeof(long) || native.FileId != cloud.FileId ||
+            !string.Equals(cloud.Path, path, StringComparison.OrdinalIgnoreCase) ||
             cloud.ProviderName != MirrorPulseSyncRootRegistrationService.ProviderName || !cloud.SyncRootIdentity.SequenceEqual(identity))
         {
             throw new InvalidDataException("The registered CFAPI root does not match the edition fixture.");
@@ -84,15 +87,23 @@ internal static class EditionShellRegistrationProbe
     {
         const int notUnderSyncRoot = unchecked((int)0x80070186);
         const int noCloudFilesMetadata = unchecked((int)0x80070001);
-        try
+        var result = ReadNativeBinding(path);
+        if (result.HResult is notUnderSyncRoot or noCloudFilesMetadata) return;
+        // Query the fixed-size native file ID directly. The standard SDK query
+        // cannot distinguish some empty payloads from malformed provider data.
+        Console.Error.WriteLine($"Native Cloud Files absence readback {result.HResult:X8}, bytes {result.Bytes}, binding {result.FileId != 0}.");
+        throw new InvalidDataException("Windows did not verify the absence of the edition's Cloud Files registration.");
+    }
+
+    private static unsafe (int HResult, uint Bytes, long FileId) ReadNativeBinding(string path)
+    {
+        CfSyncRootBasicInfo info = default;
+        uint bytes = 0;
+        fixed (char* source = path)
         {
-            _ = CloudSyncRoot.Open(path).GetInfo();
+            int result = CfApi.CfGetSyncRootInfoByPath(source, CfSyncRootInfoClass.Basic, &info, (uint)sizeof(CfSyncRootBasicInfo), &bytes);
+            return (result, bytes, info.SyncRootFileId);
         }
-        catch (CloudFilesException exception) when (exception.HResult is notUnderSyncRoot or noCloudFilesMetadata)
-        {
-            return;
-        }
-        throw new InvalidDataException("The edition folder still lies under a Cloud Files registration.");
     }
 
     private static bool IsRegistered(string id) => StorageProviderSyncRootManager.GetCurrentSyncRoots()
