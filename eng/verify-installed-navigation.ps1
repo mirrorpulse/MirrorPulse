@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
-    [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders)
+    [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -47,21 +47,34 @@ try {
         }
     }
 
-    if ($ReleaseOnlinePlaceholders) {
-        Invoke-NavigationControl 'ShellSettings'
-        Invoke-NavigationControl 'PreviewPlaceholderRemoval'
-        Invoke-NavigationControl 'ChangePlaceholderRegistration'
+    function Invoke-ButtonByName([string]$Name, [int]$TimeoutSeconds = 20) {
         $condition = [System.Windows.Automation.AndCondition]::new(
-            [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, 'Release online files'),
+            [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $Name),
             [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
-        $until = [DateTime]::UtcNow.AddSeconds(20)
+        $until = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
         do {
             $choice = $window.FindFirst($tree, $condition)
-            if ($choice -and $choice.Current.IsEnabled) { break }
+            if ($choice -and $choice.Current.IsEnabled) {
+                $choice.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                return
+            }
+            if ($process.HasExited) { break }
             Start-Sleep -Milliseconds 150
         } while ([DateTime]::UtcNow -lt $until)
-        if (!$choice -or !$choice.Current.IsEnabled) { throw 'The installed preview did not offer explicit online release.' }
-        $choice.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        throw "The installed dialog did not offer '$Name'."
+    }
+
+    if ($ReleaseOnlinePlaceholders -or $PrepareUninstall) {
+        Invoke-NavigationControl 'ShellSettings'
+        if ($PrepareUninstall) {
+            Invoke-NavigationControl 'PrepareUninstall'
+            Invoke-ButtonByName 'Download and disconnect'
+            Invoke-ButtonByName 'Done' 180
+        } else {
+            Invoke-NavigationControl 'PreviewPlaceholderRemoval'
+            Invoke-NavigationControl 'ChangePlaceholderRegistration'
+            Invoke-ButtonByName 'Release online files'
+        }
         if (!$process.WaitForExit(180000)) { throw 'The installed app did not confirm the completed disconnect.' }
         return
     }

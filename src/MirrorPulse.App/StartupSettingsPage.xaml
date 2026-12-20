@@ -33,6 +33,8 @@
             <TextBlock x:Name="RemovalPreviewText" TextWrapping="Wrap" />
             <Button x:Name="RegistrationAction" Content="Disconnect…" IsEnabled="False" Click="RegistrationAction_Click"
                     AutomationProperties.AutomationId="ChangePlaceholderRegistration" />
+            <Button x:Name="PrepareUninstall" Content="Prepare to uninstall" IsEnabled="False" Click="PrepareUninstall_Click"
+                    AutomationProperties.AutomationId="PrepareUninstall" />
             <Button x:Name="DisconnectEmpty" Content="Disconnect empty sync folder" Click="Disconnect_Click" />
             <TextBlock Text="Local diagnostics" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock Text="The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder." TextWrapping="Wrap" />

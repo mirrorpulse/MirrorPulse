@@ -86,7 +86,8 @@ function Invoke-InstalledDirectRemoval {
         throw 'The preview hydrated an online item.'
     }
 
-    if ($RemovalScenario -in 'remount','release') {
+    $preparedForUninstall = $RemovalScenario -ceq 'prepared'
+    if ($RemovalScenario -in 'remount','release','prepared') {
         $releaseOnline = $RemovalScenario -eq 'release'
         $evidence.phase = 'Disconnect the populated edition with the current preview'
         $status = Invoke-EditionCli $custom @('--no-start','status')
@@ -105,9 +106,10 @@ function Invoke-InstalledDirectRemoval {
         if ($digest -cnotmatch '^[0-9A-F]{64}$' -or $report.preview.unsynced -ne 0) { throw 'Missing clean preview.' }
         $memberBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
         $retainedBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/stream.bin")
-        if ($releaseOnline) {
+        if ($releaseOnline -or $preparedForUninstall) {
             Assert-EditionProcess $custom $custom.WindowId 'MirrorPulse.App.exe'
-            & (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $custom.WindowId -ReleaseOnlinePlaceholders
+            & (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $custom.WindowId `
+                -ReleaseOnlinePlaceholders:$releaseOnline -PrepareUninstall:$preparedForUninstall
             $report.disconnectEntryPoint = 'WinUI'
         } else {
             $disconnect = @('--timeout','180','--no-start','config','--remove-placeholders',$digest,'--confirm')
@@ -133,6 +135,8 @@ function Invoke-InstalledDirectRemoval {
         }
         if (Compare-Object $before @(Get-RemoteInventory $source)) { throw 'Disconnect changed the remote tree.' }
         $report.detachedBytesVerified = $true
+    }
+    if ($RemovalScenario -in 'remount','release') {
         $evidence.phase = 'Check suspended startup and explicit remount'
         $paused = Invoke-EditionCli $custom @('--timeout','120','config')
         if ($paused.removalState -cne 'Disconnected' -or (Invoke-ShellCheck $custom) -cne 'Absent' -or
@@ -209,7 +213,7 @@ function Invoke-InstalledDirectRemoval {
     if ($RemovalScenario -in 'running','remount','release') {
         $report.hostRunning = (Get-EditionHost $custom) -eq $custom.HostId
         if (!$report.hostRunning) { throw 'Missing live Host.' }
-    } else {
+    } elseif (!$preparedForUninstall) {
         # Use the import protocol to produce an identifiable pending local file.
         # Disable the deployment first so the pending local bytes cannot be uploaded.
         . (Join-Path $PSScriptRoot 'installed-soak.ps1')
@@ -243,18 +247,21 @@ function Invoke-InstalledDirectRemoval {
             [IO.Directory]::Move($source, $remote)
         }
     }
-    if ((Invoke-ShellCheck $custom) -cne 'Present') { throw 'Missing registration before OS removal.' }
+    $expectedRegistration = if ($preparedForUninstall) { 'Absent' } else { 'Present' }
+    if ((Invoke-ShellCheck $custom) -cne $expectedRegistration) { throw 'Unexpected registration before OS removal.' }
     $report.customHandlersBefore = Assert-EditionHandlers $custom present
     $report.standardHandlersBefore = Assert-EditionHandlers $standard present
     $report.registrationKeysBefore = Get-EditionRegistrationCount $custom
     $standardKeys = Get-EditionRegistrationCount $standard
-    if (!$report.registrationKeysBefore -or !$standardKeys) { throw 'Missing Explorer registration control.' }
+    if (([bool]$report.registrationKeysBefore -eq $preparedForUninstall) -or !$standardKeys) {
+        throw 'Unexpected Explorer registration before OS removal.'
+    }
     $rootAcl = Get-Acl -LiteralPath $rootPath
     $deploymentAcl = Get-Acl -LiteralPath $mediaRoot
     $residentAcl = (Get-Acl -LiteralPath $managed).Sddl
     $report.rootProtectedBefore = $rootAcl.AreAccessRulesProtected
     $report.deploymentProtectedBefore = $deploymentAcl.AreAccessRulesProtected
-    $evidence.phase = 'Remove the custom package without unregistering'
+    $evidence.phase = if ($preparedForUninstall) { 'Remove the prepared custom package' } else { 'Remove the custom package without unregistering' }
     Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
     $evidence.phase = 'Measure direct removal before fixture cleanup'
     $report.packageAbsent = !(Get-AppxPackage -Name $custom.PackageName)
@@ -283,7 +290,7 @@ function Invoke-InstalledDirectRemoval {
     $report.residentPreserved = (Test-Path -LiteralPath $managed) -and [IO.File]::ReadAllText($managed) -ceq $content
     $report.streamPreserved = (Test-Path -LiteralPath $stream) -and
         (Get-FileHash -LiteralPath $stream).Hash -ceq $mediaHashes['stream.bin']
-    $report.pendingPreserved = $RemovalScenario -in 'running','remount','release' -or
+    $report.pendingPreserved = $RemovalScenario -in 'running','remount','release','prepared' -or
         ((Test-Path -LiteralPath $dirty) -and [IO.File]::ReadAllText($dirty) -ceq $pending)
     if (!$report.packageAbsent -or !$report.aliasAbsent -or !$report.hostExited -or !$report.remoteUnchanged -or
         !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or

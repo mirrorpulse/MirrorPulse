@@ -13,6 +13,8 @@ on:
       - .github/workflows/direct-removal.yml
       - eng/installed-direct-removal.ps1
       - eng/verify-edition-coexistence.ps1
+      - eng/verify-installed-navigation.ps1
+      - src/MirrorPulse.App/StartupSettingsPage.xaml*
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseWindowsNamespaceInheritance.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseSyncRootRegistrationCoordinator.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseRemount*.cs
@@ -27,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ fromJSON(inputs.remount_only && '["remount","release"]' || '["running","stopped","offline","remount","release"]') }}
+        scenario: ${{ fromJSON(inputs.remount_only && '["remount","release","prepared"]' || '["running","stopped","offline","remount","release","prepared"]') }}
     uses: ./.github/workflows/edition-coexistence.yml
     with:
       verify_signed_direct_local: true

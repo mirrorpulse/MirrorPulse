@@ -4,7 +4,7 @@ param(
     [ValidateSet('X64', 'Arm64')][string]$ExpectedArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString(),
     [string]$DirectLocalPackagePath,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$DirectLocalPackageSha256,
-    [ValidateSet('none','running','stopped','offline','remount','release')][string]$RemovalScenario = 'none',
+    [ValidateSet('none','running','stopped','offline','remount','release','prepared')][string]$RemovalScenario = 'none',
     [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization
 )

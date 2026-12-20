@@ -21,7 +21,9 @@ public sealed partial class StartupSettingsPage : Page
         if (StartWithWindowsToggle.IsEnabled) await LoadSettingsAsync(StartWithWindowsToggle.IsOn);
     }
 
-    private async void PreviewRemoval_Click(object sender, RoutedEventArgs args)
+    private async void PreviewRemoval_Click(object sender, RoutedEventArgs args) => await PreviewRemovalAsync();
+
+    private async Task PreviewRemovalAsync()
     {
         IsEnabled = false;
         _confirmedInventory = null;
@@ -58,7 +60,16 @@ public sealed partial class StartupSettingsPage : Page
         finally { IsEnabled = true; }
     }
 
-    private async void RegistrationAction_Click(object sender, RoutedEventArgs args)
+    private async void RegistrationAction_Click(object sender, RoutedEventArgs args) => await ChangeRegistrationAsync(prepareUninstall: false);
+
+    private async void PrepareUninstall_Click(object sender, RoutedEventArgs args)
+    {
+        if (_suspended) return;
+        await PreviewRemovalAsync();
+        if (_confirmedInventory is not null) await ChangeRegistrationAsync(prepareUninstall: true);
+    }
+
+    private async Task ChangeRegistrationAsync(bool prepareUninstall)
     {
         bool remount = _suspended;
         string? digest = _confirmedInventory;
@@ -66,12 +77,15 @@ public sealed partial class StartupSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = remount ? "Reconnect this sync folder?" : "Disconnect this sync folder?",
+            Title = remount ? "Reconnect this sync folder?" : prepareUninstall ? "Prepare this edition for uninstall?" : "Disconnect this sync folder?",
             Content = remount
                 ? "Check local files and remote versions before restoring placeholders. Changed files need review. Reopen the app after verification to resume sync."
-                : "Verify every file and stop sync for this edition. Download all content, or release only online placeholders after verifying their remote copies. Local content, remote files, deployments and credentials are preserved.",
+                : prepareUninstall
+                    ? "Download and verify all files before disconnecting. After verification, you can uninstall this edition in Windows Settings.\n\n" +
+                        RemovalPreviewText.Text
+                    : "Verify every file and stop sync for this edition. Download all content, or release only online placeholders after verifying their remote copies. Local content, remote files, deployments and credentials are preserved.",
             PrimaryButtonText = remount ? "Verify and reconnect" : "Download and disconnect",
-            SecondaryButtonText = !remount && _onlineOnly > 0 ? "Release online files" : "",
+            SecondaryButtonText = !remount && !prepareUninstall && _onlineOnly > 0 ? "Release online files" : "",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close
         };
@@ -88,6 +102,18 @@ public sealed partial class StartupSettingsPage : Page
                 Remount: remount, ReleaseOnline: releaseOnline));
             if (result.UnregisteredHostProcessId is null || result.RemovalState != (remount ? null : "Disconnected"))
                 throw new InvalidOperationException();
+            if (prepareUninstall)
+            {
+                PrepareUninstall.IsEnabled = PreviewRemoval.IsEnabled = DisconnectEmpty.IsEnabled = false;
+                await new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = "Ready to uninstall",
+                    Content = "All local files were verified and sync has stopped. You can uninstall this edition in Windows Settings.",
+                    CloseButtonText = "Done",
+                    DefaultButton = ContentDialogButton.Close
+                }.ShowAsync();
+            }
             ((App)Application.Current).CurrentWindow.Close();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -130,6 +156,7 @@ public sealed partial class StartupSettingsPage : Page
             var settings = await AppControl.Client.GetSettingsAsync();
             _suspended = settings.RemovalState is not null;
             DisconnectEmpty.IsEnabled = !_suspended;
+            PrepareUninstall.IsEnabled = !_suspended;
             PreviewRemoval.IsEnabled = !_suspended || settings.RemovalState == "Disconnected";
             PreviewRemoval.Content = _suspended ? "Review local changes" : "Preview placeholder removal";
             RegistrationAction.Content = _suspended ? "Verify and reconnect" : "Disconnect…";
