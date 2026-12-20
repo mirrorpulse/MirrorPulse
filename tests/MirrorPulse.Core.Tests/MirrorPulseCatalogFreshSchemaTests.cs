@@ -13,8 +13,16 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseCatalogFreshSchemaTests
 {
     [TestMethod]
+    [DataRow("original_directory_retirements", 105)]
+    [DataRow("original_directory_plans", 106)]
+    [DataRow("original_atomic_directory_batches", 107)]
     [DataRow("original_atomic_directory_journal", 108)]
+    [DataRow("journal_directory_moves", 109)]
+    [DataRow("namespace_directory_transfer_admissions", 111)]
+    [DataRow("namespace_directory_transfer_target_births", 112)]
     [DataRow("namespace_directory_transfer_source_deletions", 113)]
+    [DataRow("namespace_directory_transfer_retirements", 114)]
+    [DataRow("namespace_directory_transfer_acknowledgements", 115)]
     [DataRow("namespace_directory_transfer_durable_copies", 117)]
     [DataRow("namespace_directory_transfer_copy_preparations", 118)]
     [DataRow("namespace_directory_transfer_start_recoveries", 120)]
@@ -219,6 +227,44 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
         Assert.AreEqual(124L, await read.ExecuteScalarAsync());
         read.CommandText = "SELECT count(*) FROM sqlite_master WHERE name='diagnostic_publications';";
         Assert.AreEqual(0L, await read.ExecuteScalarAsync());
+        read.CommandText = "SELECT count(*) FROM user_commands;";
+        Assert.AreEqual(1L, await read.ExecuteScalarAsync());
+    }
+
+    [TestMethod]
+    public async Task Version125UpgradePreservesDefinitionsAndExistingHistory()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("release-history");
+        var id = Guid.NewGuid();
+        await using (var catalog = await MirrorPulseProductCatalog.OpenForHostAsync(paths))
+            await catalog.SaveUserCommandAsync(new(id, "status", "original", "pending"));
+        var expected = await ReadSchemaAsync(paths);
+        await using (var writer = Connection(paths))
+        {
+            await writer.OpenAsync();
+            await using var command = writer.CreateCommand();
+            command.CommandText = "PRAGMA user_version=125;";
+            await command.ExecuteNonQueryAsync();
+        }
+        await using (var migrated = await MirrorPulseProductCatalog.OpenForHostAsync(paths))
+            Assert.AreEqual("original", (await migrated.ReadUserCommandAsync(id))!.TargetId);
+
+        var actual = await ReadSchemaAsync(paths);
+        Assert.IsTrue(actual.Version > 125);
+        CollectionAssert.AreEqual(expected.Definitions, actual.Definitions);
+        string directory = Path.GetDirectoryName(paths.ProductCatalogDatabasePath)!;
+        string backup = Directory.GetFiles(directory, "product.db.upgrade-*.backup").Single();
+        await using var prior = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = backup,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+        }.ToString());
+        await prior.OpenAsync();
+        await using var read = prior.CreateCommand();
+        read.CommandText = "PRAGMA user_version;";
+        Assert.AreEqual(125L, await read.ExecuteScalarAsync());
         read.CommandText = "SELECT count(*) FROM user_commands;";
         Assert.AreEqual(1L, await read.ExecuteScalarAsync());
     }
