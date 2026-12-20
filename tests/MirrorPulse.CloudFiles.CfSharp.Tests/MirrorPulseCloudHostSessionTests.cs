@@ -64,8 +64,10 @@ public sealed class MirrorPulseCloudHostSessionTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     [SupportedOSPlatform("windows10.0.26100")]
-    public async Task RemovalRecoveryNeverStartsRegistrationOrCallbacksBeforeVerifiedReconnect()
+    public async Task RemovalRecoveryNeverStartsRegistrationOrCallbacksBeforeVerifiedReconnect(bool releaseOnline)
     {
         var root = Directory.CreateTempSubdirectory("mp-removal-");
         try
@@ -87,9 +89,25 @@ public sealed class MirrorPulseCloudHostSessionTests
             var tree = await MirrorPulseWindowsNamespacePermissionLease.InspectDetachedTreeAsync(paths.SyncRootPath, default);
             var projection = new RemovalProjection("retained", Guid.NewGuid(), tree[1].FileId, false,
                 new CloudPlaceholderIdentity(Guid.NewGuid(), "original", "revision").Encode(), digest, 4, tree[1].Sha256, false);
-            var plan = new RemovalPlan(tree[0], [projection]);
+            var release = new ReleasedRemovalFile(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "S-1-5-21-123",
+                "S-1-5-21-456", DateTimeOffset.UtcNow);
+            var online = new RemovalProjection("online", Guid.NewGuid(), Guid.NewGuid(), false,
+                new CloudPlaceholderIdentity(Guid.NewGuid(), "online-original", "revision").Encode(), digest, 4, tree[1].Sha256, true)
+            { Release = release };
+            var plan = new RemovalPlan(tree[0], releaseOnline ? [projection, online] : [projection]);
             var current = journal.Begin(id, digest, plan);
-            CollectionAssert.AreEqual(projection.Identity, journal.ReadPlan(current).Members.Single().Identity);
+            Assert.AreEqual(releaseOnline ? 4 : 3, current.Version);
+            var readback = journal.ReadPlan(current);
+            CollectionAssert.AreEqual(projection.Identity, readback.Members[0].Identity);
+            Assert.AreEqual(releaseOnline ? 2 : 1, readback.Members.Length);
+            if (releaseOnline)
+            {
+                Assert.AreEqual(release, readback.Members[1].Release);
+                var replacement = new DetachedMember("online", tree[0].Volume, Guid.NewGuid(), false, tree[1].Sha256);
+                Assert.AreEqual("Added", readback.CompareDetached([.. tree, replacement]).Conflicts.Single().Reason);
+                Assert.ThrowsExactly<InvalidDataException>(() => (plan with { Members = [online with { Release = null }] }).ExpectedTree());
+            }
+            Assert.ThrowsExactly<InvalidDataException>(() => journal.ReadPlan(current with { Version = releaseOnline ? 3 : 4 }));
             Assert.ThrowsExactly<InvalidDataException>(() => journal.ReadPlan(current with { PlanSha256 = new('C', 64) }));
             Assert.ThrowsExactly<InvalidDataException>(() => (plan with { Members = [projection with { Path = "../outside" }] }).ExpectedTree());
             Assert.ThrowsExactly<InvalidDataException>(() => (plan with { Members = [projection, projection] }).ExpectedTree());

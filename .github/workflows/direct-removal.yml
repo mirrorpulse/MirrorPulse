@@ -13,6 +13,10 @@ on:
       - .github/workflows/direct-removal.yml
       - eng/installed-direct-removal.ps1
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseWindowsNamespaceInheritance.cs
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseSyncRootRegistrationCoordinator.cs
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseRemount*.cs
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseRemoval*.cs
+      - src/MirrorPulse.Core/State/MirrorPulseProductCatalog.ReleasedPlaceholders.cs
 
 permissions:
   contents: read
