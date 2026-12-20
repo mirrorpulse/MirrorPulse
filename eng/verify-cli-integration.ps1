@@ -10,6 +10,7 @@ param(
     [string]$CoalescingAction = 'KeepBoth',
     [switch]$ArchiveLocal,
     [switch]$WebDavConflict,
+    [switch]$RetryOriginOutage,
     [switch]$CreateConflict,
     [switch]$EmptyCreate,
     [switch]$MoveConflict,
@@ -37,6 +38,9 @@ if ($CreateConflict -and (-not $Coalescing -or $CoalescingAction -cne 'KeepRemot
 }
 if ($WebDavConflict -and (!$Coalescing -or $CreateConflict -or $MoveConflict -or $MoveOnlyConflict)) {
     throw 'WebDAV conflict verification requires the signed file update scenario.'
+}
+if ($RetryOriginOutage -and (!$WebDavConflict -or $CoalescingAction -cne 'Retry')) {
+    throw 'The origin outage requires the signed WebDAV Retry fixture.'
 }
 if ($PSBoundParameters.ContainsKey('CoalescingAction') -and -not $Coalescing) {
     throw 'A coalescing choice requires the independent coalescing fixture.'
@@ -486,7 +490,7 @@ try {
             -EmptyCreate:$EmptyCreate `
             -MovedFile:$MoveConflict `
             -MoveOnly:$MoveOnlyConflict `
-            -OriginOutageMarker $(if ($WebDavConflict -and $CoalescingAction -ceq 'Retry') { Join-Path $runRoot '.webdav-unavailable' }) `
+            -OriginOutageMarker $(if ($RetryOriginOutage) { Join-Path $runRoot '.webdav-unavailable' }) `
             -InstanceId $instanceId -MappedRoot $mappedRoot -SourceRoot $sourceRoot -EvidencePath $EvidencePath
         $coalescingEvidence.packageSha256 = (Get-FileHash -LiteralPath $PackagePath).Hash
         $coalescingEvidence.signatureSha256 = (Get-FileHash -LiteralPath ($PackagePath + '.signature.json')).Hash
@@ -882,12 +886,12 @@ try {
         if (!$webDavSource.WaitForExit(15000) -or $webDavSource.ExitCode -ne 0) { throw 'The fixture source could not close normally.' }
         $http = Get-Content -LiteralPath (Join-Path $runRoot 'webdav-server.json') -Raw | ConvertFrom-Json
         $expectedDeletes = [int]($CoalescingAction -ceq 'DeleteRemote')
-        $expectedPuts = [int]($CoalescingAction -ceq 'Retry')
+        $expectedPuts = [int]($CoalescingAction -ceq 'Retry' -and !$RetryOriginOutage)
         $originalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($fixtureBytes))
         $observedHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot $initialFile)).Hash
         if ($http.schemaVersion -ne 1 -or !$http.stopped -or !$http.fileBacked -or $http.reads -lt 1 -or
             $http.deletes -ne $expectedDeletes -or $http.puts -ne $expectedPuts -or $observedHash -cne $originalHash -or
-            ($CoalescingAction -ceq 'Retry' -and $http.unavailableRequests -lt 1)) {
+            ($RetryOriginOutage -and $http.unavailableRequests -lt 1)) {
             throw 'The origin did not observe the expected mutation count and unchanged control file.'
         }
         $coalescingEvidence['webDav'] = $http

@@ -109,12 +109,8 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         if (_outage is not null && File.Exists(_outage))
         {
             UnavailableRequests++;
-            string observation = _outage + ".observed";
-            if (name == "cli-roundtrip.txt" && request.HttpMethod is ("HEAD" or "GET" or "PUT") && !File.Exists(observation))
-            {
-                File.WriteAllText(observation + ".tmp", request.HttpMethod);
-                File.Move(observation + ".tmp", observation);
-            }
+            if (name == "cli-roundtrip.txt" && request.HttpMethod is ("HEAD" or "GET" or "PUT"))
+                PublishObservation(_outage + ".observed", request.HttpMethod);
             response.StatusCode = 503;
             return;
         }
@@ -152,6 +148,8 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         }
         if (content is null) { response.StatusCode = 404; return; }
         response.Headers["ETag"] = tag;
+        if (_outage is not null && name == "cli-roundtrip.txt" && request.HttpMethod == "HEAD" && File.Exists(_outage + ".observed"))
+            PublishObservation(_outage + ".readback", tag!);
         if (request.HttpMethod == "HEAD") { response.ContentLength64 = content.Length; return; }
         if (request.Headers["If-Match"] != tag) { ConditionalRejections++; response.StatusCode = 412; return; }
         if (request.HttpMethod == "DELETE") { File.Delete(FilePath(name)); Deletes++; response.StatusCode = 204; return; }
@@ -167,6 +165,13 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         }
         response.ContentLength64 = last - first + 1;
         await response.OutputStream.WriteAsync(content.AsMemory(first, last - first + 1));
+    }
+
+    private static void PublishObservation(string path, string value)
+    {
+        if (File.Exists(path)) return;
+        File.WriteAllText(path + ".tmp", value);
+        File.Move(path + ".tmp", path);
     }
 
     private string FilePath(string name)

@@ -512,6 +512,26 @@ function Invoke-CliCoalescingContentConflict {
         } finally {
             [IO.File]::Delete($OriginOutageMarker)
         }
+        $deadline=[DateTimeOffset]::UtcNow.AddSeconds(45)
+        $readback="$OriginOutageMarker.readback"
+        while (![IO.File]::Exists($readback) -and [DateTimeOffset]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 200
+        }
+        if (![IO.File]::Exists($readback) -or [IO.File]::ReadAllText($readback) -cne ('"' + $seedHash + '"')) {
+            throw 'Reconnection did not observe the unchanged original WebDAV revision.'
+        }
+        $online=Invoke-CoalescingCli 'retry-after-unchanged-origin-readback' $pendingArgs
+        if ($online.operationId -cne $command.ToString('D') -or $online.state -cne 'pending') {
+            throw 'An unchanged remote revision cannot settle an ambiguous Retry.'
+        }
+        Assert-CoalescingHash $source $seedHash $false
+        Assert-CoalescingHash $local $latestHash $false
+        # An independent writer supplies the exact content selected by Retry.
+        # The Host must settle the existing command by observing the new bytes.
+        $independentWrite = $source + '.retry-readback'
+        [IO.File]::WriteAllBytes($independentWrite, [IO.File]::ReadAllBytes($local))
+        [IO.File]::Move($independentWrite, $source, $true)
+        Assert-CoalescingHash $source $latestHash $false
     }
     $deadline=[DateTimeOffset]::UtcNow.AddSeconds(30)
     do {
@@ -626,7 +646,12 @@ function Invoke-CliCoalescingContentConflict {
     if($requested -ceq 'KeepBoth'){$report.exportSide=$side;$report.exportSha256=$expectedCopy}
     if($Action -ceq 'KeepLocal'){$report.rejectedRetryCommandId=$retryId}
     if($Action -ceq 'Retry'){$report.originalRevisionRestored=$true;$report.exactRetryReplayVerified=$true}
-    if($OriginOutageMarker){$report.retryPendingAcrossOriginOutageAndRestart=$true;$report.unavailableMethod=$unavailableMethod}
+    if($OriginOutageMarker){
+        $report.retryPendingAcrossOriginOutageAndRestart=$true
+        $report.unchangedOriginReadbackLeftRetryPending=$true
+        $report.independentContentReadbackSettledRetry=$true
+        $report.unavailableMethod=$unavailableMethod
+    }
     if($Action -cin @('DeleteLocal','DeleteRemote')){
         $report.preservedLocalSha256=$before.preservedLocalSha256
         $report.staleSnapshotRejected=$true

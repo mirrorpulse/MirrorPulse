@@ -289,6 +289,11 @@ For other choices without a snapshot the Host checks the current observation
 at submission time. Reuse the original operation ID and arguments after an
 interrupted response. Use `conflict resolve --wait` to wait for settlement.
 
+An accepted Retry queues the original operation. If the remote outcome is
+unknown, it stays pending until readback can verify the result. An unchanged
+remote revision can leave the choice pending. Use `operation get --operation-id
+GUID` to check the same request after reconnecting.
+
 For conflict resolutions, inspect `data.conflictCommand.state`. A pending
 decision returns exit `11`, a resolved decision returns `0`, and a failed
 decision can return `7` with its result on stdout.

@@ -17,6 +17,10 @@ jobs:
   signed-webdav:
     runs-on: windows-11-arm
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [retry, decisions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -45,6 +49,7 @@ jobs:
         timeout-minutes: 18
         env:
           MIRRORPULSE_NATIVE_TEST: '1'
+          CONFLICT_GROUP: ${{ matrix.group }}
         run: |
           ./eng/prepare-native-ci-volume.ps1
           $packages = @(Get-ChildItem -LiteralPath artifacts/official-webdav -Recurse -Filter '*.mpadapter' -File)
@@ -52,18 +57,25 @@ jobs:
             throw 'The frozen signed WebDAV package is required.'
           }
           $failed = @()
-          foreach ($choice in 'Retry','DeleteLocal','DeleteRemote','KeepRemote') {
-            $out = "artifacts/evidence/network-conflicts/$choice"
+          $scenarios = if ($env:CONFLICT_GROUP -ceq 'retry') { @('Retry','RetryOriginOutage') } else { @('DeleteLocal','DeleteRemote','KeepRemote') }
+          foreach ($scenario in $scenarios) {
+            $out = "artifacts/evidence/network-conflicts/$scenario"
             New-Item -ItemType Directory -Path $out -Force | Out-Null
-            pwsh -NoProfile -File ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -CliHostPublishDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64" -PackagePath $packages[0].FullName -Coalescing -CoalescingAction $choice -WebDavConflict -EvidencePath "$out/report.json"
-            if ($LASTEXITCODE) { $failed += $choice }
+            $choice = $scenario
+            $extra = @()
+            if ($scenario -ceq 'RetryOriginOutage') {
+              $choice = 'Retry'
+              $extra += '-RetryOriginOutage'
+            }
+            pwsh -NoProfile -File ./eng/verify-cli-integration.ps1 -Runtime win-arm64 -CliHostPublishDirectory "$env:RUNNER_TEMP/mirrorpulse-cli-host-win-arm64" -PackagePath $packages[0].FullName -Coalescing -CoalescingAction $choice -WebDavConflict -EvidencePath "$out/report.json" @extra
+            if ($LASTEXITCODE) { $failed += $scenario }
           }
           if ($failed.Count) { throw ("Signed WebDAV scenarios failed: " + ($failed -join ', ')) }
       - name: Preserve the original observations
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: webdav-conflicts-arm64-originals
+          name: webdav-conflicts-arm64-${{ matrix.group }}-originals
           path: |
             artifacts/evidence/network-conflicts/**
             artifacts/official-adapter-releases.json
