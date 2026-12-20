@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
-    [ValidateSet('Reject','Cancel')][string]$InstallMode)
+    [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -45,6 +45,25 @@ try {
                 throw "Selection failed for $Id. Process exited: $($process.HasExited). $($_.Exception.Message)"
             }
         }
+    }
+
+    if ($ReleaseOnlinePlaceholders) {
+        Invoke-NavigationControl 'ShellSettings'
+        Invoke-NavigationControl 'PreviewPlaceholderRemoval'
+        Invoke-NavigationControl 'ChangePlaceholderRegistration'
+        $condition = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, 'Release online files'),
+            [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
+        $until = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            $choice = $window.FindFirst($tree, $condition)
+            if ($choice -and $choice.Current.IsEnabled) { break }
+            Start-Sleep -Milliseconds 150
+        } while ([DateTime]::UtcNow -lt $until)
+        if (!$choice -or !$choice.Current.IsEnabled) { throw 'The installed preview did not offer explicit online release.' }
+        $choice.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if (!$process.WaitForExit(180000)) { throw 'The installed app did not confirm the completed disconnect.' }
+        return
     }
 
     if ($PackagePath) {

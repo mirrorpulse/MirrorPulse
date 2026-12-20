@@ -105,11 +105,22 @@ function Invoke-InstalledDirectRemoval {
         if ($digest -cnotmatch '^[0-9A-F]{64}$' -or $report.preview.unsynced -ne 0) { throw 'Missing clean preview.' }
         $memberBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
         $retainedBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/stream.bin")
-        $disconnect = @('--timeout','180','--no-start','config','--remove-placeholders',$digest,'--confirm')
-        if ($releaseOnline) { $disconnect += '--release-online' }
-        $detached = Invoke-EditionCli $custom $disconnect
-        if ($detached.removalState -cne 'Disconnected' -or $detached.unregisteredHostProcessId -ne $custom.HostId -or
-            (Invoke-ShellCheck $custom) -cne 'Absent') { throw 'Disconnect did not retire the original Host and registration.' }
+        if ($releaseOnline) {
+            Assert-EditionProcess $custom $custom.WindowId 'MirrorPulse.App.exe'
+            & (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $custom.WindowId -ReleaseOnlinePlaceholders
+            $report.disconnectEntryPoint = 'WinUI'
+        } else {
+            $disconnect = @('--timeout','180','--no-start','config','--remove-placeholders',$digest,'--confirm')
+            $detached = Invoke-EditionCli $custom $disconnect
+            if ($detached.removalState -cne 'Disconnected' -or $detached.unregisteredHostProcessId -ne $custom.HostId) {
+                throw 'The original Host did not confirm the disconnect.'
+            }
+            $report.disconnectEntryPoint = 'CLI'
+        }
+        $retiredHost = Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue
+        if (($retiredHost -and !$retiredHost.WaitForExit(30000)) -or (Invoke-ShellCheck $custom) -cne 'Absent') {
+            throw 'Disconnect did not retire the original Host and registration.'
+        }
         $evidence.phase = 'Check ordinary files before restarting the Host'
         foreach ($name in $mediaNames) {
             $path = Join-Path $mediaRoot $name
@@ -214,8 +225,11 @@ function Invoke-InstalledDirectRemoval {
     $report.registrationKeysBefore = Get-EditionRegistrationCount $custom
     $standardKeys = Get-EditionRegistrationCount $standard
     if (!$report.registrationKeysBefore -or !$standardKeys) { throw 'Missing Explorer registration control.' }
-    $report.rootProtectedBefore = (Get-Acl -LiteralPath $rootPath).AreAccessRulesProtected
-    $report.deploymentProtectedBefore = (Get-Acl -LiteralPath $mediaRoot).AreAccessRulesProtected
+    $rootAcl = Get-Acl -LiteralPath $rootPath
+    $deploymentAcl = Get-Acl -LiteralPath $mediaRoot
+    $residentAcl = (Get-Acl -LiteralPath $managed).Sddl
+    $report.rootProtectedBefore = $rootAcl.AreAccessRulesProtected
+    $report.deploymentProtectedBefore = $deploymentAcl.AreAccessRulesProtected
     $evidence.phase = 'Remove the custom package without unregistering'
     Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
     $evidence.phase = 'Measure direct removal before fixture cleanup'
@@ -251,6 +265,10 @@ function Invoke-InstalledDirectRemoval {
     if (!$report.rootAccess.deleted -or !$report.deploymentAccess.deleted) {
         throw 'A retained directory still restricts ordinary namespace operations after removal.'
     }
+    $report.originalAccessDescriptorsRetained = $rootAcl.Sddl -ceq (Get-Acl -LiteralPath $rootPath).Sddl -and
+        $deploymentAcl.Sddl -ceq (Get-Acl -LiteralPath $mediaRoot).Sddl -and
+        $residentAcl -ceq (Get-Acl -LiteralPath $managed).Sddl
+    if (!$report.originalAccessDescriptorsRetained) { throw 'Removal changed a retained user access descriptor.' }
 }
 
 # Run after all direct-uninstall assertions and before fixture cleanup. No
