@@ -20,8 +20,19 @@ public sealed class MirrorPulseNamespaceRemoteCreationCoordinator(CloudFileSyste
         return actor.RunAsync(token => CreateUnderActorAsync(operationId, parentMemberId, specification, token), cancellationToken);
     }
 
-    internal async ValueTask<MirrorPulseNamespaceMemberRegistration> CreateUnderActorAsync(Guid operationId, Guid parentMemberId,
-        CloudPlaceholderSpec specification, CancellationToken token)
+    internal ValueTask<MirrorPulseNamespaceMemberRegistration> CreateUnderActorAsync(Guid operationId, Guid parentMemberId,
+        CloudPlaceholderSpec specification, CancellationToken token) =>
+        CreateCoreAsync(operationId, parentMemberId, specification, null, token);
+
+    internal ValueTask<MirrorPulseNamespaceMemberRegistration> CreateReleasedAsync(MirrorPulseNamespaceRetirement retirement,
+        CloudFilePlaceholderSpec specification, CancellationToken token)
+    {
+        var release = retirement.Intent.ReleasedPlaceholder ?? throw new InvalidDataException("Missing original local release.");
+        return actor.RunAsync(admitted => CreateCoreAsync(release.PublicationId, release.ParentMemberId, specification, retirement, admitted), token);
+    }
+
+    private async ValueTask<MirrorPulseNamespaceMemberRegistration> CreateCoreAsync(Guid operationId, Guid parentMemberId,
+        CloudPlaceholderSpec specification, MirrorPulseNamespaceRetirement? remount, CancellationToken token)
     {
         actor.AssertAccess();
         bool directory = specification.Kind == CloudItemKind.Directory;
@@ -40,6 +51,16 @@ public sealed class MirrorPulseNamespaceRemoteCreationCoordinator(CloudFileSyste
         var rootId = router.GetRegistration(route.InstanceId, route.RootKey).RootId;
         if (parentMember.RootId is { } parentRoot ? rootId != parentRoot : !directory || route.RelativePath.Length != 0)
             throw new InvalidDataException("The source identity belongs to another managed root.");
+        if (remount is not null)
+        {
+            var release = remount.Intent.ReleasedPlaceholder!;
+            if (directory || release.ParentMemberId != parentMemberId || release.PublicationId != operationId ||
+                release.OriginalRevision != specification.Identity.RemoteRevision || remount.Intent.RootId != rootId ||
+                remount.Intent.RelativePath != path || remount.Phase != MirrorPulseNamespaceRetirementPhase.Completed ||
+                await catalog.ReadNamespaceRetirementAsync(remount.OperationId, token).ConfigureAwait(false) != remount)
+                throw new InvalidDataException("The online successor does not match its retained release.");
+            await router.RequireCurrentCallbackAsync(route, specification.Identity.Encode(), token).ConfigureAwait(false);
+        }
         var retained = await catalog.ReadNamespaceBirthAsync(operationId, token).ConfigureAwait(false);
         if (retained?.RemoteEntry is not null)
             throw new InvalidOperationException("The original remote batch owns this birth; source population cannot pre-create its placeholder.");
@@ -49,18 +70,24 @@ public sealed class MirrorPulseNamespaceRemoteCreationCoordinator(CloudFileSyste
             plan is not null && (plan.ItemId != specification.Identity.ItemId || plan.RemoteId != specification.Identity.RemoteId ||
                 plan.RemoteRevision != specification.Identity.RemoteRevision || plan.Content is not null))
             throw new InvalidOperationException("The birth ID already identifies another source publication.");
-        if (await catalog.ReadNamespaceMemberAsync(operationId, token).ConfigureAwait(false) is { } historical)
+        var historical = await catalog.ReadNamespaceMemberAsync(operationId, token).ConfigureAwait(false);
+        if (historical is not null)
         {
             if (retained is null || plan is null || historical.ParentMemberId != parentMemberId || historical.OriginId != operationId ||
                 historical.Origin != MirrorPulseNamespaceMemberOrigin.ProtectedBirth)
                 throw new InvalidDataException("Source birth replay lost its original parent or provenance.");
-            return historical;
+            if (remount is null) return historical;
         }
         var proof = await MirrorPulseNamespaceProtectionProofReader.ReadMemberAsync(catalog, parentMember, token).ConfigureAwait(false);
-        if (proof.RoleSid != execution.RoleSid.Value || proof.OwnerSid != execution.OwnerSid.Value || proof.RelativePath != location.RelativePath)
+        if ((remount is null && proof.RoleSid != execution.RoleSid.Value) ||
+            proof.OwnerSid != execution.OwnerSid.Value || proof.RelativePath != location.RelativePath)
             throw new InvalidOperationException("Source publication requires current-role parent protection at its committed position.");
         if ((await catalog.ReadNamespaceRecoveryRootsAsync(token).ConfigureAwait(false)).Contains(rootId))
-            throw new InvalidOperationException("The source publication root has unresolved namespace recovery.");
+        {
+            var pending = remount is null ? [] : await catalog.ReadNamespacePendingOperationsAsync(rootId, token).ConfigureAwait(false);
+            if (pending.Count != 1 || pending[0].OperationId != operationId || retained is null)
+                throw new InvalidOperationException("The source publication root has unresolved namespace recovery.");
+        }
         MirrorPulseNamespaceMemberRegistration result = null!;
         await execution.RunNamespaceOperationAsync(async () =>
         {
@@ -80,7 +107,7 @@ public sealed class MirrorPulseNamespaceRemoteCreationCoordinator(CloudFileSyste
             }
             var birth = retained ?? new MirrorPulseNamespaceBirthIntent(proof.BornParent is null ? 1 : 2, operationId,
                 rootId, proof.BornParent is null ? parentMember.OriginId : Guid.Empty, proof.PermissionOperationId,
-                parentMember.LocalObject, path, directory, MirrorPulseNamespaceBirthOrigin.RemotePopulation, execution.RoleSid.Value, DateTimeOffset.UtcNow)
+                parentMember.LocalObject, path, directory, MirrorPulseNamespaceBirthOrigin.RemotePopulation, proof.RoleSid, DateTimeOffset.UtcNow)
             { BornParent = proof.BornParent };
             var before = await MirrorPulseNamespaceBirthProtectionVerifier.InspectRetainedParentAsync(birth, parent, proof, guard, token).ConfigureAwait(false);
             if (retained is null)
@@ -90,7 +117,14 @@ public sealed class MirrorPulseNamespaceRemoteCreationCoordinator(CloudFileSyste
             }
             plan ??= await catalog.PrepareNamespaceBirthPlanAsync(new(1, operationId, specification.Identity.ItemId,
                 specification.Identity.RemoteId, specification.Identity.RemoteRevision, DateTimeOffset.UtcNow), token).ConfigureAwait(false);
-            if (await catalog.ReadNamespaceBirthStartAsync(operationId, token).ConfigureAwait(false) is null)
+            var start = await catalog.ReadNamespaceBirthStartAsync(operationId, token).ConfigureAwait(false);
+            CloudPlaceholderCreationReceipt? creation = null;
+            if (remount is not null)
+            {
+                MirrorPulseNamespaceBirthProtectionVerifier.RequireUnchangedParent(before, await guard.InspectAsync(token).ConfigureAwait(false));
+                creation = await CreateOrRecoverReleasedPlaceholderAsync(catalog, parent, item, operationId, specification, start, token).ConfigureAwait(false);
+            }
+            else if (start is null)
             {
                 if ((await item.InspectAsync(token).ConfigureAwait(false)).Exists) throw new IOException("The source destination is occupied.");
                 MirrorPulseNamespaceBirthProtectionVerifier.RequireUnchangedParent(before, await guard.InspectAsync(token).ConfigureAwait(false));
@@ -102,17 +136,61 @@ public sealed class MirrorPulseNamespaceRemoteCreationCoordinator(CloudFileSyste
             }
             else if (await catalog.ReadNamespaceBirthObservationAsync(operationId, token).ConfigureAwait(false) is null)
                 throw new InvalidOperationException("A started source publication requires original native outcome recovery before retry.");
-            var observed = await MirrorPulseNamespaceBirthObserver.RecordAsync(catalog, operationId, item, router, CancellationToken.None).ConfigureAwait(false);
+            var observed = creation is null
+                ? await MirrorPulseNamespaceBirthObserver.RecordAsync(catalog, operationId, item, router, CancellationToken.None).ConfigureAwait(false)
+                : await MirrorPulseNamespaceBirthObserver.RecordRecoveredCreationAsync(catalog, operationId, item, router,
+                    creation, CancellationToken.None).ConfigureAwait(false);
+            if (historical is not null)
+            {
+                if (historical.LocalObject != observed.LocalObject || historical.OwnerSid != observed.OwnerSid)
+                    throw new InvalidDataException("The recovered online placeholder changed after registration.");
+                result = historical;
+                return;
+            }
             var prior = await catalog.ReadLatestNamespaceBirthProtectionAsync(operationId, CancellationToken.None).ConfigureAwait(false);
-            var protection = await MirrorPulseNamespaceBirthProtectionVerifier.RecordAsync(catalog, prior?.ProtectionId ?? Guid.NewGuid(),
-                operationId, item, parent, router, CancellationToken.None).ConfigureAwait(false);
+            var publication = remount is null ? null : new MirrorPulseReleasedPublication(remount, birth, plan);
+            var protection = publication is null
+                ? await MirrorPulseNamespaceBirthProtectionVerifier.RecordAsync(catalog, prior?.ProtectionId ?? Guid.NewGuid(),
+                    operationId, item, parent, router, CancellationToken.None).ConfigureAwait(false)
+                : await MirrorPulseNamespaceBirthProtectionVerifier.SettleRemountedAsync(catalog, prior?.ProtectionId ?? Guid.NewGuid(),
+                    publication, item, parent, router, CancellationToken.None).ConfigureAwait(false);
             MirrorPulseNamespaceBirthProtectionVerifier.RequireUnchangedParent(before, await guard.InspectAsync(CancellationToken.None).ConfigureAwait(false));
             var member = new MirrorPulseNamespaceMemberRegistration(location.CurrentPositionOperationId is null ? 1 : 2, operationId,
                 parentMemberId, MirrorPulseNamespaceMemberOrigin.ProtectedBirth, operationId, protection.ProtectionId, birth.RootId, path,
                 observed.LocalObject, directory, observed.OwnerSid, DateTimeOffset.UtcNow)
             { FirstParentPositionOperationId = location.CurrentPositionOperationId };
-            result = await MirrorPulseNamespaceMemberRegistrar.RegisterAsync(catalog, member, item, parent, router, actor, CancellationToken.None).ConfigureAwait(false);
+            result = publication is null
+                ? await MirrorPulseNamespaceMemberRegistrar.RegisterAsync(catalog, member, item, parent, router, actor, CancellationToken.None).ConfigureAwait(false)
+                : await MirrorPulseNamespaceMemberRegistrar.RegisterRemountedAsync(catalog, publication, member, item, parent, router, actor,
+                    CancellationToken.None).ConfigureAwait(false);
         }).ConfigureAwait(false);
         return result;
+    }
+
+    private static async Task<CloudPlaceholderCreationReceipt> CreateOrRecoverReleasedPlaceholderAsync(
+        MirrorPulseProductCatalog catalog, CloudDirectory parent, CloudItem item, Guid operationId,
+        CloudPlaceholderSpec specification, MirrorPulseNamespaceBirthStart? start, CancellationToken token)
+    {
+        var request = new CloudPlaceholderCreationRequest(operationId, specification);
+        if (start is not null)
+        {
+            if (start.Version != 2)
+                throw new InvalidDataException("Remount cannot reuse an ordinary source creation.");
+            var existing = await parent.RecoverPlaceholderCreationAsync(request, token).ConfigureAwait(false);
+            if (existing is { Status: CloudPlaceholderCreationRecoveryStatus.Recovered, Receipt: { } receipt } &&
+                existing.OperationId == operationId)
+                return receipt;
+            if (existing.Status != CloudPlaceholderCreationRecoveryStatus.NotFound || existing.OperationId != operationId)
+                throw new IOException($"The original online placeholder creation requires review ({existing.Status}).");
+        }
+        if ((await item.InspectAsync(token).ConfigureAwait(false)).Exists)
+            throw new IOException("The released name is now occupied.");
+        if (start is null)
+            _ = await catalog.RecordNamespaceBirthStartAsync(new(2, operationId, DateTimeOffset.UtcNow), token).ConfigureAwait(false);
+        var created = (await parent.CreateRecoverablePlaceholdersAsync([request], cancellationToken: CancellationToken.None)
+            .ConfigureAwait(false)).Single();
+        if (created.OperationId != operationId || created.Status != CloudPlaceholderCreationRecoveryStatus.Created || created.Receipt is null)
+            throw new IOException($"Windows did not create the confirmed online placeholder ({created.Status}).");
+        return created.Receipt;
     }
 }

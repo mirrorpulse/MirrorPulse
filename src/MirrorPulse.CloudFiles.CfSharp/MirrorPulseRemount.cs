@@ -9,19 +9,19 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 [SupportedOSPlatform("windows10.0.26100")]
 internal interface IRemovalRecovery
 {
-    Task RestoreAsync(RemovalPlan plan, Func<Task> register, Action<RegistrationStage> phase, CancellationToken token);
+    Task RestoreAsync(RemovalCheckpoint checkpoint, RemovalPlan plan, Func<Task> register, Action<RegistrationStage> phase, CancellationToken token);
 }
 
 /// <summary>Remount runs without the feed or upload pump. A failure leaves the edition suspended.</summary>
 [SupportedOSPlatform("windows10.0.26100")]
-internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
+internal sealed partial class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulseProductCatalog catalog,
     MirrorPulseRootRouter router, MirrorPulseTransferWorkerServices workers)
 {
-    internal async Task VerifyOriginalsAsync(RemovalPlan plan, CancellationToken token)
+    internal async Task<IReadOnlyDictionary<string, OnlineRestore>> VerifyOriginalsAsync(RemovalCheckpoint checkpoint,
+        RemovalPlan plan, CancellationToken token)
     {
         _ = plan.ExpectedTree();
-        if (plan.Members.Any(row => row.Released))
-            throw new InvalidOperationException("Released placeholders require a separate remote birth recovery.");
+        var releases = new Dictionary<string, OnlineRestore>(StringComparer.Ordinal);
         var topology = await catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
         var verifier = new MirrorPulseTransferTargetVerifier(catalog, workers.Stats, workers.Ranges, workers.Directories);
         var anchor = await catalog.ReadNamespaceMemberByBindingAsync(
@@ -38,12 +38,16 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 root, workers.ProtocolVersion(address.InstanceId));
             var member = await catalog.ReadNamespaceMemberByBindingAsync(new(plan.Root.Volume, plan.Root.FileId, row.FileId), token)
                 .ConfigureAwait(false);
-            var location = await catalog.ReadNamespaceMemberLocationAsync(row.MemberId, token).ConfigureAwait(false);
+            var prior = row.Release is { } known
+                ? await catalog.ReadNamespaceRetirementAsync(known.RetirementId, token).ConfigureAwait(false) : null;
+            var location = prior is null
+                ? await catalog.ReadNamespaceMemberLocationAsync(row.MemberId, token).ConfigureAwait(false) : null;
             var identity = await catalog.ReadNamespaceMemberIdentityAsync(row.MemberId, token).ConfigureAwait(false);
             var original = CloudPlaceholderIdentity.Decode(row.Identity);
+            Guid parentId = parents[row.Path[..Math.Max(0, row.Path.LastIndexOf('/'))]];
             if (member is null || member.MemberId != row.MemberId || member.IsDirectory != row.Directory ||
-                member.RootId != root.RootId || route.ScopeSha256 != row.ScopeSha256 || location.RelativePath != row.Path ||
-                location.ParentMemberId != parents[row.Path[..Math.Max(0, row.Path.LastIndexOf('/'))]] ||
+                member.RootId != root.RootId || route.ScopeSha256 != row.ScopeSha256 ||
+                location is not null && (location.RelativePath != row.Path || location.ParentMemberId != parentId) ||
                 topology.Roots.Single(r => r.RootId == root.RootId) != root ||
                 identity.ItemId != original.ItemId || identity.RemoteId != original.RemoteId)
                 throw new InvalidDataException("An original deployment, parent or member changed while disconnected.");
@@ -54,7 +58,7 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 _ = router.ResolveRootEntry(row.Path, row.Identity);
                 continue;
             }
-            await router.RequireCurrentCallbackAsync(address, row.Identity, token).ConfigureAwait(false);
+            if (prior is null) await router.RequireCurrentCallbackAsync(address, row.Identity, token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(original.RemoteRevision)) throw new InvalidDataException("Missing original revision.");
             var remote = row.Directory
                 ? await verifier.ReadDirectoryMetadataAsync(route, address.RelativePath, original.RemoteRevision, token).ConfigureAwait(false)
@@ -62,12 +66,28 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                     null, token).ConfigureAwait(false);
             if (!MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, remote.RemoteId, original))
                 throw new IOException("The remote identity changed while the edition was disconnected.");
+            if (row.Release is { } release)
+            {
+                if (release.ParentMemberId != parentId || member.OwnerSid != release.OwnerSid)
+                    throw new InvalidDataException("The released file's original owner or parent changed.");
+                var intent = new MirrorPulseNamespaceRetirementIntent(4, release.RetirementId, row.MemberId, root.RootId,
+                    member.LocalObject, row.Path, false, release.OwnerSid, release.RoleSid, release.ConfirmedAt)
+                {
+                    ReleasedPlaceholder = new(checkpoint.OperationId, checkpoint.PlanSha256, release.PublicationId,
+                        parentId, route.InstanceId, route.RootKey, original.ItemId, original.RemoteId, original.RemoteRevision)
+                };
+                if (prior is not null && prior.Intent != intent)
+                    throw new InvalidDataException("The local release cannot borrow another plan.");
+                releases.Add(row.Path, new(row, intent, root, remote.RemoteId, original));
+            }
         }
+        return releases;
     }
 
     // Registration can survive a crash partway through conversion. Enumerate
     // local entries only, and never descend into an unexpected directory.
-    internal async Task VerifyLocalTreeAsync(RemovalPlan plan, bool projected, CancellationToken token)
+    internal async Task VerifyLocalTreeAsync(RemovalPlan plan, IReadOnlyDictionary<string, OnlineRestore> releases,
+        bool projected, CancellationToken token)
     {
         var root = await fileSystem.Root.InspectAsync(token).ConfigureAwait(false);
         if (root.LocalBinding != new CloudLocalFileBinding(plan.Root.Volume, plan.Root.FileId, plan.Root.FileId))
@@ -86,6 +106,11 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 await using var lease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(child, router, token).ConfigureAwait(false);
                 var facts = await lease.InspectAsync(token).ConfigureAwait(false);
                 var snapshot = await child.InspectAsync(token).ConfigureAwait(false);
+                if (releases.TryGetValue(row.Path, out var online))
+                {
+                    await RequireOnlineMemberAsync(online, folder, facts, snapshot, projected, token).ConfigureAwait(false);
+                    continue;
+                }
                 var binding = new MirrorPulseLocalFileBinding(plan.Root.Volume, plan.Root.FileId, row.FileId);
                 if (facts.LinkCount != 1 || facts.RelativePath != row.Path || facts.LocalObject != binding ||
                     !snapshot.Exists || snapshot.IsTombstone || snapshot.Kind != child.Kind ||
@@ -107,14 +132,16 @@ internal sealed class MirrorPulseRemount(CloudFileSystem fileSystem, MirrorPulse
                 data.RequireBinding(binding);
             }
         }
-        if (remaining.Count != 0) throw new InvalidDataException("A retained member is missing.");
+        if (remaining.Values.Any(row => projected || !row.Released))
+            throw new InvalidDataException("A retained member is missing.");
     }
 
-    internal async Task ProjectAsync(RemovalPlan plan, Action<RegistrationStage> phase, CancellationToken token)
+    internal async Task ProjectAsync(RemovalPlan plan, IReadOnlyDictionary<string, OnlineRestore> releases,
+        Action<RegistrationStage> phase, CancellationToken token)
     {
         phase(RegistrationStage.InspectRetainedTree);
-        await VerifyLocalTreeAsync(plan, false, token).ConfigureAwait(false);
-        foreach (var row in plan.Members)
+        await VerifyLocalTreeAsync(plan, releases, false, token).ConfigureAwait(false);
+        foreach (var row in plan.Members.Where(row => !row.Released))
         {
             token.ThrowIfCancellationRequested();
             phase(RegistrationStage.Project);

@@ -394,7 +394,7 @@ public sealed partial class MirrorPulseProductCatalog
 
     private static void RejectGenericTransferRetirement(MirrorPulseNamespaceRetirementIntent intent)
     {
-        if (intent.TransferEntry is not null)
-            throw new InvalidOperationException("An original transfer source retirement requires its dedicated guarded continuation.");
+        if (intent.TransferEntry is not null || intent.ReleasedPlaceholder is not null)
+            throw new InvalidOperationException("A specialized retirement requires its dedicated guarded continuation.");
     }
 }

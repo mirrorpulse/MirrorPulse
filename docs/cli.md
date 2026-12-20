@@ -160,6 +160,15 @@ content. If the inventory changes, review a new preview. A failed command
 does not prove that the folder is detached. Check `mp config` for its
 registration state before making further changes.
 
+Use **Release online files** in the confirmation dialog or add
+`--release-online` to the confirmed CLI command if you want the
+verified online-only placeholders removed locally. MirrorPulse checks
+the original backend object, revision and downloadable content for each one.
+Resident files remain on disk. Partially hydrated files are fully downloaded
+before disconnecting. If the version or available space changes, check the
+new preview before trying again. Reconnecting recreates released files
+as online placeholders using the verified backend version.
+
 A successful disconnect stops the Host. Starting the Host while disconnected
 leaves synchronization suspended. Keep the same directory and deployment
 settings. While disconnected, use **Review local changes** in Settings or

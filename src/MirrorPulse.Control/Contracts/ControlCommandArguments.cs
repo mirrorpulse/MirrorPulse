@@ -405,7 +405,8 @@ public sealed record MirrorPulseSettingsUpdateArguments(
     bool Confirmed = false,
     bool PreviewRemoval = false,
     string? RemovalDigest = null,
-    bool Remount = false) : IMirrorPulseControlArguments;
+    bool Remount = false,
+    bool ReleaseOnline = false) : IMirrorPulseControlArguments;
 
 public sealed record MirrorPulseControlSettings(
     int SchemaVersion,
@@ -424,7 +425,8 @@ public sealed record MirrorPulseControlSettings(
     DetachedTreeReview? DetachedReview = null);
 
 public sealed record MirrorPulseRemovalPreview(long Resident, long OnlineOnly, long Partial, long Unknown,
-    long Unsynced, long? HydrationUpperBoundBytes, string? InventorySha256 = null);
+    long Unsynced, long? HydrationUpperBoundBytes, string? InventorySha256 = null,
+    long? ReleaseHydrationUpperBoundBytes = null);
 
 public sealed record DiagnosticsPreviewArguments(Guid OperationId, bool IncludeLogs) : IMirrorPulseControlArguments;
 

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       remount_only:
-        description: Check only populated disconnect and remount during diagnosis
+        description: Check both populated disconnect and remount modes during diagnosis
         type: boolean
         default: false
   push:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ fromJSON(inputs.remount_only && '["remount"]' || '["running","stopped","offline","remount"]') }}
+        scenario: ${{ fromJSON(inputs.remount_only && '["remount","release"]' || '["running","stopped","offline","remount","release"]') }}
     uses: ./.github/workflows/edition-coexistence.yml
     with:
       verify_signed_direct_local: true

@@ -12,6 +12,7 @@ public sealed record MirrorPulseRemovalInventory(long Resident = 0, long OnlineO
     // Opaque local preview witness only. A fresh remote check and native handle
     // verification are still required before any effect.
     public string? InventorySha256 { get; init; }
+    public long ReleaseHydrationUpperBoundBytes { get; init; }
 
     internal sealed record Entry(string Path, Guid MemberId, Guid? ParentId, MirrorPulseLocalFileBinding Binding,
         bool Directory, long? Length, DateTimeOffset? LastWriteTime, string Availability, string SyncState,
@@ -64,7 +65,8 @@ public sealed record MirrorPulseRemovalInventory(long Resident = 0, long OnlineO
                 CloudContentAvailability.PartiallyAvailable => next with
                 {
                     Partial = Partial + 1,
-                    HydrationUpperBoundBytes = HydrationUpperBoundBytes + size
+                    HydrationUpperBoundBytes = HydrationUpperBoundBytes + size,
+                    ReleaseHydrationUpperBoundBytes = ReleaseHydrationUpperBoundBytes + size
                 },
                 _ => next with { Unknown = Unknown + 1 },
             };

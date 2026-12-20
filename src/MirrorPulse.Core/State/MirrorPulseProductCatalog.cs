@@ -42,7 +42,7 @@ public sealed record MirrorPulseInstanceRuntimeState(
 /// </summary>
 public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
 {
-    public const long CurrentSchemaVersion = 125;
+    public const long CurrentSchemaVersion = 126;
     private readonly FileStream _owner;
     private readonly SqliteConnection _connection;
     private readonly MirrorPulseEdition _edition;
@@ -624,6 +624,17 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                     PRAGMA user_version=125;
                     """;
                 await exports.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                migration.Commit();
+            }
+            if (currentVersion < 126)
+            {
+                // The existing indexes can store the new local-only retirement and
+                // successor records. Older Hosts must not open these payload versions.
+                using var migration = connection.BeginTransaction();
+                await using var version = connection.CreateCommand();
+                version.Transaction = migration;
+                version.CommandText = "PRAGMA user_version=126;";
+                await version.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 migration.Commit();
             }
             openObservation.Mark(MirrorPulseCatalogOpenPhase.RecoverySchemaPrepared);

@@ -58,7 +58,7 @@ public sealed class MirrorPulseRemovalInventoryTests
             .AddFile(CloudContentAvailability.PartiallyAvailable, 120, true)
             .AddFile(CloudContentAvailability.NotApplicable, 0, false)
             .AddFile(CloudContentAvailability.OnlineOnly, null, false);
-        Assert.AreEqual(new MirrorPulseRemovalInventory(1, 1, 1, 2, 2, 200), counts);
+        Assert.AreEqual(new MirrorPulseRemovalInventory(1, 1, 1, 2, 2, 200) { ReleaseHydrationUpperBoundBytes = 120 }, counts);
     }
 
     [TestMethod]

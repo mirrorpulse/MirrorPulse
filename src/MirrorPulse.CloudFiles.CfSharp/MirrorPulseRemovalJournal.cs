@@ -36,7 +36,7 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
     {
         var tree = plan.ExpectedTree();
         string digest = Digest(plan);
-        var next = new RemovalCheckpoint(3, operationId, profile.RegistrationId, paths.SyncRootPath,
+        var next = new RemovalCheckpoint(plan.Members.Any(row => row.Released) ? 4 : 3, operationId, profile.RegistrationId, paths.SyncRootPath,
             profile.ProviderId, inventorySha256, Fingerprint(tree), digest, RemovalPhase.Disconnecting);
         Validate(next);
         var previous = Read();
@@ -74,7 +74,8 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
         file.Position = 0;
         var plan = JsonSerializer.Deserialize<RemovalPlan>(file, Options)
             ?? throw new InvalidDataException("Missing removal plan.");
-        if (Digest(plan) != checkpoint.PlanSha256 || Fingerprint(plan.ExpectedTree()) != checkpoint.DetachedSha256)
+        if (Digest(plan) != checkpoint.PlanSha256 || Fingerprint(plan.ExpectedTree()) != checkpoint.DetachedSha256 ||
+            plan.Members.Any(row => row.Released) != (checkpoint.Version == 4))
             throw new InvalidDataException("The retained identities disagree with the confirmed removal.");
         return plan;
     }
@@ -142,7 +143,7 @@ internal sealed class MirrorPulseRemovalJournal(MirrorPulseStoragePaths paths, M
 
     private void Validate(RemovalCheckpoint value)
     {
-        if (value.Version != 3 || value.OperationId == Guid.Empty || !Enum.IsDefined(value.Phase) ||
+        if (value.Version is not (3 or 4) || value.OperationId == Guid.Empty || !Enum.IsDefined(value.Phase) ||
             value.RegistrationId != profile.RegistrationId || value.ProviderId != profile.ProviderId ||
             value.Root != paths.SyncRootPath || !IsDigest(value.InventorySha256) || !IsDigest(value.DetachedSha256) || !IsDigest(value.PlanSha256))
             throw new InvalidDataException("The removal checkpoint is incompatible with this edition.");

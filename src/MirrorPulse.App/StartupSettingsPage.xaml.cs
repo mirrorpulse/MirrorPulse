@@ -7,6 +7,7 @@ namespace MirrorPulse.App;
 public sealed partial class StartupSettingsPage : Page
 {
     private string? _confirmedInventory;
+    private long _onlineOnly;
     private bool _suspended;
 
     public StartupSettingsPage()
@@ -40,10 +41,13 @@ public sealed partial class StartupSettingsPage : Page
             RemovalPreviewText.Text = $"Resident {preview.Resident}, online only {preview.OnlineOnly}, partial {preview.Partial}, " +
                 $"unknown {preview.Unknown}, unsynced {preview.Unsynced}. " +
                 (preview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes:N0} bytes to hydrate." : "Space estimate unavailable.") +
+                (preview.ReleaseHydrationUpperBoundBytes is long partial && preview.OnlineOnly > 0
+                    ? $" Releasing online placeholders needs up to {partial:N0} bytes for the remaining files." : "") +
                 " No files were removed.";
             if (preview is { Unsynced: 0, Unknown: 0, InventorySha256.Length: 64 })
             {
                 _confirmedInventory = preview.InventorySha256;
+                _onlineOnly = preview.OnlineOnly;
                 RegistrationAction.IsEnabled = true;
             }
         }
@@ -62,22 +66,26 @@ public sealed partial class StartupSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = remount ? "Reconnect this sync folder?" : "Keep all files and disconnect?",
+            Title = remount ? "Reconnect this sync folder?" : "Disconnect this sync folder?",
             Content = remount
                 ? "Check local files and remote versions before restoring placeholders. Changed files need review. Reopen the app after verification to resume sync."
-                : "Download online content, verify every file and stop sync for this edition. Files remain on this PC. Remote files, deployments and credentials stay unchanged. Reconnect explicitly in Settings.",
+                : "Verify every file and stop sync for this edition. Download all content, or release only online placeholders after verifying their remote copies. Local content, remote files, deployments and credentials are preserved.",
             PrimaryButtonText = remount ? "Verify and reconnect" : "Download and disconnect",
+            SecondaryButtonText = !remount && _onlineOnly > 0 ? "Release online files" : "",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        var choice = await dialog.ShowAsync();
+        if (choice == ContentDialogResult.None) return;
+        bool releaseOnline = !remount && choice == ContentDialogResult.Secondary;
         IsEnabled = false;
         _confirmedInventory = null;
         RegistrationAction.IsEnabled = false;
         RemovalPreviewText.Text = "Verifying files and remote versions…";
         try
         {
-            var result = await AppControl.Client.SetSettingsAsync(new(Confirmed: true, RemovalDigest: remount ? null : digest, Remount: remount));
+            var result = await AppControl.Client.SetSettingsAsync(new(Confirmed: true, RemovalDigest: remount ? null : digest,
+                Remount: remount, ReleaseOnline: releaseOnline));
             if (result.UnregisteredHostProcessId is null || result.RemovalState != (remount ? null : "Disconnected"))
                 throw new InvalidOperationException();
             ((App)Application.Current).CurrentWindow.Close();
@@ -124,7 +132,7 @@ public sealed partial class StartupSettingsPage : Page
             DisconnectEmpty.IsEnabled = !_suspended;
             PreviewRemoval.IsEnabled = !_suspended || settings.RemovalState == "Disconnected";
             PreviewRemoval.Content = _suspended ? "Review local changes" : "Preview placeholder removal";
-            RegistrationAction.Content = _suspended ? "Verify and reconnect" : "Download and disconnect";
+            RegistrationAction.Content = _suspended ? "Verify and reconnect" : "Disconnect…";
             RegistrationAction.IsEnabled = _suspended || _confirmedInventory is not null;
             if (_suspended)
             {

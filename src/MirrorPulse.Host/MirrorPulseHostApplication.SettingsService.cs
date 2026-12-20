@@ -18,13 +18,13 @@ public sealed partial class MirrorPulseHostApplication
             await owner._settingsChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                if (update.Remount || update.RemovalDigest is not null)
+                if (update.Remount || update.RemovalDigest is not null || update.ReleaseOnline)
                 {
                     if (update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, Remount: true))
-                        return await ChangeRegistrationAsync(null, cancellationToken).ConfigureAwait(false);
+                        return await ChangeRegistrationAsync(null, false, cancellationToken).ConfigureAwait(false);
                     if (update.RemovalDigest is { Length: 64 } digest && digest.All(char.IsAsciiHexDigitUpper) &&
-                        update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, RemovalDigest: digest))
-                        return await ChangeRegistrationAsync(digest, cancellationToken).ConfigureAwait(false);
+                        update == new MirrorPulseSettingsUpdateArguments(Confirmed: true, RemovalDigest: digest, ReleaseOnline: update.ReleaseOnline))
+                        return await ChangeRegistrationAsync(digest, update.ReleaseOnline, cancellationToken).ConfigureAwait(false);
                     throw new ArgumentException("Confirm one registration change with its current preview.", nameof(update));
                 }
                 if (owner._session.IsRegistrationSuspended)
@@ -44,7 +44,8 @@ public sealed partial class MirrorPulseHostApplication
                     return settings with
                     {
                         RemovalPreview = new(counts.Resident, counts.OnlineOnly, counts.Partial, counts.Unknown,
-                            counts.Unsynced, counts.Unknown == 0 ? counts.HydrationUpperBoundBytes : null, counts.InventorySha256),
+                            counts.Unsynced, counts.Unknown == 0 ? counts.HydrationUpperBoundBytes : null, counts.InventorySha256,
+                            counts.Unknown == 0 ? counts.ReleaseHydrationUpperBoundBytes : null),
                     };
                 }
                 if (update.ResetPreferences || update.UnregisterEmptyRoot || update.Confirmed)
@@ -69,7 +70,7 @@ public sealed partial class MirrorPulseHostApplication
             finally { owner._settingsChanges.Release(); }
         }
 
-        private async Task<MirrorPulseControlSettings> ChangeRegistrationAsync(string? digest, CancellationToken token)
+        private async Task<MirrorPulseControlSettings> ChangeRegistrationAsync(string? digest, bool releaseOnline, CancellationToken token)
         {
             await owner._deploymentChanges.WaitAsync(token).ConfigureAwait(false);
             var stage = RegistrationStage.CheckStatus;
@@ -104,7 +105,7 @@ public sealed partial class MirrorPulseHostApplication
                         await owner._session.RestoreVerifiedRootAsync(current => stage = current, token).ConfigureAwait(false);
                     }
                     else
-                        await owner._session.DisconnectVerifiedRootAsync(Guid.NewGuid(), digest!, false, current => stage = current, token).ConfigureAwait(false);
+                        await owner._session.DisconnectVerifiedRootAsync(Guid.NewGuid(), digest!, releaseOnline, current => stage = current, token).ConfigureAwait(false);
                     return settings with { UnregisteredHostProcessId = Environment.ProcessId, RemovalState = restore ? null : "Disconnected" };
                 }
                 finally { _ = owner._lifecycleService.CancelAfterResponseAsync(); }

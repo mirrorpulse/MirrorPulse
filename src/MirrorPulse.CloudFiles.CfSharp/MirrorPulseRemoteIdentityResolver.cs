@@ -40,6 +40,36 @@ public sealed class MirrorPulseRemoteIdentityResolver(MirrorPulseProductCatalog 
             throw new InvalidDataException("A retired callback cannot read a replacement backend generation.");
     }
 
+    internal async ValueTask<CloudPlaceholderIdentity> SelectReleasedSuccessorAsync(RootRegistration root, string remoteId,
+        CloudPlaceholderIdentity original, MirrorPulseNamespaceRetirement release, CancellationToken token)
+    {
+        var evidence = release.Intent.ReleasedPlaceholder
+            ?? throw new InvalidDataException("Remount requires its local-only release receipt.");
+        if (original.ItemId != evidence.OriginalItemId || original.RemoteId != evidence.OriginalRemoteId ||
+            original.RemoteRevision != evidence.OriginalRevision ||
+            !MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, remoteId, original))
+            throw new InvalidDataException("Remount must retain the original backend version and address.");
+        var baseIdentity = MirrorPulsePlaceholderIdentity.CreateForRoot(root, remoteId, original.RemoteRevision).ToCfSharp();
+        var previous = await _catalog.ReadRemoteIdentityGenerationAsync(root.RootId, baseIdentity.ItemId, token).ConfigureAwait(false);
+        var successor = MirrorPulseGenerationalPlaceholderIdentity.Create(root, remoteId, release.OperationId, original.RemoteRevision);
+        if (previous?.Generation == release.OperationId)
+        {
+            if (previous.Version != 5 || previous.RetirementOperationId != release.OperationId ||
+                previous.PreviousItemId != original.ItemId || previous.PreviousRemoteId != original.RemoteId ||
+                previous.ItemId != successor.ItemId || previous.RemoteId != successor.RemoteId)
+                throw new InvalidDataException("Remount cannot replace the original successor.");
+            return successor;
+        }
+        var observed = previous is null ? baseIdentity : ValidateCurrent(root, remoteId, original.RemoteRevision, baseIdentity, previous);
+        if (observed.ItemId != original.ItemId || observed.RemoteId != original.RemoteId ||
+            release.ReleasedSourceNameEpoch is not { } epoch)
+            throw new InvalidDataException("The released backend address is no longer the current predecessor.");
+        _ = await _catalog.SelectRemoteIdentityGenerationAsync(new(5, root.RootId, root.InstanceId, root.UniquenessKey,
+            baseIdentity.ItemId, baseIdentity.RemoteId, previous?.Generation, release.OperationId, original.ItemId, original.RemoteId,
+            successor.ItemId, successor.RemoteId, Guid.Empty, release.OperationId, epoch, _clock.GetUtcNow()), token).ConfigureAwait(false);
+        return successor;
+    }
+
     public async ValueTask<CloudPlaceholderIdentity> ResolveAsync(RootRegistration root, string remoteId,
         string? revision = null, CancellationToken token = default)
         => (await ResolveCoreAsync(root, remoteId, revision, deferCompletedLocalRetirement: false, token).ConfigureAwait(false))!;

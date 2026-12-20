@@ -56,6 +56,8 @@ public sealed partial class MirrorPulseProductCatalog
                 throw new InvalidOperationException("A generation must retain its exact current predecessor and original address.");
             if (current is not null) await RequireRemoteIdentityGenerationRetirementAsync(current, transaction, token).ConfigureAwait(false);
             await RequireRemoteIdentityGenerationRetirementAsync(selection, transaction, token).ConfigureAwait(false);
+            if (selection.Version == 5)
+                await RequireReleasedPlaceholderNameAsync(selection, transaction, token).ConfigureAwait(false);
             await using (var occupied = _connection.CreateCommand())
             {
                 occupied.Transaction = transaction;
@@ -144,6 +146,11 @@ public sealed partial class MirrorPulseProductCatalog
         }
         if (directory is not null)
             throw new InvalidOperationException("The original directory transfer retirement requires its own generation evidence.");
+        if (selection.Version == 5)
+        {
+            await RequireReleasedPlaceholderGenerationAsync(selection, transaction, token).ConfigureAwait(false);
+            return;
+        }
         if (selection.Version == 3)
         {
             await RequireExplicitRemoteIdentityRetirementAsync(selection, transaction, token).ConfigureAwait(false);
@@ -174,7 +181,7 @@ public sealed partial class MirrorPulseProductCatalog
     private static void ValidateRemoteIdentityGeneration(MirrorPulseRemoteIdentityGeneration selection)
     {
         if (!(selection.Version is 1 or 4 && selection.TransferOperationId != Guid.Empty ||
-                selection.Version is 2 or 3 && selection.TransferOperationId == Guid.Empty) ||
+                selection.Version is 2 or 3 or 5 && selection.TransferOperationId == Guid.Empty) ||
             selection.RootId.Value == Guid.Empty || selection.InstanceId.Value == Guid.Empty ||
             selection.BaseItemId == Guid.Empty || selection.PreviousItemId == Guid.Empty || selection.ItemId == Guid.Empty ||
             selection.Generation == Guid.Empty || selection.PreviousGeneration == Guid.Empty || selection.PreviousGeneration == selection.Generation ||

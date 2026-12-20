@@ -17,17 +17,22 @@ public static partial class MirrorPulseNamespaceBirthProtectionVerifier
     public static Task<MirrorPulseNamespaceBirthProtection> RecordAsync(MirrorPulseProductCatalog catalog,
         Guid protectionId, Guid birthOperationId, CloudItem item, CloudDirectory parent,
         MirrorPulseRootRouter router, CancellationToken cancellationToken = default) =>
-        RecordCoreAsync(catalog, protectionId, birthOperationId, item, parent, router, null, cancellationToken);
+        RecordCoreAsync(catalog, protectionId, birthOperationId, item, parent, router, null, null, cancellationToken);
 
     internal static Task<MirrorPulseNamespaceBirthProtection> SettleObservedTransferAsync(MirrorPulseProductCatalog catalog,
         Guid protectionId, MirrorPulseNamespaceBirthIntent birth, MirrorPulseNamespaceBirthPlan plan, CloudItem item, CloudDirectory parent,
         MirrorPulseRootRouter router, CancellationToken token) =>
-        RecordCoreAsync(catalog, protectionId, birth.OperationId, item, parent, router, (birth, plan), token);
+        RecordCoreAsync(catalog, protectionId, birth.OperationId, item, parent, router, (birth, plan), null, token);
+
+    internal static Task<MirrorPulseNamespaceBirthProtection> SettleRemountedAsync(MirrorPulseProductCatalog catalog,
+        Guid protectionId, MirrorPulseReleasedPublication publication, CloudItem item, CloudDirectory parent,
+        MirrorPulseRootRouter router, CancellationToken token) =>
+        RecordCoreAsync(catalog, protectionId, publication.Birth.OperationId, item, parent, router, null, publication, token);
 
     private static async Task<MirrorPulseNamespaceBirthProtection> RecordCoreAsync(MirrorPulseProductCatalog catalog,
         Guid protectionId, Guid birthOperationId, CloudItem item, CloudDirectory parent,
         MirrorPulseRootRouter router, (MirrorPulseNamespaceBirthIntent Birth, MirrorPulseNamespaceBirthPlan Plan)? transfer,
-        CancellationToken cancellationToken)
+        MirrorPulseReleasedPublication? remount, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(item);
@@ -44,8 +49,16 @@ public static partial class MirrorPulseNamespaceBirthProtectionVerifier
             birth.TransferEntry?.Version is not (1 or 2) || !original.IsInSync || original.ItemId != target.Plan.ItemId ||
             original.RemoteId != target.Plan.RemoteId || original.RemoteRevision != target.Plan.RemoteRevision))
             throw new InvalidDataException("Startup protection settlement requires the exact observed transfer birth.");
+        if (remount is not null)
+        {
+            await remount.RequireRetainedAsync(catalog, cancellationToken).ConfigureAwait(false);
+            if (original.ItemId != remount.Plan.ItemId || original.RemoteId != remount.Plan.RemoteId ||
+                original.RemoteRevision != remount.Plan.RemoteRevision || !original.IsInSync ||
+                original.OwnerSid != remount.Retirement.Intent.OwnerSid)
+                throw new InvalidDataException("Remount requires the observed original successor.");
+        }
         if (caller.User?.Value != original.OwnerSid ||
-            (transfer is null && !new WindowsPrincipal(caller).IsInRole(new SecurityIdentifier(retainedParent.RoleSid))))
+            (transfer is null && remount is null && !new WindowsPrincipal(caller).IsInRole(new SecurityIdentifier(retainedParent.RoleSid))))
             throw new UnauthorizedAccessException("The current namespace role and original owner are required for protection verification.");
         await using var parentLease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(parent, router, cancellationToken).ConfigureAwait(false);
         var before = await InspectRetainedParentAsync(birth, parent, retainedParent, parentLease, cancellationToken).ConfigureAwait(false);

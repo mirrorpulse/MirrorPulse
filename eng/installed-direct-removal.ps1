@@ -78,6 +78,7 @@ function Invoke-InstalledDirectRemoval {
     $report.preview = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).removalPreview
     if ($null -eq $report.preview -or $report.preview.resident -lt 1 -or $report.preview.onlineOnly -lt 1 -or
         $report.preview.unknown -ne 0 -or $report.preview.partial -ne 0 -or
+        $null -eq $report.preview.releaseHydrationUpperBoundBytes -or $report.preview.releaseHydrationUpperBoundBytes -ne 0 -or
         $report.preview.hydrationUpperBoundBytes -lt (Get-Item -LiteralPath (Join-Path $source 'notes.txt')).Length) {
         throw 'The local removal inventory did not account for the resident and online controls.'
     }
@@ -85,7 +86,8 @@ function Invoke-InstalledDirectRemoval {
         throw 'The preview hydrated an online item.'
     }
 
-    if ($RemovalScenario -eq 'remount') {
+    if ($RemovalScenario -in 'remount','release') {
+        $releaseOnline = $RemovalScenario -eq 'release'
         $evidence.phase = 'Disconnect the populated edition with the current preview'
         $status = Invoke-EditionCli $custom @('--no-start','status')
         $report.beforeDisconnect = [ordered]@{
@@ -102,12 +104,19 @@ function Invoke-InstalledDirectRemoval {
         $digest = $report.preview.inventorySha256
         if ($digest -cnotmatch '^[0-9A-F]{64}$' -or $report.preview.unsynced -ne 0) { throw 'Missing clean preview.' }
         $memberBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
-        $detached = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remove-placeholders',$digest,'--confirm')
+        $retainedBefore = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/stream.bin")
+        $disconnect = @('--timeout','180','--no-start','config','--remove-placeholders',$digest,'--confirm')
+        if ($releaseOnline) { $disconnect += '--release-online' }
+        $detached = Invoke-EditionCli $custom $disconnect
         if ($detached.removalState -cne 'Disconnected' -or $detached.unregisteredHostProcessId -ne $custom.HostId -or
             (Invoke-ShellCheck $custom) -cne 'Absent') { throw 'Disconnect did not retire the original Host and registration.' }
         $evidence.phase = 'Check ordinary files before restarting the Host'
         foreach ($name in $mediaNames) {
             $path = Join-Path $mediaRoot $name
+            if ($releaseOnline -and $name -ceq 'notes.txt') {
+                if (Test-Path -LiteralPath $path) { throw 'The checked online-only placeholder remained locally.' }
+                continue
+            }
             if (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
                 (Get-FileHash -LiteralPath $path).Hash -cne $mediaHashes[$name]) { throw 'A retained file changed.' }
         }
@@ -119,11 +128,12 @@ function Invoke-InstalledDirectRemoval {
             (Get-EditionHost $standard) -ne $standard.HostId) { throw 'Startup lost suspension or disturbed the other edition.' }
         $report.suspendedAfterRestart = $true
         $evidence.phase = 'Review detached changes without registering or uploading'
-        $extra = Join-Path $mediaRoot 'offline-review.txt'
+        $reviewName = if ($releaseOnline) { 'notes.txt' } else { 'offline-review.txt' }
+        $extra = Join-Path $mediaRoot $reviewName
         [IO.File]::WriteAllText($extra, 'local only')
         $changed = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).detachedReview
         if ($changed.conflictCount -ne 1 -or $changed.conflicts[0].reason -cne 'Added' -or
-            $changed.conflicts[0].relativePath -cne "$directLabel/offline-review.txt" -or
+            $changed.conflicts[0].relativePath -cne "$directLabel/$reviewName" -or
             (Invoke-ShellCheck $custom) -cne 'Absent' -or [IO.File]::ReadAllText($extra) -cne 'local only' -or
             (Compare-Object $before @(Get-RemoteInventory $source))) { throw 'Detached changes were not isolated.' }
         [IO.File]::Move($extra, (Join-Path $scratch 'reviewed-local-copy.txt'))
@@ -144,16 +154,30 @@ function Invoke-InstalledDirectRemoval {
         if ((Get-EditionHost $custom) -ne $resumed.processId) { throw 'The remounted Host changed identity.' }
         Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
         $memberAfter = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/notes.txt")
-        if (!$memberBefore.memberId -or $memberBefore.memberId -ne $memberAfter.memberId -or
-            $memberBefore.nativeItemId -ne $memberAfter.nativeItemId -or $memberAfter.contentAvailability -cne 'FullyAvailable' -or
-            (Compare-Object $before @(Get-RemoteInventory $source))) { throw 'Remount changed identity or remote content.' }
+        $retainedAfter = Invoke-EditionCli $custom @('--no-start','namespace','member','inspect',"$directLabel/stream.bin")
+        if (!$retainedBefore.memberId -or $retainedBefore.memberId -cne $retainedAfter.memberId -or
+            $retainedBefore.nativeItemId -cne $retainedAfter.nativeItemId -or
+            !$memberBefore.memberId -or !$memberAfter.memberId -or (Compare-Object $before @(Get-RemoteInventory $source))) {
+            throw 'Remount changed retained membership or remote content.'
+        }
+        if ($releaseOnline) {
+            if ($memberBefore.memberId -ceq $memberAfter.memberId -or $memberBefore.nativeItemId -ceq $memberAfter.nativeItemId -or
+                $memberAfter.contentAvailability -cne 'OnlineOnly' -or
+                (Get-FileHash -LiteralPath (Join-Path $mediaRoot 'notes.txt')).Hash -cne $mediaHashes['notes.txt']) {
+                throw 'Remount did not restore the online file through a distinct successor and exact remote bytes.'
+            }
+            $report.onlineSuccessorRestored = $true
+        } elseif ($memberBefore.memberId -cne $memberAfter.memberId -or
+            $memberBefore.nativeItemId -cne $memberAfter.nativeItemId -or $memberAfter.contentAvailability -cne 'FullyAvailable') {
+            throw 'Remount changed the retained file identity or availability.'
+        }
         $report.remountedOriginalMember = $true
     }
 
     $evidence.phase = 'Prepare direct removal'
     $roots = @(Get-EditionDataRoots $custom)
     $remote = $source
-    if ($RemovalScenario -in 'running','remount') {
+    if ($RemovalScenario -in 'running','remount','release') {
         $report.hostRunning = (Get-EditionHost $custom) -eq $custom.HostId
         if (!$report.hostRunning) { throw 'Missing live Host.' }
     } else {
@@ -213,7 +237,7 @@ function Invoke-InstalledDirectRemoval {
     $report.residentPreserved = (Test-Path -LiteralPath $managed) -and [IO.File]::ReadAllText($managed) -ceq $content
     $report.streamPreserved = (Test-Path -LiteralPath $stream) -and
         (Get-FileHash -LiteralPath $stream).Hash -ceq $mediaHashes['stream.bin']
-    $report.pendingPreserved = $RemovalScenario -in 'running','remount' -or
+    $report.pendingPreserved = $RemovalScenario -in 'running','remount','release' -or
         ((Test-Path -LiteralPath $dirty) -and [IO.File]::ReadAllText($dirty) -ceq $pending)
     if (!$report.packageAbsent -or !$report.aliasAbsent -or !$report.hostExited -or !$report.remoteUnchanged -or
         !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or

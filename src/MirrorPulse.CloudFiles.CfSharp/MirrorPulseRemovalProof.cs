@@ -83,8 +83,24 @@ internal sealed class MirrorPulseRemovalProof(CloudFileSystem fileSystem, Mirror
                 CloudPlaceholderIdentity.Decode(snapshot.PlaceholderIdentity.Span)))
                 throw new IOException("The remote path no longer names the original object.");
             bool release = releaseOnline && snapshot.ContentAvailability == CloudContentAvailability.OnlineOnly;
-            projections.Add(projection with { Sha256 = proof.Sha256, Released = release });
-            if (release) continue;
+            if (release)
+            {
+                if (snapshot.OnDiskDataSize != 0 || entry.ParentId is not { } parentId)
+                    throw new InvalidDataException("Only files with no resident content can be released.");
+                var member = await catalog.ReadNamespaceMemberAsync(entry.MemberId, token).ConfigureAwait(false)
+                    ?? throw new InvalidDataException("The original online member is missing.");
+                var protection = await MirrorPulseNamespaceProtectionProofReader.ReadMemberAsync(catalog, member, token).ConfigureAwait(false);
+                if (protection.OwnerSid != facts.OwnerSid || protection.RelativePath != entry.Path)
+                    throw new InvalidDataException("The online member's retained permission evidence changed.");
+                projections.Add(projection with
+                {
+                    Sha256 = proof.Sha256,
+                    Released = true,
+                    Release = new(Guid.NewGuid(), Guid.NewGuid(), parentId, facts.OwnerSid, protection.RoleSid, DateTimeOffset.UtcNow)
+                });
+                continue;
+            }
+            projections.Add(projection with { Sha256 = proof.Sha256 });
             if (snapshot.ContentAvailability != CloudContentAvailability.FullyAvailable)
                 throw new InvalidOperationException("Retained files must first be fully hydrated.");
             phase(RegistrationStage.CheckResident);

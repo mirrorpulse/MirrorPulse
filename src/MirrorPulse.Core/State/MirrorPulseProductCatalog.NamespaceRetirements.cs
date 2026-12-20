@@ -22,6 +22,10 @@ public sealed record MirrorPulseNamespaceRetirementIntent(int Version, Guid Oper
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MirrorPulseNamespaceTransferRetirementReference? TransferEntry { get; init; }
+
+    [JsonInclude]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal MirrorPulseReleasedPlaceholderReference? ReleasedPlaceholder { get; init; }
 }
 
 /// <summary>Durable native and membership settlement facts for a controlled deletion.</summary>
@@ -60,6 +64,10 @@ public sealed record MirrorPulseNamespaceRetirement(Guid OperationId, MirrorPuls
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? ExplicitSourceNameEpoch { get; init; }
+
+    [JsonInclude]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal long? ReleasedSourceNameEpoch { get; init; }
 }
 
 public sealed partial class MirrorPulseProductCatalog
@@ -264,6 +272,7 @@ public sealed partial class MirrorPulseProductCatalog
         if (payload.Length > 131_072 || fingerprint.Length != 32 || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), fingerprint)) throw new InvalidDataException("The namespace retirement fingerprint is invalid.");
         var retirement = JsonSerializer.Deserialize<MirrorPulseNamespaceRetirement>(payload, TopologyJsonOptions) ?? throw new InvalidDataException("The namespace retirement is empty.");
         ValidateNamespaceRetirementIntent(retirement.Intent);
+        ValidateReleasedPlaceholderRetirement(retirement);
         if (retirement.RemoteSourceNameEpoch is { } epoch && (epoch < 2 || retirement.Phase != MirrorPulseNamespaceRetirementPhase.Completed ||
                 retirement.Intent.RemoteEntry?.Version != 2) || retirement.Intent.RemoteEntry?.Version == 2 &&
                 retirement.Phase == MirrorPulseNamespaceRetirementPhase.Completed && retirement.RemoteSourceNameEpoch is null)
@@ -337,7 +346,12 @@ public sealed partial class MirrorPulseProductCatalog
     private static void ValidateNamespaceRetirementIntent(MirrorPulseNamespaceRetirementIntent intent)
     {
         ValidatePermissionBinding(intent.LocalObject); ValidatePermissionRelativePath(intent.RelativePath); ValidatePermissionSid(intent.OwnerSid, role: false); ValidatePermissionSid(intent.RoleSid, role: true);
-        if (!(intent.Version == 1 && intent.RemoteEntry is null && intent.TransferEntry is null ||
+        if (intent.Version == 4)
+        {
+            ValidateReleasedPlaceholderIntent(intent);
+            return;
+        }
+        if (intent.ReleasedPlaceholder is not null || !(intent.Version == 1 && intent.RemoteEntry is null && intent.TransferEntry is null ||
             intent.Version == 2 && intent.RemoteEntry is not null && intent.TransferEntry is null && intent.BatchOperationId is null ||
             intent.Version == 3 && intent.TransferEntry is not null && intent.RemoteEntry is null && intent.BatchOperationId is null) ||
             intent.OperationId == Guid.Empty || intent.MemberId == Guid.Empty || intent.RootId.Value == Guid.Empty || intent.PreparedAt == default || intent.RelativePath.Length == 0 || intent.RelativePath.Contains("..", StringComparison.Ordinal) || intent.BatchOperationId == Guid.Empty) throw new ArgumentException("The namespace retirement intent is incomplete.", nameof(intent));

@@ -19,18 +19,23 @@ public static class MirrorPulseNamespaceMemberRegistrar
     public static Task<MirrorPulseNamespaceMemberRegistration> RegisterAsync(MirrorPulseProductCatalog catalog,
         MirrorPulseNamespaceMemberRegistration member, CloudItem item, CloudDirectory? parent,
         MirrorPulseRootRouter router, MirrorPulseNamespaceActor namespaceActor, CancellationToken cancellationToken = default) =>
-        RegisterCoreAsync(catalog, member, item, parent, router, namespaceActor, null, cancellationToken);
+        RegisterCoreAsync(catalog, member, item, parent, router, namespaceActor, null, null, cancellationToken);
 
     internal static Task<MirrorPulseNamespaceMemberRegistration> RegisterObservedTransferAsync(MirrorPulseProductCatalog catalog,
         MirrorPulseNamespaceBirthIntent birth, MirrorPulseNamespaceBirthPlan plan, MirrorPulseNamespaceMemberRegistration member, CloudItem item,
         CloudDirectory parent, MirrorPulseRootRouter router, MirrorPulseNamespaceActor actor, CancellationToken token) =>
-        RegisterCoreAsync(catalog, member, item, parent, router, actor, (birth, plan), token);
+        RegisterCoreAsync(catalog, member, item, parent, router, actor, (birth, plan), null, token);
+
+    internal static Task<MirrorPulseNamespaceMemberRegistration> RegisterRemountedAsync(MirrorPulseProductCatalog catalog,
+        MirrorPulseReleasedPublication publication, MirrorPulseNamespaceMemberRegistration member, CloudItem item, CloudDirectory parent,
+        MirrorPulseRootRouter router, MirrorPulseNamespaceActor actor, CancellationToken token) =>
+        RegisterCoreAsync(catalog, member, item, parent, router, actor, null, publication, token);
 
     private static async Task<MirrorPulseNamespaceMemberRegistration> RegisterCoreAsync(MirrorPulseProductCatalog catalog,
         MirrorPulseNamespaceMemberRegistration member, CloudItem item, CloudDirectory? parent,
         MirrorPulseRootRouter router, MirrorPulseNamespaceActor namespaceActor,
         (MirrorPulseNamespaceBirthIntent Birth, MirrorPulseNamespaceBirthPlan Plan)? transfer,
-        CancellationToken cancellationToken)
+        MirrorPulseReleasedPublication? remount, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(member);
@@ -52,7 +57,17 @@ public static class MirrorPulseNamespaceMemberRegistrar
             proof.Observation is not { IsInSync: true } observation || observation.ItemId != target.Plan.ItemId ||
             observation.RemoteId != target.Plan.RemoteId || observation.RemoteRevision != target.Plan.RemoteRevision))
             throw new InvalidDataException("Startup registration requires the exact observed transfer birth.");
-        RequireCaller(proof, requireRole: transfer is null);
+        if (remount is not null)
+        {
+            await remount.RequireRetainedAsync(catalog, cancellationToken).ConfigureAwait(false);
+            if (member.MemberId != remount.Birth.OperationId || member.Origin != MirrorPulseNamespaceMemberOrigin.ProtectedBirth ||
+                member.OriginId != member.MemberId || member.ParentMemberId != remount.Retirement.Intent.ReleasedPlaceholder!.ParentMemberId ||
+                member.RootId != remount.Birth.RootId || member.RelativePath != remount.Birth.RelativePath || member.IsDirectory ||
+                proof.Observation is not { IsInSync: true } native || native.ItemId != remount.Plan.ItemId ||
+                native.RemoteId != remount.Plan.RemoteId || native.RemoteRevision != remount.Plan.RemoteRevision)
+                throw new InvalidDataException("Native registration requires its exact recovered online placeholder.");
+        }
+        RequireCaller(proof, requireRole: transfer is null && remount is null);
         if (member.ParentMemberId is { } parentId)
         {
             if (parent is null || item.Parent is null || !string.Equals(item.Parent.FullPath, parent.FullPath, StringComparison.OrdinalIgnoreCase))
@@ -60,7 +75,7 @@ public static class MirrorPulseNamespaceMemberRegistrar
             var parentMember = await catalog.ReadNamespaceMemberAsync(parentId, cancellationToken).ConfigureAwait(false)
                 ?? throw new FileNotFoundException("The direct parent has no retained member provenance.");
             var parentProof = await MirrorPulseNamespaceProtectionProofReader.ReadMemberAsync(catalog, parentMember, cancellationToken).ConfigureAwait(false);
-            RequireCaller(parentProof, requireRole: transfer is null);
+            RequireCaller(parentProof, requireRole: transfer is null && remount is null);
             if (!parentProof.IsDirectory || parentProof.RoleSid != proof.RoleSid)
                 throw new InvalidDataException("The direct parent requires the same current namespace role.");
             await using var parentLease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(parent, router, cancellationToken).ConfigureAwait(false);
