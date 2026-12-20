@@ -14,6 +14,94 @@ public sealed class MirrorPulseReadOnlyHydrationTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod, DoNotParallelize, TestCategory("NativeCloudFiles")]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ReleasedOnlinePlaceholderRequiresAnUnboundProjectionForRecoverableCreation(bool retainedBinding)
+    {
+        if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
+            Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
+        MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
+
+        var scratch = Directory.CreateTempSubdirectory("mp-online-remount-");
+        var paths = new MirrorPulseStoragePaths(Path.Combine(scratch.FullName, "sync"), Path.Combine(scratch.FullName, "data"));
+        var registry = new CfSharpMirrorPulseCloudRootRegistry();
+        var registration = new MirrorPulseSyncRootDefinition(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [7, 2, 3]);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        var token = deadline.Token;
+        byte[] content = [1, 2, 3, 4, 5];
+        var identity = new CloudPlaceholderIdentity(Guid.NewGuid(), "original-remote", "first");
+        var specification = CloudFilePlaceholderSpec.CreateBuilder("online.bin", identity, content.Length).WithInSyncState(true).Build();
+        var creation = new CloudPlaceholderCreationRequest(Guid.NewGuid(), specification);
+
+        CloudFileSystem Open(MirrorPulseCfSharpStateSession state) => new MirrorPulseCloudFileSystemBuilder(paths)
+            .WithStateStore(state).WithContentProvider(new FixtureContent(content)).Build();
+
+        bool registered = false;
+        try
+        {
+            registry.Register(registration);
+            registered = true;
+            var source = new MirrorPulseCfSharpStateSession(paths);
+            CloudLocalFileBinding original;
+            await using (var active = Open(source))
+            {
+                await active.StartAsync(token);
+                (await active.Root.CreatePlaceholdersAsync([specification], cancellationToken: token)).ThrowIfAnyFailed();
+                var snapshot = await active.GetFile(specification.Name).InspectAsync(token);
+                Assert.AreEqual(CloudContentAvailability.OnlineOnly, snapshot.ContentAvailability);
+                original = snapshot.LocalBinding ?? throw new InvalidDataException("Missing original file identity.");
+                await using var transaction = await source.OpenStore.BeginTransactionAsync(token);
+                var row = await transaction.Items.GetByItemIdAsync(identity.ItemId, token);
+                Assert.IsNotNull(row);
+                Assert.IsFalse(row.IsTombstone);
+                // Readable fixture variants cover both a prior durable native association and
+                // an original remote projection that has not yet acquired one.
+                await transaction.Items.UpsertAsync(new(row.ItemId, row.RemoteId, row.RelativePath, row.Kind,
+                    row.RemoteRevision, retainedBinding ? snapshot.LocalFileId ?? throw new InvalidDataException("Missing placeholder file index.") : null,
+                    false, row.UpdatedAt), token);
+                await transaction.CommitAsync(token);
+            }
+            registry.Unregister(paths.SyncRootPath);
+            registered = false;
+            Assert.IsFalse(File.Exists(Path.Combine(paths.SyncRootPath, specification.Name)));
+            registry.Register(registration);
+            registered = true;
+            CloudLocalFileBinding? current = null;
+            await using (var remount = Open(new MirrorPulseCfSharpStateSession(paths)))
+            {
+                await remount.StartAsync(token);
+                var result = (await remount.Root.CreateRecoverablePlaceholdersAsync([creation], cancellationToken: token)).Single();
+                var snapshot = await remount.GetFile(specification.Name).InspectAsync(token);
+                TestContext.WriteLine($"ReleaseRemount retainedBinding={retainedBinding}; result={result.Status}; published={snapshot.Exists}.");
+                if (retainedBinding)
+                {
+                    Assert.AreEqual(CloudPlaceholderCreationRecoveryStatus.Conflict, result.Status);
+                    Assert.IsFalse(snapshot.Exists);
+                    return;
+                }
+                Assert.AreEqual(CloudPlaceholderCreationRecoveryStatus.Created, result.Status);
+                Assert.IsNotNull(result.Receipt);
+                Assert.AreEqual(identity.ItemId, snapshot.ItemId);
+                Assert.AreEqual(CloudContentAvailability.OnlineOnly, snapshot.ContentAvailability);
+                current = snapshot.LocalBinding ?? throw new InvalidDataException("Missing recreated file identity.");
+                Assert.AreNotEqual(original.LocalFileId, current.LocalFileId);
+            }
+            await using var reopened = Open(new MirrorPulseCfSharpStateSession(paths));
+            await reopened.StartAsync(token);
+            var recovered = await reopened.Root.RecoverPlaceholderCreationAsync(creation, token);
+            Assert.AreEqual(CloudPlaceholderCreationRecoveryStatus.Recovered, recovered.Status);
+            var file = reopened.GetFile(specification.Name);
+            Assert.AreEqual(current, (await file.InspectAsync(token)).LocalBinding);
+            CollectionAssert.AreEqual(content, await File.ReadAllBytesAsync(file.FullPath, token));
+        }
+        finally
+        {
+            if (registered) registry.Unregister(paths.SyncRootPath);
+            scratch.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod, DoNotParallelize, TestCategory("NativeCloudFiles")]
     public async Task ProtectedConversionRetainsOriginalContentObservations()
     {
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
