@@ -26,6 +26,10 @@
       "KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart (\"locked\",-2147024864)",
       "KeepRemoteStorageFailurePreservesOriginalsUntilVerifiedRestart (\"read-only\",-2147024891)"
     ],
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.ReleasedOnlinePlaceholderRequiresAnUnboundProjectionForRecoverableCreation": [
+      "ReleasedOnlinePlaceholderRequiresAnUnboundProjectionForRecoverableCreation (False)",
+      "ReleasedOnlinePlaceholderRequiresAnUnboundProjectionForRecoverableCreation (True)"
+    ],
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseReadOnlyHydrationTests.SourceWriteKeepsItsBindingAfterReopeningTheFeed": [
       "SourceWriteKeepsItsBindingAfterReopeningTheFeed (False,\"truncate\")",
       "SourceWriteKeepsItsBindingAfterReopeningTheFeed (True,\"truncate\")",
