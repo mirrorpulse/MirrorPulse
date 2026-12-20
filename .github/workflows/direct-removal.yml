@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/direct-removal.yml
       - eng/installed-direct-removal.ps1
+      - eng/verify-edition-coexistence.ps1
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseWindowsNamespaceInheritance.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseSyncRootRegistrationCoordinator.cs
       - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseRemount*.cs

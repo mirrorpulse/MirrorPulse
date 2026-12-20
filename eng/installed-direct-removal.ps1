@@ -117,8 +117,8 @@ function Invoke-InstalledDirectRemoval {
             }
             $report.disconnectEntryPoint = 'CLI'
         }
-        $retiredHost = Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue
-        if (($retiredHost -and !$retiredHost.WaitForExit(30000)) -or (Invoke-ShellCheck $custom) -cne 'Absent') {
+        Wait-EditionHostExit $custom
+        if ((Invoke-ShellCheck $custom) -cne 'Absent') {
             throw 'Disconnect did not retire the original Host and registration.'
         }
         $evidence.phase = 'Check ordinary files before restarting the Host'
@@ -151,6 +151,24 @@ function Invoke-InstalledDirectRemoval {
         $clean = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).detachedReview
         if ($null -eq $clean -or $clean.conflictCount -ne 0) { throw 'The restored inventory still differs.' }
         $report.detachedReviewVerified = $true
+        if (!$releaseOnline) {
+            $evidence.phase = 'Refuse an unreviewed remote addition while disconnected'
+            $unexpectedSource = Join-Path $source 'unreviewed-remote.txt'
+            [IO.File]::WriteAllText($unexpectedSource, 'remote only')
+            try {
+                $rejected = & $custom.AliasPath --json --timeout 180 --no-start config --remount --confirm 2>&1
+                if (!$LASTEXITCODE -or ($rejected | Out-String) -notmatch 'mp\.registration\.CheckOriginals' -or
+                    (Invoke-ShellCheck $custom) -cne 'Absent' -or (Test-Path -LiteralPath (Join-Path $mediaRoot 'unreviewed-remote.txt')) -or
+                    [IO.File]::ReadAllText($unexpectedSource) -cne 'remote only') {
+                    throw 'An unverified remote child did not keep remount suspended.'
+                }
+                $paused = Invoke-EditionCli $custom @('--timeout','120','config')
+                if ($paused.removalState -cne 'Disconnected') { throw 'A refused remount did not retain the original checkpoint.' }
+                $report.remoteAdditionRefused = $true
+            } finally {
+                [IO.File]::Move($unexpectedSource, (Join-Path $scratch 'reviewed-remote-copy.txt'))
+            }
+        }
         $evidence.phase = 'Reconnect reviewed original files'
         $restored = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remount','--confirm')
         if ($restored.removalState -or (Invoke-ShellCheck $custom) -cne 'Present') { throw 'Remount did not restore registration.' }

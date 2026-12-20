@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using CfSharp;
+using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
@@ -29,6 +30,8 @@ internal sealed partial class MirrorPulseRemount(CloudFileSystem fileSystem, Mir
         if (anchor is not { RootId: null, ParentMemberId: null, IsDirectory: true })
             throw new InvalidDataException("The original sync anchor is not registered.");
         var parents = new Dictionary<string, Guid>(StringComparer.Ordinal) { [""] = anchor.MemberId };
+        var directories = new Dictionary<string, (MirrorPulseTransferRoute Route, string RelativePath)>(StringComparer.Ordinal);
+        var entries = new List<(string Parent, MirrorPulseWorkerDirectoryEntry Entry)>();
         foreach (var row in plan.Members)
         {
             token.ThrowIfCancellationRequested();
@@ -44,14 +47,19 @@ internal sealed partial class MirrorPulseRemount(CloudFileSystem fileSystem, Mir
                 ? await catalog.ReadNamespaceMemberLocationAsync(row.MemberId, token).ConfigureAwait(false) : null;
             var identity = await catalog.ReadNamespaceMemberIdentityAsync(row.MemberId, token).ConfigureAwait(false);
             var original = CloudPlaceholderIdentity.Decode(row.Identity);
-            Guid parentId = parents[row.Path[..Math.Max(0, row.Path.LastIndexOf('/'))]];
+            string parent = row.Path[..Math.Max(0, row.Path.LastIndexOf('/'))];
+            Guid parentId = parents[parent];
             if (member is null || member.MemberId != row.MemberId || member.IsDirectory != row.Directory ||
                 member.RootId != root.RootId || route.ScopeSha256 != row.ScopeSha256 ||
                 location is not null && (location.RelativePath != row.Path || location.ParentMemberId != parentId) ||
                 topology.Roots.Single(r => r.RootId == root.RootId) != root ||
                 identity.ItemId != original.ItemId || identity.RemoteId != original.RemoteId)
                 throw new InvalidDataException("An original deployment, parent or member changed while disconnected.");
-            if (row.Directory) parents.Add(row.Path, row.MemberId);
+            if (row.Directory)
+            {
+                parents.Add(row.Path, row.MemberId);
+                directories.Add(row.Path, (route, address.RelativePath));
+            }
             if (address.RelativePath.Length == 0)
             {
                 if (!row.Directory) throw new InvalidDataException("A deployment root must be a folder.");
@@ -66,6 +74,7 @@ internal sealed partial class MirrorPulseRemount(CloudFileSystem fileSystem, Mir
                     null, token).ConfigureAwait(false);
             if (!MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, remote.RemoteId, original))
                 throw new IOException("The remote identity changed while the edition was disconnected.");
+            entries.Add((parent, remote));
             if (row.Release is { } release)
             {
                 if (release.ParentMemberId != parentId || member.OwnerSid != release.OwnerSid)
@@ -80,6 +89,12 @@ internal sealed partial class MirrorPulseRemount(CloudFileSystem fileSystem, Mir
                     throw new InvalidDataException("The local release cannot borrow another plan.");
                 releases.Add(row.Path, new(row, intent, root, remote.RemoteId, original));
             }
+        }
+        var children = entries.ToLookup(entry => entry.Parent, entry => entry.Entry, StringComparer.Ordinal);
+        foreach (var (path, directory) in directories)
+        {
+            await verifier.RequireDirectoryInventoryAsync(directory.Route, directory.RelativePath,
+                children[path].ToArray(), token).ConfigureAwait(false);
         }
         return releases;
     }
@@ -191,6 +206,44 @@ internal sealed partial class MirrorPulseRemount(CloudFileSystem fileSystem, Mir
             if (after.LocalBinding != binding || !after.IsPlaceholder || !after.PlaceholderIdentity.Span.SequenceEqual(row.Identity) ||
                 after.SynchronizationState != CloudSynchronizationState.InSync)
                 throw new InvalidDataException("Remount did not restore the registered placeholder.");
+        }
+    }
+
+    internal async Task CompleteDirectoriesAsync(RemovalPlan plan, CancellationToken token)
+    {
+        // Only called after both the projected tree and the current complete remote
+        // inventories have been checked. Complete leaves first so a parent does not
+        // advertise a finished tree while one of its original children is unfinished.
+        foreach (var row in plan.Members.Reverse().Where(row => row.Directory))
+        {
+            token.ThrowIfCancellationRequested();
+            var directory = fileSystem.GetDirectory(row.Path);
+            await using var lease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(directory, router, token).ConfigureAwait(false);
+            var facts = await lease.InspectAsync(token).ConfigureAwait(false);
+            var binding = new CloudLocalFileBinding(plan.Root.Volume, plan.Root.FileId, row.FileId);
+            if (facts.LinkCount != 1 || facts.RelativePath != row.Path ||
+                facts.LocalObject != new MirrorPulseLocalFileBinding(plan.Root.Volume, plan.Root.FileId, row.FileId))
+                throw new InvalidDataException("A directory changed before its restored inventory could be completed.");
+            var before = await directory.InspectAsync(token).ConfigureAwait(false);
+            RequireOriginalDirectory(row, binding, before);
+            await directory.UpdatePlaceholderAsync(CloudPlaceholderPatch.CreateBuilder()
+                .WithInSyncVerification().WithPopulationState(CloudDirectoryPopulationState.Complete).Build(), token).ConfigureAwait(false);
+            var after = await directory.InspectAsync(token).ConfigureAwait(false);
+            RequireOriginalDirectory(row, binding, after);
+            if (HasPartialPopulation(after))
+                throw new InvalidDataException("Windows did not confirm the complete restored directory.");
+        }
+
+        static bool HasPartialPopulation(CloudItemSnapshot snapshot) =>
+            (snapshot.PlaceholderState & (CloudPlaceholderState.Partial | CloudPlaceholderState.PartiallyOnDisk)) != 0;
+
+        static void RequireOriginalDirectory(RemovalProjection row, CloudLocalFileBinding binding, CloudItemSnapshot snapshot)
+        {
+            if (snapshot.Kind != CloudItemKind.Directory || !snapshot.Exists || !snapshot.IsPlaceholder ||
+                snapshot.IsTombstone || snapshot.LocalBinding != binding ||
+                !snapshot.PlaceholderIdentity.Span.SequenceEqual(row.Identity) ||
+                snapshot.SynchronizationState != CloudSynchronizationState.InSync)
+                throw new InvalidDataException("The completed directory must retain its original native binding and provider identity.");
         }
     }
 

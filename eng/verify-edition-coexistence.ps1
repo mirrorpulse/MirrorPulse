@@ -93,6 +93,15 @@ function Invoke-ShellCheck($Edition, [switch]$Unregister) {
     $result
 }
 
+function Wait-EditionHostExit($Edition) {
+    $process = Get-Process -Id $Edition.HostId -ErrorAction SilentlyContinue
+    if ($process) {
+        try {
+            if (!$process.WaitForExit(30000)) { throw 'The original edition Host did not exit.' }
+        } finally { $process.Dispose() }
+    }
+}
+
 function Assert-EditionIcon($Edition) {
     $actual = (& dotnet $probeAssembly --edition-shell-registration $Edition.Fixture icon | Out-String).Trim()
     $expected = Join-Path $Edition.Installed.InstallLocation 'Assets/AppIcon.ico'
@@ -403,6 +412,7 @@ $directProfile
     $evidence.phase = 'Empty edition disconnect and recovery'
     $null = Invoke-EditionCli $standard @('config','--locale','zh-CN','--theme','Light')
     $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
+    Wait-EditionHostExit $standard
     if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or
         (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or
         (Get-EditionHost $custom) -ne $custom.HostId) { throw 'Disconnect did not isolate the empty edition.' }

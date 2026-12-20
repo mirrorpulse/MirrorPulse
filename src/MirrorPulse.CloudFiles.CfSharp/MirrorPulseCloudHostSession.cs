@@ -1673,6 +1673,8 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             var fresh = await _namespaceExecution.RunNormalUserOperationAsync(() =>
                 restore.VerifyOriginalsAsync(checkpoint, plan, token)).ConfigureAwait(false);
             await _namespaceExecution.RunNormalUserOperationAsync(() => restore.VerifyLocalTreeAsync(plan, fresh, true, token)).ConfigureAwait(false);
+            phase(RegistrationStage.CompleteDirectories);
+            await _namespaceExecution.RunNormalUserOperationAsync(() => restore.CompleteDirectoriesAsync(plan, token)).ConfigureAwait(false);
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
