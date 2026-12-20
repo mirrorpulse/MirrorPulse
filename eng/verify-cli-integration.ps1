@@ -486,6 +486,7 @@ try {
             -EmptyCreate:$EmptyCreate `
             -MovedFile:$MoveConflict `
             -MoveOnly:$MoveOnlyConflict `
+            -OriginOutageMarker $(if ($WebDavConflict -and $CoalescingAction -ceq 'Retry') { Join-Path $runRoot '.webdav-unavailable' }) `
             -InstanceId $instanceId -MappedRoot $mappedRoot -SourceRoot $sourceRoot -EvidencePath $EvidencePath
         $coalescingEvidence.packageSha256 = (Get-FileHash -LiteralPath $PackagePath).Hash
         $coalescingEvidence.signatureSha256 = (Get-FileHash -LiteralPath ($PackagePath + '.signature.json')).Hash
@@ -885,7 +886,8 @@ try {
         $originalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($fixtureBytes))
         $observedHash = (Get-FileHash -LiteralPath (Join-Path $sourceRoot $initialFile)).Hash
         if ($http.schemaVersion -ne 1 -or !$http.stopped -or !$http.fileBacked -or $http.reads -lt 1 -or
-            $http.deletes -ne $expectedDeletes -or $http.puts -ne $expectedPuts -or $observedHash -cne $originalHash) {
+            $http.deletes -ne $expectedDeletes -or $http.puts -ne $expectedPuts -or $observedHash -cne $originalHash -or
+            ($CoalescingAction -ceq 'Retry' -and $http.unavailableRequests -lt 1)) {
             throw 'The origin did not observe the expected mutation count and unchanged control file.'
         }
         $coalescingEvidence['webDav'] = $http

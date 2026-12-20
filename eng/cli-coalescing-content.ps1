@@ -18,6 +18,7 @@ function Invoke-CliCoalescingContentConflict {
         [switch]$EmptyCreate,
         [switch]$MovedFile,
         [switch]$MoveOnly,
+        [string]$OriginOutageMarker,
         [Parameter(Mandatory)][string]$InstanceId,
         [Parameter(Mandatory)][string]$MappedRoot,
         [Parameter(Mandatory)][string]$SourceRoot,
@@ -473,6 +474,7 @@ function Invoke-CliCoalescingContentConflict {
         [IO.File]::SetLastWriteTimeUtc($source, $seedWriteTime)
         Assert-CoalescingHash $source $seedHash $false
     }
+    if ($OriginOutageMarker) { [IO.File]::WriteAllText($OriginOutageMarker, 'fixture outage') }
     $choice=& $ResolveChoice $conflict.conflictId $requested $preservation
     $choiceFile=if($Action -ceq 'KeepRemote'){'keep-remote.json'}elseif($Action -ceq 'KeepBoth'){'keep-both.json'}else{$Action+'.json'}
     $choice|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $originals $choiceFile) -Encoding utf8
@@ -481,6 +483,35 @@ function Invoke-CliCoalescingContentConflict {
         -not [guid]::TryParse([string]$choice.data.conflictCommand.commandId,[ref]$command) -or $command -eq [guid]::Empty -or
         $choice.data.conflictCommand.state -cnotin @('pending','resolved')){
         throw 'The actual CLI did not return the selected conflict command identity and an accepted state.'
+    }
+    if ($OriginOutageMarker) {
+        $deadline=[DateTimeOffset]::UtcNow.AddSeconds(45)
+        $attempt="$OriginOutageMarker.observed"
+        try {
+            while (!(Test-Path -LiteralPath $attempt) -and [DateTimeOffset]::UtcNow -lt $deadline) {
+                Start-Sleep -Milliseconds 200
+            }
+            if (![IO.File]::Exists($attempt)) { throw 'The exact target did not reach the unavailable WebDAV origin.' }
+            $unavailableMethod=[IO.File]::ReadAllText($attempt)
+            $pendingArgs=@('--json','--developer-mode','--no-start','operation','get','--operation-id',$command.ToString('D'))
+            $offline=Invoke-CoalescingCli 'retry-origin-unavailable' $pendingArgs
+            if ($offline.operationId -cne $command.ToString('D') -or $offline.state -cne 'pending') {
+                throw 'An unavailable origin must leave the original Retry command pending.'
+            }
+            Assert-CoalescingHash $source $seedHash $false
+            Assert-CoalescingHash $local $latestHash $false
+            Invoke-CoalescingCli 'retry-stop-during-outage' @('--json','--developer-mode','host','stop') | Out-Null
+            & $WaitHostStopped
+            Invoke-CoalescingCli 'retry-start-during-outage' @('--json','--developer-mode','host','start') | Out-Null
+            $offlineRestart=Invoke-CoalescingCli 'retry-outage-after-restart' $pendingArgs
+            if ($offlineRestart.operationId -cne $command.ToString('D') -or $offlineRestart.state -cne 'pending') {
+                throw 'Restart lost the pending Retry command while its origin remained unavailable.'
+            }
+            Assert-CoalescingHash $source $seedHash $false
+            Assert-CoalescingHash $local $latestHash $false
+        } finally {
+            [IO.File]::Delete($OriginOutageMarker)
+        }
     }
     $deadline=[DateTimeOffset]::UtcNow.AddSeconds(30)
     do {
@@ -595,6 +626,7 @@ function Invoke-CliCoalescingContentConflict {
     if($requested -ceq 'KeepBoth'){$report.exportSide=$side;$report.exportSha256=$expectedCopy}
     if($Action -ceq 'KeepLocal'){$report.rejectedRetryCommandId=$retryId}
     if($Action -ceq 'Retry'){$report.originalRevisionRestored=$true;$report.exactRetryReplayVerified=$true}
+    if($OriginOutageMarker){$report.retryPendingAcrossOriginOutageAndRestart=$true;$report.unavailableMethod=$unavailableMethod}
     if($Action -cin @('DeleteLocal','DeleteRemote')){
         $report.preservedLocalSha256=$before.preservedLocalSha256
         $report.staleSnapshotRejected=$true

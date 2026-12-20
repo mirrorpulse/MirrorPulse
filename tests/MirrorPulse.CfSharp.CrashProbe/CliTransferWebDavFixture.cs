@@ -16,6 +16,7 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpListener _listener = new();
     private readonly string _source;
+    private readonly string? _outage;
     private readonly string[] _names;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Task _loop;
@@ -25,6 +26,7 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
     public int Puts { get; private set; }
     public int Deletes { get; private set; }
     public int ConditionalRejections { get; private set; }
+    public int UnavailableRequests { get; private set; }
 
     public CliTransferWebDavFixture(string directory) : this(directory, conflict: false) { }
 
@@ -33,6 +35,7 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         string fixture = conflict ? RequireConflictFixtureDirectory(directory) : CliTransferFixtureLayout.RequireFixtureDirectory(directory);
         string source = Path.Combine(fixture, "source");
         _source = conflict ? source : Path.Combine(source, "right");
+        _outage = conflict ? Path.Combine(fixture, ".webdav-unavailable") : null;
         _names = conflict ? ["fixture.txt", "cli-roundtrip.txt"] : ["reverse.bin", "forward-moved.bin"];
         foreach (string path in new[] { fixture, source, _source })
             if (!Directory.Exists(path) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
@@ -72,6 +75,7 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
             fixture.Puts,
             fixture.Deletes,
             fixture.ConditionalRejections,
+            fixture.UnavailableRequests,
             stopped = true,
             fileBacked = true
         }, JsonOptions));
@@ -102,6 +106,18 @@ public sealed class CliTransferWebDavFixture : IAsyncDisposable
         if (request.Url.Query.Length != 0 || !path.StartsWith("/dav/", StringComparison.Ordinal)) { response.StatusCode = 400; return; }
         string name = path[5..];
         if (name.Length != 0 && !_names.Contains(name, StringComparer.Ordinal)) { response.StatusCode = 404; return; }
+        if (_outage is not null && File.Exists(_outage))
+        {
+            UnavailableRequests++;
+            string observation = _outage + ".observed";
+            if (name == "cli-roundtrip.txt" && request.HttpMethod is ("HEAD" or "GET" or "PUT") && !File.Exists(observation))
+            {
+                File.WriteAllText(observation + ".tmp", request.HttpMethod);
+                File.Move(observation + ".tmp", observation);
+            }
+            response.StatusCode = 503;
+            return;
+        }
         if (request.HttpMethod == "OPTIONS") { response.Headers["DAV"] = "1"; response.Headers["Allow"] = "OPTIONS, PROPFIND, HEAD, GET, PUT, DELETE"; return; }
         if (request.HttpMethod == "PROPFIND")
         {
