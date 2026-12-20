@@ -787,7 +787,10 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     else if (selected.PreservedSides is { Length: > 0 } sides)
                         human += $"\nKeepBoth archive side: {string.Join(", ", sides)}";
                     if (selected.Operation is { } decision)
-                        human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}  {decision.ErrorCode}";
+                    {
+                        human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}";
+                        if (decision.ErrorCode is { } reasonCode) human += $"\n{ConflictChoiceText.Explain(reasonCode)}";
+                    }
                     foreach (var copy in selected.Copies ?? [])
                         human += $"\n{copy.Side}  {copy.Path}  {copy.Length} bytes  SHA-256 {copy.Sha256}";
                     break;
@@ -874,7 +877,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId} (operation {outcome.CommandId:D})" :
                             $"Conflict action {outcome.State}: {conflictId}; command {outcome.CommandId:D}";
                         if (outcome.PreservedPath is not null) human += $"\nSaved to {outcome.PreservedPath}";
-                        if (outcome.ErrorCode is not null) human += $"\n{outcome.ErrorCode}";
+                        if (outcome.ErrorCode is { } outcomeCode) human += $"\n{ConflictChoiceText.Explain(outcomeCode)}";
                         exitCode = outcome.State == "resolved" ? MirrorPulseControlExitCodes.Success :
                             outcome.State == "pending" ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Conflict;
                     }

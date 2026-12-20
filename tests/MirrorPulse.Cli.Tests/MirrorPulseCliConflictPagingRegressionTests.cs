@@ -7,6 +7,7 @@ using MirrorPulse.Control.Transport;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
@@ -186,6 +187,32 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
         Assert.IsFalse(Directory.Exists(fixture.Paths.SyncRootPath));
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task FailedCommandUsesTheSharedExplanationAndKeepsItsMachineReason(bool json)
+    {
+        await using var fixture = await Fixture.OpenAsync(conflictCount: 1);
+        string id = fixture.NewestFirst[0];
+        var operation = Guid.NewGuid();
+        string[] resolve = ["--no-start", "conflict", "resolve", "--conflict-id", id, "--action", "Retry", "--operation-id", operation.ToString("D")];
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exit = await MirrorPulseCliApplication.RunAsync(json ? ["--json", .. resolve] : resolve, output, error,
+            hostOperations: fixture.Operations, isPlatformSupported: () => true);
+        Assert.AreEqual(MirrorPulseControlExitCodes.Conflict, exit);
+        Assert.AreEqual(string.Empty, error.ToString());
+        if (json)
+        {
+            using var document = JsonDocument.Parse(output.ToString());
+            var reply = document.RootElement.GetProperty("data").GetProperty("conflictCommand");
+            Assert.AreEqual(operation, reply.GetProperty("commandId").GetGuid());
+            Assert.AreEqual("ConflictSnapshotChanged", reply.GetProperty("errorCode").GetString());
+        }
+        else
+            StringAssert.Contains(output.ToString(), ConflictChoiceText.Explain("ConflictSnapshotChanged"));
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly string _root;
@@ -204,20 +231,23 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
             var dispatcher = new MirrorPulseControlDispatcher();
             dispatcher.Register<ConflictListArguments, MirrorPulseControlConflictList>(MirrorPulseControlCommands.ConflictList,
                 async (arguments, token) => await MirrorPulse.Host.MirrorPulseConflictQueries.ReadAsync(catalog, arguments, token, paths: paths));
+            dispatcher.Register<ConflictResolveArguments, MirrorPulseAppStatusResponse>(MirrorPulseControlCommands.ConflictResolve,
+                (arguments, _) => new(new MirrorPulseAppStatusResponse(0, 0, [], [],
+                    ConflictCommand: new(arguments.CommandId!.Value, arguments.ConflictId, "failed", ErrorCode: "ConflictSnapshotChanged"))));
             string pipe = "MirrorPulse-conflict-paging-" + Guid.NewGuid().ToString("N");
             _serve = new MirrorPulseControlPipeServer(dispatcher.DispatchAsync, pipe).ServeAsync(_shutdown.Token);
             Client = new(new MirrorPulseControlClientOptions { PipeName = pipe });
             Operations = new(new MirrorPulseHostStartupOptions(), Client);
         }
 
-        internal static async Task<Fixture> OpenAsync()
+        internal static async Task<Fixture> OpenAsync(int conflictCount = 106)
         {
             string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-conflict-paging-" + Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
             var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
             var ids = new List<string>(); var instance = InstanceId.New();
             var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-            for (int index = 0; index < 106; index++)
+            for (int index = 0; index < conflictCount; index++)
             {
                 var record = new MirrorPulseConflictRecord(Guid.NewGuid(), instance, "synthetic-" + index,
                     "Docs/synthetic-" + index + ".txt", MirrorPulseConflictReason.Content, MirrorPulseVersionComparison.Unknown,
