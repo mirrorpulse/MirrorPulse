@@ -252,9 +252,16 @@ function Invoke-InstalledDirectRemoval {
     $report.remoteUnchanged = !(Compare-Object $before @(Get-RemoteInventory $remote))
     $report.otherEditionLive = (Get-EditionHost $standard) -eq $standard.HostId -and (Invoke-ShellCheck $standard) -ceq 'Present'
     $report.shell = Invoke-ShellCheck $custom
-    $report.remainingReparsePoints = [int](([IO.File]::GetAttributes($rootPath) -band [IO.FileAttributes]::ReparsePoint) -ne 0)
-    $report.remainingReparsePoints += @(Get-ChildItem -LiteralPath $rootPath -Recurse -Force |
-        Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count
+    $report.rootStillReparsePoint = ([IO.File]::GetAttributes($rootPath) -band [IO.FileAttributes]::ReparsePoint) -ne 0
+    $report.remainingReparseEntries = @(Get-ChildItem -LiteralPath $rootPath -Recurse -Force |
+        Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | ForEach-Object {
+            [ordered]@{
+                relativePath=[IO.Path]::GetRelativePath($rootPath, $_.FullName)
+                directory=$_.PSIsContainer
+                attributes=[string]$_.Attributes
+            }
+        })
+    $report.remainingReparsePoints = [int]$report.rootStillReparsePoint + $report.remainingReparseEntries.Count
     $report.residentPreserved = (Test-Path -LiteralPath $managed) -and [IO.File]::ReadAllText($managed) -ceq $content
     $report.streamPreserved = (Test-Path -LiteralPath $stream) -and
         (Get-FileHash -LiteralPath $stream).Hash -ceq $mediaHashes['stream.bin']
