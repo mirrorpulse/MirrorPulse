@@ -17,9 +17,12 @@ public sealed partial class MirrorPulseProductCatalog
     {
         var result = new System.Text.StringBuilder(sql.Length);
         bool gap = false;
+        bool previousComparison = false;
         char quote = default;
-        foreach (char value in sql.Trim().TrimEnd(';'))
+        ReadOnlySpan<char> source = sql.AsSpan().Trim().TrimEnd(';');
+        for (int offset = 0; offset < source.Length; offset++)
         {
+            char value = source[offset];
             if (quote != default)
             {
                 result.Append(value);
@@ -31,14 +34,29 @@ public sealed partial class MirrorPulseProductCatalog
                 gap = true;
                 continue;
             }
-            if (gap && result.Length != 0 && result[^1] is not ('(' or ',') && value is not (')' or ',' or '('))
+
+            bool comparison = IsComparisonTokenPart(value);
+            // Treat an existing comparison as one token. Preserve a gap between
+            // two operator runs so their characters cannot form a new operator.
+            bool requiredGap = previousComparison == comparison;
+            if (gap && requiredGap && result.Length != 0 && result[^1] is not ('(' or ',') && value is not (')' or ',' or '('))
                 result.Append(' ');
             gap = false;
+            previousComparison = comparison;
+            if (comparison)
+            {
+                result.Append(value);
+                while (offset + 1 < source.Length && IsComparisonTokenPart(source[offset + 1]))
+                    result.Append(source[++offset]);
+                continue;
+            }
             if (value is '\'' or '"' or '`') quote = value;
             if (value == '[') quote = ']';
             result.Append(value);
         }
         return result.ToString();
+
+        static bool IsComparisonTokenPart(char value) => value is '<' or '>' or '=' or '!';
     }
 
     private static async Task EnsureRetiredTransferObservationSchemaAsync(SqliteConnection connection,

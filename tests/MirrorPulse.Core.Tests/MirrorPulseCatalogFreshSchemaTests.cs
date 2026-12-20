@@ -80,6 +80,36 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
     }
 
     [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public async Task CurrentCatalogAcceptsPartialIndexFormattingButRejectsDifferentPredicates(int value)
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("predicate");
+        await using (var first = await MirrorPulseProductCatalog.OpenForHostAsync(paths)) { }
+        await using (var writer = Connection(paths))
+        {
+            await writer.OpenAsync();
+            await using var command = writer.CreateCommand();
+            command.CommandText = "DROP INDEX root_label_journal_pending_status; " +
+                "CREATE INDEX root_label_journal_pending_status ON root_label_journal_acknowledgements (operation_id, root_id) " +
+                $"WHERE status = {value};";
+            await command.ExecuteNonQueryAsync();
+        }
+        var prior = await ReadSchemaAsync(paths);
+        if (value == 0)
+        {
+            await using var reopened = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        }
+        else
+        {
+            var rejected = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+            Assert.AreEqual(CatalogRecoveryKind.CatalogRecoveryRequired, rejected.Kind);
+        }
+        CollectionAssert.AreEqual(prior.Definitions, (await ReadSchemaAsync(paths)).Definitions);
+    }
+
+    [TestMethod]
     public async Task HostRepairsOnlyDerivedPageIndexAndRetainsExclusiveOwnership()
     {
         using var fixture = new Fixture();
