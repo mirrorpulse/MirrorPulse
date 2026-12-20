@@ -128,8 +128,8 @@ public sealed class DeferredP079GateTests
             }
             $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cne $metadataRecovery})
             # Keep this original transfer/deferred-scope budget unchanged. The new
-            # received-Delete cohort has its own exact selection/row/deadline gate.
-            $receivedDelete=@(
+            # Delete recovery cases have independent selection and deadline checks.
+            $deleteRecovery=@(
                 'NativeMissingOriginalRemoteDeleteRetainsActualSdkConflictWithoutInventingMemberRetirementAcrossOwners',
                 'NativeMiddleMissingRemoteDeleteSettlesOriginalRejectionBeforeLaterSdkEntryAndCursorAcrossOwners',
                 'NativeMissingRemoteDeleteRecoversOriginalAdmissionBeforeSdkAcrossFreshRoles',
@@ -139,10 +139,12 @@ public sealed class DeferredP079GateTests
                 'NativeCfSharpPreservingDeleteCharacterizesItsActualLocalTombstoneBeforeAndAfterConsumerAcknowledgement',
                 'NativeLocalTombstoneDeleteReconciliationPublishesOnlyItsOriginalConflictAcrossOwners',
                 'NativeLocalTombstoneDeleteRecoversOriginalAdmissionAcrossFreshRoles',
-                'NativeLocalTombstoneDeleteRecoversActualSdkReceiptAcrossFreshRoles'
+                'NativeLocalTombstoneDeleteRecoversActualSdkReceiptAcrossFreshRoles',
+                'NativeGroupLocalRemovalRecoversAfterOriginalAcknowledgement',
+                'NativeGroupRemoteDeletionKeepsUnverifiedOfflineOutcomePending'
             )|ForEach-Object {$keepRemotePrefix+$_}
-            $catalog.required.namespace=@($catalog.required.namespace|Where-Object {$_ -cnotin $receivedDelete})
-            $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cnotin $receivedDelete})
+            $catalog.required.namespace=@($catalog.required.namespace|Where-Object {$_ -cnotin $deleteRecovery})
+            $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cnotin $deleteRecovery})
             $keepRemote=@('NativeKeepRemoteFirstSealRequiresTheOriginalFileAndJournalAndReplaysWithoutWriting',
                 'NativeKeepRemoteResidentByteCopyRetainsPlaceholderAndOriginalJournal',
                 'NativeKeepRemoteResidentWriterKeepsItsWriteAndCompletionFactsAcrossRetry',

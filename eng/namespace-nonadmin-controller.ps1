@@ -6,7 +6,7 @@ function Get-SignedNamespaceBudgetMilliseconds {
 }
 
 function Get-OrdinaryUserNamespaceBudgetMilliseconds {
-    param([Parameter(Mandatory)][ValidateRange(1, 180)][int]$TestCount, [string[]]$TestNames,
+    param([Parameter(Mandatory)][ValidateRange(1, 512)][int]$TestCount, [string[]]$TestNames,
         [ValidateSet('AllRetained', 'S06')][string]$Scope = 'AllRetained')
     if ($Scope -ceq 'S06' -and -not $PSBoundParameters.ContainsKey('TestNames')) {
         throw 'S06 scope requires its explicit selected test names.'
@@ -66,6 +66,8 @@ function Get-OrdinaryUserNamespaceBudgetMilliseconds {
         ($prefix+'NativeLocalTombstoneDeleteReconciliationPublishesOnlyItsOriginalConflictAcrossOwners') = 2
         ($prefix+'NativeLocalTombstoneDeleteRecoversOriginalAdmissionAcrossFreshRoles') = 2
         ($prefix+'NativeLocalTombstoneDeleteRecoversActualSdkReceiptAcrossFreshRoles') = 2
+        ($prefix+'NativeGroupLocalRemovalRecoversAfterOriginalAcknowledgement') = 1
+        ($prefix+'NativeGroupRemoteDeletionKeepsUnverifiedOfflineOutcomePending') = 1
     }
     $directoryJournal = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
     $directoryJournal.Add($prefix+'NativeControlledNonemptyDirectoryMoveCharacterizesItsOriginalJournalAcrossRuntimeOwners', @{ Cases=1; Deadline=90000 })
@@ -205,7 +207,7 @@ function Get-OrdinaryUserNamespaceBudgetMilliseconds {
 }
 
 function Get-OrdinaryUserNamespaceStepTimeoutMinutes {
-    param([Parameter(Mandatory)][ValidateRange(1, 180)][int]$TestCount, [string[]]$TestNames,
+    param([Parameter(Mandatory)][ValidateRange(1, 512)][int]$TestCount, [string[]]$TestNames,
         [ValidateSet('AllRetained', 'S06')][string]$Scope = 'AllRetained')
     # The workflow must let the existing child budget expire and allow the
     # controller to preserve diagnostics and remove its disposable user/profile.

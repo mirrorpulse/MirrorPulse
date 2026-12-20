@@ -85,6 +85,10 @@ public sealed partial class NamespaceNonAdminControllerTests
                 $activeReplacementBudget=2*65000
                 $reenabledRemoteMove='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseJournalUploadSourceTests.NativeReenabledRootPreservesOfflineEditsWhenTheOriginalRemoteAddressWasMoved'
                 $inheritanceProbe='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseNamespacePermissionPolicyTests.UnmodifiedParentPredictsBothFileAndDirectoryInheritance'
+                $deletionWindows=@(
+                    'NativeGroupLocalRemovalRecoversAfterOriginalAcknowledgement',
+                    'NativeGroupRemoteDeletionKeepsUnverifiedOfflineOutcomePending'
+                )|ForEach-Object {$rejectionPrefix+$_}
                 $reenabledRemoteMoveBudget=65000
                 $unsealedExecution=$rejectionPrefix+'NativePublicRuntimeExecutesUnsealedBornRootLabelAcrossDisposedRoles'
                 $capturedUnsealedExecution=$rejectionPrefix+'NativePublicRuntimeExecutesUnsealedCapturedRootLabelAcrossDisposedRoles'
@@ -123,7 +127,9 @@ public sealed partial class NamespaceNonAdminControllerTests
                 )|ForEach-Object {$rejectionPrefix+$_}
                 function ReadPreActiveReplacementNamespaceCatalog([string]$Path) {
                     $value=Get-Content -LiteralPath $Path -Raw|ConvertFrom-Json
-                    $value.required.namespace=@($value.required.namespace|Where-Object {$_ -cnotin @($activeReplacement,$reenabledRemoteMove,$inheritanceProbe)})
+                    $value.required.namespace=@($value.required.namespace|Where-Object {
+                        $_ -cnotin @($activeReplacement,$reenabledRemoteMove,$inheritanceProbe) -and $_ -cnotin $deletionWindows
+                    })
                     return $value
                 }
                 function ReadPreFileTransferNamespaceCatalog([string]$Path) {
@@ -913,8 +919,16 @@ public sealed partial class NamespaceNonAdminControllerTests
                             }
                             if($activeReplacement -cin $catalog.required.deferredP079){throw 'Active replacement is part of S06.'}
                             if($reenabledRemoteMove -cin $catalog.required.deferredP079){throw 'Reenable across a remote move is part of S06.'}
-                            $previousCatalog=@($parameters.TestNames|Where-Object {$_ -cne $inheritanceProbe})
-                            if($previousCatalog.Count -ne 179 -or $Count -ne 180){throw 'Require all prior names and the original inheritance probe.'}
+                            foreach($method in $deletionWindows){
+                                foreach($selection in @(@{names=$catalog.required.namespace},@{names=$catalog.required.native},@{names=$catalog.allowSkipped})){
+                                    if(@($selection.names|Where-Object {$_ -ceq $method}).Count -ne 1){throw 'Require both conflict deletion recovery cases.'}
+                                }
+                            }
+                            $beforeDeletionWindows=@($parameters.TestNames|Where-Object {$_ -cnotin $deletionWindows})
+                            $previousCatalog=@($beforeDeletionWindows|Where-Object {$_ -cne $inheritanceProbe})
+                            if($previousCatalog.Count -ne 179 -or $beforeDeletionWindows.Count -ne 180 -or $Count -ne 182){
+                                throw 'Require all prior names, the original inheritance probe and the two conflict recovery cases.'
+                            }
                             $beforeRemoteMoveNames=@($previousCatalog|Where-Object {$_ -cne $reenabledRemoteMove})
                             $priorNames=@($beforeRemoteMoveNames|Where-Object {$_ -cne $activeReplacement})
                             $historical=@($priorNames|ForEach-Object {if($_ -ceq $replacementWriter){'Fixture.HistoricalReplacementWriter'}else{$_}})
@@ -924,7 +938,9 @@ public sealed partial class NamespaceNonAdminControllerTests
                                 $beforeRemoteMove=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount $beforeRemoteMoveNames.Count -TestNames $beforeRemoteMoveNames -Scope $scope
                                 $current=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount 179 -TestNames $previousCatalog -Scope $scope
                                 $expanded=Get-OrdinaryUserNamespaceBudgetMilliseconds @parameters -Scope $scope
-                                if($expanded -ne $current+15000){throw 'Require the independent inheritance probe deadline.'}
+                                $beforeDeletion=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount 180 -TestNames $beforeDeletionWindows -Scope $scope
+                                if($beforeDeletion -ne $current+15000){throw 'Require the independent inheritance probe deadline.'}
+                                if($expanded -ne $beforeDeletion+2*65000){throw 'Preserve the two 65-second conflict recovery deadlines.'}
                                 if($beforeRestart -ne $prior+$replacementWriterBudgetDelta){throw 'Retain all five bounded replacement owner windows.'}
                                 if($beforeRemoteMove -ne $beforeRestart+$activeReplacementBudget){throw 'Both active replacement restart cases retain their 65-second deadlines.'}
                                 if($current -ne $beforeRemoteMove+$reenabledRemoteMoveBudget){throw 'The reenabled moved-address case retains its 65-second deadline.'}
@@ -940,7 +956,7 @@ public sealed partial class NamespaceNonAdminControllerTests
                         $unsealedExecutionBudget=4*90000
                         $fileTransferRecoveryBudget=25*45000
                         $originalCatalogCount=$Count-4-$fileTransferRecovery.Count
-                        $expectedCatalogBudget=120000+($originalCatalogCount-10+51)*15000+18*30000+28*15000+6*45000+6*15000+4*45000+5*15000+6*45000+2*45000+2*45000+4*60000+10*60000+15000+2*45000+50000+13*15000+29*50000+50000+50000+50000+50000+50000+75000+50000+19*65000+4*60000+10*95000-5*15000+$unsealedExecutionBudget+$fileTransferRecoveryBudget+$replacementWriterBudgetDelta+$activeReplacementBudget+$reenabledRemoteMoveBudget
+                        $expectedCatalogBudget=120000+($originalCatalogCount-10+51)*15000+18*30000+28*15000+6*45000+6*15000+4*45000+5*15000+6*45000+2*45000+2*45000+4*60000+10*60000+15000+2*45000+50000+13*15000+29*50000+50000+50000+50000+50000+50000+75000+50000+19*65000+4*60000+10*95000-5*15000+$unsealedExecutionBudget+$fileTransferRecoveryBudget+$replacementWriterBudgetDelta+$activeReplacementBudget+$reenabledRemoteMoveBudget+2*50000
                         $maximum=if ($Scenario -eq 'budget-catalog') {$expectedCatalogBudget} else {1800000}
                         if ($rejected -or $budget -lt 600000 -or $budget -gt $maximum) { throw 'The whole-suite envelope is missing or unbounded.' }
                         if ($Scenario -eq 'budget-catalog' -and $budget -ne $expectedCatalogBudget) {

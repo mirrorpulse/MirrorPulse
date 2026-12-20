@@ -93,6 +93,17 @@ function Invoke-ShellCheck($Edition, [switch]$Unregister) {
     $result
 }
 
+function Wait-EditionRegistration($Edition, [datetime]$Deadline) {
+    # Activation may publish the Shell and native registrations at different times.
+    # The final independent read still requires both identities to match.
+    do {
+        $observation = & dotnet $probeAssembly --edition-shell-registration $Edition.Fixture read 2>&1
+        if ($LASTEXITCODE -eq 0 -and ($observation | Out-String).Trim() -ceq 'Present') { return }
+        Start-Sleep -Milliseconds 300
+    } while ([DateTime]::UtcNow -lt $Deadline)
+    if ((Invoke-ShellCheck $Edition) -cne 'Present') { throw 'Activation did not restore the edition registration.' }
+}
+
 function Wait-EditionHostExit($Edition) {
     $process = Get-Process -Id $Edition.HostId -ErrorAction SilentlyContinue
     if ($process) {
@@ -409,19 +420,17 @@ $directProfile
     $evidence.phase = 'Edition Shell resources'
     $evidence.icons = @{ standard=(Assert-EditionIcon $standard); custom=(Assert-EditionIcon $custom) }
     if ($evidence.icons.standard -eq $evidence.icons.custom) { throw 'The edition fixture must exercise distinct packaged icons.' }
-    $evidence.phase = 'Empty edition disconnect and recovery'
+    $evidence.phase = 'Empty edition disconnect'
     $null = Invoke-EditionCli $standard @('config','--locale','zh-CN','--theme','Light')
     $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
     Wait-EditionHostExit $standard
     if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or
         (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or
         (Get-EditionHost $custom) -ne $custom.HostId) { throw 'Disconnect did not isolate the empty edition.' }
+    $evidence.phase = 'Activate the disconnected empty edition'
     $coldApp = Start-EditionWindow $standard
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
-    while ((Invoke-ShellCheck $standard) -cne 'Present') {
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'Opening the installed app did not restore its Host.' }
-        Start-Sleep -Milliseconds 300
-    }
+    Wait-EditionRegistration $standard $deadline
     do {
         $starting = Invoke-EditionCli $standard @('--no-start', 'host', 'status')
         if ($starting.state -cne 'Starting') { break }
@@ -853,10 +862,7 @@ $directProfile
         $launch = Invoke-EditionCli $standard @('--timeout','120','host','start')
         $standard.WindowId = Start-EditionWindow $standard
         $deadline = [DateTime]::UtcNow.AddSeconds(90)
-        while ((Invoke-ShellCheck $standard) -cne 'Present') {
-            if ([DateTime]::UtcNow -gt $deadline) { throw 'The reinstalled edition did not restore its registration.' }
-            Start-Sleep -Milliseconds 300
-        }
+        Wait-EditionRegistration $standard $deadline
         do {
             $lifecycle = Invoke-EditionCli $standard @('--no-start','host','status')
             if ($lifecycle.processId -ne $launch.processId) { throw 'The reinstalled Host changed during startup.' }
