@@ -355,7 +355,7 @@ try {
     $installId = $install.data.resultReference
     if ([string]::IsNullOrWhiteSpace($installId)) { throw "The CLI install response did not contain an installation ID." }
 
-    $configuration = @('--config', "sourceDirectory=$sourceRoot")
+    $instanceArguments = @('--config', "sourceDirectory=$sourceRoot")
     if ($WebDavConflict) {
         $definition = @((Invoke-MirrorPulseCli @('--json', '--no-start', 'adapter', 'list')).data.installations |
             Where-Object installId -CEQ $installId)
@@ -363,10 +363,10 @@ try {
             throw 'WebDAV conflict verification requires the actual signed Worker.'
         }
         $key = if ($definition[0].form.presentation) { 'endpoint' } else { 'root.webdav.endpoint' }
-        $configuration = @('--root', 'webdav=Fixture files', '--config', ($key + '=' + $webDavEndpoint.AbsoluteUri))
+        $instanceArguments = @('--root', 'webdav=Fixture files', '--config', ($key + '=' + $webDavEndpoint.AbsoluteUri))
     }
     $instance = Invoke-MirrorPulseCli (@('--json', '--developer-mode', 'instance', 'create',
-        '--install-id', $installId, '--name', 'CLI fixture') + $configuration)
+        '--install-id', $installId, '--name', 'CLI fixture') + $instanceArguments)
     $instanceId = $instance.data.createdInstanceId
     if ([string]::IsNullOrWhiteSpace($instanceId)) { throw "The CLI create response did not contain an instance ID." }
     $createdTopology = Invoke-MirrorPulseCli @('--json', '--no-start', 'adapter', 'list')
