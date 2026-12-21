@@ -56,4 +56,7 @@ public static class ControlMessageText
 
     private static string DeploymentValue<T>(T value, ProductText text) where T : struct, Enum =>
         text.Strings.GetValueOrDefault("Deployment." + value) ?? text.LeftToRight(value.ToString());
+
+    public static string DescribeOperationState(string state, ProductText text) =>
+        text.Strings.GetValueOrDefault("Operation.State." + state) ?? text.LeftToRight(state);
 }

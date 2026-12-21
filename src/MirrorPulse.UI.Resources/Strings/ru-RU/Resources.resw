@@ -529,7 +529,7 @@
     <value>Локальная диагностика</value>
   </data>
   <data name="Settings.DiagnosticsExplain" xml:space="preserve">
-    <value>ZIP содержит состояние хоста и количество установок и развёртываний. Он хранится в папке диагностики этой редакции.</value>
+    <value>ZIP содержит состояние хоста, идентификатор его процесса и количество установок и развёртываний. Он хранится в папке диагностики этой редакции.</value>
   </data>
   <data name="Settings.IncludeLogs" xml:space="preserve">
     <value>Включить отфильтрованные журналы диагностики</value>
@@ -1274,5 +1274,74 @@
   </data>
   <data name="Home.ConfigureDeployment" xml:space="preserve">
     <value>Настроить «{0}», {1}</value>
+  </data>
+  <data name="Cli.Disconnected" xml:space="preserve">
+    <value>Выпуск отключён. Все файлы сохранены. Для повторного подключения используйте {0}.</value>
+  </data>
+  <data name="Cli.DisconnectedReleased" xml:space="preserve">
+    <value>Выпуск отключён. Локальное содержимое сохранено. Проверенные заполнители файлов, доступных только через сеть, удалены. Для подключения используйте {0}.</value>
+  </data>
+  <data name="Cli.DisconnectedEmpty" xml:space="preserve">
+    <value>Выпуск без развёртываний отключён. Повторный запуск службы восстановит регистрацию.</value>
+  </data>
+  <data name="Cli.Remounted" xml:space="preserve">
+    <value>Выпуск повторно подключён. Запустите службу, чтобы возобновить синхронизацию.</value>
+  </data>
+  <data name="Cli.DownloadCommand" xml:space="preserve">
+    <value>Выполните {0}, чтобы загрузить файлы, сохранить обычные копии и отключить синхронизацию.</value>
+  </data>
+  <data name="Cli.ReleaseOption" xml:space="preserve">
+    <value>Добавьте {0}, чтобы удалить проверенные заполнители файлов, доступных только через сеть. Для остальных файлов может потребоваться до {1:N0} байт.</value>
+  </data>
+  <data name="Cli.DiagnosticsPreview" xml:space="preserve">
+    <value>Предварительный просмотр экспорта диагностики: {0} · {1}</value>
+  </data>
+  <data name="Cli.DiagnosticsResult" xml:space="preserve">
+    <value>Пакет диагностики: {0}</value>
+  </data>
+  <data name="Cli.StartupSummary" xml:space="preserve">
+    <value>Запуск вместе с Windows: {0}</value>
+  </data>
+  <data name="Cli.UnsignedDisabled" xml:space="preserve">
+    <value>Установка неподписанных адаптеров отключена.</value>
+  </data>
+  <data name="Operation.Summary" xml:space="preserve">
+    <value>Операция {0}: {1}</value>
+  </data>
+  <data name="Operation.Progress" xml:space="preserve">
+    <value>Операция {0} [{1:N0}]: {2}</value>
+  </data>
+  <data name="Operation.EventsExpired" xml:space="preserve">
+    <value>Срок хранения предыдущих событий истёк.</value>
+  </data>
+  <data name="Operation.CancelTooLate" xml:space="preserve">
+    <value>Операция прошла этап, на котором её можно отменить.</value>
+  </data>
+  <data name="Operation.State.accepted" xml:space="preserve">
+    <value>Принята</value>
+  </data>
+  <data name="Operation.State.pending" xml:space="preserve">
+    <value>Ожидает</value>
+  </data>
+  <data name="Operation.State.running" xml:space="preserve">
+    <value>Выполняется</value>
+  </data>
+  <data name="Operation.State.completed" xml:space="preserve">
+    <value>Завершена</value>
+  </data>
+  <data name="Operation.State.resolved" xml:space="preserve">
+    <value>Разрешена</value>
+  </data>
+  <data name="Operation.State.failed" xml:space="preserve">
+    <value>Сбой</value>
+  </data>
+  <data name="Operation.State.superseded" xml:space="preserve">
+    <value>Заменена</value>
+  </data>
+  <data name="Operation.State.cancelled" xml:space="preserve">
+    <value>Отменена</value>
+  </data>
+  <data name="Operation.State.interrupted" xml:space="preserve">
+    <value>Прервана</value>
   </data>
 </root>

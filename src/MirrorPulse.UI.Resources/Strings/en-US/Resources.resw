@@ -529,7 +529,7 @@
     <value>Local diagnostics</value>
   </data>
   <data name="Settings.DiagnosticsExplain" xml:space="preserve">
-    <value>The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder.</value>
+    <value>The ZIP contains Host state, process ID, and installation and deployment counts. It stays in this edition’s diagnostics folder.</value>
   </data>
   <data name="Settings.IncludeLogs" xml:space="preserve">
     <value>Include filtered diagnostic logs</value>
@@ -1274,5 +1274,74 @@
   </data>
   <data name="Home.ConfigureDeployment" xml:space="preserve">
     <value>Configure {0}, {1}</value>
+  </data>
+  <data name="Cli.Disconnected" xml:space="preserve">
+    <value>Disconnected this edition. All files were retained. Use {0} to reconnect.</value>
+  </data>
+  <data name="Cli.DisconnectedReleased" xml:space="preserve">
+    <value>Disconnected this edition. Local content was preserved. Verified online-only placeholders were released. Use {0} to reconnect.</value>
+  </data>
+  <data name="Cli.DisconnectedEmpty" xml:space="preserve">
+    <value>Disconnected the empty edition. Starting the Host again restores registration.</value>
+  </data>
+  <data name="Cli.Remounted" xml:space="preserve">
+    <value>Remounted this edition. Start the Host to resume sync.</value>
+  </data>
+  <data name="Cli.DownloadCommand" xml:space="preserve">
+    <value>Run {0} to download the files, keep ordinary copies and disconnect.</value>
+  </data>
+  <data name="Cli.ReleaseOption" xml:space="preserve">
+    <value>Add {0} to release verified online-only placeholders. The remaining files may require up to {1:N0} bytes.</value>
+  </data>
+  <data name="Cli.DiagnosticsPreview" xml:space="preserve">
+    <value>Diagnostics export preview: {0} · {1}</value>
+  </data>
+  <data name="Cli.DiagnosticsResult" xml:space="preserve">
+    <value>Diagnostics package: {0}</value>
+  </data>
+  <data name="Cli.StartupSummary" xml:space="preserve">
+    <value>Start with Windows: {0}</value>
+  </data>
+  <data name="Cli.UnsignedDisabled" xml:space="preserve">
+    <value>Unsigned Adapter installation is disabled.</value>
+  </data>
+  <data name="Operation.Summary" xml:space="preserve">
+    <value>Operation {0}: {1}</value>
+  </data>
+  <data name="Operation.Progress" xml:space="preserve">
+    <value>Operation {0} [{1:N0}]: {2}</value>
+  </data>
+  <data name="Operation.EventsExpired" xml:space="preserve">
+    <value>Earlier events expired.</value>
+  </data>
+  <data name="Operation.CancelTooLate" xml:space="preserve">
+    <value>The operation has advanced beyond the point where it can be cancelled.</value>
+  </data>
+  <data name="Operation.State.accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Operation.State.pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="Operation.State.running" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Operation.State.completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="Operation.State.resolved" xml:space="preserve">
+    <value>Resolved</value>
+  </data>
+  <data name="Operation.State.failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Operation.State.superseded" xml:space="preserve">
+    <value>Superseded</value>
+  </data>
+  <data name="Operation.State.cancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="Operation.State.interrupted" xml:space="preserve">
+    <value>Interrupted</value>
   </data>
 </root>

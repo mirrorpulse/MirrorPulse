@@ -41,7 +41,7 @@ public sealed partial class SyncStatusPage : Page
                     new(Guid.NewGuid(), action, RelativePath: FilePath.Text),
                     AppLanguage.Get(action == MirrorPulseControlCommands.PinFile ? "Sync.PinWorking" : "Sync.FreeWorking"));
                 result = receipt.State == "failed"
-                    ? AppLanguage.Get("Sync.AvailabilityDeclined") : AppLanguage.Text.LeftToRight(receipt.State);
+                    ? AppLanguage.Get("Sync.AvailabilityDeclined") : ControlMessageText.DescribeOperationState(receipt.State, AppLanguage.Text);
                 result += " · ";
             }
             var file = await AppControl.Client.InspectNamespaceMemberAsync(FilePath.Text);

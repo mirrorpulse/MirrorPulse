@@ -529,7 +529,7 @@
     <value>التشخيص المحلي</value>
   </data>
   <data name="Settings.DiagnosticsExplain" xml:space="preserve">
-    <value>يتضمن ملف ZIP حالة المضيف وعدد عمليات التثبيت والنشر. يبقى في مجلد التشخيص لهذا الإصدار.</value>
+    <value>يتضمن ملف ZIP حالة المضيف ومعرّف عمليته وعدد عمليات التثبيت والنشر. يبقى في مجلد التشخيص لهذا الإصدار.</value>
   </data>
   <data name="Settings.IncludeLogs" xml:space="preserve">
     <value>تضمين سجلات التشخيص المصفّاة</value>
@@ -1274,5 +1274,74 @@
   </data>
   <data name="Home.ConfigureDeployment" xml:space="preserve">
     <value>إعداد «{0}»، {1}</value>
+  </data>
+  <data name="Cli.Disconnected" xml:space="preserve">
+    <value>فُصل هذا الإصدار مع الاحتفاظ بجميع الملفات. استخدم {0} لإعادة الاتصال.</value>
+  </data>
+  <data name="Cli.DisconnectedReleased" xml:space="preserve">
+    <value>فُصل هذا الإصدار وحُفظ المحتوى المحلي. أُزيلت العناصر النائبة المتاحة عبر الإنترنت فقط بعد التحقق منها. استخدم {0} لإعادة الاتصال.</value>
+  </data>
+  <data name="Cli.DisconnectedEmpty" xml:space="preserve">
+    <value>فُصل الإصدار الفارغ. أعد تشغيل الخدمة الخلفية لاستعادة التسجيل.</value>
+  </data>
+  <data name="Cli.Remounted" xml:space="preserve">
+    <value>أُعيد ربط هذا الإصدار. شغّل الخدمة الخلفية لاستئناف المزامنة.</value>
+  </data>
+  <data name="Cli.DownloadCommand" xml:space="preserve">
+    <value>نفّذ {0} لتنزيل الملفات والاحتفاظ بنسخ عادية وقطع الاتصال.</value>
+  </data>
+  <data name="Cli.ReleaseOption" xml:space="preserve">
+    <value>أضف {0} لإزالة العناصر النائبة المتاحة عبر الإنترنت فقط بعد التحقق منها. قد تتطلب الملفات المتبقية حتى {1:N0} بايت.</value>
+  </data>
+  <data name="Cli.DiagnosticsPreview" xml:space="preserve">
+    <value>معاينة تصدير التشخيص: {0} · {1}</value>
+  </data>
+  <data name="Cli.DiagnosticsResult" xml:space="preserve">
+    <value>حزمة التشخيص: {0}</value>
+  </data>
+  <data name="Cli.StartupSummary" xml:space="preserve">
+    <value>بدء التشغيل مع Windows: {0}</value>
+  </data>
+  <data name="Cli.UnsignedDisabled" xml:space="preserve">
+    <value>تثبيت المحوّلات غير الموقّعة معطّل.</value>
+  </data>
+  <data name="Operation.Summary" xml:space="preserve">
+    <value>العملية {0}: {1}</value>
+  </data>
+  <data name="Operation.Progress" xml:space="preserve">
+    <value>العملية {0} [{1:N0}]: {2}</value>
+  </data>
+  <data name="Operation.EventsExpired" xml:space="preserve">
+    <value>انتهت صلاحية الأحداث السابقة.</value>
+  </data>
+  <data name="Operation.CancelTooLate" xml:space="preserve">
+    <value>تجاوزت العملية المرحلة التي يمكن إلغاؤها فيها.</value>
+  </data>
+  <data name="Operation.State.accepted" xml:space="preserve">
+    <value>مقبولة</value>
+  </data>
+  <data name="Operation.State.pending" xml:space="preserve">
+    <value>معلّقة</value>
+  </data>
+  <data name="Operation.State.running" xml:space="preserve">
+    <value>قيد التنفيذ</value>
+  </data>
+  <data name="Operation.State.completed" xml:space="preserve">
+    <value>مكتملة</value>
+  </data>
+  <data name="Operation.State.resolved" xml:space="preserve">
+    <value>محلولة</value>
+  </data>
+  <data name="Operation.State.failed" xml:space="preserve">
+    <value>فشلت</value>
+  </data>
+  <data name="Operation.State.superseded" xml:space="preserve">
+    <value>استُبدلت</value>
+  </data>
+  <data name="Operation.State.cancelled" xml:space="preserve">
+    <value>ملغاة</value>
+  </data>
+  <data name="Operation.State.interrupted" xml:space="preserve">
+    <value>متوقفة</value>
   </data>
 </root>

@@ -529,7 +529,7 @@
     <value>Diagnósticos locales</value>
   </data>
   <data name="Settings.DiagnosticsExplain" xml:space="preserve">
-    <value>El ZIP contiene el estado del host y el número de instalaciones e implementaciones. Se guarda en la carpeta de diagnóstico de esta edición.</value>
+    <value>El ZIP contiene el estado del host, el ID de su proceso y el número de instalaciones e implementaciones. Se guarda en la carpeta de diagnóstico de esta edición.</value>
   </data>
   <data name="Settings.IncludeLogs" xml:space="preserve">
     <value>Incluir registros de diagnóstico filtrados</value>
@@ -1274,5 +1274,74 @@
   </data>
   <data name="Home.ConfigureDeployment" xml:space="preserve">
     <value>Configurar «{0}», {1}</value>
+  </data>
+  <data name="Cli.Disconnected" xml:space="preserve">
+    <value>Se desconectó esta edición y se conservaron todos los archivos. Usa {0} para volver a conectarla.</value>
+  </data>
+  <data name="Cli.DisconnectedReleased" xml:space="preserve">
+    <value>Se desconectó esta edición. Se conservó el contenido local y se liberaron los marcadores solo en línea con copia verificada. Usa {0} para volver a conectarla.</value>
+  </data>
+  <data name="Cli.DisconnectedEmpty" xml:space="preserve">
+    <value>Se desconectó la edición sin despliegues. Vuelve a iniciar el servicio para restaurar el registro.</value>
+  </data>
+  <data name="Cli.Remounted" xml:space="preserve">
+    <value>Se volvió a montar esta edición. Inicia el servicio para reanudar la sincronización.</value>
+  </data>
+  <data name="Cli.DownloadCommand" xml:space="preserve">
+    <value>Ejecuta {0} para descargar los archivos, conservar copias normales y desconectar.</value>
+  </data>
+  <data name="Cli.ReleaseOption" xml:space="preserve">
+    <value>Añade {0} para liberar los marcadores solo en línea con copia verificada. Los archivos restantes pueden requerir hasta {1:N0} bytes.</value>
+  </data>
+  <data name="Cli.DiagnosticsPreview" xml:space="preserve">
+    <value>Vista previa de la exportación de diagnóstico: {0} · {1}</value>
+  </data>
+  <data name="Cli.DiagnosticsResult" xml:space="preserve">
+    <value>Paquete de diagnóstico: {0}</value>
+  </data>
+  <data name="Cli.StartupSummary" xml:space="preserve">
+    <value>Inicio con Windows: {0}</value>
+  </data>
+  <data name="Cli.UnsignedDisabled" xml:space="preserve">
+    <value>La instalación de adaptadores sin firma está deshabilitada.</value>
+  </data>
+  <data name="Operation.Summary" xml:space="preserve">
+    <value>Operación {0}: {1}</value>
+  </data>
+  <data name="Operation.Progress" xml:space="preserve">
+    <value>Operación {0} [{1:N0}]: {2}</value>
+  </data>
+  <data name="Operation.EventsExpired" xml:space="preserve">
+    <value>Los eventos anteriores caducaron.</value>
+  </data>
+  <data name="Operation.CancelTooLate" xml:space="preserve">
+    <value>La operación ya superó el punto en el que puede cancelarse.</value>
+  </data>
+  <data name="Operation.State.accepted" xml:space="preserve">
+    <value>Aceptada</value>
+  </data>
+  <data name="Operation.State.pending" xml:space="preserve">
+    <value>Pendiente</value>
+  </data>
+  <data name="Operation.State.running" xml:space="preserve">
+    <value>En curso</value>
+  </data>
+  <data name="Operation.State.completed" xml:space="preserve">
+    <value>Completada</value>
+  </data>
+  <data name="Operation.State.resolved" xml:space="preserve">
+    <value>Resuelta</value>
+  </data>
+  <data name="Operation.State.failed" xml:space="preserve">
+    <value>Fallida</value>
+  </data>
+  <data name="Operation.State.superseded" xml:space="preserve">
+    <value>Sustituida</value>
+  </data>
+  <data name="Operation.State.cancelled" xml:space="preserve">
+    <value>Cancelada</value>
+  </data>
+  <data name="Operation.State.interrupted" xml:space="preserve">
+    <value>Interrumpida</value>
   </data>
 </root>

@@ -159,17 +159,17 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         try
         {
+            ProductText text = (output as LocalizedOutput)?.Text ?? EnglishText;
             if (command.Name.ToLowerInvariant() is "sync pin" or "sync free-space")
-                return await RunBackgroundAsync(command, json, output, cancellationToken).ConfigureAwait(false);
+                return await RunBackgroundAsync(command, text, json, output, cancellationToken).ConfigureAwait(false);
             if (command.Name.ToLowerInvariant() is "sync refresh" or "adapter install" or "adapter update" or "diagnostics" &&
                 !HasFlag(command.Arguments, "preview") &&
                 (HasFlag(command.Arguments, "wait") || HasFlag(command.Arguments, "detach") ||
                     GetOptionalOption(command.Arguments, "operation-id") is not null))
-                return await RunBackgroundAsync(command, json, output, cancellationToken).ConfigureAwait(false);
+                return await RunBackgroundAsync(command, text, json, output, cancellationToken).ConfigureAwait(false);
 
             object result;
             string human;
-            ProductText text = (output as LocalizedOutput)?.Text ?? EnglishText;
             int exitCode = MirrorPulseControlExitCodes.Success;
             switch (command.Path[0].ToLowerInvariant(),
                 command.Path.Count > 1 ? command.Path[1].ToLowerInvariant() : string.Empty)
@@ -868,22 +868,29 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         await foreach (var observed in _client.ObserveOperationAsync(watchId, cursor, cancellationToken))
                         {
                             await MirrorPulseCliOutputFormatter.WriteDataAsync(observed,
-                                $"Operation {watchId:D} [{observed.Cursor}]: {observed.State}" +
-                                (observed.Reset ? " (earlier events expired)" : ""), json, output, cancellationToken).ConfigureAwait(false);
+                                text.Format("Operation.Progress", text.LeftToRight(watchId.ToString("D")),
+                                    (object?)observed.Cursor ?? "—", ControlMessageText.DescribeOperationState(observed.State, text)) +
+                                (observed.Reset ? " " + text.Get("Operation.EventsExpired") : string.Empty),
+                                json, output, cancellationToken).ConfigureAwait(false);
                             if (observed.Terminal) return OperationExitCode(observed);
                         }
                         // The provided cursor already includes the terminal event.
                         return OperationExitCode(await _client.GetOperationAsync(operationId, cancellationToken).ConfigureAwait(false));
                     }
                     result = await _client.GetOperationAsync(operationId, cancellationToken).ConfigureAwait(false);
-                    human = $"Operation {operationId}: {((MirrorPulseControlOperation)result).State}";
+                    human = FormatOperation((MirrorPulseControlOperation)result, text);
                     break;
                 case ("operation", "cancel"):
                     operationId = GetRequiredOption(command.Arguments, "operation-id");
                     result = await _client.CancelOperationAsync(operationId, cancellationToken)
                         .ConfigureAwait(false);
                     var cancelResponse = (MirrorPulseControlOperation)result;
-                    human = $"Operation {operationId}: {cancelResponse.State} {cancelResponse.Cancellation}".TrimEnd();
+                    human = FormatOperation(cancelResponse, text) + (cancelResponse.Cancellation switch
+                    {
+                        "too-late" => " " + text.Get("Operation.CancelTooLate"),
+                        { } code => " · " + text.LeftToRight(code),
+                        _ => string.Empty,
+                    });
                     if (cancelResponse.Cancellation == "too-late") exitCode = MirrorPulseControlExitCodes.Conflict;
                     break;
                 case ("config", _):
@@ -909,23 +916,23 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         if (((MirrorPulseControlSettings)result).UnregisteredHostProcessId is int stoppedHost)
                         {
                             await MirrorPulseHostExit.WaitAsync(stoppedHost, _exitTimeout, cancellationToken).ConfigureAwait(false);
-                            human = HasFlag(command.Arguments, "remount") ? "Remounted this edition. Start the Host to resume sync." :
+                            human = HasFlag(command.Arguments, "remount") ? text.Get("Cli.Remounted") :
                                 ((MirrorPulseControlSettings)result).RemovalState == "Disconnected" ?
-                                HasFlag(command.Arguments, "release-online")
-                                    ? "Disconnected this edition. Local content was preserved. Verified online-only placeholders were released. Use config --remount --confirm to reconnect."
-                                    : "Disconnected this edition. All files were retained. Use config --remount --confirm to reconnect." :
-                                "Disconnected the empty edition. Starting the Host again restores registration.";
+                                text.Format(HasFlag(command.Arguments, "release-online") ? "Cli.DisconnectedReleased" : "Cli.Disconnected",
+                                    text.LeftToRight("config --remount --confirm")) :
+                                text.Get("Cli.DisconnectedEmpty");
                         }
                         else if (((MirrorPulseControlSettings)result).DetachedReview is { } review)
                             human = DetachedReviewText.Format(review, text);
                         else if (((MirrorPulseControlSettings)result).RemovalPreview is { } removalPreview)
-                            human = $"Resident {removalPreview.Resident}, online only {removalPreview.OnlineOnly}, partial {removalPreview.Partial}, " +
-                                $"unknown {removalPreview.Unknown}, unsynced {removalPreview.Unsynced}. " +
-                                (removalPreview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes} bytes to hydrate." : "Space estimate unavailable.") +
+                            human = text.Format("Maintenance.Inventory", removalPreview.Resident, removalPreview.OnlineOnly,
+                                removalPreview.Partial, removalPreview.Unknown, removalPreview.Unsynced) + " " +
+                                (removalPreview.HydrationUpperBoundBytes is long bytes
+                                    ? text.Format("Maintenance.Space", bytes) : text.Get("Maintenance.SpaceUnknown")) +
                                 (removalPreview.InventorySha256 is string digest && removalPreview.Unsynced == 0 ?
-                                    $" To download all content, keep ordinary files and disconnect, run config --remove-placeholders {digest} --confirm." : "") +
+                                    " " + text.Format("Cli.DownloadCommand", text.LeftToRight($"config --remove-placeholders {digest} --confirm")) : string.Empty) +
                                 (removalPreview is { ReleaseHydrationUpperBoundBytes: long partial, OnlineOnly: > 0, Unknown: 0, Unsynced: 0 }
-                                    ? $" Add --release-online to release verified online-only placeholders. The remaining files can need up to {partial} bytes." : "");
+                                    ? " " + text.Format("Cli.ReleaseOption", text.LeftToRight("--release-online"), partial) : string.Empty);
                         else if (HasFlag(command.Arguments, "preview-removal"))
                             throw new NotSupportedException("This Host did not return a removal preview.");
                         else human = FormatSettings((MirrorPulseControlSettings)result, text);
@@ -933,7 +940,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     break;
                 case ("developer-mode", _):
                     result = await _client.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
-                    human = "Unsigned Adapter installation is disabled.";
+                    human = text.Get("Cli.UnsignedDisabled");
                     break;
                 case ("startup", _):
                     result = command.Arguments.Count == 0
@@ -941,7 +948,10 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         : await _client.SetSettingsAsync(new MirrorPulseSettingsUpdateArguments(
                             StartWithWindows: ParseRequiredBool(command.Arguments, "start-with-windows")),
                             cancellationToken).ConfigureAwait(false);
-                    human = $"Start with Windows: {((MirrorPulseControlSettings)result).StartWithWindows} ({((MirrorPulseControlSettings)result).StartupState})";
+                    var startup = (MirrorPulseControlSettings)result;
+                    human = text.Format("Cli.StartupSummary", text.Get(startup.StartWithWindows ? "Deployment.Enabled" : "Deployment.Disabled")) + " " +
+                        (text.Strings.GetValueOrDefault("Settings.SignIn." + startup.StartupState) ??
+                            text.Format("Settings.SignInUnknown", text.LeftToRight(startup.StartupState)));
                     break;
                 case ("diagnostics", _) when HasFlag(command.Arguments, "preview"):
                     var previewId = GetOptionalOption(command.Arguments, "operation-id");
@@ -951,15 +961,16 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var preview = await _client.PreviewDiagnosticsAsync(new(parsedId,
                         HasFlag(command.Arguments, "include-logs")), cancellationToken).ConfigureAwait(false);
                     result = preview;
-                    human = $"{preview.Description} {preview.PackagePath} · {preview.OperationId:D}";
+                    human = text.Get("Settings.DiagnosticsExplain") + " " +
+                        text.Get(preview.IncludeLogs ? "Settings.DiagnosticsWithLogs" : "Settings.DiagnosticsNoLogs") + Environment.NewLine +
+                        text.Format("Cli.DiagnosticsPreview", text.LeftToRight(preview.PackagePath), text.LeftToRight(preview.OperationId.ToString("D")));
                     break;
                 case ("diagnostics", _):
                     result = await _client.CollectDiagnosticsAsync(new DiagnosticsArguments(
                         HasFlag(command.Arguments, "include-logs"),
                         GetOptionalOption(command.Arguments, "output")), cancellationToken)
                         .ConfigureAwait(false);
-                    human = "Diagnostics package: " +
-                        ((MirrorPulseControlDiagnosticsResult)result).PackagePath;
+                    human = text.Format("Cli.DiagnosticsResult", text.LeftToRight(((MirrorPulseControlDiagnosticsResult)result).PackagePath));
                     break;
                 default:
                     await MirrorPulseCliOutputFormatter.WriteErrorAsync(
@@ -987,7 +998,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         }
     }
 
-    private async Task<int> RunBackgroundAsync(MirrorPulseCliCommand command, bool json, TextWriter output,
+    private async Task<int> RunBackgroundAsync(MirrorPulseCliCommand command, ProductText text, bool json, TextWriter output,
         CancellationToken token)
     {
         var args = command.Arguments;
@@ -1011,9 +1022,14 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         var receipt = await _client.StartOperationAsync(request, token).ConfigureAwait(false);
         if (wait) receipt = await _client.WaitForOperationAsync(receipt, token: token).ConfigureAwait(false);
         await MirrorPulseCliOutputFormatter.WriteDataAsync(receipt,
-            $"Operation {id:D}: {receipt.State} {receipt.ResultReference}".TrimEnd(), json, output, token).ConfigureAwait(false);
+            FormatOperation(receipt, text) +
+            (receipt.ResultReference is { } path ? " · " + text.LeftToRight(path) : string.Empty),
+            json, output, token).ConfigureAwait(false);
         return OperationExitCode(receipt);
     }
+
+    private static string FormatOperation(MirrorPulseControlOperation operation, ProductText text) =>
+        text.Format("Operation.Summary", text.LeftToRight(operation.OperationId), ControlMessageText.DescribeOperationState(operation.State, text));
 
     private static int OperationExitCode(MirrorPulseControlOperation operation) => operation.State switch
     {
