@@ -213,8 +213,8 @@ public sealed partial class StartupSettingsPage : Page
                     startupWriteFailed = true;
                 }
             }
-            if (apply)
-                await AppControl.Client.SetSettingsAsync(new(Locale: AdapterLanguage.Text, Theme: (string)Appearance.SelectedItem));
+            if (apply && Appearance.SelectedItem is ComboBoxItem { Tag: string theme })
+                await AppControl.Client.SetSettingsAsync(new(Locale: AdapterLanguage.Text, Theme: theme));
             var settings = await AppControl.Client.GetSettingsAsync();
             _suspended = settings.RemovalState is not null;
             DisconnectEmpty.IsEnabled = !_suspended;
@@ -231,7 +231,7 @@ public sealed partial class StartupSettingsPage : Page
             if (editable)
             {
                 AdapterLanguage.Text = settings.Locale;
-                Appearance.SelectedItem = settings.Theme;
+                Appearance.SelectedItem = Appearance.Items.OfType<ComboBoxItem>().Single(item => (string)item.Tag == settings.Theme);
                 ((App)Application.Current).CurrentWindow.ApplyTheme(settings.Theme);
             }
 

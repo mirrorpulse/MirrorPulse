@@ -7,6 +7,8 @@ namespace MirrorPulse.Core.Localization;
 
 public sealed class ProductText
 {
+    public const string DisplayLanguagePreference = "DisplayLanguage";
+
     private static readonly LocaleCode[] Supported = new[] { "en-US", "zh-CN", "ar-SA", "fr-FR", "ru-RU", "es-ES" }
         .Select(LocaleCode.Parse).ToArray();
     private static readonly ConcurrentDictionary<LocaleCode, IReadOnlyDictionary<string, string>> Catalogs = new();

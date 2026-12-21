@@ -14,13 +14,17 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const uint UseMessageIconTip = 0x07;
     private const uint ShowTip = 0x80;
     private const uint SubclassId = 1;
+    private const int ContextMenu = 0x7b;
+    private const int LeftButtonUp = 0x202;
+    private const int RightButtonUp = 0x205;
+    private const int IconSelect = 0x400;
+    private const int IconKeySelect = 0x401;
 
     private readonly nint _window;
     private readonly Action _activate;
     private readonly SubclassProcedure _callback;
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private bool _subclassed;
-    private bool _versionFour;
     private bool _disposed;
 
     public NotificationAreaIcon(nint window, Action activate)
@@ -74,7 +78,7 @@ internal sealed class NotificationAreaIcon : IDisposable
             if (add && IsRegistered)
             {
                 data.Version = 4;
-                _versionFour = ShellNotifyIcon(TaskbarSetVersion, ref data);
+                ShellNotifyIcon(TaskbarSetVersion, ref data);
             }
         }
         finally { DestroyIcon(icon); }
@@ -85,7 +89,7 @@ internal sealed class NotificationAreaIcon : IDisposable
         if (message == CallbackMessage)
         {
             int code = (int)((nuint)lParam & 0xffff);
-            if (_versionFour ? code is 0x7b or 0x400 or 0x401 or 0x202 : code is 0x202 or 0x205 or 0x401)
+            if (code is ContextMenu or LeftButtonUp or RightButtonUp or IconSelect or IconKeySelect)
                 _activate();
             return 0;
         }

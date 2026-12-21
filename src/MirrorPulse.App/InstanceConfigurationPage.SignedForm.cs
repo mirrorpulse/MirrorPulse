@@ -12,6 +12,7 @@ namespace MirrorPulse.App;
 public sealed partial class InstanceConfigurationPage
 {
     private readonly Dictionary<string, Func<string>> _signedValues = new(StringComparer.Ordinal);
+    private readonly List<TextBox> _requiredText = [];
     private readonly Dictionary<string, (PasswordBox Input, CheckBox? Clear, TextBox Reference)> _signedPasswords = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AdapterAuthorizationStatus> _authorizations = new(StringComparer.Ordinal);
     private bool _authorizationRequestRunning;
@@ -196,6 +197,9 @@ public sealed partial class InstanceConfigurationPage
         {
             case AdapterPackageFormKind.Text:
                 var text = new TextBox { Header = label, Text = value ?? string.Empty, MaxLength = 16384 };
+                if (control.Required) _requiredText.Add(text);
+                if (key is "sourceDirectory" or "networkPath" or "endpoint")
+                    text.FlowDirection = FlowDirection.LeftToRight;
                 _signedValues.Add(key, () => text.Text);
                 return text;
             case AdapterPackageFormKind.CheckBox:

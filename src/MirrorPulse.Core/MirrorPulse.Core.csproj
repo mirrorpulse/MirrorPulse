@@ -28,8 +28,20 @@
            Text="MirrorPulseEditionProviderId must be a Cloud Files provider GUID." />
     <Error Condition="'$(MirrorPulseEditionDirectAdapter)' != 'true' and '$(MirrorPulseEditionDirectAdapter)' != 'false'"
            Text="MirrorPulseEditionDirectAdapter must be true or false." />
-    <Error Condition="'$(MirrorPulseEditionId)' == 'standard' and ('@(MirrorPulseEditionDefaultAdapter)' != '' or '$(MirrorPulseEditionDirectAdapter)' == 'true')"
-           Text="Bundled Adapters and direct presentation require a custom edition." />
+    <Error Condition="'$(MirrorPulseEditionId)' == 'standard' and '$(MirrorPulseEditionDirectAdapter)' == 'true'"
+           Text="Direct presentation requires a custom edition." />
+    <Error Condition="'$(MirrorPulseEditionId)' != 'standard' and '$(MirrorPulseStandardAdapterBundlePath)' != ''"
+           Text="The standard Adapter bundle belongs to the standard edition." />
+    <ItemGroup Condition="'$(MirrorPulseEditionId)' == 'standard'">
+      <_UnexpectedStandardAdapter Include="@(MirrorPulseEditionDefaultAdapter)"
+         Condition="'%(MirrorPulseEditionDefaultAdapter.AdapterId)' != 'com.mirrorpulse.adapter.local'
+                and '%(MirrorPulseEditionDefaultAdapter.AdapterId)' != 'com.mirrorpulse.adapter.webdav'
+                and '%(MirrorPulseEditionDefaultAdapter.AdapterId)' != 'com.mirrorpulse.adapter.smb'" />
+    </ItemGroup>
+    <Error Condition="'$(MirrorPulseEditionId)' == 'standard'
+          and ('@(MirrorPulseEditionDefaultAdapter)' != '' or '$(MirrorPulseStandardAdapterBundlePath)' != '')
+          and (@(MirrorPulseEditionDefaultAdapter->Count()) != 3 or '@(_UnexpectedStandardAdapter)' != '')"
+           Text="The standard edition bundles exactly the official Local, WebDAV and SMB Adapters." />
     <Error Condition="'$(MirrorPulseEditionDirectAdapter)' == 'true' and @(MirrorPulseEditionDefaultAdapter->Count()) != 1"
            Text="Direct Adapter presentation requires exactly one bundled Adapter." />
     <Error Condition="'@(MirrorPulseEditionDefaultAdapter)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(MirrorPulseEditionDefaultAdapter.AdapterId)', '\A[a-z0-9](?:[a-z0-9.-]{0,126}[a-z0-9])?\z'))"

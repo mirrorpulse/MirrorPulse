@@ -60,8 +60,7 @@ public sealed partial class InstanceConfigurationPage : Page
             bool hasOfficialSource = isLocal || isSmb || isWebDav;
             AdapterNameText.Text = adapterId + " · " + _installation.Version;
             AdapterLabelTextBox.Text = _instance?.DisplayName ?? form.Presentation?.Title ?? form.Title;
-            SourcePathTextBox.Header = isLocal ? "Local source directory" : isSmb
-                ? "Network share path" : "Server endpoint";
+            SourcePathTextBox.Header = AppLanguage.Get(isLocal ? "Form.LocalSource" : isSmb ? "Form.SmbSource" : "Form.ServerSource");
             SourcePathTextBox.PlaceholderText = isLocal ? @"C:\Users\You\Documents" : isSmb
                 ? @"\\server\share" : "https://server.example/path/";
             SourcePathTextBox.Visibility = hasOfficialSource ? Visibility.Visible : Visibility.Collapsed;
@@ -129,7 +128,7 @@ public sealed partial class InstanceConfigurationPage : Page
                 }
 
                 usedLabels.Add(suggested);
-                var box = new TextBox { Header = $"MirrorPulse folder · {definition.Label}", Text = suggested };
+                var box = new TextBox { Header = AppLanguage.Format("Form.FolderName", definition.Label), Text = suggested };
                 AutomationProperties.SetAutomationId(box, $"AdapterRoot.{definition.Key}");
                 _rootLabels.Add(definition.Key, box);
                 RootLabelsPanel.Children.Add(box);
@@ -139,7 +138,7 @@ public sealed partial class InstanceConfigurationPage : Page
             if (_instance is not null)
             {
                 StartWithMirrorPulseToggle.Visibility = Visibility.Collapsed;
-                CreateButton.Content = "Save";
+                CreateButton.Content = AppLanguage.Get("Form.Save");
             }
             if (_firstDeployment is not null && _rootLabels.Values.SingleOrDefault() is { } label)
             {
@@ -233,6 +232,15 @@ public sealed partial class InstanceConfigurationPage : Page
 
             if (_installation.Form?.Presentation is not null)
             {
+                if (_requiredText.FirstOrDefault(input => string.IsNullOrWhiteSpace(input.Text)) is { } missing)
+                {
+                    string guidance = AppLanguage.Get("Form.Required");
+                    AutomationProperties.SetHelpText(missing, guidance);
+                    ShowError(guidance);
+                    missing.Focus(FocusState.Programmatic);
+                    CreateButton.IsEnabled = true;
+                    return;
+                }
                 await SaveSignedFormAsync();
                 ReturnToStorage();
                 return;
@@ -250,7 +258,10 @@ public sealed partial class InstanceConfigurationPage : Page
             string source = SourcePathTextBox.Text.Trim();
             if (sourceKey is not null && source.Length == 0)
             {
-                throw new InvalidDataException("Enter a source path or endpoint.");
+                ShowError(AppLanguage.Get("Form.Required"));
+                SourcePathTextBox.Focus(FocusState.Programmatic);
+                CreateButton.IsEnabled = true;
+                return;
             }
 
             if (!usesManifestForm && adapterId == "com.mirrorpulse.adapter.local" &&
@@ -332,6 +343,11 @@ public sealed partial class InstanceConfigurationPage : Page
             failure.Error.Code == MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists)
         {
             if (_configurationPageActive) Frame.Navigate(typeof(QuickStartPage));
+        }
+        catch (MirrorPulseControlException failure)
+        {
+            ShowError(ControlMessageText.Describe(failure.Error.Code, AppLanguage.Text));
+            CreateButton.IsEnabled = true;
         }
         catch (Exception exception)
         {

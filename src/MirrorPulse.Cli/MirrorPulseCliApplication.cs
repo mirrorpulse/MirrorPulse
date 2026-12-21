@@ -1,5 +1,5 @@
-using System.Reflection;
 using System.Globalization;
+using System.Reflection;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Localization;

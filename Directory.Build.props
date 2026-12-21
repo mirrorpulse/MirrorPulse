@@ -2,6 +2,10 @@
   <PropertyGroup Condition="'$(MirrorPulseEditionProfile)' != ''">
     <MirrorPulseEditionProfilePath>$([System.IO.Path]::GetFullPath('$(MirrorPulseEditionProfile)', '$(MSBuildStartupDirectory)'))</MirrorPulseEditionProfilePath>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MirrorPulseStandardAdapterBundle)' != ''">
+    <MirrorPulseStandardAdapterBundlePath>$([System.IO.Path]::GetFullPath('$(MirrorPulseStandardAdapterBundle)', '$(MSBuildStartupDirectory)'))</MirrorPulseStandardAdapterBundlePath>
+  </PropertyGroup>
+  <Import Project="$(MirrorPulseStandardAdapterBundlePath)" Condition="'$(MirrorPulseStandardAdapterBundlePath)' != ''" />
   <Import Project="$(MirrorPulseEditionProfilePath)" Condition="'$(MirrorPulseEditionProfilePath)' != ''" />
 
   <PropertyGroup>

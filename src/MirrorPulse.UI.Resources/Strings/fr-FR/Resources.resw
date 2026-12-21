@@ -324,4 +324,274 @@
   <data name="Error.General" xml:space="preserve">
     <value>L’opération n’a pas pu aboutir.</value>
   </data>
+  <data name="Updates.Title" xml:space="preserve">
+    <value>Mises à jour des adaptateurs</value>
+  </data>
+  <data name="Updates.Explain" xml:space="preserve">
+    <value>Mettez à jour chaque adaptateur séparément en conservant ses déploiements configurés.</value>
+  </data>
+  <data name="Updates.Installed" xml:space="preserve">
+    <value>Version installée</value>
+  </data>
+  <data name="Updates.Latest" xml:space="preserve">
+    <value>Dernière version</value>
+  </data>
+  <data name="Common.Update" xml:space="preserve">
+    <value>Mettre à jour</value>
+  </data>
+  <data name="Install.Choose" xml:space="preserve">
+    <value>Sélectionnez un paquet .mpadapter signé.</value>
+  </data>
+  <data name="Install.Package" xml:space="preserve">
+    <value>Paquet d’adaptateur</value>
+  </data>
+  <data name="Common.Browse" xml:space="preserve">
+    <value>Parcourir</value>
+  </data>
+  <data name="Common.Install" xml:space="preserve">
+    <value>Installer</value>
+  </data>
+  <data name="Form.Title" xml:space="preserve">
+    <value>Configurer le déploiement de l’adaptateur</value>
+  </data>
+  <data name="Form.Name" xml:space="preserve">
+    <value>Nom du déploiement</value>
+  </data>
+  <data name="Form.User" xml:space="preserve">
+    <value>Nom d’utilisateur</value>
+  </data>
+  <data name="Form.Secret" xml:space="preserve">
+    <value>Mot de passe ou jeton</value>
+  </data>
+  <data name="Form.Additional" xml:space="preserve">
+    <value>Paramètres supplémentaires non secrets (JSON)</value>
+  </data>
+  <data name="Form.AdditionalHint" xml:space="preserve">
+    <value>Saisissez les paramètres texte au format JSON</value>
+  </data>
+  <data name="Form.Enabled" xml:space="preserve">
+    <value>Démarrer ce déploiement avec MirrorPulse</value>
+  </data>
+  <data name="Form.Scope" xml:space="preserve">
+    <value>L’enregistrement modifie uniquement ce déploiement.</value>
+  </data>
+  <data name="Form.Create" xml:space="preserve">
+    <value>Créer le déploiement</value>
+  </data>
+  <data name="Form.Save" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="Form.LocalSource" xml:space="preserve">
+    <value>Dossier source local</value>
+  </data>
+  <data name="Form.SmbSource" xml:space="preserve">
+    <value>Chemin du partage réseau</value>
+  </data>
+  <data name="Form.ServerSource" xml:space="preserve">
+    <value>Adresse du serveur</value>
+  </data>
+  <data name="Form.FolderName" xml:space="preserve">
+    <value>Dossier MirrorPulse · {0}</value>
+  </data>
+  <data name="Form.Required" xml:space="preserve">
+    <value>Saisissez une valeur pour ce champ.</value>
+  </data>
+  <data name="Trust.Title" xml:space="preserve">
+    <value>Mode développeur</value>
+  </data>
+  <data name="Trust.Policy" xml:space="preserve">
+    <value>Cette édition vérifie les signatures des paquets d’adaptateurs.</value>
+  </data>
+  <data name="Trust.UnsignedAllow" xml:space="preserve">
+    <value>Autoriser les paquets non signés</value>
+  </data>
+  <data name="Trust.Unsigned" xml:space="preserve">
+    <value>Adaptateurs non signés</value>
+  </data>
+  <data name="Adapters.Search" xml:space="preserve">
+    <value>Rechercher un adaptateur, un déploiement ou un dossier</value>
+  </data>
+  <data name="Adapters.SearchName" xml:space="preserve">
+    <value>Rechercher des adaptateurs</value>
+  </data>
+  <data name="Adapters.Sort" xml:space="preserve">
+    <value>Trier les paquets</value>
+  </data>
+  <data name="Adapters.Name" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="Adapters.Newest" xml:space="preserve">
+    <value>Version la plus récente</value>
+  </data>
+  <data name="Adapters.Refresh" xml:space="preserve">
+    <value>Actualiser les déploiements</value>
+  </data>
+  <data name="Adapters.Empty" xml:space="preserve">
+    <value>Aucun adaptateur n’est encore installé.</value>
+  </data>
+  <data name="Startup.Backup" xml:space="preserve">
+    <value>Sauvegarder le catalogue localement</value>
+  </data>
+  <data name="Startup.Wait" xml:space="preserve">
+    <value>Démarrage du stockage</value>
+  </data>
+  <data name="Common.Back" xml:space="preserve">
+    <value>Retour</value>
+  </data>
+  <data name="Common.Previous" xml:space="preserve">
+    <value>Précédent</value>
+  </data>
+  <data name="Common.Next" xml:space="preserve">
+    <value>Suivant</value>
+  </data>
+  <data name="Common.PageNext" xml:space="preserve">
+    <value>Page suivante</value>
+  </data>
+  <data name="Conflict.History" xml:space="preserve">
+    <value>Historique des opérations</value>
+  </data>
+  <data name="Conflict.Pending" xml:space="preserve">
+    <value>Conflits en attente</value>
+  </data>
+  <data name="Conflict.Filter" xml:space="preserve">
+    <value>Filtrer cette page par chemin, déploiement ou source</value>
+  </data>
+  <data name="Conflict.Select" xml:space="preserve">
+    <value>Sélectionnez un conflit</value>
+  </data>
+  <data name="Conflict.Remind" xml:space="preserve">
+    <value>Me le rappeler dans une heure</value>
+  </data>
+  <data name="Conflict.CancelQueued" xml:space="preserve">
+    <value>Annuler l’action en attente</value>
+  </data>
+  <data name="Conflict.Action" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="Conflict.CopyVersion" xml:space="preserve">
+    <value>Version à enregistrer séparément</value>
+  </data>
+  <data name="Conflict.CopyPath" xml:space="preserve">
+    <value>Chemin complet facultatif hors du dossier de synchronisation et du stockage de l’application</value>
+  </data>
+  <data name="Conflict.Apply" xml:space="preserve">
+    <value>Appliquer la décision</value>
+  </data>
+  <data name="Settings.AdapterLanguage" xml:space="preserve">
+    <value>Langue de l’adaptateur (par exemple fr-FR)</value>
+  </data>
+  <data name="Settings.Theme" xml:space="preserve">
+    <value>Thème de l’application</value>
+  </data>
+  <data name="Settings.Apply" xml:space="preserve">
+    <value>Appliquer les préférences</value>
+  </data>
+  <data name="Settings.StartHelp" xml:space="preserve">
+    <value>Choisissez votre préférence à la connexion. Windows décide si le démarrage est autorisé.</value>
+  </data>
+  <data name="Settings.Start" xml:space="preserve">
+    <value>Démarrer avec Windows</value>
+  </data>
+  <data name="Settings.Edition" xml:space="preserve">
+    <value>Édition</value>
+  </data>
+  <data name="Common.Loading" xml:space="preserve">
+    <value>Chargement…</value>
+  </data>
+  <data name="Settings.Cache" xml:space="preserve">
+    <value>Disponibilité des fichiers et cache d’envoi</value>
+  </data>
+  <data name="Settings.OfflineFiles" xml:space="preserve">
+    <value>État de la synchronisation et fichiers hors ligne</value>
+  </data>
+  <data name="Settings.Trust" xml:space="preserve">
+    <value>Confiance des paquets d’adaptateurs</value>
+  </data>
+  <data name="Settings.Maintenance" xml:space="preserve">
+    <value>Maintenance de l’édition</value>
+  </data>
+  <data name="Settings.Reset" xml:space="preserve">
+    <value>Réinitialiser la langue et le thème</value>
+  </data>
+  <data name="Settings.InspectRemoval" xml:space="preserve">
+    <value>Prévisualiser la suppression des espaces réservés</value>
+  </data>
+  <data name="Settings.Disconnect" xml:space="preserve">
+    <value>Déconnecter…</value>
+  </data>
+  <data name="Settings.PrepareUninstall" xml:space="preserve">
+    <value>Préparer la désinstallation</value>
+  </data>
+  <data name="Settings.DisconnectEmpty" xml:space="preserve">
+    <value>Déconnecter le dossier de synchronisation vide</value>
+  </data>
+  <data name="Settings.Diagnostics" xml:space="preserve">
+    <value>Diagnostics locaux</value>
+  </data>
+  <data name="Settings.DiagnosticsExplain" xml:space="preserve">
+    <value>Le ZIP contient l’état de l’hôte et le nombre d’installations et de déploiements. Il reste dans le dossier de diagnostic de cette édition.</value>
+  </data>
+  <data name="Settings.IncludeLogs" xml:space="preserve">
+    <value>Inclure les journaux de diagnostic filtrés</value>
+  </data>
+  <data name="Settings.PreviewExport" xml:space="preserve">
+    <value>Prévisualiser la destination</value>
+  </data>
+  <data name="Settings.Export" xml:space="preserve">
+    <value>Exporter les diagnostics</value>
+  </data>
+  <data name="Sync.Status" xml:space="preserve">
+    <value>État de la synchronisation</value>
+  </data>
+  <data name="Sync.Offline" xml:space="preserve">
+    <value>Certains adaptateurs sont hors ligne</value>
+  </data>
+  <data name="Sync.InitialUploads" xml:space="preserve">
+    <value>Envois en attente : —</value>
+  </data>
+  <data name="Sync.InitialRemote" xml:space="preserve">
+    <value>Conflits distants en attente : —</value>
+  </data>
+  <data name="Sync.Reading" xml:space="preserve">
+    <value>Lecture de l’état de la synchronisation</value>
+  </data>
+  <data name="Sync.Configure" xml:space="preserve">
+    <value>Configurer le stockage</value>
+  </data>
+  <data name="Sync.RelativePath" xml:space="preserve">
+    <value>Chemin d’accès relatif au dossier de synchronisation</value>
+  </data>
+  <data name="Sync.Availability" xml:space="preserve">
+    <value>Vérifier la disponibilité</value>
+  </data>
+  <data name="Sync.Pin" xml:space="preserve">
+    <value>Toujours conserver sur cet appareil</value>
+  </data>
+  <data name="Sync.Free" xml:space="preserve">
+    <value>Libérer de l’espace</value>
+  </data>
+  <data name="Theme.System" xml:space="preserve">
+    <value>Utiliser le thème système</value>
+  </data>
+  <data name="Theme.Light" xml:space="preserve">
+    <value>Clair</value>
+  </data>
+  <data name="Theme.Dark" xml:space="preserve">
+    <value>Sombre</value>
+  </data>
+  <data name="Error.CatalogVersion" xml:space="preserve">
+    <value>Conservez les données existantes et ouvrez-les avec une version compatible de l’application.</value>
+  </data>
+  <data name="Error.CatalogFull" xml:space="preserve">
+    <value>Libérez de l’espace hors du dossier des données de l’application, puis redémarrez l’application.</value>
+  </data>
+  <data name="Error.CatalogInUse" xml:space="preserve">
+    <value>Attendez la fin du processus qui utilise le catalogue avant de redémarrer l’application.</value>
+  </data>
+  <data name="Error.CatalogCorrupt" xml:space="preserve">
+    <value>Conservez ensemble la base de données, le journal et les sauvegardes. Contactez l’assistance avant la restauration.</value>
+  </data>
+  <data name="Error.CatalogRecovery" xml:space="preserve">
+    <value>Conservez la base de données et les sauvegardes. Contactez l’assistance avant de modifier le schéma enregistré.</value>
+  </data>
 </root>

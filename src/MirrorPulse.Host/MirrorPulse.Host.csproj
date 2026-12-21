@@ -15,8 +15,15 @@
     <ProjectReference Include="..\MirrorPulse.CloudFiles.CfSharp\MirrorPulse.CloudFiles.CfSharp.csproj" />
     <ProjectReference Include="..\MirrorPulse.Control\MirrorPulse.Control.csproj" />
     <ProjectReference Include="..\MirrorPulse.Core\MirrorPulse.Core.csproj" />
-    <Compile Include="..\Shared\WindowsProductPreferences.cs" Link="WindowsProductPreferences.cs" />
   </ItemGroup>
+
+  <Target Name="VerifyStandardAdapterBundle" BeforeTargets="IncludeMirrorPulseEditionAdapters"
+          Condition="'$(MirrorPulseStandardAdapterBundlePath)' != ''">
+    <Error Condition="'%(MirrorPulseEditionDefaultAdapter.PackageSha256)' == '' or '%(MirrorPulseEditionDefaultAdapter.SignatureSha256)' == ''"
+           Text="A standard-bundled Adapter needs hashes for the package and its signature." />
+    <VerifyFileHash File="%(MirrorPulseEditionDefaultAdapter.FullPath)" Hash="%(MirrorPulseEditionDefaultAdapter.PackageSha256)" />
+    <VerifyFileHash File="%(MirrorPulseEditionDefaultAdapter.FullPath).signature.json" Hash="%(MirrorPulseEditionDefaultAdapter.SignatureSha256)" />
+  </Target>
 
   <Target Name="IncludeMirrorPulseEditionAdapters" BeforeTargets="AssignTargetPaths"
           Condition="'@(MirrorPulseEditionDefaultAdapter)' != ''">

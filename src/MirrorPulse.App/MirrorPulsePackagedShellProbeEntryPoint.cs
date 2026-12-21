@@ -6,13 +6,15 @@ namespace MirrorPulse.App;
 internal static class MirrorPulsePackagedShellProbeEntryPoint
 {
     [STAThread]
-    private static Task Main()
+    private static void Main()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MIRRORPULSE_PACKAGED_SHELL_PROBE_RESULT")))
-            return DesktopEntryPoint.RunAsync();
+        {
+            DesktopEntryPoint.Run();
+            return;
+        }
 
         MirrorPulsePackagedShellProbeStartup.Run(StartGeneratedApplication);
-        return Task.CompletedTask;
     }
 
     // Keep framework startup out of the first managed entry method's JIT boundary.

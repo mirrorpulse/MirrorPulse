@@ -37,7 +37,7 @@ public sealed class FirstRunPageTests
                 string translated = text.Strings[entry.Key];
                 Assert.IsFalse(string.IsNullOrWhiteSpace(translated), $"{locale} {entry.Key}");
                 CollectionAssert.AreEquivalent(Parameters(entry.Value), Parameters(translated), $"{locale} {entry.Key}");
-                bool sharedSpelling = locale.Value == "fr-FR" && entry.Key == "Store.Version";
+                bool sharedSpelling = locale.Value == "fr-FR" && entry.Key is "Store.Version" or "Conflict.Action";
                 if (locale.Value != "en-US" && !identicalAllowed.Contains(entry.Key) && !sharedSpelling)
                     Assert.AreNotEqual(entry.Value, translated, $"{locale} {entry.Key}");
             }
@@ -53,4 +53,21 @@ public sealed class FirstRunPageTests
 
     private static string[] Parameters(string message) => Regex.Matches(message, @"\{\d+(?=[:}])")
         .Select(match => match.Value).ToArray();
+
+    [TestMethod]
+    public void PackagedPagesOnlyUseDeclaredLocalizedTextKeys()
+    {
+        var resources = ProductText.Select("en-US", []).Strings.Keys.ToHashSet(StringComparer.Ordinal);
+        string pages = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        foreach (string path in Directory.GetFiles(pages, "*.xaml"))
+        {
+            string markup = File.ReadAllText(path);
+            foreach (Match resource in Regex.Matches(markup, @"\{StaticResource ([\w.]+)\}"))
+            {
+                string key = resource.Groups[1].Value;
+                if (key.Contains('.', StringComparison.Ordinal))
+                    Assert.Contains(key, resources, $"{Path.GetFileName(path)} uses an undeclared text key.");
+            }
+        }
+    }
 }

@@ -9,27 +9,27 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16" Padding="32">
-            <TextBlock Text="Sync status" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{StaticResource Sync.Status}" Style="{StaticResource TitleTextBlockStyle}" />
             <InfoBar x:Name="OfflineNotice" IsOpen="False" Severity="Warning"
-                     Title="Some Adapters are offline" IsClosable="False" />
-            <TextBlock x:Name="PendingUploadsText" Text="Pending uploads: —" />
-            <TextBlock x:Name="PendingConflictsText" Text="Pending remote conflicts: —" />
-            <ProgressBar x:Name="StatusLoading" AutomationProperties.AutomationId="SyncStatusLoading" IsIndeterminate="True" AutomationProperties.Name="Reading sync status" />
-            <Button x:Name="Refresh" AutomationProperties.AutomationId="SyncRefresh" Content="Refresh" Click="RefreshButton_Click" HorizontalAlignment="Left" />
-            <Button x:Name="ConfigureStorageButton" Content="Configure storage" Click="ConfigureStorageButton_Click"
+                     Title="{StaticResource Sync.Offline}" IsClosable="False" />
+            <TextBlock x:Name="PendingUploadsText" Text="{StaticResource Sync.InitialUploads}" />
+            <TextBlock x:Name="PendingConflictsText" Text="{StaticResource Sync.InitialRemote}" />
+            <ProgressBar x:Name="StatusLoading" AutomationProperties.AutomationId="SyncStatusLoading" IsIndeterminate="True" AutomationProperties.Name="{StaticResource Sync.Reading}" />
+            <Button x:Name="Refresh" AutomationProperties.AutomationId="SyncRefresh" Content="{StaticResource Common.Refresh}" Click="RefreshButton_Click" HorizontalAlignment="Left" />
+            <Button x:Name="ConfigureStorageButton" Content="{StaticResource Sync.Configure}" Click="ConfigureStorageButton_Click"
                     HorizontalAlignment="Left" Visibility="Collapsed" AutomationProperties.AutomationId="DirectConfigureStorage" />
-            <Button Content="Conflict center" Click="NotificationsButton_Click" HorizontalAlignment="Left" />
-            <TextBox x:Name="FilePath" AutomationProperties.AutomationId="AvailabilityPath" Header="File path relative to the sync folder" />
+            <Button Content="{StaticResource Navigation.Conflicts}" Click="NotificationsButton_Click" HorizontalAlignment="Left" />
+            <TextBox x:Name="FilePath" AutomationProperties.AutomationId="AvailabilityPath" Header="{StaticResource Sync.RelativePath}" />
             <StackPanel x:Name="FileActions" Spacing="8">
-                <Button Content="Check availability" Click="InspectFile_Click" AutomationProperties.AutomationId="CheckAvailability" />
-                <Button Content="Always keep on this device" Click="PinFile_Click" AutomationProperties.AutomationId="PinFile" />
-                <Button Content="Free up space" Click="FreeSpace_Click" AutomationProperties.AutomationId="FreeSpace" />
+                <Button Content="{StaticResource Sync.Availability}" Click="InspectFile_Click" AutomationProperties.AutomationId="CheckAvailability" />
+                <Button Content="{StaticResource Sync.Pin}" Click="PinFile_Click" AutomationProperties.AutomationId="PinFile" />
+                <Button Content="{StaticResource Sync.Free}" Click="FreeSpace_Click" AutomationProperties.AutomationId="FreeSpace" />
             </StackPanel>
             <TextBlock x:Name="Availability" AutomationProperties.AutomationId="AvailabilityState" TextWrapping="Wrap" />
             <StackPanel x:Name="BlockedPanel" Visibility="Collapsed" Spacing="8">
                 <TextBlock x:Name="BlockedTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock x:Name="BlockedRows" TextWrapping="Wrap" />
-                <Button x:Name="NextBlocked" Content="Next page" Click="NextBlocked_Click" AutomationProperties.AutomationId="NextBlocked" />
+                <Button x:Name="NextBlocked" Content="{StaticResource Common.PageNext}" Click="NextBlocked_Click" AutomationProperties.AutomationId="NextBlocked" />
             </StackPanel>
             <ListView x:Name="InstanceStatusList" AutomationProperties.AutomationId="SyncInstanceStatusList" SelectionMode="None" MaxHeight="420">
                 <ListView.ItemTemplate>

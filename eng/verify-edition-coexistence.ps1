@@ -4,6 +4,7 @@ param(
     [ValidateSet('X64', 'Arm64')][string]$ExpectedArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString(),
     [string]$DirectLocalPackagePath,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$DirectLocalPackageSha256,
+    [string]$StandardAdapterBundleDirectory,
     [ValidateSet('none','running','stopped','offline','remount','release','prepared')][string]$RemovalScenario = 'none',
     [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization
@@ -26,6 +27,9 @@ if ([bool]$DirectLocalPackagePath -xor [bool]$DirectLocalPackageSha256) {
 }
 if ($RunInstalledSoak -and (!$DirectLocalPackagePath -or $VerifyInstalledAuthorization)) {
     throw 'The installed soak needs the signed direct Local test configuration.'
+}
+if ($StandardAdapterBundleDirectory -and ($DirectLocalPackagePath -or $VerifyInstalledAuthorization -or $RemovalScenario -ne 'none')) {
+    throw 'Run the standard first-use fixture separately so its first deployment starts with an empty catalog.'
 }
 if ($RemovalScenario -ne 'none' -and (!$DirectLocalPackagePath -or $VerifyInstalledAuthorization -or
     $RunInstalledSoak -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $architecture -ine 'Arm64')) {
@@ -246,21 +250,30 @@ function Get-EditionHost($Edition) {
 }
 
 function Start-EditionWindow($Edition) {
-    $null = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
+    $activationPid = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
+    $activation = Get-Process -Id $activationPid -ErrorAction SilentlyContinue
     $image = Join-Path $Edition.Installed.InstallLocation 'MirrorPulse.App.exe'
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
-    do {
-        $windows = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | Where-Object {
-            $_.Path -ieq $image -and $_.MainWindowHandle -ne [IntPtr]::Zero
-        })
-        if ($windows.Count -gt 1) { throw 'Two windows claimed the same installed edition.' }
-        if ($windows.Count -eq 1) {
-            Assert-EditionProcess $Edition $windows[0].Id 'MirrorPulse.App.exe'
-            return $windows[0].Id
-        }
-        Start-Sleep -Milliseconds 200
-    } while ([DateTime]::UtcNow -lt $deadline)
-    throw 'The activated edition did not open a window.'
+    try {
+        if ($activation) { $null = $activation.Handle }
+        do {
+            $windows = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | Where-Object {
+                ($_.Id -eq $activationPid -or $_.Path -ieq $image) -and $_.MainWindowHandle -ne [IntPtr]::Zero
+            })
+            if ($windows.Count -gt 1) { throw 'Two windows claimed the same installed edition.' }
+            if ($windows.Count -eq 1) {
+                Assert-EditionProcess $Edition $windows[0].Id 'MirrorPulse.App.exe'
+                return $windows[0].Id
+            }
+            if ($activation -and $activation.HasExited -and $activation.ExitCode -ne 0) {
+                throw "The activation process exited with code $($activation.ExitCode)."
+            }
+            Start-Sleep -Milliseconds 200
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'The activated edition did not open a window.'
+    } finally {
+        if ($activation) { $activation.Dispose() }
+    }
 }
 
 function Stop-EditionFromWindow($Edition) {
@@ -282,6 +295,20 @@ function Build-EditionPackage([string]$PackageDirectory, [string[]]$Overrides) {
         Get-ChildItem -LiteralPath $_.FullName -Filter '*.msix' -File
     })
     if ($packages.Count -ne 1) { throw 'Expected one product MSIX for an edition.' }
+    $archive = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
+    try {
+        $entry = $archive.GetEntry('MirrorPulse.App.dll')
+        if (!$entry) { throw 'The MSIX is missing the WinUI managed entry assembly.' }
+        $stream = $entry.Open()
+        $buffer = [IO.MemoryStream]::new()
+        try {
+            $stream.CopyTo($buffer)
+            $entryPoint = [Reflection.Assembly]::Load($buffer.ToArray()).EntryPoint
+            if ($entryPoint.GetCustomAttributesData().AttributeType.FullName -notcontains 'System.STAThreadAttribute') {
+                throw 'The packaged WinUI executable entry point must carry STAThread.'
+            }
+        } finally { $stream.Dispose(); $buffer.Dispose() }
+    } finally { $archive.Dispose() }
     $packages[0]
 }
 
@@ -388,9 +415,15 @@ $directProfile
 </Project>
 "@ | Set-Content -LiteralPath $profile -Encoding utf8
     $customBuild = @("-p:MirrorPulseEditionProfile=$profile", "-p:ArtifactsPath=$(Join-Path $scratch 'ed')")
+    $standardBuild = @()
+    if ($StandardAdapterBundleDirectory) {
+        $props = & (Join-Path $PSScriptRoot 'prepare-standard-adapter-bundle.ps1') `
+            -AggregateDirectory $StandardAdapterBundleDirectory -OutputPath (Join-Path $scratch 'standard-adapters.props')
+        $standardBuild = @("-p:MirrorPulseStandardAdapterBundle=$props")
+    }
     foreach ($edition in $editions) {
         $evidence.phase = "Build $($edition.Name)"
-        $overrides = @()
+        $overrides = $standardBuild
         if ($edition -eq $custom) {
             $overrides = $customBuild
             & dotnet restore $solution --locked-mode @overrides
@@ -796,6 +829,54 @@ $directProfile
             throw 'The CLI could not confirm the exact WinUI export.'
         }
         $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540; emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true }
+    }
+
+    if ($StandardAdapterBundleDirectory) {
+        $evidence.phase = 'Standard edition first deployed Local folder'
+        $initial = Invoke-EditionCli $standard @('--no-start','adapter','list')
+        $expected = Get-Content -LiteralPath (Join-Path $StandardAdapterBundleDirectory 'official-adapters.manifest.json') -Raw | ConvertFrom-Json
+        if (@($initial.installations).Count -ne 3 -or @($initial.instances).Count -ne 0) {
+            throw 'The standard edition should begin with three registered bundles and no deployment.'
+        }
+        foreach ($entry in $expected) {
+            $installedAdapter = @($initial.installations | Where-Object adapterId -CEQ $entry.adapterId)
+            $payload = Join-Path $standard.Installed.InstallLocation "host/edition-adapters/adapter.$($entry.adapterId).mpadapter"
+            if ($installedAdapter.Count -ne 1 -or $installedAdapter[0].source -cne 'EditionBundle' -or
+                !$installedAdapter[0].isSigned -or $installedAdapter[0].packageSha256 -ine $entry.packageSha256 -or
+                (Get-FileHash -LiteralPath $payload).Hash -ine $entry.packageSha256) {
+                throw "The installed bundle does not match the frozen release for $($entry.adapterId)."
+            }
+        }
+        $localEntry = $initial.installations | Where-Object adapterId -CEQ $localAdapterId
+        $origin = (New-Item -ItemType Directory -Path (Join-Path $scratch 'standard-local-source')).FullName
+        $originalFile = Join-Path $origin 'first-file.txt'
+        [IO.File]::WriteAllText($originalFile, 'Original Local source')
+        $label = 'First Local folder'
+        $configured = Invoke-EditionCli $standard @('--no-start','config')
+        if ($configured.startWithWindows) { throw 'First use must leave sign-in startup disabled.' }
+        $firstPath = Join-Path $configured.syncRootPath $label
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-direct-edition-ui.ps1') `
+            -ProcessId $standard.WindowId -SourcePath $origin -RootKey $localEntry.form.rootDefinitions[0].key `
+            -RootLabel $label -InstanceName 'First Local' -StandardSyncPath $firstPath
+        if ($LASTEXITCODE -ne 0) { throw 'Standard first-use UI did not complete.' }
+        $final = Invoke-EditionCli $standard @('--no-start','adapter','list')
+        if (@($final.instances).Count -ne 1 -or @($final.roots).Count -ne 1 -or
+            $final.instances[0].installId -cne $localEntry.installId -or $final.roots[0].label -cne $label) {
+            throw 'The first-use flow did not create a single deployment under the expected root.'
+        }
+        $firstFile = Join-Path $firstPath 'first-file.txt'
+        if ([IO.File]::ReadAllText($firstFile) -cne 'Original Local source') { throw 'The first hydration returned unexpected bytes.' }
+        [IO.File]::WriteAllText($firstFile, 'Edited from the standard sync folder')
+        $until = [DateTime]::UtcNow.AddSeconds(90)
+        while ([IO.File]::ReadAllText($originalFile) -cne 'Edited from the standard sync folder') {
+            if ([DateTime]::UtcNow -ge $until) { throw 'The first local edit did not reach the Local source.' }
+            Start-Sleep -Milliseconds 300
+        }
+        if ((Get-EditionHost $custom) -ne $custom.HostId) { throw 'The standard setup disturbed the custom edition.' }
+        $evidence.standardFirstUse = @{
+            signedBundles=3; emptyBeforeSetup=$true; setupCreatedOneDeployment=$true; originalBytesRead=$true
+            editedBytesReachedLocalSource=$true; signInStartupOptIn=$true; customStillRunning=$true
+        }
     }
 
     if ($directPackage) {

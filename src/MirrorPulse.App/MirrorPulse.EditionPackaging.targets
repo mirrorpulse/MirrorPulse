@@ -13,6 +13,9 @@
   <ItemGroup Condition="'$(_EditionAppxManifest)' != ''">
     <AppxManifest Include="$(_EditionAppxManifest)" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(MirrorPulseEditionId)' == 'standard' and '$(MirrorPulseStandardAdapterBundlePath)' != ''">
+    <_EditionPublishArguments>-p:MirrorPulseStandardAdapterBundle=&quot;$(MirrorPulseStandardAdapterBundlePath)&quot;</_EditionPublishArguments>
+  </PropertyGroup>
 
   <Target Name="PrepareMirrorPulseStandardVersion"
           BeforeTargets="PrepareForBuild;_ValidatePresenceOfAppxManifestItems"

@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$RootKey,
     [Parameter(Mandatory)][string]$RootLabel,
     [Parameter(Mandatory)][string]$InstanceName,
-    [switch]$VerifyRegisteredRoot
+    [switch]$VerifyRegisteredRoot,
+    [string]$StandardSyncPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +36,13 @@ try {
     }
 
     function Invoke-Control([string]$AutomationId) {
-        (Find-Control $AutomationId).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $target = Find-Control $AutomationId
+        $pattern = $null
+        if ($target.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+            $pattern.Invoke()
+        } else {
+            $target.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        }
     }
 
     $fields = [ordered]@{
@@ -46,11 +53,37 @@ try {
     if ($VerifyRegisteredRoot) {
         Invoke-Control 'DirectConfigureStorage'
     } else {
+        if ($StandardSyncPath) {
+            $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize(1100, 740)
+            Invoke-Control 'ShellSettings'
+            Invoke-Control 'OpenQuickStart'
+            $menu = (Find-Control 'SetupSource').GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $menu.Expand()
+            Invoke-Control 'SetupAdapter.com.mirrorpulse.adapter.local'
+        }
         Invoke-Control 'SetupConfigure'
         foreach ($field in $fields.GetEnumerator()) {
             (Read-ValuePattern $field.Key).SetValue($field.Value)
         }
+        if ($StandardSyncPath -and (Find-Control 'SetupFolderPreview').Current.Name -ine $StandardSyncPath) {
+            throw 'The first-use form did not preview the exact deployment path.'
+        }
         Invoke-Control 'AdapterInstanceSave'
+        if ($StandardSyncPath) {
+            $until = [DateTime]::UtcNow.AddSeconds(60)
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SetupExplorer')
+            do {
+                $open = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                if ($open -and $open.Current.IsEnabled) { break }
+                Invoke-Control 'SetupRefresh'
+                Start-Sleep -Milliseconds 350
+            } while ([DateTime]::UtcNow -lt $until)
+            Invoke-Control 'SetupExplorer'
+            Invoke-Control 'SetupLater'
+            $null = Find-Control 'HomeCounts'
+            return
+        }
         Invoke-Control 'SetupLater'
         Invoke-Control 'DirectConfigureStorage'
     }

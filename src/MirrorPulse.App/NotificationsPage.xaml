@@ -10,32 +10,34 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="14" Padding="28" MaxWidth="940" HorizontalAlignment="Stretch">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="Back" Click="Back_Click" />
-                <TextBlock Text="Conflict center" Style="{StaticResource TitleTextBlockStyle}" />
+                <Button Content="{StaticResource Common.Back}" Click="Back_Click" />
+                <TextBlock Text="{StaticResource Navigation.Conflicts}" Style="{StaticResource TitleTextBlockStyle}" />
             </StackPanel>
-            <ToggleSwitch x:Name="ShowHistory" AutomationProperties.AutomationId="ConflictHistory" OnContent="Operation history" OffContent="Pending conflicts" Toggled="History_Toggled" />
-            <TextBox x:Name="Filter" PlaceholderText="Filter this page by path, deployment or source" TextChanged="Filter_Changed" />
+            <ToggleSwitch x:Name="ShowHistory" AutomationProperties.AutomationId="ConflictHistory"
+                          OnContent="{StaticResource Conflict.History}" OffContent="{StaticResource Conflict.Pending}" Toggled="History_Toggled" />
+            <TextBox x:Name="Filter" PlaceholderText="{StaticResource Conflict.Filter}" TextChanged="Filter_Changed" />
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Refresh" Click="Refresh_Click" />
-                <Button x:Name="Previous" Content="Previous" Click="Previous_Click" IsEnabled="False" />
-                <Button x:Name="Next" Content="Next" Click="Next_Click" IsEnabled="False" />
+                <Button Content="{StaticResource Common.Refresh}" Click="Refresh_Click" />
+                <Button x:Name="Previous" Content="{StaticResource Common.Previous}" Click="Previous_Click" IsEnabled="False" />
+                <Button x:Name="Next" Content="{StaticResource Common.Next}" Click="Next_Click" IsEnabled="False" />
                 <TextBlock x:Name="CountText" VerticalAlignment="Center" />
             </StackPanel>
             <ListView x:Name="NotificationsList" MaxHeight="250" SelectionMode="Single" SelectionChanged="Selected_Changed"
-                      AutomationProperties.Name="Pending conflicts" />
+                      AutomationProperties.Name="{StaticResource Conflict.Pending}" />
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
                 <StackPanel Spacing="10">
-                    <TextBlock x:Name="SelectionTitle" AutomationProperties.AutomationId="ConflictTitle" Text="Select a conflict" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SelectionTitle" AutomationProperties.AutomationId="ConflictTitle" Text="{StaticResource Conflict.Select}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                     <TextBlock x:Name="Detail" AutomationProperties.AutomationId="ConflictDetail" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="Snooze" Content="Remind me in an hour" Click="Snooze_Click" IsEnabled="False" />
-                        <Button x:Name="Cancel" Content="Cancel queued action" Click="Cancel_Click" Visibility="Collapsed" />
+                        <Button x:Name="Snooze" Content="{StaticResource Conflict.Remind}" Click="Snooze_Click" IsEnabled="False" />
+                        <Button x:Name="Cancel" Content="{StaticResource Conflict.CancelQueued}" Click="Cancel_Click" Visibility="Collapsed" />
                     </StackPanel>
                     <StackPanel x:Name="Actions" Spacing="10" Visibility="Collapsed">
-                        <ComboBox x:Name="Choice" Header="Action" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
-                        <ComboBox x:Name="ArchiveSide" Header="Version to save separately" Visibility="Collapsed" HorizontalAlignment="Stretch" />
-                        <TextBox x:Name="Destination" Visibility="Collapsed" PlaceholderText="Optional full file path outside sync and app storage" />
-                        <Button x:Name="Apply" Content="Apply decision" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
+                        <ComboBox x:Name="Choice" Header="{StaticResource Conflict.Action}" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="ArchiveSide" Header="{StaticResource Conflict.CopyVersion}" Visibility="Collapsed" HorizontalAlignment="Stretch" />
+                        <TextBox x:Name="Destination" Visibility="Collapsed" FlowDirection="LeftToRight"
+                                 PlaceholderText="{StaticResource Conflict.CopyPath}" />
+                        <Button x:Name="Apply" Content="{StaticResource Conflict.Apply}" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -25,6 +25,11 @@ public static class ControlMessageText
             MirrorPulseControlErrorCodes.Unsupported or MirrorPulseControlErrorCodes.UnknownCommand or
                 MirrorPulseControlErrorCodes.ProtocolVersionUnsupported => "Error.Unsupported",
             MirrorPulseControlErrorCodes.InvalidRequest or "mp.cli.usage" or "mp.cli.validation" => "Error.Invalid",
+            "mp.catalog.CatalogVersionUnsupported" => "Error.CatalogVersion",
+            "mp.catalog.CatalogStorageFull" => "Error.CatalogFull",
+            "mp.catalog.CatalogInUse" => "Error.CatalogInUse",
+            "mp.catalog.CatalogCorrupt" => "Error.CatalogCorrupt",
+            "mp.catalog.CatalogRecoveryRequired" => "Error.CatalogRecovery",
             _ when code.StartsWith("mp.catalog.", StringComparison.Ordinal) => "QuickStart.Review",
             _ when code.StartsWith("mp.registration.", StringComparison.Ordinal) => "Error.Registration",
             _ => "Error.General",

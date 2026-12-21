@@ -9,27 +9,27 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-            <TextBlock Text="Configure Adapter instance" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{StaticResource Form.Title}" Style="{StaticResource TitleTextBlockStyle}" />
             <StackPanel x:Name="AdapterPresentationPanel" Spacing="8" Visibility="Collapsed" />
             <TextBlock x:Name="AdapterNameText" TextWrapping="Wrap" />
-            <TextBox x:Name="AdapterLabelTextBox" Header="Instance name" AutomationProperties.AutomationId="AdapterInstanceName" />
+            <TextBox x:Name="AdapterLabelTextBox" Header="{StaticResource Form.Name}" AutomationProperties.AutomationId="AdapterInstanceName" />
             <StackPanel x:Name="RootLabelsPanel" Spacing="12" />
             <TextBlock x:Name="FirstFolderPreview" Visibility="Collapsed" FlowDirection="LeftToRight"
                        TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="SetupFolderPreview" />
-            <TextBox x:Name="SourcePathTextBox" Header="Source" />
-            <TextBox x:Name="UsernameTextBox" Header="Username" Visibility="Collapsed" />
-            <PasswordBox x:Name="SecretBox" Header="Password or token" Visibility="Collapsed" />
+            <TextBox x:Name="SourcePathTextBox" Header="{StaticResource QuickStart.Source}" FlowDirection="LeftToRight" />
+            <TextBox x:Name="UsernameTextBox" Header="{StaticResource Form.User}" Visibility="Collapsed" />
+            <PasswordBox x:Name="SecretBox" Header="{StaticResource Form.Secret}" Visibility="Collapsed" />
             <TextBlock x:Name="SecretHintText" TextWrapping="Wrap" Opacity="0.75" Visibility="Collapsed" />
             <StackPanel x:Name="ConfigurationFieldsPanel" Spacing="12" />
-            <TextBox x:Name="AdditionalConfigurationTextBox" Header="Additional non-secret settings (JSON)"
-                     PlaceholderText="Enter string settings as JSON" TextWrapping="Wrap"
+            <TextBox x:Name="AdditionalConfigurationTextBox" Header="{StaticResource Form.Additional}" FlowDirection="LeftToRight"
+                     PlaceholderText="{StaticResource Form.AdditionalHint}" TextWrapping="Wrap"
                      AcceptsReturn="True" MinHeight="80" />
-            <ToggleSwitch x:Name="StartWithMirrorPulseToggle" Header="Start this instance with MirrorPulse" IsOn="True" />
-            <TextBlock Text="Saving updates only this deployment." TextWrapping="Wrap" Opacity="0.75" />
+            <ToggleSwitch x:Name="StartWithMirrorPulseToggle" Header="{StaticResource Form.Enabled}" IsOn="True" />
+            <TextBlock Text="{StaticResource Form.Scope}" TextWrapping="Wrap" Opacity="0.75" />
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button x:Name="CreateButton" Content="Create instance" Click="CreateButton_Click"
+                <Button x:Name="CreateButton" Content="{StaticResource Form.Create}" Click="CreateButton_Click"
                         AutomationProperties.AutomationId="AdapterInstanceSave" />
-                <Button Content="Cancel" Click="CancelButton_Click" AutomationProperties.AutomationId="AdapterInstanceCancel" />
+                <Button Content="{StaticResource Common.Cancel}" Click="CancelButton_Click" AutomationProperties.AutomationId="AdapterInstanceCancel" />
             </StackPanel>
             <InfoBar x:Name="ConfigurationStatusBar" IsOpen="False" Severity="Informational" />
         </StackPanel>

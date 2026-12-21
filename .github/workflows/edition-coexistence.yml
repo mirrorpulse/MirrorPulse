@@ -15,6 +15,9 @@ on:
       verify_installed_authorization:
         type: boolean
         default: false
+      verify_standard_first_use:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       verify_signed_direct_local:
@@ -23,6 +26,10 @@ on:
         default: false
       verify_installed_authorization:
         description: Verify the signed authorization journey in installed WinUI
+        type: boolean
+        default: false
+      verify_standard_first_use:
+        description: Verify the full official bundle and first Local deployment in standard WinUI
         type: boolean
         default: false
   push:
@@ -38,6 +45,7 @@ on:
       - src/MirrorPulse.App/NotificationsPage.xaml*
       - src/MirrorPulse.Core/Conflicts/ConflictNavigation.cs
       - eng/verify-direct-edition-ui.ps1
+      - eng/prepare-standard-adapter-bundle.ps1
       - eng/installed-authorization-fixture.ps1
       - eng/verify-installed-authorization-ui.ps1
       - Directory.Build.props
@@ -81,14 +89,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: pwsh ./eng/restore-adapter-sdk.ps1
-      - name: Verify and freeze the official Local bundle
-        if: inputs.verify_signed_direct_local
+      - name: Verify and freeze the official Adapter bundle
+        if: inputs.verify_signed_direct_local || inputs.verify_standard_first_use
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use }}
         run: |
           ./eng/resolve-official-adapter-releases.ps1
-          ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -AdapterIds com.mirrorpulse.adapter.local -OutputDirectory artifacts/edition-local
+          $scope = @{}
+          if ($env:VERIFY_STANDARD_FIRST_USE -cne 'true') { $scope.AdapterIds = 'com.mirrorpulse.adapter.local' }
+          ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -OutputDirectory artifacts/edition-local @scope
       - name: Build, install and verify both editions in one account
         shell: pwsh
         env:
@@ -96,15 +107,20 @@ jobs:
           RUN_INSTALLED_SOAK: ${{ inputs.run_installed_soak }}
           VERIFY_SIGNED_DIRECT_LOCAL: ${{ inputs.verify_signed_direct_local }}
           VERIFY_INSTALLED_AUTHORIZATION: ${{ inputs.verify_installed_authorization }}
+          VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use }}
         run: |
           $arguments = @{ ExpectedArchitecture = 'Arm64'; EvidencePath = 'artifacts/edition-coexistence.json' }
           if ($env:VERIFY_SIGNED_DIRECT_LOCAL -ceq 'true') {
-            $entries = @(Get-Content -LiteralPath artifacts/edition-local/official-adapters.manifest.json -Raw | ConvertFrom-Json)
+            $entries = @(Get-Content -LiteralPath artifacts/edition-local/official-adapters.manifest.json -Raw | ConvertFrom-Json |
+              Where-Object adapterId -CEQ 'com.mirrorpulse.adapter.local')
             if ($entries.Count -ne 1 -or $entries[0].adapterId -cne 'com.mirrorpulse.adapter.local') {
               throw 'The direct edition requires exactly one verified Local release.'
             }
             $arguments.DirectLocalPackagePath = Join-Path 'artifacts/edition-local/com.mirrorpulse.adapter.local' $entries[0].package
             $arguments.DirectLocalPackageSha256 = $entries[0].packageSha256
+          }
+          if ($env:VERIFY_STANDARD_FIRST_USE -ceq 'true') {
+            $arguments.StandardAdapterBundleDirectory = 'artifacts/edition-local'
           }
           if ($env:VERIFY_INSTALLED_AUTHORIZATION -ceq 'true') {
             $arguments.VerifyInstalledAuthorization = $true

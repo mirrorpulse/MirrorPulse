@@ -7,6 +7,12 @@ namespace MirrorPulse.Core;
 public sealed partial class MirrorPulseEdition
 {
     private static readonly Guid StandardProviderId = new("d194eacd-c38c-49df-a238-49871f9c8d1b");
+    private static readonly HashSet<AdapterId> StandardAdapters =
+    [
+        AdapterId.Parse("com.mirrorpulse.adapter.local"),
+        AdapterId.Parse("com.mirrorpulse.adapter.webdav"),
+        AdapterId.Parse("com.mirrorpulse.adapter.smb"),
+    ];
 
     internal MirrorPulseEdition(string id, string displayName, Guid providerId,
         string defaultAdapterIds = "", bool directAdapter = false)
@@ -35,8 +41,10 @@ public sealed partial class MirrorPulseEdition
                 throw new ArgumentException("Default Adapter IDs must be canonical.", nameof(defaultAdapterIds));
             return adapterId;
         }).ToArray();
-        if (adapters.Distinct().Count() != adapters.Length || isStandard && adapters.Length != 0)
-            throw new ArgumentException("Only custom editions can bundle unique Adapter IDs.", nameof(defaultAdapterIds));
+        if (adapters.Distinct().Count() != adapters.Length)
+            throw new ArgumentException("Bundled Adapter IDs must be unique.", nameof(defaultAdapterIds));
+        if (isStandard && (directAdapter || adapters.Length != 0 && !StandardAdapters.SetEquals(adapters)))
+            throw new ArgumentException("The standard edition bundles exactly the official Local, WebDAV and SMB Adapters.", nameof(defaultAdapterIds));
         if (directAdapter && adapters.Length != 1)
             throw new ArgumentException("Direct presentation requires exactly one bundled Adapter.", nameof(directAdapter));
 

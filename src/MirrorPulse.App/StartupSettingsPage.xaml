@@ -14,41 +14,42 @@
                       AutomationProperties.AutomationId="DisplayLanguage" SelectionChanged="DisplayLanguage_Changed" />
             <TextBlock x:Name="DisplayLanguageNotice" Text="{StaticResource Settings.LanguageRestart}"
                        Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <TextBox x:Name="AdapterLanguage" Header="Adapter language (for example, en-US)" MaxLength="64" />
-            <ComboBox x:Name="Appearance" Header="App theme">
-                <x:String>System</x:String>
-                <x:String>Light</x:String>
-                <x:String>Dark</x:String>
+            <TextBox x:Name="AdapterLanguage" Header="{StaticResource Settings.AdapterLanguage}" MaxLength="64"
+                     FlowDirection="LeftToRight" />
+            <ComboBox x:Name="Appearance" Header="{StaticResource Settings.Theme}">
+                <ComboBoxItem Tag="System" Content="{StaticResource Theme.System}" />
+                <ComboBoxItem Tag="Light" Content="{StaticResource Theme.Light}" />
+                <ComboBoxItem Tag="Dark" Content="{StaticResource Theme.Dark}" />
             </ComboBox>
-            <Button x:Name="SavePreferences" Content="Apply preferences" IsEnabled="False" Click="Apply_Click" />
-            <TextBlock Text="Choose your sign-in preference. Windows controls whether startup is allowed." TextWrapping="Wrap" />
-            <ToggleSwitch x:Name="StartWithWindowsToggle" IsEnabled="False" Header="Start with Windows" Toggled="StartWithWindowsToggle_Toggled" />
-            <TextBlock Text="Edition" FontWeight="SemiBold" />
-            <TextBlock x:Name="SyncRootNameText" Text="Loading…" />
+            <Button x:Name="SavePreferences" Content="{StaticResource Settings.Apply}" IsEnabled="False" Click="Apply_Click" />
+            <TextBlock Text="{StaticResource Settings.StartHelp}" TextWrapping="Wrap" />
+            <ToggleSwitch x:Name="StartWithWindowsToggle" IsEnabled="False" Header="{StaticResource Settings.Start}" Toggled="StartWithWindowsToggle_Toggled" />
+            <TextBlock Text="{StaticResource Settings.Edition}" FontWeight="SemiBold" />
+            <TextBlock x:Name="SyncRootNameText" Text="{StaticResource Common.Loading}" />
             <InfoBar x:Name="StartupStatusBar" IsOpen="False" Severity="Informational" />
-            <TextBlock Text="File availability and upload cache" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="{StaticResource Settings.Cache}" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock x:Name="CacheSummary" TextWrapping="Wrap" />
-            <Button Content="Sync status and offline files" Click="Sync_Click" />
-            <Button Content="Adapter package trust" Click="Trust_Click" />
+            <Button Content="{StaticResource Settings.OfflineFiles}" Click="Sync_Click" />
+            <Button Content="{StaticResource Settings.Trust}" Click="Trust_Click" />
             <Button Content="{StaticResource Adapter.Install}" Click="Install_Click"
                     AutomationProperties.AutomationId="SettingsInstallAdapter" />
             <Button Content="{StaticResource QuickStart.Title}" Click="QuickStart_Click"
                     AutomationProperties.AutomationId="OpenQuickStart" />
-            <TextBlock Text="Edition maintenance" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <Button Content="Reset language and theme" Click="Reset_Click" />
-            <Button x:Name="PreviewRemoval" Content="Preview placeholder removal" Click="PreviewRemoval_Click"
+            <TextBlock Text="{StaticResource Settings.Maintenance}" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <Button Content="{StaticResource Settings.Reset}" Click="Reset_Click" />
+            <Button x:Name="PreviewRemoval" Content="{StaticResource Settings.InspectRemoval}" Click="PreviewRemoval_Click"
                     AutomationProperties.AutomationId="PreviewPlaceholderRemoval" />
             <TextBlock x:Name="RemovalPreviewText" TextWrapping="Wrap" />
-            <Button x:Name="RegistrationAction" Content="Disconnect…" IsEnabled="False" Click="RegistrationAction_Click"
+            <Button x:Name="RegistrationAction" Content="{StaticResource Settings.Disconnect}" IsEnabled="False" Click="RegistrationAction_Click"
                     AutomationProperties.AutomationId="ChangePlaceholderRegistration" />
-            <Button x:Name="PrepareUninstall" Content="Prepare to uninstall" IsEnabled="False" Click="PrepareUninstall_Click"
+            <Button x:Name="PrepareUninstall" Content="{StaticResource Settings.PrepareUninstall}" IsEnabled="False" Click="PrepareUninstall_Click"
                     AutomationProperties.AutomationId="PrepareUninstall" />
-            <Button x:Name="DisconnectEmpty" Content="Disconnect empty sync folder" Click="Disconnect_Click" />
-            <TextBlock Text="Local diagnostics" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <TextBlock Text="The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder." TextWrapping="Wrap" />
-            <CheckBox x:Name="Logs" Content="Include filtered diagnostic logs" />
-            <Button Content="Preview destination" Click="Preview_Click" />
-            <Button Content="Export diagnostics" Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
+            <Button x:Name="DisconnectEmpty" Content="{StaticResource Settings.DisconnectEmpty}" Click="Disconnect_Click" />
+            <TextBlock Text="{StaticResource Settings.Diagnostics}" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="{StaticResource Settings.DiagnosticsExplain}" TextWrapping="Wrap" />
+            <CheckBox x:Name="Logs" Content="{StaticResource Settings.IncludeLogs}" />
+            <Button Content="{StaticResource Settings.PreviewExport}" Click="Preview_Click" />
+            <Button Content="{StaticResource Settings.Export}" Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
             <TextBlock x:Name="ExportResult" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             <Button Content="{StaticResource Settings.Quit}" Click="Quit_Click"
                     AutomationProperties.AutomationId="ExitAndStopSync" />

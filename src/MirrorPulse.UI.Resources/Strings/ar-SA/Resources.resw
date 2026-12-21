@@ -324,4 +324,274 @@
   <data name="Error.General" xml:space="preserve">
     <value>تعذر إكمال العملية.</value>
   </data>
+  <data name="Updates.Title" xml:space="preserve">
+    <value>تحديثات المهايئات</value>
+  </data>
+  <data name="Updates.Explain" xml:space="preserve">
+    <value>حدّث كل مهايئ على حدة مع الاحتفاظ بعمليات النشر المهيأة.</value>
+  </data>
+  <data name="Updates.Installed" xml:space="preserve">
+    <value>الإصدار المثبت</value>
+  </data>
+  <data name="Updates.Latest" xml:space="preserve">
+    <value>أحدث إصدار</value>
+  </data>
+  <data name="Common.Update" xml:space="preserve">
+    <value>تحديث الإصدار</value>
+  </data>
+  <data name="Install.Choose" xml:space="preserve">
+    <value>حدد حزمة .mpadapter موقّعة.</value>
+  </data>
+  <data name="Install.Package" xml:space="preserve">
+    <value>حزمة المهايئ</value>
+  </data>
+  <data name="Common.Browse" xml:space="preserve">
+    <value>استعراض</value>
+  </data>
+  <data name="Common.Install" xml:space="preserve">
+    <value>تثبيت</value>
+  </data>
+  <data name="Form.Title" xml:space="preserve">
+    <value>إعداد نشر المهايئ</value>
+  </data>
+  <data name="Form.Name" xml:space="preserve">
+    <value>اسم النشر</value>
+  </data>
+  <data name="Form.User" xml:space="preserve">
+    <value>اسم المستخدم</value>
+  </data>
+  <data name="Form.Secret" xml:space="preserve">
+    <value>كلمة المرور أو الرمز المميز</value>
+  </data>
+  <data name="Form.Additional" xml:space="preserve">
+    <value>إعدادات إضافية غير سرّية (JSON)</value>
+  </data>
+  <data name="Form.AdditionalHint" xml:space="preserve">
+    <value>أدخل الإعدادات النصية بتنسيق JSON</value>
+  </data>
+  <data name="Form.Enabled" xml:space="preserve">
+    <value>تشغيل هذا النشر عند فتح MirrorPulse</value>
+  </data>
+  <data name="Form.Scope" xml:space="preserve">
+    <value>يحدّث الحفظ هذا النشر فقط.</value>
+  </data>
+  <data name="Form.Create" xml:space="preserve">
+    <value>إنشاء نشر</value>
+  </data>
+  <data name="Form.Save" xml:space="preserve">
+    <value>حفظ</value>
+  </data>
+  <data name="Form.LocalSource" xml:space="preserve">
+    <value>مجلد المصدر المحلي</value>
+  </data>
+  <data name="Form.SmbSource" xml:space="preserve">
+    <value>مسار المشاركة عبر الشبكة</value>
+  </data>
+  <data name="Form.ServerSource" xml:space="preserve">
+    <value>عنوان الخادم</value>
+  </data>
+  <data name="Form.FolderName" xml:space="preserve">
+    <value>مجلد MirrorPulse · {0}</value>
+  </data>
+  <data name="Form.Required" xml:space="preserve">
+    <value>أدخل قيمة لهذا الحقل.</value>
+  </data>
+  <data name="Trust.Title" xml:space="preserve">
+    <value>وضع المطوّر</value>
+  </data>
+  <data name="Trust.Policy" xml:space="preserve">
+    <value>يتحقق هذا الإصدار من توقيعات حزم المهايئات.</value>
+  </data>
+  <data name="Trust.UnsignedAllow" xml:space="preserve">
+    <value>السماح بالحزم غير الموقّعة</value>
+  </data>
+  <data name="Trust.Unsigned" xml:space="preserve">
+    <value>مهايئات غير موقّعة</value>
+  </data>
+  <data name="Adapters.Search" xml:space="preserve">
+    <value>ابحث عن المهايئات أو عمليات النشر أو المجلدات</value>
+  </data>
+  <data name="Adapters.SearchName" xml:space="preserve">
+    <value>البحث عن المهايئات</value>
+  </data>
+  <data name="Adapters.Sort" xml:space="preserve">
+    <value>فرز الحزم</value>
+  </data>
+  <data name="Adapters.Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Adapters.Newest" xml:space="preserve">
+    <value>أحدث إصدار أولًا</value>
+  </data>
+  <data name="Adapters.Refresh" xml:space="preserve">
+    <value>تحديث عمليات النشر</value>
+  </data>
+  <data name="Adapters.Empty" xml:space="preserve">
+    <value>لم يُثبّت أي مهايئ بعد.</value>
+  </data>
+  <data name="Startup.Backup" xml:space="preserve">
+    <value>نسخ الفهرس محليًا</value>
+  </data>
+  <data name="Startup.Wait" xml:space="preserve">
+    <value>جارٍ بدء تشغيل التخزين</value>
+  </data>
+  <data name="Common.Back" xml:space="preserve">
+    <value>رجوع</value>
+  </data>
+  <data name="Common.Previous" xml:space="preserve">
+    <value>السابق</value>
+  </data>
+  <data name="Common.Next" xml:space="preserve">
+    <value>التالي</value>
+  </data>
+  <data name="Common.PageNext" xml:space="preserve">
+    <value>الصفحة التالية</value>
+  </data>
+  <data name="Conflict.History" xml:space="preserve">
+    <value>سجل العمليات</value>
+  </data>
+  <data name="Conflict.Pending" xml:space="preserve">
+    <value>التعارضات المعلّقة</value>
+  </data>
+  <data name="Conflict.Filter" xml:space="preserve">
+    <value>صفِّ هذه الصفحة حسب المسار أو النشر أو المصدر</value>
+  </data>
+  <data name="Conflict.Select" xml:space="preserve">
+    <value>اختر تعارضًا</value>
+  </data>
+  <data name="Conflict.Remind" xml:space="preserve">
+    <value>ذكّرني بعد ساعة</value>
+  </data>
+  <data name="Conflict.CancelQueued" xml:space="preserve">
+    <value>إلغاء الإجراء في قائمة الانتظار</value>
+  </data>
+  <data name="Conflict.Action" xml:space="preserve">
+    <value>الإجراء</value>
+  </data>
+  <data name="Conflict.CopyVersion" xml:space="preserve">
+    <value>الإصدار المطلوب حفظه بشكل منفصل</value>
+  </data>
+  <data name="Conflict.CopyPath" xml:space="preserve">
+    <value>مسار ملف كامل اختياري خارج مجلد المزامنة وتخزين التطبيق</value>
+  </data>
+  <data name="Conflict.Apply" xml:space="preserve">
+    <value>تطبيق القرار</value>
+  </data>
+  <data name="Settings.AdapterLanguage" xml:space="preserve">
+    <value>لغة المهايئ (مثل ar-SA)</value>
+  </data>
+  <data name="Settings.Theme" xml:space="preserve">
+    <value>سمة التطبيق</value>
+  </data>
+  <data name="Settings.Apply" xml:space="preserve">
+    <value>تطبيق التفضيلات</value>
+  </data>
+  <data name="Settings.StartHelp" xml:space="preserve">
+    <value>اختر تفضيلك عند تسجيل الدخول. يتحكم Windows في السماح بالتشغيل التلقائي.</value>
+  </data>
+  <data name="Settings.Start" xml:space="preserve">
+    <value>التشغيل مع Windows</value>
+  </data>
+  <data name="Settings.Edition" xml:space="preserve">
+    <value>الإصدار</value>
+  </data>
+  <data name="Common.Loading" xml:space="preserve">
+    <value>جارٍ التحميل…</value>
+  </data>
+  <data name="Settings.Cache" xml:space="preserve">
+    <value>توفر الملفات وذاكرة الرفع المؤقتة</value>
+  </data>
+  <data name="Settings.OfflineFiles" xml:space="preserve">
+    <value>حالة المزامنة والملفات المتاحة دون اتصال</value>
+  </data>
+  <data name="Settings.Trust" xml:space="preserve">
+    <value>الثقة بحزم المهايئات</value>
+  </data>
+  <data name="Settings.Maintenance" xml:space="preserve">
+    <value>صيانة الإصدار</value>
+  </data>
+  <data name="Settings.Reset" xml:space="preserve">
+    <value>إعادة ضبط اللغة والسمة</value>
+  </data>
+  <data name="Settings.InspectRemoval" xml:space="preserve">
+    <value>معاينة إزالة العناصر النائبة</value>
+  </data>
+  <data name="Settings.Disconnect" xml:space="preserve">
+    <value>قطع الاتصال…</value>
+  </data>
+  <data name="Settings.PrepareUninstall" xml:space="preserve">
+    <value>التحضير لإلغاء التثبيت</value>
+  </data>
+  <data name="Settings.DisconnectEmpty" xml:space="preserve">
+    <value>قطع اتصال مجلد المزامنة الفارغ</value>
+  </data>
+  <data name="Settings.Diagnostics" xml:space="preserve">
+    <value>التشخيص المحلي</value>
+  </data>
+  <data name="Settings.DiagnosticsExplain" xml:space="preserve">
+    <value>يتضمن ملف ZIP حالة المضيف وعدد عمليات التثبيت والنشر. يبقى في مجلد التشخيص لهذا الإصدار.</value>
+  </data>
+  <data name="Settings.IncludeLogs" xml:space="preserve">
+    <value>تضمين سجلات التشخيص المصفّاة</value>
+  </data>
+  <data name="Settings.PreviewExport" xml:space="preserve">
+    <value>معاينة موقع الحفظ</value>
+  </data>
+  <data name="Settings.Export" xml:space="preserve">
+    <value>تصدير بيانات التشخيص</value>
+  </data>
+  <data name="Sync.Status" xml:space="preserve">
+    <value>حالة المزامنة</value>
+  </data>
+  <data name="Sync.Offline" xml:space="preserve">
+    <value>بعض المهايئات غير متصلة</value>
+  </data>
+  <data name="Sync.InitialUploads" xml:space="preserve">
+    <value>عمليات الرفع المعلّقة: —</value>
+  </data>
+  <data name="Sync.InitialRemote" xml:space="preserve">
+    <value>التعارضات البعيدة المعلّقة: —</value>
+  </data>
+  <data name="Sync.Reading" xml:space="preserve">
+    <value>جارٍ قراءة حالة المزامنة</value>
+  </data>
+  <data name="Sync.Configure" xml:space="preserve">
+    <value>إعداد التخزين</value>
+  </data>
+  <data name="Sync.RelativePath" xml:space="preserve">
+    <value>مسار الملف بالنسبة إلى مجلد المزامنة</value>
+  </data>
+  <data name="Sync.Availability" xml:space="preserve">
+    <value>التحقق من التوفر</value>
+  </data>
+  <data name="Sync.Pin" xml:space="preserve">
+    <value>الاحتفاظ دائمًا على هذا الجهاز</value>
+  </data>
+  <data name="Sync.Free" xml:space="preserve">
+    <value>تحرير مساحة</value>
+  </data>
+  <data name="Theme.System" xml:space="preserve">
+    <value>استخدام سمة النظام</value>
+  </data>
+  <data name="Theme.Light" xml:space="preserve">
+    <value>فاتح</value>
+  </data>
+  <data name="Theme.Dark" xml:space="preserve">
+    <value>داكن</value>
+  </data>
+  <data name="Error.CatalogVersion" xml:space="preserve">
+    <value>احتفظ بالبيانات الحالية وافتحها بإصدار متوافق من التطبيق.</value>
+  </data>
+  <data name="Error.CatalogFull" xml:space="preserve">
+    <value>حرّر مساحة خارج مجلد بيانات التطبيق، ثم أعد تشغيل التطبيق.</value>
+  </data>
+  <data name="Error.CatalogInUse" xml:space="preserve">
+    <value>انتظر خروج العملية التي تستخدم الفهرس قبل إعادة تشغيل التطبيق.</value>
+  </data>
+  <data name="Error.CatalogCorrupt" xml:space="preserve">
+    <value>احتفظ بقاعدة البيانات والسجل والنسخ الاحتياطية معًا. اتصل بالدعم قبل الاستعادة.</value>
+  </data>
+  <data name="Error.CatalogRecovery" xml:space="preserve">
+    <value>احتفظ بقاعدة البيانات والنسخ الاحتياطية. اتصل بالدعم قبل تغيير المخطط المخزّن.</value>
+  </data>
 </root>

@@ -324,4 +324,274 @@
   <data name="Error.General" xml:space="preserve">
     <value>无法完成此操作。</value>
   </data>
+  <data name="Updates.Title" xml:space="preserve">
+    <value>适配器更新</value>
+  </data>
+  <data name="Updates.Explain" xml:space="preserve">
+    <value>可单独更新每个已安装的适配器并保留现有部署。</value>
+  </data>
+  <data name="Updates.Installed" xml:space="preserve">
+    <value>已安装版本</value>
+  </data>
+  <data name="Updates.Latest" xml:space="preserve">
+    <value>最新版本</value>
+  </data>
+  <data name="Common.Update" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Install.Choose" xml:space="preserve">
+    <value>请选择已签名的 .mpadapter 包。</value>
+  </data>
+  <data name="Install.Package" xml:space="preserve">
+    <value>适配器包</value>
+  </data>
+  <data name="Common.Browse" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="Common.Install" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="Form.Title" xml:space="preserve">
+    <value>配置适配器部署</value>
+  </data>
+  <data name="Form.Name" xml:space="preserve">
+    <value>部署名称</value>
+  </data>
+  <data name="Form.User" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+  <data name="Form.Secret" xml:space="preserve">
+    <value>密码或令牌</value>
+  </data>
+  <data name="Form.Additional" xml:space="preserve">
+    <value>其他非机密设置（JSON）</value>
+  </data>
+  <data name="Form.AdditionalHint" xml:space="preserve">
+    <value>以 JSON 输入字符串设置</value>
+  </data>
+  <data name="Form.Enabled" xml:space="preserve">
+    <value>随 MirrorPulse 启动此部署</value>
+  </data>
+  <data name="Form.Scope" xml:space="preserve">
+    <value>保存只会更新此部署。</value>
+  </data>
+  <data name="Form.Create" xml:space="preserve">
+    <value>创建部署</value>
+  </data>
+  <data name="Form.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Form.LocalSource" xml:space="preserve">
+    <value>本地来源文件夹</value>
+  </data>
+  <data name="Form.SmbSource" xml:space="preserve">
+    <value>网络共享路径</value>
+  </data>
+  <data name="Form.ServerSource" xml:space="preserve">
+    <value>服务器地址</value>
+  </data>
+  <data name="Form.FolderName" xml:space="preserve">
+    <value>MirrorPulse 文件夹 · {0}</value>
+  </data>
+  <data name="Form.Required" xml:space="preserve">
+    <value>请填写此字段。</value>
+  </data>
+  <data name="Trust.Title" xml:space="preserve">
+    <value>开发者模式</value>
+  </data>
+  <data name="Trust.Policy" xml:space="preserve">
+    <value>此版本会检查适配器包签名。</value>
+  </data>
+  <data name="Trust.UnsignedAllow" xml:space="preserve">
+    <value>允许无签名包</value>
+  </data>
+  <data name="Trust.Unsigned" xml:space="preserve">
+    <value>无签名适配器</value>
+  </data>
+  <data name="Adapters.Search" xml:space="preserve">
+    <value>搜索适配器、部署或文件夹</value>
+  </data>
+  <data name="Adapters.SearchName" xml:space="preserve">
+    <value>搜索适配器</value>
+  </data>
+  <data name="Adapters.Sort" xml:space="preserve">
+    <value>排序适配器包</value>
+  </data>
+  <data name="Adapters.Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Adapters.Newest" xml:space="preserve">
+    <value>版本从新到旧</value>
+  </data>
+  <data name="Adapters.Refresh" xml:space="preserve">
+    <value>刷新部署</value>
+  </data>
+  <data name="Adapters.Empty" xml:space="preserve">
+    <value>尚未安装适配器。</value>
+  </data>
+  <data name="Startup.Backup" xml:space="preserve">
+    <value>在本机备份目录数据库</value>
+  </data>
+  <data name="Startup.Wait" xml:space="preserve">
+    <value>正在启动存储</value>
+  </data>
+  <data name="Common.Back" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="Common.Previous" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Common.Next" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="Common.PageNext" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="Conflict.History" xml:space="preserve">
+    <value>操作历史</value>
+  </data>
+  <data name="Conflict.Pending" xml:space="preserve">
+    <value>待处理冲突</value>
+  </data>
+  <data name="Conflict.Filter" xml:space="preserve">
+    <value>按路径、部署或来源筛选当前页</value>
+  </data>
+  <data name="Conflict.Select" xml:space="preserve">
+    <value>选择冲突</value>
+  </data>
+  <data name="Conflict.Remind" xml:space="preserve">
+    <value>一小时后提醒</value>
+  </data>
+  <data name="Conflict.CancelQueued" xml:space="preserve">
+    <value>取消排队操作</value>
+  </data>
+  <data name="Conflict.Action" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Conflict.CopyVersion" xml:space="preserve">
+    <value>单独保存的版本</value>
+  </data>
+  <data name="Conflict.CopyPath" xml:space="preserve">
+    <value>可选。填写同步目录和应用存储目录以外的完整文件路径。</value>
+  </data>
+  <data name="Conflict.Apply" xml:space="preserve">
+    <value>应用决定</value>
+  </data>
+  <data name="Settings.AdapterLanguage" xml:space="preserve">
+    <value>适配器语言（例如 zh-CN）</value>
+  </data>
+  <data name="Settings.Theme" xml:space="preserve">
+    <value>应用主题</value>
+  </data>
+  <data name="Settings.Apply" xml:space="preserve">
+    <value>应用偏好</value>
+  </data>
+  <data name="Settings.StartHelp" xml:space="preserve">
+    <value>选择登录时是否启动。Windows 决定是否允许应用自动启动。</value>
+  </data>
+  <data name="Settings.Start" xml:space="preserve">
+    <value>随 Windows 启动</value>
+  </data>
+  <data name="Settings.Edition" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="Common.Loading" xml:space="preserve">
+    <value>正在加载…</value>
+  </data>
+  <data name="Settings.Cache" xml:space="preserve">
+    <value>文件可用性与上传缓存</value>
+  </data>
+  <data name="Settings.OfflineFiles" xml:space="preserve">
+    <value>同步状态与离线文件</value>
+  </data>
+  <data name="Settings.Trust" xml:space="preserve">
+    <value>适配器包信任</value>
+  </data>
+  <data name="Settings.Maintenance" xml:space="preserve">
+    <value>版本维护</value>
+  </data>
+  <data name="Settings.Reset" xml:space="preserve">
+    <value>重置语言和主题</value>
+  </data>
+  <data name="Settings.InspectRemoval" xml:space="preserve">
+    <value>预览占位符移除</value>
+  </data>
+  <data name="Settings.Disconnect" xml:space="preserve">
+    <value>断开连接…</value>
+  </data>
+  <data name="Settings.PrepareUninstall" xml:space="preserve">
+    <value>准备卸载</value>
+  </data>
+  <data name="Settings.DisconnectEmpty" xml:space="preserve">
+    <value>断开空同步文件夹</value>
+  </data>
+  <data name="Settings.Diagnostics" xml:space="preserve">
+    <value>本地诊断</value>
+  </data>
+  <data name="Settings.DiagnosticsExplain" xml:space="preserve">
+    <value>ZIP 内含 Host 状态、安装数和部署数，保存在此版本的诊断文件夹中。</value>
+  </data>
+  <data name="Settings.IncludeLogs" xml:space="preserve">
+    <value>包含经筛选的诊断日志</value>
+  </data>
+  <data name="Settings.PreviewExport" xml:space="preserve">
+    <value>预览保存位置</value>
+  </data>
+  <data name="Settings.Export" xml:space="preserve">
+    <value>导出诊断信息</value>
+  </data>
+  <data name="Sync.Status" xml:space="preserve">
+    <value>同步状态</value>
+  </data>
+  <data name="Sync.Offline" xml:space="preserve">
+    <value>部分适配器离线</value>
+  </data>
+  <data name="Sync.InitialUploads" xml:space="preserve">
+    <value>待上传：—</value>
+  </data>
+  <data name="Sync.InitialRemote" xml:space="preserve">
+    <value>待处理远端冲突：—</value>
+  </data>
+  <data name="Sync.Reading" xml:space="preserve">
+    <value>正在读取同步状态</value>
+  </data>
+  <data name="Sync.Configure" xml:space="preserve">
+    <value>配置存储</value>
+  </data>
+  <data name="Sync.RelativePath" xml:space="preserve">
+    <value>相对于同步文件夹的文件路径</value>
+  </data>
+  <data name="Sync.Availability" xml:space="preserve">
+    <value>检查可用性</value>
+  </data>
+  <data name="Sync.Pin" xml:space="preserve">
+    <value>始终保留在此设备上</value>
+  </data>
+  <data name="Sync.Free" xml:space="preserve">
+    <value>释放空间</value>
+  </data>
+  <data name="Theme.System" xml:space="preserve">
+    <value>使用系统主题</value>
+  </data>
+  <data name="Theme.Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Theme.Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="Error.CatalogVersion" xml:space="preserve">
+    <value>保留现有数据，并使用兼容版本打开。</value>
+  </data>
+  <data name="Error.CatalogFull" xml:space="preserve">
+    <value>在应用数据目录之外释放空间，然后重启应用。</value>
+  </data>
+  <data name="Error.CatalogInUse" xml:space="preserve">
+    <value>请等待当前占用目录数据库的进程退出，再重启应用。</value>
+  </data>
+  <data name="Error.CatalogCorrupt" xml:space="preserve">
+    <value>将数据库、日志和备份一并保留。恢复前请联系支持。</value>
+  </data>
+  <data name="Error.CatalogRecovery" xml:space="preserve">
+    <value>保留数据库和备份。在更改存储架构前联系支持。</value>
+  </data>
 </root>

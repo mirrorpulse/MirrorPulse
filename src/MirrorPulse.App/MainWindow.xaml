@@ -51,18 +51,18 @@
                 <InfoBar x:Name="OperationBar" IsOpen="False" IsClosable="False"
                          AutomationProperties.AutomationId="OperationStatus" AutomationProperties.LiveSetting="Polite">
                     <InfoBar.ActionButton>
-                        <Button x:Name="CancelOperation" Content="Cancel" Click="CancelOperation_Click" />
+                        <Button x:Name="CancelOperation" Content="{StaticResource Common.Cancel}" Click="CancelOperation_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <InfoBar x:Name="RecoveryBar" Grid.Row="1" IsOpen="False" Severity="Error"
                          AutomationProperties.AutomationId="CatalogRecovery" AutomationProperties.LiveSetting="Assertive">
                     <InfoBar.ActionButton>
-                        <Button x:Name="BackupCatalog" Content="Back up catalog locally" Click="BackupCatalog_Click" />
+                        <Button x:Name="BackupCatalog" Content="{StaticResource Startup.Backup}" Click="BackupCatalog_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <Frame x:Name="RootFrame" Grid.Row="2" />
             </Grid>
         </NavigationView>
-        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="Starting storage" />
+        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{StaticResource Startup.Wait}" />
     </Grid>
 </Window>

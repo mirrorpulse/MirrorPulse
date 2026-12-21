@@ -1,6 +1,8 @@
 using Microsoft.Windows.AppNotifications;
 using MirrorPulse.Core.Conflicts;
-using MirrorPulse.Localization;
+using MirrorPulse.Core.Localization;
+using Windows.Storage;
+using Windows.System.UserProfile;
 using static System.Security.SecurityElement;
 
 namespace MirrorPulse.Host;
@@ -37,7 +39,17 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
         }
 
         string target = ConflictNavigation.Create(conflict.ConflictId).AbsoluteUri;
-        var text = WindowsProductPreferences.SelectLanguage();
+        string? preferred = null;
+        try
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ProductText.DisplayLanguagePreference, out var value))
+                preferred = value as string;
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // A development Host can run without package preferences.
+        }
+        var text = ProductText.Select(preferred, GlobalizationPreferences.Languages);
         string title = Escape(text.Get("Notice.Title"))!;
         string body = Escape(text.Format("Notice.Body", text.LeftToRight(conflict.RelativePath)))!;
         string open = Escape(text.Get("Notice.Open"))!;

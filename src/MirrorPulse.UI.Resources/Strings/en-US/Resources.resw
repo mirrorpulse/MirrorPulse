@@ -324,4 +324,274 @@
   <data name="Error.General" xml:space="preserve">
     <value>The operation could not be completed.</value>
   </data>
+  <data name="Updates.Title" xml:space="preserve">
+    <value>Adapter updates</value>
+  </data>
+  <data name="Updates.Explain" xml:space="preserve">
+    <value>Update each installed Adapter independently while preserving its configured instances.</value>
+  </data>
+  <data name="Updates.Installed" xml:space="preserve">
+    <value>Installed version</value>
+  </data>
+  <data name="Updates.Latest" xml:space="preserve">
+    <value>Latest version</value>
+  </data>
+  <data name="Common.Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Install.Choose" xml:space="preserve">
+    <value>Select a signed .mpadapter package.</value>
+  </data>
+  <data name="Install.Package" xml:space="preserve">
+    <value>Adapter package</value>
+  </data>
+  <data name="Common.Browse" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="Common.Install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Form.Title" xml:space="preserve">
+    <value>Configure Adapter instance</value>
+  </data>
+  <data name="Form.Name" xml:space="preserve">
+    <value>Instance name</value>
+  </data>
+  <data name="Form.User" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="Form.Secret" xml:space="preserve">
+    <value>Password or token</value>
+  </data>
+  <data name="Form.Additional" xml:space="preserve">
+    <value>Additional non-secret settings (JSON)</value>
+  </data>
+  <data name="Form.AdditionalHint" xml:space="preserve">
+    <value>Enter string settings as JSON</value>
+  </data>
+  <data name="Form.Enabled" xml:space="preserve">
+    <value>Start this instance with MirrorPulse</value>
+  </data>
+  <data name="Form.Scope" xml:space="preserve">
+    <value>Saving updates only this deployment.</value>
+  </data>
+  <data name="Form.Create" xml:space="preserve">
+    <value>Create instance</value>
+  </data>
+  <data name="Form.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Form.LocalSource" xml:space="preserve">
+    <value>Local source directory</value>
+  </data>
+  <data name="Form.SmbSource" xml:space="preserve">
+    <value>Network share path</value>
+  </data>
+  <data name="Form.ServerSource" xml:space="preserve">
+    <value>Server endpoint</value>
+  </data>
+  <data name="Form.FolderName" xml:space="preserve">
+    <value>MirrorPulse folder · {0}</value>
+  </data>
+  <data name="Form.Required" xml:space="preserve">
+    <value>Enter a value for this field.</value>
+  </data>
+  <data name="Trust.Title" xml:space="preserve">
+    <value>Developer mode</value>
+  </data>
+  <data name="Trust.Policy" xml:space="preserve">
+    <value>This edition verifies Adapter package signatures.</value>
+  </data>
+  <data name="Trust.UnsignedAllow" xml:space="preserve">
+    <value>Allow unsigned packages</value>
+  </data>
+  <data name="Trust.Unsigned" xml:space="preserve">
+    <value>Unsigned Adapters</value>
+  </data>
+  <data name="Adapters.Search" xml:space="preserve">
+    <value>Search adapters, deployments or folders</value>
+  </data>
+  <data name="Adapters.SearchName" xml:space="preserve">
+    <value>Search adapters</value>
+  </data>
+  <data name="Adapters.Sort" xml:space="preserve">
+    <value>Sort packages</value>
+  </data>
+  <data name="Adapters.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Adapters.Newest" xml:space="preserve">
+    <value>Newest version</value>
+  </data>
+  <data name="Adapters.Refresh" xml:space="preserve">
+    <value>Refresh deployments</value>
+  </data>
+  <data name="Adapters.Empty" xml:space="preserve">
+    <value>No Adapters are installed yet.</value>
+  </data>
+  <data name="Startup.Backup" xml:space="preserve">
+    <value>Back up catalog locally</value>
+  </data>
+  <data name="Startup.Wait" xml:space="preserve">
+    <value>Starting storage</value>
+  </data>
+  <data name="Common.Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Common.Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Common.Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Common.PageNext" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="Conflict.History" xml:space="preserve">
+    <value>Operation history</value>
+  </data>
+  <data name="Conflict.Pending" xml:space="preserve">
+    <value>Pending conflicts</value>
+  </data>
+  <data name="Conflict.Filter" xml:space="preserve">
+    <value>Filter this page by path, deployment or source</value>
+  </data>
+  <data name="Conflict.Select" xml:space="preserve">
+    <value>Select a conflict</value>
+  </data>
+  <data name="Conflict.Remind" xml:space="preserve">
+    <value>Remind me in an hour</value>
+  </data>
+  <data name="Conflict.CancelQueued" xml:space="preserve">
+    <value>Cancel queued action</value>
+  </data>
+  <data name="Conflict.Action" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="Conflict.CopyVersion" xml:space="preserve">
+    <value>Version to save separately</value>
+  </data>
+  <data name="Conflict.CopyPath" xml:space="preserve">
+    <value>Optional full file path outside sync and app storage</value>
+  </data>
+  <data name="Conflict.Apply" xml:space="preserve">
+    <value>Apply decision</value>
+  </data>
+  <data name="Settings.AdapterLanguage" xml:space="preserve">
+    <value>Adapter language (for example, en-US)</value>
+  </data>
+  <data name="Settings.Theme" xml:space="preserve">
+    <value>App theme</value>
+  </data>
+  <data name="Settings.Apply" xml:space="preserve">
+    <value>Apply preferences</value>
+  </data>
+  <data name="Settings.StartHelp" xml:space="preserve">
+    <value>Choose your sign-in preference. Windows controls whether startup is allowed.</value>
+  </data>
+  <data name="Settings.Start" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Settings.Edition" xml:space="preserve">
+    <value>Edition</value>
+  </data>
+  <data name="Common.Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="Settings.Cache" xml:space="preserve">
+    <value>File availability and upload cache</value>
+  </data>
+  <data name="Settings.OfflineFiles" xml:space="preserve">
+    <value>Sync status and offline files</value>
+  </data>
+  <data name="Settings.Trust" xml:space="preserve">
+    <value>Adapter package trust</value>
+  </data>
+  <data name="Settings.Maintenance" xml:space="preserve">
+    <value>Edition maintenance</value>
+  </data>
+  <data name="Settings.Reset" xml:space="preserve">
+    <value>Reset language and theme</value>
+  </data>
+  <data name="Settings.InspectRemoval" xml:space="preserve">
+    <value>Preview placeholder removal</value>
+  </data>
+  <data name="Settings.Disconnect" xml:space="preserve">
+    <value>Disconnect…</value>
+  </data>
+  <data name="Settings.PrepareUninstall" xml:space="preserve">
+    <value>Prepare to uninstall</value>
+  </data>
+  <data name="Settings.DisconnectEmpty" xml:space="preserve">
+    <value>Disconnect empty sync folder</value>
+  </data>
+  <data name="Settings.Diagnostics" xml:space="preserve">
+    <value>Local diagnostics</value>
+  </data>
+  <data name="Settings.DiagnosticsExplain" xml:space="preserve">
+    <value>The ZIP contains Host state and installation and deployment counts. It stays in this edition’s diagnostics folder.</value>
+  </data>
+  <data name="Settings.IncludeLogs" xml:space="preserve">
+    <value>Include filtered diagnostic logs</value>
+  </data>
+  <data name="Settings.PreviewExport" xml:space="preserve">
+    <value>Preview destination</value>
+  </data>
+  <data name="Settings.Export" xml:space="preserve">
+    <value>Export diagnostics</value>
+  </data>
+  <data name="Sync.Status" xml:space="preserve">
+    <value>Sync status</value>
+  </data>
+  <data name="Sync.Offline" xml:space="preserve">
+    <value>Some Adapters are offline</value>
+  </data>
+  <data name="Sync.InitialUploads" xml:space="preserve">
+    <value>Pending uploads: —</value>
+  </data>
+  <data name="Sync.InitialRemote" xml:space="preserve">
+    <value>Pending remote conflicts: —</value>
+  </data>
+  <data name="Sync.Reading" xml:space="preserve">
+    <value>Reading sync status</value>
+  </data>
+  <data name="Sync.Configure" xml:space="preserve">
+    <value>Configure storage</value>
+  </data>
+  <data name="Sync.RelativePath" xml:space="preserve">
+    <value>File path relative to the sync folder</value>
+  </data>
+  <data name="Sync.Availability" xml:space="preserve">
+    <value>Check availability</value>
+  </data>
+  <data name="Sync.Pin" xml:space="preserve">
+    <value>Always keep on this device</value>
+  </data>
+  <data name="Sync.Free" xml:space="preserve">
+    <value>Free up space</value>
+  </data>
+  <data name="Theme.System" xml:space="preserve">
+    <value>Use system theme</value>
+  </data>
+  <data name="Theme.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Theme.Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Error.CatalogVersion" xml:space="preserve">
+    <value>Keep the existing data and open it with a compatible version of the app.</value>
+  </data>
+  <data name="Error.CatalogFull" xml:space="preserve">
+    <value>Free space outside the app data directory, then restart the app.</value>
+  </data>
+  <data name="Error.CatalogInUse" xml:space="preserve">
+    <value>Wait for the other owner to exit before restarting the app.</value>
+  </data>
+  <data name="Error.CatalogCorrupt" xml:space="preserve">
+    <value>Keep the database, journal and backups together. Contact support before restoring.</value>
+  </data>
+  <data name="Error.CatalogRecovery" xml:space="preserve">
+    <value>Keep the database and backups. Contact support before changing the stored schema.</value>
+  </data>
 </root>

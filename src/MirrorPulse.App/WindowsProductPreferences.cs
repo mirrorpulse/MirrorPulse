@@ -2,14 +2,13 @@ using MirrorPulse.Core.Localization;
 using Windows.Storage;
 using Windows.System.UserProfile;
 
-namespace MirrorPulse.Localization;
+namespace MirrorPulse.App;
 
 // Packaged desktop processes share only the current edition's Windows local settings.
 internal static class WindowsProductPreferences
 {
-    internal const string DisplayLanguage = "DisplayLanguage";
-
-    internal static ProductText SelectLanguage() => ProductText.Select(Read(DisplayLanguage), GlobalizationPreferences.Languages);
+    internal static ProductText SelectLanguage() =>
+        ProductText.Select(Read(ProductText.DisplayLanguagePreference), GlobalizationPreferences.Languages);
 
     internal static string? Read(string key)
     {

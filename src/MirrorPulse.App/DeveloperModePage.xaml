@@ -8,10 +8,10 @@
     mc:Ignorable="d">
 
     <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-        <TextBlock Text="Developer mode" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="Package trust is enforced by this edition." TextWrapping="Wrap" />
-        <ToggleSwitch x:Name="DeveloperModeToggle" Header="Allow unsigned packages" IsEnabled="False" />
-        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="Unsigned Adapters" Message="Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter." />
+        <TextBlock Text="{StaticResource Trust.Title}" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{StaticResource Trust.Policy}" TextWrapping="Wrap" />
+        <ToggleSwitch x:Name="DeveloperModeToggle" Header="{StaticResource Trust.UnsignedAllow}" IsEnabled="False" />
+        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="{StaticResource Trust.Unsigned}" Message="Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter." />
         <TextBlock x:Name="DeveloperModeStatusText" TextWrapping="Wrap" />
     </StackPanel>
 </Page>

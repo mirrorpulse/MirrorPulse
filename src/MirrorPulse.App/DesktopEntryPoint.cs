@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -9,17 +10,17 @@ internal static class DesktopEntryPoint
 {
 #if !MIRRORPULSE_SHELL_PROBE
     [STAThread]
-    private static Task Main() => RunAsync();
+    private static void Main() => Run();
 #endif
 
-    internal static async Task RunAsync()
+    internal static void Run()
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
         var owner = AppInstance.FindOrRegisterForKey(ProductInfo.Edition.IdentityPrefix);
         if (!owner.IsCurrent)
         {
-            if (activation is not null) await owner.RedirectActivationToAsync(activation);
+            if (activation is not null) Redirect(owner, activation);
             return;
         }
 
@@ -47,4 +48,21 @@ internal static class DesktopEntryPoint
             queue.TryEnqueue(Drain);
         });
     }
+
+    private static void Redirect(AppInstance owner, AppActivationArguments activation)
+    {
+        // The native entry point must carry STAThread. Keep COM dispatching until
+        // the existing window owner accepts the payload.
+        var redirect = Task.Run(async () => await owner.RedirectActivationToAsync(activation));
+        var wait = ((IAsyncResult)redirect).AsyncWaitHandle;
+        nint handle = wait.SafeWaitHandle.DangerousGetHandle();
+        int result = CoWaitForMultipleObjects(0, 15_000, 1, ref handle, out _);
+        GC.KeepAlive(wait);
+        Marshal.ThrowExceptionForHR(result);
+        redirect.GetAwaiter().GetResult();
+    }
+
+    [DllImport("ole32.dll", ExactSpelling = true)]
+    private static extern int CoWaitForMultipleObjects(uint flags, uint timeout, uint count,
+        ref nint handles, out uint index);
 }

@@ -49,4 +49,20 @@ public sealed class MirrorPulseEditionTests
         Assert.ThrowsExactly<ArgumentException>(() => new MirrorPulseEdition("sample_drive", "Sample drive", CustomProviderId));
         Assert.ThrowsExactly<ArgumentException>(() => new MirrorPulseEdition("../sample-drive", "Sample drive", CustomProviderId));
     }
+
+    [TestMethod]
+    public void StandardEditionAcceptsOnlyTheCompleteOfficialBundle()
+    {
+        const string bundle = "com.mirrorpulse.adapter.local,com.mirrorpulse.adapter.webdav,com.mirrorpulse.adapter.smb";
+        var edition = new MirrorPulseEdition("standard", "MirrorPulse", StandardProviderId, bundle);
+        Assert.AreEqual(3, edition.DefaultAdapterIds.Count);
+        Assert.IsNull(edition.DirectAdapterId);
+        foreach (string rejected in new[] {
+            "com.mirrorpulse.adapter.local",
+            bundle.Replace(".smb", ".ftp", StringComparison.Ordinal),
+            bundle.Replace(".smb", ".webdav", StringComparison.Ordinal) })
+            Assert.ThrowsExactly<ArgumentException>(() => new MirrorPulseEdition("standard", "MirrorPulse", StandardProviderId, rejected));
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            new MirrorPulseEdition("standard", "MirrorPulse", StandardProviderId, bundle, directAdapter: true));
+    }
 }

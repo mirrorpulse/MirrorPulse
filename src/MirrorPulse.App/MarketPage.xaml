@@ -8,7 +8,7 @@
             <FontIcon Glyph="&#xE719;" FontSize="56" HorizontalAlignment="Left" />
             <TextBlock Text="{StaticResource Market.Soon}" AutomationProperties.AutomationId="MarketPreview" FontSize="24" FontWeight="SemiBold" />
             <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" />
-            <Button x:Name="InstallPackage" Content="Install a signed package" />
+            <Button x:Name="InstallPackage" Content="{StaticResource Adapter.Install}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

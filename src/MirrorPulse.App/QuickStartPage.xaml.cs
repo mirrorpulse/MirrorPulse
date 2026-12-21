@@ -1,10 +1,10 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Contracts;
-using MirrorPulse.Localization;
 using Windows.Storage;
 using Windows.System;
 
@@ -15,6 +15,7 @@ internal sealed record FirstDeployment(string InstallId);
 public sealed partial class QuickStartPage : Page
 {
     private const string DismissedSetting = "QuickStartDismissed";
+    private static bool _dismissedForSession;
     private CancellationTokenSource? _request;
     private string? _instanceId;
     private string? _folder;
@@ -27,7 +28,7 @@ public sealed partial class QuickStartPage : Page
         Unloaded += (_, _) => _request?.Cancel();
     }
 
-    internal static bool ShouldOffer => WindowsProductPreferences.Read(DismissedSetting) is null;
+    internal static bool ShouldOffer => !_dismissedForSession && WindowsProductPreferences.Read(DismissedSetting) is null;
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -65,7 +66,12 @@ public sealed partial class QuickStartPage : Page
                     .GroupBy(item => item.AdapterId, StringComparer.Ordinal)
                     .Select(group => group.OrderByDescending(item => AdapterPackageVersion.Parse(item.Version)).First())
                     .OrderBy(item => item.Form!.Title, StringComparer.Create(AppLanguage.Text.Culture, ignoreCase: true))
-                    .Select(item => new ComboBoxItem { Content = item.Form!.Title, Tag = item.InstallId })
+                    .Select(item =>
+                    {
+                        var choice = new ComboBoxItem { Content = item.Form!.Title, Tag = item.InstallId };
+                        AutomationProperties.SetAutomationId(choice, "SetupAdapter." + item.AdapterId);
+                        return choice;
+                    })
                     .ToArray();
                 Sources.SelectedIndex = Sources.Items.Count == 0 ? -1 : 0;
                 Continue.IsEnabled = Sources.SelectedIndex >= 0;
@@ -141,7 +147,12 @@ public sealed partial class QuickStartPage : Page
 
     private void Later_Click(object sender, RoutedEventArgs args)
     {
-        WindowsProductPreferences.Write(DismissedSetting, "1");
+        _dismissedForSession = true;
+        try { WindowsProductPreferences.Write(DismissedSetting, "1"); }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // An unpackaged development process may not have a Windows settings store.
+        }
         ((App)Application.Current).CurrentWindow.NavigateHome();
     }
 }
