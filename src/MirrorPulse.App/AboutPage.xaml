@@ -8,7 +8,14 @@
             <TextBlock x:Name="ProductTitle" AutomationProperties.AutomationId="AboutProduct" FontSize="28" TextWrapping="Wrap" />
             <TextBlock x:Name="AppVersion" IsTextSelectionEnabled="True" />
             <TextBlock Text="MirrorPulse Team" AutomationProperties.AutomationId="AboutTeam" />
-            <TextBlock x:Name="PackageIdentity" AutomationProperties.AutomationId="AboutPackage" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+            <TextBlock x:Name="PackageIdentity" FlowDirection="LeftToRight" AutomationProperties.AutomationId="AboutPackage"
+                       IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+            <Button x:Name="CheckForUpdates" Content="{StaticResource Store.Check}" Click="CheckForUpdates_Click"
+                    AutomationProperties.AutomationId="StoreUpdateCheck" />
+            <Button x:Name="CancelCheck" Content="{StaticResource Common.Cancel}" Click="CancelCheck_Click" Visibility="Collapsed" />
+            <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="StoreUpdateState" />
+            <Button x:Name="OpenStore" Content="{StaticResource Store.Open}" Click="OpenStore_Click" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>
 </Page>

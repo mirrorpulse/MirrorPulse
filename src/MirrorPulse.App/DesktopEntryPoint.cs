@@ -1,0 +1,50 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using MirrorPulse.Core;
+
+namespace MirrorPulse.App;
+
+internal static class DesktopEntryPoint
+{
+#if !MIRRORPULSE_SHELL_PROBE
+    [STAThread]
+    private static Task Main() => RunAsync();
+#endif
+
+    internal static async Task RunAsync()
+    {
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+        var owner = AppInstance.FindOrRegisterForKey(ProductInfo.Edition.IdentityPrefix);
+        if (!owner.IsCurrent)
+        {
+            if (activation is not null) await owner.RedirectActivationToAsync(activation);
+            return;
+        }
+
+        // Receipt of a redirected activation can precede XAML startup.
+        var pending = new System.Collections.Concurrent.ConcurrentQueue<AppActivationArguments>();
+        DispatcherQueue? dispatcher = null;
+        App? app = null;
+        void Drain()
+        {
+            while (pending.TryDequeue(out var next))
+                app!.HandleActivation(next);
+        }
+
+        owner.Activated += (_, next) =>
+        {
+            pending.Enqueue(next);
+            Volatile.Read(ref dispatcher)?.TryEnqueue(Drain);
+        };
+        Application.Start(_ =>
+        {
+            var queue = DispatcherQueue.GetForCurrentThread();
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
+            app = new App(activation);
+            Volatile.Write(ref dispatcher, queue);
+            queue.TryEnqueue(Drain);
+        });
+    }
+}

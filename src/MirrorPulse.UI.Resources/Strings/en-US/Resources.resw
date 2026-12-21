@@ -22,7 +22,7 @@
     <value>Sync conflict</value>
   </data>
   <data name="Privacy.LocalOnly" xml:space="preserve">
-    <value>Data stays on this device</value>
+    <value>Diagnostics stay on this device</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
     <value>MirrorPulse application</value>
@@ -38,5 +38,200 @@
   </data>
   <data name="Accessibility.SyncStatus.Name" xml:space="preserve">
     <value>Synchronization status</value>
+  </data>
+  <data name="Navigation.Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Navigation.Conflicts" xml:space="preserve">
+    <value>Conflict center</value>
+  </data>
+  <data name="Navigation.Market" xml:space="preserve">
+    <value>Market</value>
+  </data>
+  <data name="Navigation.Adapters" xml:space="preserve">
+    <value>Adapters</value>
+  </data>
+  <data name="Navigation.About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Common.Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="QuickStart.Title" xml:space="preserve">
+    <value>Quick start</value>
+  </data>
+  <data name="QuickStart.Welcome" xml:space="preserve">
+    <value>Welcome to {0}</value>
+  </data>
+  <data name="QuickStart.DataFlow" xml:space="preserve">
+    <value>MirrorPulse shows your source in a separate folder in File Explorer. Opening an online file downloads it. Supported edits sync through the selected Adapter.</value>
+  </data>
+  <data name="QuickStart.PathLabel" xml:space="preserve">
+    <value>Location in File Explorer</value>
+  </data>
+  <data name="QuickStart.Source" xml:space="preserve">
+    <value>Storage source</value>
+  </data>
+  <data name="QuickStart.LocalOffline" xml:space="preserve">
+    <value>Choose Local to connect a folder on this PC without internet access.</value>
+  </data>
+  <data name="QuickStart.Configure" xml:space="preserve">
+    <value>Configure source</value>
+  </data>
+  <data name="QuickStart.FirstFile" xml:space="preserve">
+    <value>Once the folder is ready, open a file in Explorer. Use a test file to try a supported edit.</value>
+  </data>
+  <data name="QuickStart.Explorer" xml:space="preserve">
+    <value>Open in File Explorer</value>
+  </data>
+  <data name="QuickStart.Later" xml:space="preserve">
+    <value>Set up later</value>
+  </data>
+  <data name="QuickStart.Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="QuickStart.Checking" xml:space="preserve">
+    <value>Checking storage…</value>
+  </data>
+  <data name="QuickStart.PickSource" xml:space="preserve">
+    <value>Choose a source to continue.</value>
+  </data>
+  <data name="QuickStart.NoSource" xml:space="preserve">
+    <value>No signed source is available. Check installed Adapters and refresh.</value>
+  </data>
+  <data name="QuickStart.Ready" xml:space="preserve">
+    <value>The folder is ready. The first scan succeeded.</value>
+  </data>
+  <data name="QuickStart.Review" xml:space="preserve">
+    <value>Storage needs review. Check recovery information and sync status.</value>
+  </data>
+  <data name="QuickStart.Disabled" xml:space="preserve">
+    <value>This deployment is disabled. Enable it to begin synchronization.</value>
+  </data>
+  <data name="QuickStart.CheckSettings" xml:space="preserve">
+    <value>The source needs attention. Check the deployment settings and its connection.</value>
+  </data>
+  <data name="QuickStart.SyncPending" xml:space="preserve">
+    <value>Waiting for the first successful scan. Refresh to check progress.</value>
+  </data>
+  <data name="QuickStart.Retry" xml:space="preserve">
+    <value>Storage is unavailable. Check the Host connection and refresh.</value>
+  </data>
+  <data name="QuickStart.ExplorerFailed" xml:space="preserve">
+    <value>The folder could not be opened. Refresh to check that it is available.</value>
+  </data>
+  <data name="Home.Reading" xml:space="preserve">
+    <value>Reading storage status…</value>
+  </data>
+  <data name="Home.Sync" xml:space="preserve">
+    <value>Synchronization</value>
+  </data>
+  <data name="Home.SyncDetails" xml:space="preserve">
+    <value>Sync details</value>
+  </data>
+  <data name="Home.Attention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="Home.PrivacyDetail" xml:space="preserve">
+    <value>Usage data and diagnostics are never uploaded automatically.</value>
+  </data>
+  <data name="Home.Manage" xml:space="preserve">
+    <value>Manage Adapters</value>
+  </data>
+  <data name="Home.Empty" xml:space="preserve">
+    <value>No storage is connected. Open Quick start to set up a folder.</value>
+  </data>
+  <data name="Home.Deployments" xml:space="preserve">
+    <value>Deployments: {0:N0} · Connected: {1:N0}</value>
+  </data>
+  <data name="Home.Counts" xml:space="preserve">
+    <value>Pending uploads: {0:N0} · Remote conflicts: {1:N0} · Upload conflicts: {2:N0}</value>
+  </data>
+  <data name="Home.Review" xml:space="preserve">
+    <value>Check the deployments marked for attention below.</value>
+  </data>
+  <data name="Home.Background" xml:space="preserve">
+    <value>Check sync details for background errors.</value>
+  </data>
+  <data name="Settings.DisplayLanguage" xml:space="preserve">
+    <value>Display language</value>
+  </data>
+  <data name="Settings.SystemLanguage" xml:space="preserve">
+    <value>Use Windows language</value>
+  </data>
+  <data name="Settings.LanguageRestart" xml:space="preserve">
+    <value>Exit the app and open it again to change the display language.</value>
+  </data>
+  <data name="Settings.LanguageFailed" xml:space="preserve">
+    <value>The language preference could not be saved.</value>
+  </data>
+  <data name="Settings.Quit" xml:space="preserve">
+    <value>Exit and stop syncing</value>
+  </data>
+  <data name="Settings.QuitConfirm" xml:space="preserve">
+    <value>Exit and stop syncing?</value>
+  </data>
+  <data name="Settings.QuitHelp" xml:space="preserve">
+    <value>Sync for this edition will stop. Open the app again to resume.</value>
+  </data>
+  <data name="Settings.QuitWait" xml:space="preserve">
+    <value>Waiting for sync to stop…</value>
+  </data>
+  <data name="Settings.QuitFailed" xml:space="preserve">
+    <value>Could not confirm that sync stopped. Try again.</value>
+  </data>
+  <data name="Store.Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Store.Check" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Store.Open" xml:space="preserve">
+    <value>Open Microsoft Store</value>
+  </data>
+  <data name="Store.Checking" xml:space="preserve">
+    <value>Checking Microsoft Store…</value>
+  </data>
+  <data name="Store.StoreUnavailable" xml:space="preserve">
+    <value>Microsoft Store is unavailable on this device.</value>
+  </data>
+  <data name="Store.NotListed" xml:space="preserve">
+    <value>This installation has no confirmed Microsoft Store listing.</value>
+  </data>
+  <data name="Store.Offline" xml:space="preserve">
+    <value>Connect to the internet to check for updates.</value>
+  </data>
+  <data name="Store.Failed" xml:space="preserve">
+    <value>The Store update check could not be completed. Try again later.</value>
+  </data>
+  <data name="Store.Current" xml:space="preserve">
+    <value>Microsoft Store has no updates for this edition.</value>
+  </data>
+  <data name="Store.Available" xml:space="preserve">
+    <value>An update for this edition is available in Microsoft Store.</value>
+  </data>
+  <data name="Store.Cancelled" xml:space="preserve">
+    <value>Update check cancelled.</value>
+  </data>
+  <data name="Notice.Title" xml:space="preserve">
+    <value>File conflict needs attention</value>
+  </data>
+  <data name="Notice.Body" xml:space="preserve">
+    <value>Review the conflict for {0}.</value>
+  </data>
+  <data name="Notice.Open" xml:space="preserve">
+    <value>View conflict</value>
+  </data>
+  <data name="Notice.Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="Market.Soon" xml:space="preserve">
+    <value>Coming soon</value>
   </data>
 </root>

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="App.DisplayName" xml:space="preserve">
+    <value>MirrorPulse</value>
+  </data>
+  <data name="App.Description" xml:space="preserve">
+    <value>ملفات سحابية لمهايئات التخزين</value>
+  </data>
+  <data name="Settings.Title" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Adapter.Install" xml:space="preserve">
+    <value>تثبيت مهايئ</value>
+  </data>
+  <data name="Adapter.Enable" xml:space="preserve">
+    <value>تمكين المهايئ</value>
+  </data>
+  <data name="Auth.SignIn" xml:space="preserve">
+    <value>تسجيل الدخول</value>
+  </data>
+  <data name="Sync.Conflict" xml:space="preserve">
+    <value>تعارض المزامنة</value>
+  </data>
+  <data name="Privacy.LocalOnly" xml:space="preserve">
+    <value>تبقى بيانات التشخيص على هذا الجهاز</value>
+  </data>
+  <data name="Accessibility.AppShell.Name" xml:space="preserve">
+    <value>تطبيق MirrorPulse</value>
+  </data>
+  <data name="Accessibility.Navigation.Name" xml:space="preserve">
+    <value>التنقل الرئيسي</value>
+  </data>
+  <data name="Accessibility.AdapterList.Name" xml:space="preserve">
+    <value>المهايئات المثبتة</value>
+  </data>
+  <data name="Accessibility.InstallButton.Name" xml:space="preserve">
+    <value>زر تثبيت المهايئ</value>
+  </data>
+  <data name="Accessibility.SyncStatus.Name" xml:space="preserve">
+    <value>حالة المزامنة</value>
+  </data>
+  <data name="Navigation.Home" xml:space="preserve">
+    <value>الصفحة الرئيسية</value>
+  </data>
+  <data name="Navigation.Conflicts" xml:space="preserve">
+    <value>مركز التعارضات</value>
+  </data>
+  <data name="Navigation.Market" xml:space="preserve">
+    <value>المتجر</value>
+  </data>
+  <data name="Navigation.Adapters" xml:space="preserve">
+    <value>المهايئات</value>
+  </data>
+  <data name="Navigation.About" xml:space="preserve">
+    <value>حول التطبيق</value>
+  </data>
+  <data name="Common.Refresh" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>إغلاق</value>
+  </data>
+  <data name="QuickStart.Title" xml:space="preserve">
+    <value>البدء السريع</value>
+  </data>
+  <data name="QuickStart.Welcome" xml:space="preserve">
+    <value>مرحبًا بك في {0}</value>
+  </data>
+  <data name="QuickStart.DataFlow" xml:space="preserve">
+    <value>يعرض MirrorPulse المصدر في مجلد مستقل في مستكشف الملفات. يؤدي فتح ملف متصل بالإنترنت إلى تنزيله. تُزامَن التعديلات المدعومة عبر المهايئ المحدد.</value>
+  </data>
+  <data name="QuickStart.PathLabel" xml:space="preserve">
+    <value>الموقع في مستكشف الملفات</value>
+  </data>
+  <data name="QuickStart.Source" xml:space="preserve">
+    <value>مصدر التخزين</value>
+  </data>
+  <data name="QuickStart.LocalOffline" xml:space="preserve">
+    <value>اختر «محلي» للاتصال بمجلد على هذا الكمبيوتر دون إنترنت.</value>
+  </data>
+  <data name="QuickStart.Configure" xml:space="preserve">
+    <value>إعداد المصدر</value>
+  </data>
+  <data name="QuickStart.FirstFile" xml:space="preserve">
+    <value>بعد تجهيز المجلد، افتح ملفًا في مستكشف الملفات. استخدم ملف اختبار لتجربة تعديل مدعوم.</value>
+  </data>
+  <data name="QuickStart.Explorer" xml:space="preserve">
+    <value>فتح في مستكشف الملفات</value>
+  </data>
+  <data name="QuickStart.Later" xml:space="preserve">
+    <value>الإعداد لاحقًا</value>
+  </data>
+  <data name="QuickStart.Done" xml:space="preserve">
+    <value>تم</value>
+  </data>
+  <data name="QuickStart.Checking" xml:space="preserve">
+    <value>جارٍ التحقق من التخزين…</value>
+  </data>
+  <data name="QuickStart.PickSource" xml:space="preserve">
+    <value>اختر مصدرًا للمتابعة.</value>
+  </data>
+  <data name="QuickStart.NoSource" xml:space="preserve">
+    <value>لا يتوفر مصدر موقّع. تحقق من المهايئات المثبتة ثم حدّث الصفحة.</value>
+  </data>
+  <data name="QuickStart.Ready" xml:space="preserve">
+    <value>المجلد جاهز. اكتمل الفحص الأول بنجاح.</value>
+  </data>
+  <data name="QuickStart.Review" xml:space="preserve">
+    <value>يحتاج التخزين إلى المراجعة. تحقق من معلومات الاسترداد وحالة المزامنة.</value>
+  </data>
+  <data name="QuickStart.Disabled" xml:space="preserve">
+    <value>هذا النشر معطّل. فعّله لبدء المزامنة.</value>
+  </data>
+  <data name="QuickStart.CheckSettings" xml:space="preserve">
+    <value>يحتاج المصدر إلى الانتباه. تحقق من إعدادات النشر والاتصال.</value>
+  </data>
+  <data name="QuickStart.SyncPending" xml:space="preserve">
+    <value>في انتظار نجاح الفحص الأول. حدّث الصفحة للتحقق من التقدم.</value>
+  </data>
+  <data name="QuickStart.Retry" xml:space="preserve">
+    <value>التخزين غير متاح. تحقق من الاتصال بالمضيف ثم حدّث الصفحة.</value>
+  </data>
+  <data name="QuickStart.ExplorerFailed" xml:space="preserve">
+    <value>تعذر فتح المجلد. حدّث الصفحة للتحقق من توفره.</value>
+  </data>
+  <data name="Home.Reading" xml:space="preserve">
+    <value>جارٍ قراءة حالة التخزين…</value>
+  </data>
+  <data name="Home.Sync" xml:space="preserve">
+    <value>المزامنة</value>
+  </data>
+  <data name="Home.SyncDetails" xml:space="preserve">
+    <value>تفاصيل المزامنة</value>
+  </data>
+  <data name="Home.Attention" xml:space="preserve">
+    <value>يتطلب الانتباه</value>
+  </data>
+  <data name="Home.PrivacyDetail" xml:space="preserve">
+    <value>لا تُرفع بيانات الاستخدام والتشخيص تلقائيًا.</value>
+  </data>
+  <data name="Home.Manage" xml:space="preserve">
+    <value>إدارة المهايئات</value>
+  </data>
+  <data name="Home.Empty" xml:space="preserve">
+    <value>لا يوجد تخزين متصل. افتح «البدء السريع» لإعداد مجلد.</value>
+  </data>
+  <data name="Home.Deployments" xml:space="preserve">
+    <value>عمليات النشر: {0:N0} · المتصلة: {1:N0}</value>
+  </data>
+  <data name="Home.Counts" xml:space="preserve">
+    <value>عمليات الرفع المعلّقة: {0:N0} · التعارضات البعيدة: {1:N0} · تعارضات الرفع: {2:N0}</value>
+  </data>
+  <data name="Home.Review" xml:space="preserve">
+    <value>تحقق من عمليات النشر التي تتطلب الانتباه أدناه.</value>
+  </data>
+  <data name="Home.Background" xml:space="preserve">
+    <value>تحقق من تفاصيل المزامنة لمعرفة أخطاء الخلفية.</value>
+  </data>
+  <data name="Settings.DisplayLanguage" xml:space="preserve">
+    <value>لغة العرض</value>
+  </data>
+  <data name="Settings.SystemLanguage" xml:space="preserve">
+    <value>استخدام لغة Windows</value>
+  </data>
+  <data name="Settings.LanguageRestart" xml:space="preserve">
+    <value>أغلق التطبيق وافتحه من جديد لتغيير لغة العرض.</value>
+  </data>
+  <data name="Settings.LanguageFailed" xml:space="preserve">
+    <value>تعذر حفظ تفضيل اللغة.</value>
+  </data>
+  <data name="Settings.Quit" xml:space="preserve">
+    <value>الخروج وإيقاف المزامنة</value>
+  </data>
+  <data name="Settings.QuitConfirm" xml:space="preserve">
+    <value>هل تريد الخروج وإيقاف المزامنة؟</value>
+  </data>
+  <data name="Settings.QuitHelp" xml:space="preserve">
+    <value>ستتوقف مزامنة هذا الإصدار. افتح التطبيق مجددًا للاستئناف.</value>
+  </data>
+  <data name="Settings.QuitWait" xml:space="preserve">
+    <value>في انتظار توقف المزامنة…</value>
+  </data>
+  <data name="Settings.QuitFailed" xml:space="preserve">
+    <value>تعذر تأكيد توقف المزامنة. حاول مجددًا.</value>
+  </data>
+  <data name="Store.Version" xml:space="preserve">
+    <value>الإصدار {0}</value>
+  </data>
+  <data name="Store.Check" xml:space="preserve">
+    <value>التحقق من التحديثات</value>
+  </data>
+  <data name="Store.Open" xml:space="preserve">
+    <value>فتح Microsoft Store</value>
+  </data>
+  <data name="Store.Checking" xml:space="preserve">
+    <value>جارٍ التحقق من Microsoft Store…</value>
+  </data>
+  <data name="Store.StoreUnavailable" xml:space="preserve">
+    <value>Microsoft Store غير متاح على هذا الجهاز.</value>
+  </data>
+  <data name="Store.NotListed" xml:space="preserve">
+    <value>لا توجد صفحة مؤكدة لهذا التثبيت في Microsoft Store.</value>
+  </data>
+  <data name="Store.Offline" xml:space="preserve">
+    <value>اتصل بالإنترنت للتحقق من التحديثات.</value>
+  </data>
+  <data name="Store.Failed" xml:space="preserve">
+    <value>تعذر إكمال التحقق من تحديثات المتجر. حاول لاحقًا.</value>
+  </data>
+  <data name="Store.Current" xml:space="preserve">
+    <value>لا توجد تحديثات لهذا الإصدار في Microsoft Store.</value>
+  </data>
+  <data name="Store.Available" xml:space="preserve">
+    <value>يتوفر تحديث لهذا الإصدار في Microsoft Store.</value>
+  </data>
+  <data name="Store.Cancelled" xml:space="preserve">
+    <value>أُلغي التحقق من التحديثات.</value>
+  </data>
+  <data name="Notice.Title" xml:space="preserve">
+    <value>تعارض ملف يتطلب الانتباه</value>
+  </data>
+  <data name="Notice.Body" xml:space="preserve">
+    <value>راجع التعارض الخاص بـ {0}.</value>
+  </data>
+  <data name="Notice.Open" xml:space="preserve">
+    <value>عرض التعارض</value>
+  </data>
+  <data name="Notice.Later" xml:space="preserve">
+    <value>لاحقًا</value>
+  </data>
+  <data name="Market.Soon" xml:space="preserve">
+    <value>قريبًا</value>
+  </data>
+</root>

@@ -89,6 +89,8 @@ public sealed class MirrorPulseControlDispatcher
 
 public sealed class OperationNotFoundException() : Exception("The operation was not found.");
 
+public sealed class FirstDeploymentAlreadyExistsException() : Exception("A deployment already exists.");
+
 /// <summary>
 /// Maps implementation exceptions to stable, non-sensitive control errors.
 /// </summary>
@@ -120,6 +122,9 @@ public static class MirrorPulseControlErrorMapper
                 "The Adapter configuration changed. Reload it before saving.",
                 ErrorCategory.Conflict,
                 retryable: true),
+            FirstDeploymentAlreadyExistsException => new ControlError(
+                MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists,
+                "A deployment already exists. Open it from Home.", ErrorCategory.Conflict),
             MirrorPulse.Core.Host.AdapterConfigurationValidationException { RequiresProtectedRename: true } => new ControlError(
                 MirrorPulseControlErrorCodes.ProtectedRootRenameRequired,
                 MirrorPulse.Core.Host.AdapterConfigurationValidationException.ProtectedRenameMessage, ErrorCategory.Validation),

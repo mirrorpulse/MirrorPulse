@@ -53,6 +53,10 @@ public sealed partial class MirrorPulseHostApplication
             await owner._deploymentChanges.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                if (request.FirstDeploymentOnly &&
+                    (await owner._catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false)).Instances.Count != 0)
+                    throw new FirstDeploymentAlreadyExistsException();
+
                 instance = await authorization.CreateAsync(request, request.AuthorizationIds, cancellationToken).ConfigureAwait(false);
                 owner._topology = await owner._catalog.ReadAdapterTopologyAsync(owner._shutdown.Token).ConfigureAwait(false);
                 await ApplyDeploymentLifecycleAsync(instance.InstanceId, instance.Enabled).ConfigureAwait(false);

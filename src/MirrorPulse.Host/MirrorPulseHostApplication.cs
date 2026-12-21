@@ -1060,11 +1060,11 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
             packagePath, DateTimeOffset.UtcNow, arguments.IncludeLogs);
     }
 
-    private static MirrorPulseControlSettings ToControlSettings(MirrorPulseConfiguration configuration, Windows.ApplicationModel.StartupTaskState? startup) =>
+    private MirrorPulseControlSettings ToControlSettings(MirrorPulseConfiguration configuration, Windows.ApplicationModel.StartupTaskState? startup) =>
         new(configuration.SchemaVersion, configuration.Locale, false,
             EditionStartup.IsEnabled(startup), [], ProductInfo.Name, startup?.ToString() ?? "Unavailable",
             configuration.Theme, MirrorPulse.Core.Caching.TransferCacheDefaults.MaximumBytes,
-            MirrorPulse.Core.Caching.TransferCacheDefaults.MinimumFreeBytes);
+            MirrorPulse.Core.Caching.TransferCacheDefaults.MinimumFreeBytes, SyncRootPath: _paths.SyncRootPath);
 
     private static string GetAdapterRuntimeIdentifier() => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture switch
     {

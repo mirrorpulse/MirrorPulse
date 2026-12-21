@@ -16,6 +16,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowLayout.Language = AppLanguage.Text.Locale.Value;
+        WindowLayout.FlowDirection = AppLanguage.Text.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         Title = AppTitleBar.Title = ProductInfo.Name;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -219,10 +221,10 @@ public sealed partial class MainWindow : Window
         var dialog = new ContentDialog
         {
             XamlRoot = RootFrame.XamlRoot,
-            Title = "File conflict needs attention",
-            Content = $"{notification.RelativePath} needs your attention.",
-            PrimaryButtonText = "View conflict",
-            CloseButtonText = "Later",
+            Title = AppLanguage.Get("Notice.Title"),
+            Content = AppLanguage.Format("Notice.Body", AppLanguage.Text.LeftToRight(notification.RelativePath)),
+            PrimaryButtonText = AppLanguage.Get("Notice.Open"),
+            CloseButtonText = AppLanguage.Get("Notice.Later"),
             DefaultButton = ContentDialogButton.Primary,
         };
         ContentDialogResult result = await dialog.ShowAsync();

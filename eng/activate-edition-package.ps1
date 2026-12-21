@@ -16,7 +16,9 @@ $options.TargetApplicationPackageFamilyName = $Family
 $file = $asTask.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @(
     [Windows.Storage.StorageFile]::GetFileFromPathAsync($PackagePath)))
 if (!$file.Wait(10000)) { throw 'The test package did not open.' }
-$previous = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | ForEach-Object Id)
+$installed = Get-AppxPackage | Where-Object PackageFamilyName -CEQ $Family
+if (@($installed).Count -ne 1) { throw 'Expected one installed edition for file activation.' }
+$expectedImage = Join-Path $installed.InstallLocation 'MirrorPulse.App.exe'
 $launch = [Windows.System.Launcher]::LaunchFileAsync($file.Result, $options)
 $task = $asTask.MakeGenericMethod([bool]).Invoke($null, @($launch))
 if (!$task.Wait(20000) -or !$task.Result) { throw 'Windows did not activate the selected package handler.' }
@@ -27,7 +29,7 @@ $deadline = [DateTime]::UtcNow.AddSeconds(30)
 $receiver = $null
 do {
     $apps = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | Where-Object {
-        $_.Id -notin $previous -and $_.MainWindowHandle -ne [IntPtr]::Zero
+        $_.Path -ieq $expectedImage -and $_.MainWindowHandle -ne [IntPtr]::Zero
     })
     if ($receiver -and $receiver.HasExited) {
         throw "File activation exited before consuming the payload. Exit code $($receiver.ExitCode)."
@@ -55,4 +57,4 @@ do {
     }
     Start-Sleep -Milliseconds 200
 } while ([DateTime]::UtcNow -lt $deadline)
-throw 'The new installed package window did not receive the activated file.'
+throw 'The installed package window did not receive the activated file.'

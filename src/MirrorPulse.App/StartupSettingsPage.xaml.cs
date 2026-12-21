@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.App;
 
@@ -9,10 +10,26 @@ public sealed partial class StartupSettingsPage : Page
     private string? _confirmedInventory;
     private long _onlineOnly;
     private bool _suspended;
+    private bool _loadedLanguages;
 
     public StartupSettingsPage()
     {
         InitializeComponent();
+        DisplayLanguage.Items.Add(new ComboBoxItem { Content = AppLanguage.Get("Settings.SystemLanguage") });
+        foreach (var language in ProductText.Languages)
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language.Value);
+            var option = new ComboBoxItem
+            {
+                Content = culture.NativeName,
+                Tag = language.Value,
+                FlowDirection = culture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+            };
+            DisplayLanguage.Items.Add(option);
+            if (AppLanguage.Preference == language.Value) DisplayLanguage.SelectedItem = option;
+        }
+        if (DisplayLanguage.SelectedIndex == -1) DisplayLanguage.SelectedIndex = 0;
+        _loadedLanguages = true;
         Loaded += async (_, _) => await LoadSettingsAsync(null);
     }
 
@@ -114,7 +131,7 @@ public sealed partial class StartupSettingsPage : Page
                     DefaultButton = ContentDialogButton.Close
                 }.ShowAsync();
             }
-            ((App)Application.Current).CurrentWindow.Close();
+            ((App)Application.Current).CloseAfterMaintenance();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -126,6 +143,51 @@ public sealed partial class StartupSettingsPage : Page
     private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
 
     private void Trust_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(DeveloperModePage));
+
+    private void Install_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(AdapterInstallPage));
+
+    private void QuickStart_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(QuickStartPage));
+
+    private void DisplayLanguage_Changed(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_loadedLanguages || DisplayLanguage.SelectedItem is not ComboBoxItem choice) return;
+        try
+        {
+            string? explicitCulture = choice.Tag as string;
+            AppLanguage.SetPreference(explicitCulture);
+            DisplayLanguageNotice.Text = AppLanguage.Get("Settings.LanguageRestart");
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            DisplayLanguageNotice.Text = AppLanguage.Get("Settings.LanguageFailed");
+        }
+        DisplayLanguageNotice.Visibility = Visibility.Visible;
+    }
+
+    private async void Quit_Click(object sender, RoutedEventArgs args)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = AppLanguage.Get("Settings.QuitConfirm"),
+            Content = AppLanguage.Get("Settings.QuitHelp"),
+            PrimaryButtonText = AppLanguage.Get("Settings.Quit"),
+            CloseButtonText = AppLanguage.Get("Common.Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        IsEnabled = false;
+        StartupStatusBar.Message = AppLanguage.Get("Settings.QuitWait");
+        StartupStatusBar.Severity = InfoBarSeverity.Informational;
+        StartupStatusBar.IsOpen = true;
+        try { await ((App)Application.Current).StopSyncAndExitAsync(); }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            StartupStatusBar.Severity = InfoBarSeverity.Warning;
+            StartupStatusBar.Message = AppLanguage.Get("Settings.QuitFailed");
+        }
+        finally { IsEnabled = true; }
+    }
 
     private async void Apply_Click(object sender, RoutedEventArgs args) =>
         await LoadSettingsAsync(null, apply: true);
@@ -235,7 +297,7 @@ public sealed partial class StartupSettingsPage : Page
             var result = await AppControl.Client.SetSettingsAsync(new(ResetPreferences: !disconnect,
                 UnregisterEmptyRoot: disconnect, Confirmed: true));
             if (disconnect && result.UnregisteredHostProcessId.HasValue)
-                ((App)Application.Current).CurrentWindow.Close();
+                ((App)Application.Current).CloseAfterMaintenance();
             else
                 await LoadSettingsAsync(null);
         }

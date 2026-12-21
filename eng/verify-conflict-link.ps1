@@ -12,7 +12,9 @@ $null = [Windows.System.LauncherOptions, Windows.System, ContentType=WindowsRunt
 $options = [Windows.System.LauncherOptions]::new()
 $options.TargetApplicationPackageFamilyName = $Family
 $uri = [uri]("mirrorpulse-$Edition" + '://conflict/' + $ConflictId.ToString('D'))
-$previous = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | ForEach-Object Id)
+$installed = Get-AppxPackage | Where-Object PackageFamilyName -CEQ $Family
+if (@($installed).Count -ne 1) { throw 'Expected one installed edition for conflict activation.' }
+$expectedImage = Join-Path $installed.InstallLocation 'MirrorPulse.App.exe'
 $launch = [Windows.System.Launcher]::LaunchUriAsync($uri, $options)
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -ceq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and
@@ -32,7 +34,7 @@ function Find-ConflictControl($Window, [string]$Id) {
 }
 do {
     foreach ($app in Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue) {
-        if ($app.Id -in $previous -or $app.MainWindowHandle -eq [IntPtr]::Zero) { continue }
+        if ($app.Path -ine $expectedImage -or $app.MainWindowHandle -eq [IntPtr]::Zero) { continue }
         $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
         if ($window.Current.ProcessId -ne $app.Id) { continue }
         $detail = Find-ConflictControl $window 'ConflictDetail'

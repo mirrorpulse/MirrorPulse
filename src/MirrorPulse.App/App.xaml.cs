@@ -1,58 +1,48 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
 using Microsoft.Windows.AppLifecycle;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Host;
-using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
-
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
 
 namespace MirrorPulse.App;
 
-/// <summary>
-/// Provides application-specific behavior to supplement the default Application class.
-/// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001",
+    Justification = "The tray belongs to the window and is released by the window's Closed event.")]
 public partial class App : Application
 {
+    private readonly AppActivationArguments? _initialActivation;
     private MainWindow? _window;
     private Window? _unsupportedWindow;
+    private NotificationAreaIcon? _tray;
+    private AppActivationArguments? _pendingActivation;
+    private bool _ready;
+    private bool _quitting;
+    private bool _exitConfirmed;
     internal MainWindow CurrentWindow => _window ?? throw new InvalidOperationException(
         "The MirrorPulse window has not been created.");
     private DispatcherQueueTimer? _notificationTimer;
     private readonly HashSet<string> _shownNotifications = new(StringComparer.Ordinal);
     private bool _checkingNotifications;
 
-    /// <summary>
-    /// Initializes the singleton application object.  This is the first line of authored code
-    /// executed, and as such is the logical equivalent of main() or WinMain().
-    /// </summary>
-    public App()
+    public App() : this(null) { }
+
+    internal App(AppActivationArguments? initialActivation)
     {
+        _initialActivation = initialActivation;
 #if MIRRORPULSE_SHELL_PROBE
         MirrorPulsePackagedShellProbeProgress.RecordFromEnvironment(MirrorPulsePackagedShellProbeStage.AppConstructing);
 #endif
         InitializeComponent();
+        foreach (var (key, value) in AppLanguage.Text.Strings)
+            Resources[key] = value;
 #if MIRRORPULSE_SHELL_PROBE
         MirrorPulsePackagedShellProbeProgress.RecordFromEnvironment(MirrorPulsePackagedShellProbeStage.AppInitialized);
 #endif
     }
 
-    /// <summary>
-    /// Invoked when the application is launched.
-    /// </summary>
-    /// <param name="args">Details about the launch request and process.</param>
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
 #if MIRRORPULSE_SHELL_PROBE
@@ -60,7 +50,7 @@ public partial class App : Application
 #endif
         if (!MirrorPulsePlatform.IsCurrentSupported())
         {
-            var close = new Button { Content = "Close" };
+            var close = new Button { Content = AppLanguage.Get("Common.Close") };
             var unsupported = _unsupportedWindow = new Window
             {
                 Title = "MirrorPulse",
@@ -86,48 +76,107 @@ public partial class App : Application
             return;
         }
 #endif
-        _window = new MainWindow();
-        _window.Activate();
-        // Read the launch payload on the activation callback before yielding to Host startup.
-        AppActivationArguments activation = Microsoft.Windows.AppLifecycle.AppInstance
-            .GetCurrent().GetActivatedEventArgs();
-        string? packagePath = null;
-        Guid? destination = null;
-        if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is IProtocolActivatedEventArgs protocol &&
-            ConflictNavigation.TryRead(protocol.Uri, out var conflictId))
+        var window = _window = new MainWindow();
+        var tray = _tray = new NotificationAreaIcon(WinRT.Interop.WindowNative.GetWindowHandle(window),
+            () => window.DispatcherQueue.TryEnqueue(ShowWindow));
+        window.AppWindow.Closing += (_, closing) =>
         {
-            destination = conflictId;
-        }
-        else if (activation.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
+            if (_exitConfirmed) return;
+            closing.Cancel = _quitting || tray.IsRegistered;
+            if (closing.Cancel && !_quitting) window.AppWindow.Hide();
+        };
+        window.Closed += (_, _) =>
         {
-            packagePath = files.Files.Select(file => file.Path).FirstOrDefault(path =>
-                string.Equals(System.IO.Path.GetExtension(path), ".mpadapter",
-                    StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (packagePath is not null) _window.NavigateToAdapterInstall(packagePath);
-        if (!await _window.StartAsync()) return;
-        if (destination is Guid id)
-        {
-            _shownNotifications.Add(id.ToString("D"));
-            _window.NavigateToConflict(id);
-        }
-        else if (packagePath is null)
-        {
-            _window.NavigateHome();
-        }
-        _notificationTimer = _window.DispatcherQueue.CreateTimer();
+            _notificationTimer?.Stop();
+            tray.Dispose();
+            Exit();
+        };
+        _pendingActivation ??= _initialActivation;
+        if (_pendingActivation?.Kind != ExtendedActivationKind.StartupTask || !tray.IsRegistered)
+            ShowWindow();
+        _notificationTimer = window.DispatcherQueue.CreateTimer();
         _notificationTimer.Interval = TimeSpan.FromSeconds(2);
         _notificationTimer.Tick += NotificationTimer_Tick;
         _notificationTimer.Start();
+        if (!await window.StartAsync()) return;
+        _ready = true;
+        if (!NavigateFromActivation(_pendingActivation)) window.NavigateHome();
+        _pendingActivation = null;
+    }
+
+    internal void HandleActivation(AppActivationArguments activation)
+    {
+        if (_quitting || activation.Kind == ExtendedActivationKind.StartupTask) return;
+        if (_unsupportedWindow is { } unsupported)
+        {
+            unsupported.Activate();
+            return;
+        }
+        ShowWindow();
+        if (!_ready)
+        {
+            if (_pendingActivation is null || activation.Kind is ExtendedActivationKind.File or ExtendedActivationKind.Protocol
+                || _pendingActivation.Kind == ExtendedActivationKind.StartupTask)
+                _pendingActivation = activation;
+            return;
+        }
+        NavigateFromActivation(activation);
+    }
+
+    private bool NavigateFromActivation(AppActivationArguments? activation)
+    {
+        if (activation?.Kind == ExtendedActivationKind.Protocol &&
+            activation.Data is IProtocolActivatedEventArgs protocol && ConflictNavigation.TryRead(protocol.Uri, out var id))
+        {
+            _shownNotifications.Add(id.ToString("D"));
+            CurrentWindow.NavigateToConflict(id);
+            return true;
+        }
+        if (activation?.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
+        {
+            string? path = files.Files.Select(file => file.Path).FirstOrDefault(path =>
+                string.Equals(Path.GetExtension(path), ".mpadapter", StringComparison.OrdinalIgnoreCase));
+            if (path is not null)
+            {
+                CurrentWindow.NavigateToAdapterInstall(path);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void ShowWindow()
+    {
+        if (_quitting || _window is null) return;
+        _tray?.RestoreWindow();
+        _window.AppWindow.Show();
+        _window.Activate();
+    }
+
+    internal async Task StopSyncAndExitAsync()
+    {
+        if (_quitting) return;
+        _quitting = true;
+        try
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            await AppControl.StopAsync(deadline.Token);
+            CloseAfterMaintenance();
+        }
+        finally { _quitting = false; }
+    }
+
+    internal void CloseAfterMaintenance()
+    {
+        _exitConfirmed = true;
+        CurrentWindow.Close();
     }
 
     private async void NotificationTimer_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (_checkingNotifications || _window is null)
-        {
+        _tray?.EnsureRegistered();
+        if (!_ready || _quitting || _checkingNotifications || _window is null || _tray?.IsWindowVisible != true)
             return;
-        }
 
         _checkingNotifications = true;
         try
@@ -136,27 +185,19 @@ public partial class App : Application
             _shownNotifications.IntersectWith(status.Notifications.Where(item => !item.Snoozed).Select(item => item.ConflictId));
             MirrorPulseAppNotification? next = status.Notifications.FirstOrDefault(item =>
                 !item.Snoozed && !_shownNotifications.Contains(item.ConflictId));
-            if (next is null)
-            {
+            if (next is null || _quitting || _tray?.IsWindowVisible != true)
                 return;
-            }
 
             bool snooze = await _window.ShowConflictNotificationAsync(next);
             if (snooze)
-            {
                 await AppControl.Client.SnoozeConflictAsync(Guid.Parse(next.ConflictId));
-            }
 
             _shownNotifications.Add(next.ConflictId);
         }
-        catch (Exception)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
             // The Host may be offline while WinUI remains open; the next tick retries.
         }
-        finally
-        {
-            _checkingNotifications = false;
-        }
+        finally { _checkingNotifications = false; }
     }
 }
-

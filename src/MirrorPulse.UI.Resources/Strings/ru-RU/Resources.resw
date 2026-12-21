@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="App.DisplayName" xml:space="preserve">
+    <value>MirrorPulse</value>
+  </data>
+  <data name="App.Description" xml:space="preserve">
+    <value>Облачные файлы для адаптеров</value>
+  </data>
+  <data name="Settings.Title" xml:space="preserve">
+    <value>Настройки</value>
+  </data>
+  <data name="Adapter.Install" xml:space="preserve">
+    <value>Установить адаптер</value>
+  </data>
+  <data name="Adapter.Enable" xml:space="preserve">
+    <value>Включить адаптер</value>
+  </data>
+  <data name="Auth.SignIn" xml:space="preserve">
+    <value>Войти</value>
+  </data>
+  <data name="Sync.Conflict" xml:space="preserve">
+    <value>Конфликт синхронизации</value>
+  </data>
+  <data name="Privacy.LocalOnly" xml:space="preserve">
+    <value>Диагностика хранится на этом устройстве</value>
+  </data>
+  <data name="Accessibility.AppShell.Name" xml:space="preserve">
+    <value>Приложение MirrorPulse</value>
+  </data>
+  <data name="Accessibility.Navigation.Name" xml:space="preserve">
+    <value>Основная навигация</value>
+  </data>
+  <data name="Accessibility.AdapterList.Name" xml:space="preserve">
+    <value>Установленные адаптеры</value>
+  </data>
+  <data name="Accessibility.InstallButton.Name" xml:space="preserve">
+    <value>Кнопка установки адаптера</value>
+  </data>
+  <data name="Accessibility.SyncStatus.Name" xml:space="preserve">
+    <value>Состояние синхронизации</value>
+  </data>
+  <data name="Navigation.Home" xml:space="preserve">
+    <value>Главная</value>
+  </data>
+  <data name="Navigation.Conflicts" xml:space="preserve">
+    <value>Центр конфликтов</value>
+  </data>
+  <data name="Navigation.Market" xml:space="preserve">
+    <value>Каталог</value>
+  </data>
+  <data name="Navigation.Adapters" xml:space="preserve">
+    <value>Адаптеры</value>
+  </data>
+  <data name="Navigation.About" xml:space="preserve">
+    <value>О приложении</value>
+  </data>
+  <data name="Common.Refresh" xml:space="preserve">
+    <value>Обновить</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="QuickStart.Title" xml:space="preserve">
+    <value>Быстрый старт</value>
+  </data>
+  <data name="QuickStart.Welcome" xml:space="preserve">
+    <value>Добро пожаловать в {0}</value>
+  </data>
+  <data name="QuickStart.DataFlow" xml:space="preserve">
+    <value>MirrorPulse показывает источник в отдельной папке Проводника. При открытии файла из сети он загружается. Поддерживаемые изменения передаются через выбранный адаптер.</value>
+  </data>
+  <data name="QuickStart.PathLabel" xml:space="preserve">
+    <value>Расположение в Проводнике</value>
+  </data>
+  <data name="QuickStart.Source" xml:space="preserve">
+    <value>Источник хранилища</value>
+  </data>
+  <data name="QuickStart.LocalOffline" xml:space="preserve">
+    <value>Выберите «Локальный», чтобы подключить папку на этом компьютере без интернета.</value>
+  </data>
+  <data name="QuickStart.Configure" xml:space="preserve">
+    <value>Настроить источник</value>
+  </data>
+  <data name="QuickStart.FirstFile" xml:space="preserve">
+    <value>Когда папка будет готова, откройте файл в Проводнике. Для проверки изменений используйте тестовый файл.</value>
+  </data>
+  <data name="QuickStart.Explorer" xml:space="preserve">
+    <value>Открыть в Проводнике</value>
+  </data>
+  <data name="QuickStart.Later" xml:space="preserve">
+    <value>Настроить позже</value>
+  </data>
+  <data name="QuickStart.Done" xml:space="preserve">
+    <value>Готово</value>
+  </data>
+  <data name="QuickStart.Checking" xml:space="preserve">
+    <value>Проверка хранилища…</value>
+  </data>
+  <data name="QuickStart.PickSource" xml:space="preserve">
+    <value>Выберите источник, чтобы продолжить.</value>
+  </data>
+  <data name="QuickStart.NoSource" xml:space="preserve">
+    <value>Нет доступных подписанных источников. Проверьте адаптеры и обновите страницу.</value>
+  </data>
+  <data name="QuickStart.Ready" xml:space="preserve">
+    <value>Папка готова. Первое сканирование прошло успешно.</value>
+  </data>
+  <data name="QuickStart.Review" xml:space="preserve">
+    <value>Хранилище требует проверки. Проверьте сведения о восстановлении и состояние синхронизации.</value>
+  </data>
+  <data name="QuickStart.Disabled" xml:space="preserve">
+    <value>Развёртывание отключено. Включите его для синхронизации.</value>
+  </data>
+  <data name="QuickStart.CheckSettings" xml:space="preserve">
+    <value>Проверьте настройки и подключение развёртывания.</value>
+  </data>
+  <data name="QuickStart.SyncPending" xml:space="preserve">
+    <value>Ожидание первого успешного сканирования. Обновите страницу, чтобы проверить ход выполнения.</value>
+  </data>
+  <data name="QuickStart.Retry" xml:space="preserve">
+    <value>Хранилище недоступно. Проверьте подключение к хосту и обновите страницу.</value>
+  </data>
+  <data name="QuickStart.ExplorerFailed" xml:space="preserve">
+    <value>Не удалось открыть папку. Обновите страницу, чтобы проверить доступность.</value>
+  </data>
+  <data name="Home.Reading" xml:space="preserve">
+    <value>Чтение состояния хранилища…</value>
+  </data>
+  <data name="Home.Sync" xml:space="preserve">
+    <value>Синхронизация</value>
+  </data>
+  <data name="Home.SyncDetails" xml:space="preserve">
+    <value>Сведения о синхронизации</value>
+  </data>
+  <data name="Home.Attention" xml:space="preserve">
+    <value>Требует внимания</value>
+  </data>
+  <data name="Home.PrivacyDetail" xml:space="preserve">
+    <value>Данные об использовании и диагностике не отправляются автоматически.</value>
+  </data>
+  <data name="Home.Manage" xml:space="preserve">
+    <value>Управление адаптерами</value>
+  </data>
+  <data name="Home.Empty" xml:space="preserve">
+    <value>Хранилище не подключено. Откройте быстрый старт, чтобы настроить папку.</value>
+  </data>
+  <data name="Home.Deployments" xml:space="preserve">
+    <value>Развёртывания: {0:N0} · Подключено: {1:N0}</value>
+  </data>
+  <data name="Home.Counts" xml:space="preserve">
+    <value>Ожидают отправки: {0:N0} · Удалённые конфликты: {1:N0} · Конфликты отправки: {2:N0}</value>
+  </data>
+  <data name="Home.Review" xml:space="preserve">
+    <value>Проверьте отмеченные ниже развёртывания.</value>
+  </data>
+  <data name="Home.Background" xml:space="preserve">
+    <value>Проверьте сведения о синхронизации на наличие фоновых ошибок.</value>
+  </data>
+  <data name="Settings.DisplayLanguage" xml:space="preserve">
+    <value>Язык интерфейса</value>
+  </data>
+  <data name="Settings.SystemLanguage" xml:space="preserve">
+    <value>Использовать язык Windows</value>
+  </data>
+  <data name="Settings.LanguageRestart" xml:space="preserve">
+    <value>Закройте и снова откройте приложение, чтобы изменить язык интерфейса.</value>
+  </data>
+  <data name="Settings.LanguageFailed" xml:space="preserve">
+    <value>Не удалось сохранить выбранный язык.</value>
+  </data>
+  <data name="Settings.Quit" xml:space="preserve">
+    <value>Выйти и остановить синхронизацию</value>
+  </data>
+  <data name="Settings.QuitConfirm" xml:space="preserve">
+    <value>Выйти и остановить синхронизацию?</value>
+  </data>
+  <data name="Settings.QuitHelp" xml:space="preserve">
+    <value>Синхронизация этой редакции остановится. Откройте приложение снова, чтобы продолжить.</value>
+  </data>
+  <data name="Settings.QuitWait" xml:space="preserve">
+    <value>Ожидание остановки синхронизации…</value>
+  </data>
+  <data name="Settings.QuitFailed" xml:space="preserve">
+    <value>Не удалось подтвердить остановку синхронизации. Повторите попытку.</value>
+  </data>
+  <data name="Store.Version" xml:space="preserve">
+    <value>Версия {0}</value>
+  </data>
+  <data name="Store.Check" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
+  <data name="Store.Open" xml:space="preserve">
+    <value>Открыть Microsoft Store</value>
+  </data>
+  <data name="Store.Checking" xml:space="preserve">
+    <value>Проверка Microsoft Store…</value>
+  </data>
+  <data name="Store.StoreUnavailable" xml:space="preserve">
+    <value>Microsoft Store недоступен на этом устройстве.</value>
+  </data>
+  <data name="Store.NotListed" xml:space="preserve">
+    <value>Для этой установки не подтверждена страница в Microsoft Store.</value>
+  </data>
+  <data name="Store.Offline" xml:space="preserve">
+    <value>Подключитесь к интернету, чтобы проверить обновления.</value>
+  </data>
+  <data name="Store.Failed" xml:space="preserve">
+    <value>Не удалось проверить обновления в магазине. Повторите попытку позже.</value>
+  </data>
+  <data name="Store.Current" xml:space="preserve">
+    <value>В Microsoft Store нет обновлений для этой редакции.</value>
+  </data>
+  <data name="Store.Available" xml:space="preserve">
+    <value>В Microsoft Store доступно обновление этой редакции.</value>
+  </data>
+  <data name="Store.Cancelled" xml:space="preserve">
+    <value>Проверка обновлений отменена.</value>
+  </data>
+  <data name="Notice.Title" xml:space="preserve">
+    <value>Конфликт файла требует внимания</value>
+  </data>
+  <data name="Notice.Body" xml:space="preserve">
+    <value>Проверьте конфликт для файла {0}.</value>
+  </data>
+  <data name="Notice.Open" xml:space="preserve">
+    <value>Открыть конфликт</value>
+  </data>
+  <data name="Notice.Later" xml:space="preserve">
+    <value>Позже</value>
+  </data>
+  <data name="Market.Soon" xml:space="preserve">
+    <value>Скоро</value>
+  </data>
+</root>

@@ -280,7 +280,9 @@ public sealed record InstanceCreateArguments(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<Guid>? AuthorizationIds = null,
     [property: MirrorPulseSensitiveData, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    CredentialInputReference? InputReference = null) : IMirrorPulseControlArguments;
+    CredentialInputReference? InputReference = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool FirstDeploymentOnly = false) : IMirrorPulseControlArguments;
 
 public sealed record InstanceConfigureArguments(
     string InstanceId,
@@ -422,7 +424,9 @@ public sealed record MirrorPulseControlSettings(
     int? UnregisteredHostProcessId = null,
     MirrorPulseRemovalPreview? RemovalPreview = null,
     string? RemovalState = null,
-    DetachedTreeReview? DetachedReview = null);
+    DetachedTreeReview? DetachedReview = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? SyncRootPath = null);
 
 public sealed record MirrorPulseRemovalPreview(long Resident, long OnlineOnly, long Partial, long Unknown,
     long Unsynced, long? HydrationUpperBoundBytes, string? InventorySha256 = null,

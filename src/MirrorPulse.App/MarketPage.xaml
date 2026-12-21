@@ -6,7 +6,7 @@
     <ScrollViewer>
         <StackPanel Padding="32" Spacing="16" MaxWidth="540" HorizontalAlignment="Center" VerticalAlignment="Center">
             <FontIcon Glyph="&#xE719;" FontSize="56" HorizontalAlignment="Left" />
-            <TextBlock Text="Coming soon" AutomationProperties.AutomationId="MarketPreview" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{StaticResource Market.Soon}" AutomationProperties.AutomationId="MarketPreview" FontSize="24" FontWeight="SemiBold" />
             <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" />
             <Button x:Name="InstallPackage" Content="Install a signed package" />
         </StackPanel>

@@ -46,10 +46,12 @@ try {
     if ($VerifyRegisteredRoot) {
         Invoke-Control 'DirectConfigureStorage'
     } else {
+        Invoke-Control 'SetupConfigure'
         foreach ($field in $fields.GetEnumerator()) {
             (Read-ValuePattern $field.Key).SetValue($field.Value)
         }
         Invoke-Control 'AdapterInstanceSave'
+        Invoke-Control 'SetupLater'
         Invoke-Control 'DirectConfigureStorage'
     }
     foreach ($field in $fields.GetEnumerator()) {

@@ -9,6 +9,7 @@ public static class MirrorPulseControlErrorCodes
     public const string ConflictChoiceBusy = "mp.control.conflictChoiceBusy";
     public const string InvalidRequest = "mp.control.invalidRequest";
     public const string StaleAdapterConfiguration = "mp.control.staleAdapterConfiguration";
+    public const string FirstDeploymentAlreadyExists = "mp.control.firstDeploymentAlreadyExists";
     public const string UnknownCommand = "mp.control.unknownCommand";
     public const string ProtocolVersionUnsupported = "mp.control.protocolVersionUnsupported";
     public const string FrameTooLarge = "mp.control.frameTooLarge";
@@ -39,6 +40,7 @@ public static class MirrorPulseControlErrorCodes
         {
             InvalidRequest => "Check the supplied settings and command arguments.",
             StaleAdapterConfiguration => "The Adapter configuration changed. Reload it before saving.",
+            FirstDeploymentAlreadyExists => "A deployment already exists. Open it from Home.",
             UnknownCommand or ProtocolVersionUnsupported => "The Host does not support this request. Check the installed version.",
             FrameTooLarge => "The control message exceeds the size limit.",
             HostUnavailable => "The Host or its storage is unavailable.",

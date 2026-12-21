@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Host;
@@ -108,7 +107,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             };
             if (action.Equals("stop", StringComparison.OrdinalIgnoreCase))
             {
-                await WaitForHostExitAsync(status.ProcessId, cancellationToken).ConfigureAwait(false);
+                await MirrorPulseHostExit.WaitAsync(status.ProcessId, _exitTimeout, cancellationToken).ConfigureAwait(false);
             }
 
             string human =
@@ -134,7 +133,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     private async Task<MirrorPulseHostStatus> RestartAsync(CancellationToken cancellationToken)
     {
         var previous = await _client.RestartHostAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-        await WaitForHostExitAsync(previous.ProcessId, cancellationToken).ConfigureAwait(false);
+        await MirrorPulseHostExit.WaitAsync(previous.ProcessId, _exitTimeout, cancellationToken).ConfigureAwait(false);
         await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
         var current = await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
         if (current.ProcessId == previous.ProcessId || !current.CanRestart)
@@ -145,37 +144,6 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 MirrorPulse.Core.Contracts.ErrorCategory.Native, retryable: true));
         }
         return current;
-    }
-
-    private async Task WaitForHostExitAsync(int processId, CancellationToken cancellationToken)
-    {
-        Process process;
-        try
-        {
-            process = Process.GetProcessById(processId);
-        }
-        catch (ArgumentException)
-        {
-            return;
-        }
-
-        using (process)
-        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-        {
-            timeout.CancelAfter(_exitTimeout);
-            try
-            {
-                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new MirrorPulseControlException(new ControlError(
-                    MirrorPulseControlErrorCodes.RequestTimeout,
-                    "The MirrorPulse Host did not exit after its lifecycle command.",
-                    MirrorPulse.Core.Contracts.ErrorCategory.Native,
-                    retryable: true));
-            }
-        }
     }
 
     public async ValueTask DisposeAsync() => await _startup.DisposeAsync().ConfigureAwait(false);

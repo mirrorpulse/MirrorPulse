@@ -74,7 +74,8 @@ public sealed record MirrorPulseCreateInstanceRequest(
     bool Enabled,
     IReadOnlyDictionary<string, string?>? SecretFields = null,
     IReadOnlyList<Guid>? AuthorizationIds = null,
-    CredentialInputReference? InputReference = null);
+    CredentialInputReference? InputReference = null,
+    bool FirstDeploymentOnly = false);
 
 public sealed record CredentialInputReference(Guid Id, string? Field);
 

@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using MirrorPulse.Core.Localization;
+
 namespace MirrorPulse.Core.Tests;
 
 [TestClass]
@@ -11,10 +14,43 @@ public sealed class FirstRunPageTests
 
         StringAssert.Contains(content, "x:Name=\"Welcome\"");
         var code = File.ReadAllText(path + ".cs");
-        StringAssert.Contains(code, "Welcome.Text = $\"Welcome to {ProductInfo.Name}\"");
-        StringAssert.Contains(code, "GetStartedButton.Content = \"Open storage\"");
-        StringAssert.Contains(content, "Your data stays local");
+        StringAssert.Contains(code, "Welcome.Text = AppLanguage.Format(\"QuickStart.Welcome\", ProductInfo.Name)");
+        StringAssert.Contains(code, "typeof(QuickStartPage)");
+        StringAssert.Contains(content, "Privacy.LocalOnly");
         StringAssert.Contains(content, "GetStartedButton");
         StringAssert.Contains(content, "GetStartedButton_Click");
     }
+
+    [TestMethod]
+    public void SixEmbeddedLanguagesPreservePlaceholdersAndReadLocalizationsWithoutFallback()
+    {
+        var english = ProductText.Select("en-US", []).Strings;
+        var identicalAllowed = new HashSet<string>(StringComparer.Ordinal) { "App.DisplayName" };
+        Assert.AreEqual(6, ProductText.Languages.Count);
+        foreach (var locale in ProductText.Languages)
+        {
+            var text = ProductText.Select(locale.Value, []);
+            Assert.AreEqual(locale, text.Locale);
+            CollectionAssert.AreEquivalent(english.Keys.ToArray(), text.Strings.Keys.ToArray());
+            foreach (var entry in english)
+            {
+                string translated = text.Strings[entry.Key];
+                Assert.IsFalse(string.IsNullOrWhiteSpace(translated), $"{locale} {entry.Key}");
+                CollectionAssert.AreEquivalent(Parameters(entry.Value), Parameters(translated), $"{locale} {entry.Key}");
+                bool sharedSpelling = locale.Value == "fr-FR" && entry.Key == "Store.Version";
+                if (locale.Value != "en-US" && !identicalAllowed.Contains(entry.Key) && !sharedSpelling)
+                    Assert.AreNotEqual(entry.Value, translated, $"{locale} {entry.Key}");
+            }
+        }
+
+        var arabic = ProductText.Select(null, ["de-DE", "ar-EG", "en-US"]);
+        Assert.AreEqual("ar-SA", arabic.Locale.Value);
+        Assert.IsTrue(arabic.IsRightToLeft);
+        Assert.AreEqual("\u2066C:\\Example\u2069", arabic.LeftToRight("C:\\Example"));
+        Assert.AreEqual("fr-FR", ProductText.Select("fr-CA", ["ar-SA"]).Locale.Value);
+        Assert.AreEqual("en-US", ProductText.Select(null, ["de-DE"]).Locale.Value);
+    }
+
+    private static string[] Parameters(string message) => Regex.Matches(message, @"\{\d+(?=[:}])")
+        .Select(match => match.Value).ToArray();
 }

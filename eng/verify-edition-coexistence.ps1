@@ -246,19 +246,31 @@ function Get-EditionHost($Edition) {
 }
 
 function Start-EditionWindow($Edition) {
-    $processId = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
-    Assert-EditionProcess $Edition $processId 'MirrorPulse.App.exe'
-    $process = [Diagnostics.Process]::GetProcessById($processId)
-    try {
-        $deadline = [DateTime]::UtcNow.AddSeconds(20)
-        do {
-            $process.Refresh()
-            if ($process.HasExited) { throw 'The activated edition exited before opening its window.' }
-            if ($process.MainWindowHandle -ne [IntPtr]::Zero) { return $processId }
-            Start-Sleep -Milliseconds 200
-        } while ([DateTime]::UtcNow -lt $deadline)
-        throw 'The activated edition did not open a window.'
-    } finally { $process.Dispose() }
+    $null = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
+    $image = Join-Path $Edition.Installed.InstallLocation 'MirrorPulse.App.exe'
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    do {
+        $windows = @(Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -ieq $image -and $_.MainWindowHandle -ne [IntPtr]::Zero
+        })
+        if ($windows.Count -gt 1) { throw 'Two windows claimed the same installed edition.' }
+        if ($windows.Count -eq 1) {
+            Assert-EditionProcess $Edition $windows[0].Id 'MirrorPulse.App.exe'
+            return $windows[0].Id
+        }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'The activated edition did not open a window.'
+}
+
+function Stop-EditionFromWindow($Edition) {
+    & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') `
+        -ProcessId $Edition.WindowId -Quit
+    if ($LASTEXITCODE -ne 0) { throw 'The installed quit command did not complete.' }
+    Wait-EditionHostExit $Edition
+    $null = & $Edition.AliasPath --json --no-start host status 2>&1
+    if ($LASTEXITCODE -eq 0) { throw 'The Host was still running after the edition quit.' }
+    $Edition.WindowId = $null
 }
 
 function Build-EditionPackage([string]$PackageDirectory, [string[]]$Overrides) {
@@ -439,9 +451,21 @@ $directProfile
     $standard.HostId = Get-EditionHost $standard
     $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
     try {
-        if (!$coldWindow.CloseMainWindow() -or !$coldWindow.WaitForExit(20000)) { throw 'The cold app did not close.' }
+        if (!$coldWindow.CloseMainWindow()) { throw 'Windows did not send the close request.' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            $coldWindow.Refresh()
+            if ($coldWindow.HasExited) { throw 'Closing the window stopped the tray process.' }
+            if ($coldWindow.MainWindowHandle -eq [IntPtr]::Zero) { break }
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'The closed window was not hidden.' }
+            Start-Sleep -Milliseconds 150
+        } while ($true)
     } finally { $coldWindow.Dispose() }
     if ((Get-EditionHost $standard) -ne $standard.HostId) { throw 'Closing WinUI stopped the background Host.' }
+    if ((Start-EditionWindow $standard) -ne $coldApp -or (Start-EditionWindow $standard) -ne $coldApp) {
+        throw 'Rapid activation did not reuse the same edition window.'
+    }
+    $standard.WindowId = $coldApp
     $evidence.winUiColdStart = $true
     $restored = Invoke-EditionCli $standard @('config')
     if ((Invoke-ShellCheck $standard) -cne 'Present' -or $restored.locale -cne 'zh-CN' -or $restored.theme -cne 'Light') {
@@ -773,14 +797,9 @@ $directProfile
         $nextVersion = [version]::new($previousVersion.Major, $previousVersion.Minor, ($previousVersion.Build + 1), 0)
         $upgrade = Build-EditionPackage (Join-Path $scratch 'upgrade') ($customBuild + "-p:MirrorPulseEditionPackageVersion=$nextVersion")
         $upgradeHash = (Get-FileHash -LiteralPath $upgrade.FullName).Hash
-        $windowProcess = [Diagnostics.Process]::GetProcessById($custom.WindowId)
-        try {
-            if (!$windowProcess.CloseMainWindow() -or !$windowProcess.WaitForExit(20000)) {
-                throw 'The original custom WinUI process did not close before upgrade.'
-            }
-        } finally { $windowProcess.Dispose() }
-        $null = Invoke-EditionCli $custom @('--no-start', 'host', 'stop')
-        if (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue) { throw 'The original custom Host did not stop before upgrade.' }
+        Stop-EditionFromWindow $custom
+        if ((Get-EditionHost $standard) -ne $standard.HostId) { throw 'Quitting the custom edition disturbed standard.' }
+        $evidence.quit = @{ customHostStopped=$true; standardStillRunning=$true; noAutomaticRestart=$true }
 
         Add-AppxPackage -Path $upgrade.FullName
         $custom.Installed = Get-AppxPackage -Name $custom.PackageName
@@ -823,13 +842,7 @@ $directProfile
         $replacement = [version]::new($version.Major, $version.Minor, ($version.Build + 1), 0)
         $standardPackage = Build-EditionPackage (Join-Path $scratch 'standard-upgrade') @("-p:MirrorPulseEditionPackageVersion=$replacement")
         $null = Invoke-EditionCli $standard @('--no-start','config','--theme','Light')
-        $windowProcess = [Diagnostics.Process]::GetProcessById($standard.WindowId)
-        try {
-            if (!$windowProcess.CloseMainWindow() -or !$windowProcess.WaitForExit(20000)) {
-                throw 'Standard WinUI remained open before upgrade.'
-            }
-        } finally { $windowProcess.Dispose() }
-        $null = Invoke-EditionCli $standard @('--no-start','host','stop')
+        Stop-EditionFromWindow $standard
         Add-AppxPackage -Path $standardPackage.FullName
         $standard.Installed = Get-AppxPackage -Name $standard.PackageName
         if (!$standard.Installed -or [version]$standard.Installed.Version -ne $replacement -or

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="App.DisplayName" xml:space="preserve">
+    <value>MirrorPulse</value>
+  </data>
+  <data name="App.Description" xml:space="preserve">
+    <value>Fichiers cloud pour vos adaptateurs</value>
+  </data>
+  <data name="Settings.Title" xml:space="preserve">
+    <value>Paramètres</value>
+  </data>
+  <data name="Adapter.Install" xml:space="preserve">
+    <value>Installer un adaptateur</value>
+  </data>
+  <data name="Adapter.Enable" xml:space="preserve">
+    <value>Activer l’adaptateur</value>
+  </data>
+  <data name="Auth.SignIn" xml:space="preserve">
+    <value>Se connecter</value>
+  </data>
+  <data name="Sync.Conflict" xml:space="preserve">
+    <value>Conflit de synchronisation</value>
+  </data>
+  <data name="Privacy.LocalOnly" xml:space="preserve">
+    <value>Les diagnostics restent sur cet appareil</value>
+  </data>
+  <data name="Accessibility.AppShell.Name" xml:space="preserve">
+    <value>Application MirrorPulse</value>
+  </data>
+  <data name="Accessibility.Navigation.Name" xml:space="preserve">
+    <value>Navigation principale</value>
+  </data>
+  <data name="Accessibility.AdapterList.Name" xml:space="preserve">
+    <value>Adaptateurs installés</value>
+  </data>
+  <data name="Accessibility.InstallButton.Name" xml:space="preserve">
+    <value>Bouton d’installation d’un adaptateur</value>
+  </data>
+  <data name="Accessibility.SyncStatus.Name" xml:space="preserve">
+    <value>État de la synchronisation</value>
+  </data>
+  <data name="Navigation.Home" xml:space="preserve">
+    <value>Accueil</value>
+  </data>
+  <data name="Navigation.Conflicts" xml:space="preserve">
+    <value>Centre des conflits</value>
+  </data>
+  <data name="Navigation.Market" xml:space="preserve">
+    <value>Catalogue</value>
+  </data>
+  <data name="Navigation.Adapters" xml:space="preserve">
+    <value>Adaptateurs</value>
+  </data>
+  <data name="Navigation.About" xml:space="preserve">
+    <value>À propos</value>
+  </data>
+  <data name="Common.Refresh" xml:space="preserve">
+    <value>Actualiser</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>Fermer</value>
+  </data>
+  <data name="QuickStart.Title" xml:space="preserve">
+    <value>Prise en main</value>
+  </data>
+  <data name="QuickStart.Welcome" xml:space="preserve">
+    <value>Bienvenue dans {0}</value>
+  </data>
+  <data name="QuickStart.DataFlow" xml:space="preserve">
+    <value>MirrorPulse affiche la source dans un dossier distinct de l’Explorateur. Ouvrir un fichier en ligne le télécharge. Les modifications prises en charge sont synchronisées via l’adaptateur choisi.</value>
+  </data>
+  <data name="QuickStart.PathLabel" xml:space="preserve">
+    <value>Emplacement dans l’Explorateur de fichiers</value>
+  </data>
+  <data name="QuickStart.Source" xml:space="preserve">
+    <value>Source de stockage</value>
+  </data>
+  <data name="QuickStart.LocalOffline" xml:space="preserve">
+    <value>Choisissez Local pour connecter un dossier de ce PC sans Internet.</value>
+  </data>
+  <data name="QuickStart.Configure" xml:space="preserve">
+    <value>Configurer la source</value>
+  </data>
+  <data name="QuickStart.FirstFile" xml:space="preserve">
+    <value>Une fois le dossier prêt, ouvrez un fichier dans l’Explorateur. Utilisez un fichier de test pour essayer une modification.</value>
+  </data>
+  <data name="QuickStart.Explorer" xml:space="preserve">
+    <value>Ouvrir dans l’Explorateur de fichiers</value>
+  </data>
+  <data name="QuickStart.Later" xml:space="preserve">
+    <value>Configurer plus tard</value>
+  </data>
+  <data name="QuickStart.Done" xml:space="preserve">
+    <value>Terminé</value>
+  </data>
+  <data name="QuickStart.Checking" xml:space="preserve">
+    <value>Vérification du stockage…</value>
+  </data>
+  <data name="QuickStart.PickSource" xml:space="preserve">
+    <value>Choisissez une source pour continuer.</value>
+  </data>
+  <data name="QuickStart.NoSource" xml:space="preserve">
+    <value>Aucune source signée n’est disponible. Vérifiez les adaptateurs installés, puis actualisez.</value>
+  </data>
+  <data name="QuickStart.Ready" xml:space="preserve">
+    <value>Le dossier est prêt. La première analyse a réussi.</value>
+  </data>
+  <data name="QuickStart.Review" xml:space="preserve">
+    <value>Vérifiez le stockage. Consultez les informations de récupération et l’état de la synchronisation.</value>
+  </data>
+  <data name="QuickStart.Disabled" xml:space="preserve">
+    <value>Ce déploiement est désactivé. Activez-le pour lancer la synchronisation.</value>
+  </data>
+  <data name="QuickStart.CheckSettings" xml:space="preserve">
+    <value>Vérifiez les paramètres et la connexion du déploiement.</value>
+  </data>
+  <data name="QuickStart.SyncPending" xml:space="preserve">
+    <value>En attente de la première analyse réussie. Actualisez pour vérifier la progression.</value>
+  </data>
+  <data name="QuickStart.Retry" xml:space="preserve">
+    <value>Le stockage est indisponible. Vérifiez la connexion à l’hôte, puis actualisez.</value>
+  </data>
+  <data name="QuickStart.ExplorerFailed" xml:space="preserve">
+    <value>Impossible d’ouvrir le dossier. Actualisez pour vérifier sa disponibilité.</value>
+  </data>
+  <data name="Home.Reading" xml:space="preserve">
+    <value>Lecture de l’état du stockage…</value>
+  </data>
+  <data name="Home.Sync" xml:space="preserve">
+    <value>Synchronisation</value>
+  </data>
+  <data name="Home.SyncDetails" xml:space="preserve">
+    <value>Détails de la synchronisation</value>
+  </data>
+  <data name="Home.Attention" xml:space="preserve">
+    <value>Intervention requise</value>
+  </data>
+  <data name="Home.PrivacyDetail" xml:space="preserve">
+    <value>Les données d’utilisation et de diagnostic ne sont jamais envoyées automatiquement.</value>
+  </data>
+  <data name="Home.Manage" xml:space="preserve">
+    <value>Gérer les adaptateurs</value>
+  </data>
+  <data name="Home.Empty" xml:space="preserve">
+    <value>Aucun stockage n’est connecté. Ouvrez la prise en main pour configurer un dossier.</value>
+  </data>
+  <data name="Home.Deployments" xml:space="preserve">
+    <value>Déploiements : {0:N0} · Connectés : {1:N0}</value>
+  </data>
+  <data name="Home.Counts" xml:space="preserve">
+    <value>Envois en attente : {0:N0} · Conflits distants : {1:N0} · Conflits d’envoi : {2:N0}</value>
+  </data>
+  <data name="Home.Review" xml:space="preserve">
+    <value>Vérifiez les déploiements signalés ci-dessous.</value>
+  </data>
+  <data name="Home.Background" xml:space="preserve">
+    <value>Consultez les détails de la synchronisation pour connaître les erreurs en arrière-plan.</value>
+  </data>
+  <data name="Settings.DisplayLanguage" xml:space="preserve">
+    <value>Langue d’affichage</value>
+  </data>
+  <data name="Settings.SystemLanguage" xml:space="preserve">
+    <value>Utiliser la langue de Windows</value>
+  </data>
+  <data name="Settings.LanguageRestart" xml:space="preserve">
+    <value>Quittez l’application et rouvrez-la pour changer la langue d’affichage.</value>
+  </data>
+  <data name="Settings.LanguageFailed" xml:space="preserve">
+    <value>La préférence de langue n’a pas pu être enregistrée.</value>
+  </data>
+  <data name="Settings.Quit" xml:space="preserve">
+    <value>Quitter et arrêter la synchronisation</value>
+  </data>
+  <data name="Settings.QuitConfirm" xml:space="preserve">
+    <value>Quitter et arrêter la synchronisation ?</value>
+  </data>
+  <data name="Settings.QuitHelp" xml:space="preserve">
+    <value>La synchronisation de cette édition va s’arrêter. Rouvrez l’application pour la reprendre.</value>
+  </data>
+  <data name="Settings.QuitWait" xml:space="preserve">
+    <value>Arrêt de la synchronisation…</value>
+  </data>
+  <data name="Settings.QuitFailed" xml:space="preserve">
+    <value>Impossible de confirmer l’arrêt de la synchronisation. Réessayez.</value>
+  </data>
+  <data name="Store.Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Store.Check" xml:space="preserve">
+    <value>Rechercher les mises à jour</value>
+  </data>
+  <data name="Store.Open" xml:space="preserve">
+    <value>Ouvrir le Microsoft Store</value>
+  </data>
+  <data name="Store.Checking" xml:space="preserve">
+    <value>Consultation du Microsoft Store…</value>
+  </data>
+  <data name="Store.StoreUnavailable" xml:space="preserve">
+    <value>Le Microsoft Store est indisponible sur cet appareil.</value>
+  </data>
+  <data name="Store.NotListed" xml:space="preserve">
+    <value>Aucune fiche Microsoft Store n’est confirmée pour cette installation.</value>
+  </data>
+  <data name="Store.Offline" xml:space="preserve">
+    <value>Connectez-vous à Internet pour rechercher les mises à jour.</value>
+  </data>
+  <data name="Store.Failed" xml:space="preserve">
+    <value>La recherche des mises à jour n’a pas abouti. Réessayez plus tard.</value>
+  </data>
+  <data name="Store.Current" xml:space="preserve">
+    <value>Le Microsoft Store ne propose aucune mise à jour pour cette édition.</value>
+  </data>
+  <data name="Store.Available" xml:space="preserve">
+    <value>Une mise à jour de cette édition est disponible dans le Microsoft Store.</value>
+  </data>
+  <data name="Store.Cancelled" xml:space="preserve">
+    <value>Recherche de mises à jour annulée.</value>
+  </data>
+  <data name="Notice.Title" xml:space="preserve">
+    <value>Conflit de fichier à résoudre</value>
+  </data>
+  <data name="Notice.Body" xml:space="preserve">
+    <value>Examinez le conflit concernant {0}.</value>
+  </data>
+  <data name="Notice.Open" xml:space="preserve">
+    <value>Afficher le conflit</value>
+  </data>
+  <data name="Notice.Later" xml:space="preserve">
+    <value>Plus tard</value>
+  </data>
+  <data name="Market.Soon" xml:space="preserve">
+    <value>Bientôt disponible</value>
+  </data>
+</root>

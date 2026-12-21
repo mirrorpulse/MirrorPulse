@@ -14,6 +14,8 @@
             <TextBlock x:Name="AdapterNameText" TextWrapping="Wrap" />
             <TextBox x:Name="AdapterLabelTextBox" Header="Instance name" AutomationProperties.AutomationId="AdapterInstanceName" />
             <StackPanel x:Name="RootLabelsPanel" Spacing="12" />
+            <TextBlock x:Name="FirstFolderPreview" Visibility="Collapsed" FlowDirection="LeftToRight"
+                       TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="SetupFolderPreview" />
             <TextBox x:Name="SourcePathTextBox" Header="Source" />
             <TextBox x:Name="UsernameTextBox" Header="Username" Visibility="Collapsed" />
             <PasswordBox x:Name="SecretBox" Header="Password or token" Visibility="Collapsed" />

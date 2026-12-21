@@ -12,7 +12,7 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <Grid x:Name="WindowLayout">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -33,14 +33,14 @@
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="Back_Invoked" />
             </NavigationView.KeyboardAccelerators>
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="HomeRoute" Content="Home" Icon="Home" AutomationProperties.AutomationId="ShellHome" />
-                <NavigationViewItem x:Name="ConflictRoute" Content="Conflict center" Icon="Flag" AutomationProperties.AutomationId="ShellConflicts" />
-                <NavigationViewItem x:Name="MarketRoute" Content="Market" Icon="Shop" AutomationProperties.AutomationId="ShellMarket" />
-                <NavigationViewItem x:Name="AdaptersRoute" Content="Adapters" Icon="Folder" AutomationProperties.AutomationId="ShellAdapters" />
+                <NavigationViewItem x:Name="HomeRoute" Content="{StaticResource Navigation.Home}" Icon="Home" AutomationProperties.AutomationId="ShellHome" />
+                <NavigationViewItem x:Name="ConflictRoute" Content="{StaticResource Navigation.Conflicts}" Icon="Flag" AutomationProperties.AutomationId="ShellConflicts" />
+                <NavigationViewItem x:Name="MarketRoute" Content="{StaticResource Navigation.Market}" Icon="Shop" AutomationProperties.AutomationId="ShellMarket" />
+                <NavigationViewItem x:Name="AdaptersRoute" Content="{StaticResource Navigation.Adapters}" Icon="Folder" AutomationProperties.AutomationId="ShellAdapters" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Name="SettingsRoute" Content="Settings" Icon="Setting" AutomationProperties.AutomationId="ShellSettings" />
-                <NavigationViewItem x:Name="AboutRoute" Content="About" Icon="Help" AutomationProperties.AutomationId="ShellAbout" />
+                <NavigationViewItem x:Name="SettingsRoute" Content="{StaticResource Settings.Title}" Icon="Setting" AutomationProperties.AutomationId="ShellSettings" />
+                <NavigationViewItem x:Name="AboutRoute" Content="{StaticResource Navigation.About}" Icon="Help" AutomationProperties.AutomationId="ShellAbout" />
             </NavigationView.FooterMenuItems>
             <Grid>
                 <Grid.RowDefinitions>

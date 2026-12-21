@@ -285,9 +285,11 @@ public sealed partial class InstanceConfigurationPage
         if (_instance is null)
         {
             var created = await AppControl.Client.CreateInstanceAsync(new InstanceCreateArguments(
-                _installation!.InstallId, name, values, roots, null, StartWithMirrorPulseToggle.IsOn, passwords, authorizationIds, credential));
+                _installation!.InstallId, name, values, roots, null, StartWithMirrorPulseToggle.IsOn, passwords, authorizationIds, credential,
+                FirstDeploymentOnly: _firstDeployment is not null));
             if (string.IsNullOrWhiteSpace(created.CreatedInstanceId))
                 throw new InvalidDataException("The Host did not return the new instance ID.");
+            _createdId = InstanceId.Parse(created.CreatedInstanceId);
         }
         else
         {

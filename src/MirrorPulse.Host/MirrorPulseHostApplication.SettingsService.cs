@@ -62,7 +62,7 @@ public sealed partial class MirrorPulseHostApplication
                     if (update != new MirrorPulseSettingsUpdateArguments(StartWithWindows: update.StartWithWindows))
                         throw new ArgumentException("Change the Windows startup task separately from local settings.", nameof(update));
                     var state = await EditionStartup.ReadAsync(update.StartWithWindows).ConfigureAwait(false);
-                    return ToControlSettings(owner._configuration, state);
+                    return owner.ToControlSettings(owner._configuration, state);
                 }
 
                 return await SaveLocalSettingsAsync(update, cancellationToken).ConfigureAwait(false);

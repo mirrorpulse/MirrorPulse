@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Contracts;
@@ -18,6 +19,8 @@ public sealed partial class InstanceConfigurationPage : Page
     private MirrorPulseControlInstance? _instance;
     private readonly Dictionary<string, TextBox> _rootLabels = new(StringComparer.Ordinal);
     private readonly List<(AdapterConfigurationField Field, XamlControl Input)> _configurationInputs = [];
+    private FirstDeployment? _firstDeployment;
+    private InstanceId? _createdId;
 
     public InstanceConfigurationPage()
     {
@@ -28,15 +31,22 @@ public sealed partial class InstanceConfigurationPage : Page
     {
         base.OnNavigatedTo(e);
         _configurationPageActive = true;
+        _firstDeployment = e.Parameter as FirstDeployment;
         try
         {
             MirrorPulseControlTopology topology = await AppControl.Client.GetAdapterTopologyAsync();
+            if (!_configurationPageActive) return;
+            if (_firstDeployment is not null && topology.Instances.Count != 0)
+            {
+                Frame.Navigate(typeof(QuickStartPage));
+                return;
+            }
             if (ProductInfo.Edition.DirectAdapterId is not null)
                 _instance = topology.Instances.SingleOrDefault();
             else if (e.Parameter is InstanceId instanceId)
                 _instance = topology.Instances.SingleOrDefault(item => item.InstanceId == instanceId.ToString())
                     ?? throw new FileNotFoundException("The selected Adapter instance was not found.");
-            string installId = _instance?.InstallId ?? ResolveInstallationId(topology, e.Parameter);
+            string installId = _instance?.InstallId ?? _firstDeployment?.InstallId ?? ResolveInstallationId(topology, e.Parameter);
             _installation = topology.Installations.SingleOrDefault(item => item.InstallId == installId)
                 ?? throw new FileNotFoundException("The selected Adapter installation was not found.");
             MirrorPulseControlAdapterForm form = _installation.Form
@@ -131,12 +141,30 @@ public sealed partial class InstanceConfigurationPage : Page
                 StartWithMirrorPulseToggle.Visibility = Visibility.Collapsed;
                 CreateButton.Content = "Save";
             }
+            if (_firstDeployment is not null && _rootLabels.Values.SingleOrDefault() is { } label)
+            {
+                string? root = (await AppControl.Client.GetSettingsAsync()).SyncRootPath;
+                if (!_configurationPageActive) return;
+                if (root is not null)
+                {
+                    label.TextChanged += (_, _) => PreviewFirstFolder(root, label.Text.Trim());
+                    PreviewFirstFolder(root, label.Text.Trim());
+                }
+            }
         }
         catch (Exception exception)
         {
             ShowError(exception.Message);
             CreateButton.IsEnabled = false;
         }
+    }
+
+    private void PreviewFirstFolder(string root, string name)
+    {
+        bool valid = name.Length > 0 && name == name.TrimEnd(' ', '.') &&
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) == -1;
+        FirstFolderPreview.Visibility = valid ? Visibility.Visible : Visibility.Collapsed;
+        FirstFolderPreview.Text = valid ? Path.Combine(root, name) : string.Empty;
     }
 
     private readonly Dictionary<string, string> _savedLabels = new(StringComparer.Ordinal);
@@ -282,12 +310,13 @@ public sealed partial class InstanceConfigurationPage : Page
                 item => item.Value.Text.Trim(), StringComparer.Ordinal);
             var request = new InstanceCreateArguments(
                 _installation.InstallId, AdapterLabelTextBox.Text.Trim(),
-                configuration, rootLabels, secret, StartWithMirrorPulseToggle.IsOn);
+                configuration, rootLabels, secret, StartWithMirrorPulseToggle.IsOn, FirstDeploymentOnly: _firstDeployment is not null);
             MirrorPulseAppStatusResponse result = await AppControl.Client.CreateInstanceAsync(request);
             if (string.IsNullOrWhiteSpace(result.CreatedInstanceId))
             {
                 throw new InvalidDataException("The Host did not return the new instance ID.");
             }
+            _createdId = InstanceId.Parse(result.CreatedInstanceId);
 
             SecretBox.Password = string.Empty;
             foreach ((_, XamlControl input) in _configurationInputs)
@@ -298,6 +327,11 @@ public sealed partial class InstanceConfigurationPage : Page
                 }
             }
             ReturnToStorage();
+        }
+        catch (MirrorPulseControlException failure) when (_firstDeployment is not null &&
+            failure.Error.Code == MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists)
+        {
+            if (_configurationPageActive) Frame.Navigate(typeof(QuickStartPage));
         }
         catch (Exception exception)
         {
@@ -319,9 +353,16 @@ public sealed partial class InstanceConfigurationPage : Page
             .FirstOrDefault()?.InstallId ?? throw new FileNotFoundException("The edition's bundled Adapter is unavailable.");
     }
 
-    private void ReturnToStorage() => Frame.Navigate(ProductInfo.Edition.DirectAdapterId is null
-        ? typeof(InstalledAdaptersPage)
-        : typeof(SyncStatusPage));
+    private void ReturnToStorage()
+    {
+        if (!_configurationPageActive) return;
+        if (_firstDeployment is not null)
+        {
+            Frame.Navigate(typeof(QuickStartPage), _createdId);
+            return;
+        }
+        Frame.Navigate(ProductInfo.Edition.DirectAdapterId is null ? typeof(InstalledAdaptersPage) : typeof(SyncStatusPage));
+    }
 
     private void ShowError(string message)
     {

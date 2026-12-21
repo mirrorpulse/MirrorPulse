@@ -9,7 +9,11 @@
 
     <ScrollViewer>
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{StaticResource Settings.Title}" Style="{StaticResource TitleTextBlockStyle}" />
+            <ComboBox x:Name="DisplayLanguage" Header="{StaticResource Settings.DisplayLanguage}"
+                      AutomationProperties.AutomationId="DisplayLanguage" SelectionChanged="DisplayLanguage_Changed" />
+            <TextBlock x:Name="DisplayLanguageNotice" Text="{StaticResource Settings.LanguageRestart}"
+                       Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <TextBox x:Name="AdapterLanguage" Header="Adapter language (for example, en-US)" MaxLength="64" />
             <ComboBox x:Name="Appearance" Header="App theme">
                 <x:String>System</x:String>
@@ -26,6 +30,10 @@
             <TextBlock x:Name="CacheSummary" TextWrapping="Wrap" />
             <Button Content="Sync status and offline files" Click="Sync_Click" />
             <Button Content="Adapter package trust" Click="Trust_Click" />
+            <Button Content="{StaticResource Adapter.Install}" Click="Install_Click"
+                    AutomationProperties.AutomationId="SettingsInstallAdapter" />
+            <Button Content="{StaticResource QuickStart.Title}" Click="QuickStart_Click"
+                    AutomationProperties.AutomationId="OpenQuickStart" />
             <TextBlock Text="Edition maintenance" Style="{StaticResource SubtitleTextBlockStyle}" />
             <Button Content="Reset language and theme" Click="Reset_Click" />
             <Button x:Name="PreviewRemoval" Content="Preview placeholder removal" Click="PreviewRemoval_Click"
@@ -42,6 +50,8 @@
             <Button Content="Preview destination" Click="Preview_Click" />
             <Button Content="Export diagnostics" Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
             <TextBlock x:Name="ExportResult" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            <Button Content="{StaticResource Settings.Quit}" Click="Quit_Click"
+                    AutomationProperties.AutomationId="ExitAndStopSync" />
         </StackPanel>
     </ScrollViewer>
 </Page>

@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
-    [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall)
+    [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
+    [switch]$Quit)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -64,6 +65,14 @@ try {
         throw "The installed dialog did not offer '$Name'."
     }
 
+    if ($Quit) {
+        Invoke-NavigationControl 'ShellSettings'
+        Invoke-NavigationControl 'ExitAndStopSync'
+        Invoke-ButtonByName 'Exit and stop syncing'
+        if (!$process.WaitForExit(65000)) { throw 'The app did not quit after Host shutdown.' }
+        return
+    }
+
     if ($ReleaseOnlinePlaceholders -or $PrepareUninstall) {
         Invoke-NavigationControl 'ShellSettings'
         if ($PrepareUninstall) {
@@ -96,7 +105,13 @@ try {
             Start-Sleep -Milliseconds 100
         }
         $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
-        if (!$process.WaitForExit(15000)) { throw 'File activation window did not close.' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            $process.Refresh()
+            if (!$process.HasExited -and $process.MainWindowHandle -eq [IntPtr]::Zero) { break }
+            if ($process.HasExited -or [DateTime]::UtcNow -gt $deadline) { throw 'File activation window did not hide into the tray.' }
+            Start-Sleep -Milliseconds 150
+        } while ($true)
         return
     }
 
@@ -104,6 +119,14 @@ try {
     $resize.Resize(1100, 740)
     $null = Wait-NavigationControl 'ShellAdapters'
     Invoke-NavigationControl 'ShellHome'
+    $setup = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'SetupLater')
+    $counts = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'HomeCounts')
+    $deadline = [DateTime]::UtcNow.AddSeconds(20)
+    while (!$window.FindFirst($tree, $counts)) {
+        if ($window.FindFirst($tree, $setup)) { Invoke-NavigationControl 'SetupLater'; break }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'Neither the first-use page nor Home is ready.' }
+        Start-Sleep -Milliseconds 150
+    }
     $null = Wait-NavigationControl 'HomeCounts'
     Invoke-NavigationControl 'HomeSync'
     $null = Wait-NavigationControl 'SyncRefresh'

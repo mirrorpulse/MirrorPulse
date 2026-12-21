@@ -22,7 +22,7 @@
     <value>同步冲突</value>
   </data>
   <data name="Privacy.LocalOnly" xml:space="preserve">
-    <value>数据保留在此设备上</value>
+    <value>诊断数据保留在此设备上</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
     <value>MirrorPulse 应用</value>
@@ -38,5 +38,200 @@
   </data>
   <data name="Accessibility.SyncStatus.Name" xml:space="preserve">
     <value>同步状态</value>
+  </data>
+  <data name="Navigation.Home" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Navigation.Conflicts" xml:space="preserve">
+    <value>冲突中心</value>
+  </data>
+  <data name="Navigation.Market" xml:space="preserve">
+    <value>市场</value>
+  </data>
+  <data name="Navigation.Adapters" xml:space="preserve">
+    <value>适配器</value>
+  </data>
+  <data name="Navigation.About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Common.Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="QuickStart.Title" xml:space="preserve">
+    <value>快速入门</value>
+  </data>
+  <data name="QuickStart.Welcome" xml:space="preserve">
+    <value>欢迎使用 {0}</value>
+  </data>
+  <data name="QuickStart.DataFlow" xml:space="preserve">
+    <value>MirrorPulse 在文件资源管理器的独立文件夹中显示来源。打开仅在线文件时会下载。受支持的编辑通过适配器同步。</value>
+  </data>
+  <data name="QuickStart.PathLabel" xml:space="preserve">
+    <value>文件资源管理器中的位置</value>
+  </data>
+  <data name="QuickStart.Source" xml:space="preserve">
+    <value>存储来源</value>
+  </data>
+  <data name="QuickStart.LocalOffline" xml:space="preserve">
+    <value>选择 Local 即可连接本机文件夹，无需联网。</value>
+  </data>
+  <data name="QuickStart.Configure" xml:space="preserve">
+    <value>配置来源</value>
+  </data>
+  <data name="QuickStart.FirstFile" xml:space="preserve">
+    <value>文件夹就绪后，在资源管理器中打开文件。使用测试文件试用受支持的编辑。</value>
+  </data>
+  <data name="QuickStart.Explorer" xml:space="preserve">
+    <value>在文件资源管理器中打开</value>
+  </data>
+  <data name="QuickStart.Later" xml:space="preserve">
+    <value>稍后设置</value>
+  </data>
+  <data name="QuickStart.Done" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="QuickStart.Checking" xml:space="preserve">
+    <value>正在检查存储…</value>
+  </data>
+  <data name="QuickStart.PickSource" xml:space="preserve">
+    <value>选择来源后继续。</value>
+  </data>
+  <data name="QuickStart.NoSource" xml:space="preserve">
+    <value>没有可用的已签名来源。检查已安装的适配器后刷新。</value>
+  </data>
+  <data name="QuickStart.Ready" xml:space="preserve">
+    <value>文件夹已就绪，首次扫描已成功。</value>
+  </data>
+  <data name="QuickStart.Review" xml:space="preserve">
+    <value>存储需要复核。请检查恢复信息和同步状态。</value>
+  </data>
+  <data name="QuickStart.Disabled" xml:space="preserve">
+    <value>此部署已停用。启用后才会开始同步。</value>
+  </data>
+  <data name="QuickStart.CheckSettings" xml:space="preserve">
+    <value>来源需要处理。请检查部署设置及连接。</value>
+  </data>
+  <data name="QuickStart.SyncPending" xml:space="preserve">
+    <value>正在等待首次扫描成功。刷新以查看进展。</value>
+  </data>
+  <data name="QuickStart.Retry" xml:space="preserve">
+    <value>存储暂不可用。请检查 Host 连接并刷新。</value>
+  </data>
+  <data name="QuickStart.ExplorerFailed" xml:space="preserve">
+    <value>无法打开文件夹。请刷新并确认文件夹可用。</value>
+  </data>
+  <data name="Home.Reading" xml:space="preserve">
+    <value>正在读取存储状态…</value>
+  </data>
+  <data name="Home.Sync" xml:space="preserve">
+    <value>同步</value>
+  </data>
+  <data name="Home.SyncDetails" xml:space="preserve">
+    <value>同步详情</value>
+  </data>
+  <data name="Home.Attention" xml:space="preserve">
+    <value>待处理</value>
+  </data>
+  <data name="Home.PrivacyDetail" xml:space="preserve">
+    <value>使用数据和诊断信息不会自动上传。</value>
+  </data>
+  <data name="Home.Manage" xml:space="preserve">
+    <value>管理适配器</value>
+  </data>
+  <data name="Home.Empty" xml:space="preserve">
+    <value>尚未连接存储。打开快速入门以设置文件夹。</value>
+  </data>
+  <data name="Home.Deployments" xml:space="preserve">
+    <value>部署数：{0:N0} · 已连接：{1:N0}</value>
+  </data>
+  <data name="Home.Counts" xml:space="preserve">
+    <value>待上传：{0:N0} · 远端冲突：{1:N0} · 上传冲突：{2:N0}</value>
+  </data>
+  <data name="Home.Review" xml:space="preserve">
+    <value>请检查下方标记为待处理的部署。</value>
+  </data>
+  <data name="Home.Background" xml:space="preserve">
+    <value>请在同步详情中查看后台错误。</value>
+  </data>
+  <data name="Settings.DisplayLanguage" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="Settings.SystemLanguage" xml:space="preserve">
+    <value>使用 Windows 语言</value>
+  </data>
+  <data name="Settings.LanguageRestart" xml:space="preserve">
+    <value>退出应用并重新打开后，界面语言将更新。</value>
+  </data>
+  <data name="Settings.LanguageFailed" xml:space="preserve">
+    <value>无法保存语言偏好。</value>
+  </data>
+  <data name="Settings.Quit" xml:space="preserve">
+    <value>退出并停止同步</value>
+  </data>
+  <data name="Settings.QuitConfirm" xml:space="preserve">
+    <value>退出并停止同步？</value>
+  </data>
+  <data name="Settings.QuitHelp" xml:space="preserve">
+    <value>此版本将停止同步。重新打开应用即可恢复。</value>
+  </data>
+  <data name="Settings.QuitWait" xml:space="preserve">
+    <value>正在等待同步停止…</value>
+  </data>
+  <data name="Settings.QuitFailed" xml:space="preserve">
+    <value>无法确认同步已停止。请重试。</value>
+  </data>
+  <data name="Store.Version" xml:space="preserve">
+    <value>版本 {0}</value>
+  </data>
+  <data name="Store.Check" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="Store.Open" xml:space="preserve">
+    <value>打开 Microsoft Store</value>
+  </data>
+  <data name="Store.Checking" xml:space="preserve">
+    <value>正在查询 Microsoft Store…</value>
+  </data>
+  <data name="Store.StoreUnavailable" xml:space="preserve">
+    <value>此设备上的 Microsoft Store 不可用。</value>
+  </data>
+  <data name="Store.NotListed" xml:space="preserve">
+    <value>无法确认此安装对应的 Microsoft Store 商品。</value>
+  </data>
+  <data name="Store.Offline" xml:space="preserve">
+    <value>请连接互联网后检查更新。</value>
+  </data>
+  <data name="Store.Failed" xml:space="preserve">
+    <value>无法完成商店更新检查。请稍后重试。</value>
+  </data>
+  <data name="Store.Current" xml:space="preserve">
+    <value>Microsoft Store 暂无此版本的更新。</value>
+  </data>
+  <data name="Store.Available" xml:space="preserve">
+    <value>此版本可通过 Microsoft Store 更新。</value>
+  </data>
+  <data name="Store.Cancelled" xml:space="preserve">
+    <value>已取消检查更新。</value>
+  </data>
+  <data name="Notice.Title" xml:space="preserve">
+    <value>文件冲突待处理</value>
+  </data>
+  <data name="Notice.Body" xml:space="preserve">
+    <value>请处理 {0} 的冲突。</value>
+  </data>
+  <data name="Notice.Open" xml:space="preserve">
+    <value>查看冲突</value>
+  </data>
+  <data name="Notice.Later" xml:space="preserve">
+    <value>稍后</value>
+  </data>
+  <data name="Market.Soon" xml:space="preserve">
+    <value>即将推出</value>
   </data>
 </root>
