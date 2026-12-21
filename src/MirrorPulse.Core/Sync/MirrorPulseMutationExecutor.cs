@@ -1,4 +1,5 @@
 using MirrorPulse.Core.CloudFiles;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Core.Sync;
@@ -74,6 +75,14 @@ public sealed class MirrorPulseMutationExecutor(MirrorPulseProductCatalog catalo
             cancellationToken: cancellationToken).ConfigureAwait(false);
         string? revision;
         try { revision = await mutate(cancellationToken).ConfigureAwait(false); }
+        catch (AdapterWorkerOperationException exception) when (exception.RequestNotSent &&
+            record.ExecutionEvidence == MirrorPulseMutationExecutionEvidence.NeverStarted)
+        {
+            // The local supervisor rejected this first attempt before invoking the Worker.
+            // A disconnected pipe or a Worker error after invocation remains ambiguous.
+            await _catalog.RestoreUnsentMutationAsync(intent.OperationId, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await _catalog.TransitionMutationAsync(intent.OperationId, MirrorPulseMutationState.Executing,

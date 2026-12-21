@@ -425,21 +425,32 @@ public sealed partial class AdapterInstanceProcessSupervisor :
             !_uploads.TryGetValue(request.InstanceId, out AdapterWorkerUploadClient? client) ||
             !_instanceOperations.TryGetValue(request.InstanceId, out SemaphoreSlim? operation))
         {
-            throw new AdapterWorkerOperationException("Offline");
+            throw AdapterWorkerOperationException.OfflineBeforeDispatch();
         }
 
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, run.Token);
         try
         {
             await operation.WaitAsync(lifetime.Token).ConfigureAwait(false);
-            try { return await client.UploadAsync(request, lifetime.Token).ConfigureAwait(false); }
-            finally { operation.Release(); }
+        }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw AdapterWorkerOperationException.OfflineBeforeDispatch();
+        }
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (run.Token.IsCancellationRequested)
+                throw AdapterWorkerOperationException.OfflineBeforeDispatch();
+            return await client.UploadAsync(request, lifetime.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (run.Token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             // A deployment stop is a retryable disconnect, never cancellation of the shared journal pump.
             throw new AdapterWorkerOperationException("Offline");
         }
+        finally { operation.Release(); }
     }
 
     private async ValueTask<string?> StatCoreAsync(

@@ -66,6 +66,49 @@ public sealed partial class MirrorPulseJournalCoalescingExecutorTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task OfflineUploadRetriesOnlyWhenTheLocalSupervisorProvedItUnsent(bool requestNotSent)
+    {
+        using var fixture = new Fixture(MirrorPulseCoalescedEffect.CreateFile);
+        var remote = new FileRemote(fixture)
+        {
+            UploadFailure = requestNotSent ? AdapterWorkerOperationException.OfflineBeforeDispatch() : new("Offline"),
+        };
+        Guid operationId;
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
+        {
+            await PrepareAsync(catalog, fixture);
+            await Assert.ThrowsExactlyAsync<AdapterWorkerOperationException>(() =>
+                Executor(catalog, remote).ExecuteAsync(fixture.Plan.PlanId, OpenContent).AsTask());
+            var execution = (await catalog.ReadJournalCoalescingExecutionAsync(fixture.Plan.PlanId))!;
+            operationId = execution.Steps.Single().OperationId;
+            var effect = (await catalog.ReadMutationAsync(operationId))!;
+            Assert.AreEqual(requestNotSent ? MirrorPulseMutationState.Prepared : MirrorPulseMutationState.Ambiguous, effect.State);
+            Assert.AreEqual(requestNotSent ? MirrorPulseMutationExecutionEvidence.NeverStarted : MirrorPulseMutationExecutionEvidence.Started,
+                effect.ExecutionEvidence);
+        }
+
+        remote.UploadFailure = null;
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var executor = Executor(reopened, remote);
+        if (requestNotSent)
+        {
+            var result = (await executor.ExecuteAsync(fixture.Plan.PlanId, OpenContent)).Single();
+            Assert.AreEqual(operationId, result.Intent.OperationId);
+            Assert.AreEqual(MirrorPulseMutationState.Acknowledged, result.State);
+            CollectionAssert.AreEqual(FinalBytes, remote.Read(fixture.Plan.FinalPath));
+            Assert.HasCount(1, remote.Writes);
+        }
+        else
+        {
+            await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() =>
+                executor.ExecuteAsync(fixture.Plan.PlanId, OpenContent).AsTask());
+            Assert.IsEmpty(remote.Writes);
+        }
+    }
+
+    [TestMethod]
     [DataRow(MirrorPulseCoalescedEffect.UpdateFile, "Upload")]
     [DataRow(MirrorPulseCoalescedEffect.MoveAndUpdateFile, "Upload")]
     [DataRow(MirrorPulseCoalescedEffect.DeleteFile, "Delete")]
@@ -368,6 +411,7 @@ public sealed partial class MirrorPulseJournalCoalescingExecutorTests
         private readonly string _directory;
         private readonly Dictionary<string, string> _revisions = new(StringComparer.Ordinal);
         public List<(string Kind, Guid? Id)> Writes { get; } = [];
+        public AdapterWorkerOperationException? UploadFailure { get; set; }
         public string? LoseReplyAfter { get; set; }
         public bool RejectAsUnsupported { get; set; }
         public bool ReturnEmptyUploadRevision { get; set; }
@@ -411,6 +455,7 @@ public sealed partial class MirrorPulseJournalCoalescingExecutorTests
 
         public async ValueTask<string> UploadAsync(MirrorPulseWorkerUploadRequest request, CancellationToken token)
         {
+            if (UploadFailure is { } failure) throw failure;
             if (RejectAsUnsupported) throw new NotSupportedException("Synthetic unsupported transport.");
             Check(request.ExpectedRevision, Revision(request.NormalizedPath));
             using var content = new MemoryStream();

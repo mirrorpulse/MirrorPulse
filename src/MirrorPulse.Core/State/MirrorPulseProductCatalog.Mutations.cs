@@ -131,8 +131,16 @@ public sealed partial class MirrorPulseProductCatalog
         return false;
     }
 
-    public async Task TransitionMutationAsync(Guid operationId, MirrorPulseMutationState from, MirrorPulseMutationState to,
-        string? acceptedRevision = null, CancellationToken cancellationToken = default)
+    public Task TransitionMutationAsync(Guid operationId, MirrorPulseMutationState from, MirrorPulseMutationState to,
+        string? acceptedRevision = null, CancellationToken cancellationToken = default) =>
+        TransitionMutationCoreAsync(operationId, from, to, acceptedRevision, requestNotSent: false, cancellationToken);
+
+    internal Task RestoreUnsentMutationAsync(Guid operationId, CancellationToken cancellationToken) =>
+        TransitionMutationCoreAsync(operationId, MirrorPulseMutationState.Executing, MirrorPulseMutationState.Prepared,
+            acceptedRevision: null, requestNotSent: true, cancellationToken);
+
+    private async Task TransitionMutationCoreAsync(Guid operationId, MirrorPulseMutationState from, MirrorPulseMutationState to,
+        string? acceptedRevision, bool requestNotSent, CancellationToken cancellationToken)
     {
         if ((from, to) is not ((MirrorPulseMutationState.Prepared, MirrorPulseMutationState.Executing) or
             (MirrorPulseMutationState.Executing, MirrorPulseMutationState.RemoteAccepted or MirrorPulseMutationState.Ambiguous or MirrorPulseMutationState.Conflict or MirrorPulseMutationState.Prepared) or
@@ -146,8 +154,10 @@ public sealed partial class MirrorPulseProductCatalog
             await using var command = _connection.CreateCommand();
             command.CommandText = """
                 UPDATE mutation_intents SET state=$to, accepted_revision=COALESCE($revision,accepted_revision),
-                    updated_utc=$updated, execution_started=CASE WHEN $to=$executing THEN 1 ELSE execution_started END
-                WHERE operation_id=$operation AND state=$from AND NOT EXISTS (
+                    updated_utc=$updated, execution_started=CASE WHEN $requestNotSent=1 THEN 0 WHEN $to=$executing THEN 1 ELSE execution_started END
+                WHERE operation_id=$operation AND state=$from
+                  AND ($requestNotSent=0 OR (execution_started=1 AND accepted_revision IS NULL))
+                  AND NOT EXISTS (
                     SELECT 1 FROM original_directory_retirements WHERE operation_id=$operation
                     UNION ALL SELECT 1 FROM original_directory_plan_members WHERE operation_id=$operation
                     UNION ALL SELECT 1 FROM journal_directory_moves WHERE operation_id=$operation
@@ -157,6 +167,7 @@ public sealed partial class MirrorPulseProductCatalog
             command.Parameters.AddWithValue("$from", (int)from);
             command.Parameters.AddWithValue("$to", (int)to);
             command.Parameters.AddWithValue("$executing", (int)MirrorPulseMutationState.Executing);
+            command.Parameters.AddWithValue("$requestNotSent", requestNotSent);
             command.Parameters.AddWithValue("$revision", (object?)acceptedRevision ?? DBNull.Value);
             command.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)

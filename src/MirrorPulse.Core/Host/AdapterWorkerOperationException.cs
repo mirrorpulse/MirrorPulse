@@ -4,6 +4,9 @@ namespace MirrorPulse.Core.Host;
 public sealed class AdapterWorkerOperationException : IOException
 {
     internal string? DirectoryPhase { get; }
+    internal bool RequestNotSent { get; private init; }
+
+    internal static AdapterWorkerOperationException OfflineBeforeDispatch() => new("Offline") { RequestNotSent = true };
 
     public AdapterWorkerOperationException(string? code) : base("The Adapter Worker operation failed.")
     {
