@@ -45,12 +45,12 @@ public sealed partial class InstanceConfigurationPage : Page
                 _instance = topology.Instances.SingleOrDefault();
             else if (e.Parameter is InstanceId instanceId)
                 _instance = topology.Instances.SingleOrDefault(item => item.InstanceId == instanceId.ToString())
-                    ?? throw new FileNotFoundException("The selected Adapter instance was not found.");
+                    ?? throw new FormInputException("Form.InstanceUnavailable");
             string installId = _instance?.InstallId ?? _firstDeployment?.InstallId ?? ResolveInstallationId(topology, e.Parameter);
             _installation = topology.Installations.SingleOrDefault(item => item.InstallId == installId)
-                ?? throw new FileNotFoundException("The selected Adapter installation was not found.");
+                ?? throw new FormInputException("Form.InstallationUnavailable");
             MirrorPulseControlAdapterForm form = _installation.Form
-                ?? throw new InvalidDataException("The Host did not return the installed Adapter form.");
+                ?? throw new FormInputException("Form.NoSettings");
 
             string adapterId = _installation.AdapterId;
             bool isLocal = adapterId == "com.mirrorpulse.adapter.local";
@@ -67,7 +67,7 @@ public sealed partial class InstanceConfigurationPage : Page
             UsernameTextBox.Visibility = showCredentialInputs ? Visibility.Visible : Visibility.Collapsed;
             SecretBox.Visibility = showCredentialInputs ? Visibility.Visible : Visibility.Collapsed;
             SecretHintText.Visibility = showCredentialInputs ? Visibility.Visible : Visibility.Collapsed;
-            SecretHintText.Text = "Optional password or token. Windows protects it for your account in this edition’s app data.";
+            SecretHintText.Text = AppLanguage.Get("Form.OptionalSecret");
 
             if (form.Presentation is not null)
             {
@@ -151,10 +151,13 @@ public sealed partial class InstanceConfigurationPage : Page
                 }
             }
         }
-        catch (Exception exception)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
-            ShowError(exception.Message);
-            CreateButton.IsEnabled = false;
+            if (_configurationPageActive)
+            {
+                ShowError(DescribeFormError(error));
+                CreateButton.IsEnabled = false;
+            }
         }
     }
 
@@ -171,7 +174,7 @@ public sealed partial class InstanceConfigurationPage : Page
     private void AddFolderRename(MirrorPulseControlRoot root, TextBox box)
     {
         _savedLabels[root.UniquenessKey] = root.Label;
-        var apply = new Button { Content = "Rename folder now", IsEnabled = false };
+        var apply = new Button { Content = AppLanguage.Get("Form.RenameNow"), IsEnabled = false };
         AutomationProperties.SetAutomationId(apply, "AdapterRename." + root.UniquenessKey);
         box.TextChanged += (_, _) => apply.IsEnabled = box.Text.Trim().Length > 0 &&
             box.Text.Trim() != _savedLabels[root.UniquenessKey];
@@ -183,25 +186,25 @@ public sealed partial class InstanceConfigurationPage : Page
             {
                 var status = (await AppControl.Client.GetRootsAsync()).Single(item => item.Root.RootId == root.RootId);
                 if (status.Root.DirectoryName != _savedLabels[root.UniquenessKey])
-                    throw new InvalidOperationException("The folder changed. Reopen this deployment to review it.");
+                    throw new FormInputException("Form.RenameChanged");
                 var pending = status.PendingRename;
                 if (pending is not null && pending.TargetName != target)
-                    throw new InvalidOperationException($"Finish or cancel the pending rename to {pending.TargetName} first.");
+                    throw new FormInputException("Form.RenamePending", pending.TargetName);
                 string operation = pending?.OperationId ?? (await AppControl.Client.PrepareRootRenameAsync(
                     Guid.Parse(root.RootId), target)).OperationId;
                 var result = await AppControl.Client.ExecuteRootRenameAsync(Guid.Parse(operation));
                 if (result.Phase != "Completed" || !result.CurrentTreeAudited || result.RootId != root.RootId ||
                     result.CurrentDirectoryName != target)
-                    throw new InvalidOperationException("Folder rename requires recovery. Reopen the deployment to check its status.");
+                    throw new FormInputException("Form.RenameRecovery");
                 _savedLabels[root.UniquenessKey] = target;
                 box.Text = target;
                 apply.IsEnabled = false;
                 ConfigurationStatusBar.Severity = InfoBarSeverity.Success;
-                ConfigurationStatusBar.Message = "Folder renamed. Other settings have not been saved.";
+                ConfigurationStatusBar.Message = AppLanguage.Get("Form.Renamed");
                 AutomationProperties.SetName(ConfigurationStatusBar, ConfigurationStatusBar.Message);
                 ConfigurationStatusBar.IsOpen = true;
             }
-            catch (Exception error) { ShowError(error.Message); }
+            catch (Exception error) when (error is not OutOfMemoryException) { ShowError(DescribeFormError(error)); }
             finally { IsEnabled = true; }
         };
         RootLabelsPanel.Children.Add(apply);
@@ -228,17 +231,19 @@ public sealed partial class InstanceConfigurationPage : Page
         try
         {
             if (_savedLabels.Any(label => _rootLabels[label.Key].Text.Trim() != label.Value))
-                throw new InvalidDataException(AdapterConfigurationValidationException.ProtectedRenameMessage);
+                throw new FormInputException("Error.ProtectedRename");
+            if (_firstDeployment is not null &&
+                _rootLabels.Values.FirstOrDefault(box => !RootRegistration.IsSafeDirectoryName(box.Text.Trim())) is { } invalidFolder)
+            {
+                FocusFieldError(invalidFolder, "Form.SetupInvalidFolder");
+                return;
+            }
 
             if (_installation.Form?.Presentation is not null)
             {
                 if (_requiredText.FirstOrDefault(input => string.IsNullOrWhiteSpace(input.Text)) is { } missing)
                 {
-                    string guidance = AppLanguage.Get("Form.Required");
-                    AutomationProperties.SetHelpText(missing, guidance);
-                    ShowError(guidance);
-                    missing.Focus(FocusState.Programmatic);
-                    CreateButton.IsEnabled = true;
+                    FocusFieldError(missing, "Form.Required");
                     return;
                 }
                 await SaveSignedFormAsync();
@@ -258,27 +263,25 @@ public sealed partial class InstanceConfigurationPage : Page
             string source = SourcePathTextBox.Text.Trim();
             if (sourceKey is not null && source.Length == 0)
             {
-                ShowError(AppLanguage.Get("Form.Required"));
-                SourcePathTextBox.Focus(FocusState.Programmatic);
-                CreateButton.IsEnabled = true;
+                FocusFieldError(SourcePathTextBox, "Form.Required");
                 return;
             }
 
             if (!usesManifestForm && adapterId == "com.mirrorpulse.adapter.local" &&
                 !Directory.Exists(source))
             {
-                throw new DirectoryNotFoundException("The local source directory does not exist.");
+                FocusFieldError(SourcePathTextBox, "Form.LocalSourceMissing");
+                return;
             }
 
             var configuration = AdditionalConfigurationTextBox.Visibility != Visibility.Visible ||
                 string.IsNullOrWhiteSpace(AdditionalConfigurationTextBox.Text)
                 ? new Dictionary<string, string>(StringComparer.Ordinal)
                 : JsonSerializer.Deserialize<Dictionary<string, string>>(
-                    AdditionalConfigurationTextBox.Text) ?? throw new InvalidDataException(
-                        "Additional settings must be a JSON object of string values.");
+                    AdditionalConfigurationTextBox.Text) ?? throw new FormInputException("Form.SettingsJson");
             if (configuration.ContainsKey("credentialReference"))
             {
-                throw new InvalidDataException("Credential references are managed by MirrorPulse.");
+                throw new FormInputException("Form.ManagedCredential");
             }
 
             if (sourceKey is not null)
@@ -325,7 +328,7 @@ public sealed partial class InstanceConfigurationPage : Page
             MirrorPulseAppStatusResponse result = await AppControl.Client.CreateInstanceAsync(request);
             if (string.IsNullOrWhiteSpace(result.CreatedInstanceId))
             {
-                throw new InvalidDataException("The Host did not return the new instance ID.");
+                throw new FormInputException("Form.NewDeploymentUnknown");
             }
             _createdId = InstanceId.Parse(result.CreatedInstanceId);
 
@@ -344,15 +347,13 @@ public sealed partial class InstanceConfigurationPage : Page
         {
             if (_configurationPageActive) Frame.Navigate(typeof(QuickStartPage));
         }
-        catch (MirrorPulseControlException failure)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
-            ShowError(ControlMessageText.Describe(failure.Error.Code, AppLanguage.Text));
-            CreateButton.IsEnabled = true;
-        }
-        catch (Exception exception)
-        {
-            ShowError(exception.Message);
-            CreateButton.IsEnabled = true;
+            if (_configurationPageActive)
+            {
+                ShowError(DescribeFormError(error));
+                CreateButton.IsEnabled = true;
+            }
         }
     }
 
@@ -366,7 +367,7 @@ public sealed partial class InstanceConfigurationPage : Page
 
         return topology.Installations.Where(item => item.AdapterId == adapterId.Value && item.IsSigned)
             .OrderByDescending(item => AdapterPackageVersion.Parse(item.Version))
-            .FirstOrDefault()?.InstallId ?? throw new FileNotFoundException("The edition's bundled Adapter is unavailable.");
+            .FirstOrDefault()?.InstallId ?? throw new FormInputException("Form.InstallationUnavailable");
     }
 
     private void ReturnToStorage()
@@ -378,6 +379,29 @@ public sealed partial class InstanceConfigurationPage : Page
             return;
         }
         Frame.Navigate(ProductInfo.Edition.DirectAdapterId is null ? typeof(InstalledAdaptersPage) : typeof(SyncStatusPage));
+    }
+
+    private void FocusFieldError(XamlControl field, string key)
+    {
+        string message = AppLanguage.Get(key);
+        AutomationProperties.SetHelpText(field, message);
+        ShowError(message);
+        field.Focus(FocusState.Programmatic);
+        CreateButton.IsEnabled = true;
+    }
+
+    private static string DescribeFormError(Exception error) => error switch
+    {
+        MirrorPulseControlException failure => ControlMessageText.Describe(failure.Error.Code, AppLanguage.Text),
+        FormInputException failure => AppLanguage.Format(failure.Key, failure.Arguments),
+        JsonException => AppLanguage.Get("Form.SettingsJson"),
+        _ => AppLanguage.Get("Error.General"),
+    };
+
+    private sealed class FormInputException(string key, params object[] arguments) : Exception(key)
+    {
+        public string Key { get; } = key;
+        public object[] Arguments { get; } = arguments;
     }
 
     private void ShowError(string message)

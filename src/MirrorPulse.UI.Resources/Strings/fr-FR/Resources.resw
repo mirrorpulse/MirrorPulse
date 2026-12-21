@@ -756,7 +756,7 @@
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Installations : {0} · déploiements : {1} · racines : {2}</value>
   </data>
-  <data name="Cli.DeploymentSummary" xml:space="preserve">
+  <data name="Deployment.Summary" xml:space="preserve">
     <value>{0} · État demandé {1} ({2}) · {3}{4}{5}</value>
   </data>
   <data name="Cli.RemoteScan" xml:space="preserve">
@@ -1064,5 +1064,212 @@
   </data>
   <data name="Install.Failed" xml:space="preserve">
     <value>Impossible d’installer l’adaptateur.</value>
+  </data>
+  <data name="Authorization.Open" xml:space="preserve">
+    <value>Ouvrir la page d’autorisation</value>
+  </data>
+  <data name="Authorization.Check" xml:space="preserve">
+    <value>Vérifier l’autorisation</value>
+  </data>
+  <data name="Authorization.Cancel" xml:space="preserve">
+    <value>Annuler l’autorisation</value>
+  </data>
+  <data name="Authorization.Pending" xml:space="preserve">
+    <value>Terminez l’autorisation, puis vérifiez-la ici.</value>
+  </data>
+  <data name="Authorization.Ready" xml:space="preserve">
+    <value>L’autorisation est prête. Enregistrez pour l’appliquer.</value>
+  </data>
+  <data name="Authorization.Cancelled" xml:space="preserve">
+    <value>Autorisation annulée.</value>
+  </data>
+  <data name="Authorization.Expired" xml:space="preserve">
+    <value>L’autorisation a expiré. Recommencez pour continuer.</value>
+  </data>
+  <data name="Authorization.Failed" xml:space="preserve">
+    <value>Impossible de terminer l’autorisation.</value>
+  </data>
+  <data name="Authorization.OpenFailed" xml:space="preserve">
+    <value>Impossible d’ouvrir la page d’autorisation.</value>
+  </data>
+  <data name="Authorization.FinishBeforeSaving" xml:space="preserve">
+    <value>Terminez ou annulez l’autorisation en cours avant d’enregistrer.</value>
+  </data>
+  <data name="Form.SavedCredential" xml:space="preserve">
+    <value>Identifiant enregistré</value>
+  </data>
+  <data name="Form.RemoveSavedValue" xml:space="preserve">
+    <value>Supprimer la valeur enregistrée pour « {0} »</value>
+  </data>
+  <data name="Form.SavedCredentialId" xml:space="preserve">
+    <value>ID de l’identifiant enregistré</value>
+  </data>
+  <data name="Form.CredentialScope" xml:space="preserve">
+    <value>Même installation, champ et paramètres</value>
+  </data>
+  <data name="Form.UseSavedCredential" xml:space="preserve">
+    <value>Utiliser un identifiant enregistré</value>
+  </data>
+  <data name="Form.CredentialSelection" xml:space="preserve">
+    <value>Utilisez un seul ID d’identifiant enregistré par enregistrement. Laissez le mot de passe correspondant vide.</value>
+  </data>
+  <data name="Form.RemoveOrReplaceSecret" xml:space="preserve">
+    <value>Choisissez de supprimer ou de remplacer le mot de passe enregistré.</value>
+  </data>
+  <data name="Form.NewDeploymentUnknown" xml:space="preserve">
+    <value>Le service en arrière-plan n’a pas confirmé le nouveau déploiement. Consultez l’accueil avant de réessayer.</value>
+  </data>
+  <data name="Form.SetupInvalidFolder" xml:space="preserve">
+    <value>Saisissez un seul nom de dossier Windows, sans point ni espace à la fin.</value>
+  </data>
+  <data name="Form.OptionalSecret" xml:space="preserve">
+    <value>Mot de passe ou jeton facultatif. Windows le protège pour votre compte dans les données de cette édition.</value>
+  </data>
+  <data name="Form.InstanceUnavailable" xml:space="preserve">
+    <value>Ce déploiement est indisponible. Rouvrez la gestion des adaptateurs et réessayez.</value>
+  </data>
+  <data name="Form.InstallationUnavailable" xml:space="preserve">
+    <value>L’adaptateur installé est indisponible. Vérifiez la gestion des adaptateurs.</value>
+  </data>
+  <data name="Form.NoSettings" xml:space="preserve">
+    <value>L’adaptateur installé n’a pas fourni son formulaire de configuration.</value>
+  </data>
+  <data name="Form.RenameNow" xml:space="preserve">
+    <value>Renommer le dossier maintenant</value>
+  </data>
+  <data name="Form.RenameChanged" xml:space="preserve">
+    <value>Le dossier a changé. Rouvrez ce déploiement pour l’examiner.</value>
+  </data>
+  <data name="Form.RenamePending" xml:space="preserve">
+    <value>Terminez ou annulez d’abord le renommage en « {0} ».</value>
+  </data>
+  <data name="Form.RenameRecovery" xml:space="preserve">
+    <value>Le renommage du dossier nécessite une récupération. Rouvrez le déploiement pour vérifier son état.</value>
+  </data>
+  <data name="Form.Renamed" xml:space="preserve">
+    <value>Dossier renommé. Les autres paramètres n’ont pas été enregistrés.</value>
+  </data>
+  <data name="Form.LocalSourceMissing" xml:space="preserve">
+    <value>Le dossier source local n’existe pas.</value>
+  </data>
+  <data name="Form.SettingsJson" xml:space="preserve">
+    <value>Les paramètres supplémentaires doivent être un objet JSON dont les valeurs sont des chaînes.</value>
+  </data>
+  <data name="Form.ManagedCredential" xml:space="preserve">
+    <value>MirrorPulse gère les références d’identifiants.</value>
+  </data>
+  <data name="Sync.AvailabilityChecking" xml:space="preserve">
+    <value>Vérification du fichier…</value>
+  </data>
+  <data name="Sync.PinWorking" xml:space="preserve">
+    <value>Conservation du fichier hors connexion</value>
+  </data>
+  <data name="Sync.FreeWorking" xml:space="preserve">
+    <value>Libération d’espace</value>
+  </data>
+  <data name="Sync.AvailabilityDeclined" xml:space="preserve">
+    <value>Modification refusée. Vérifiez les modifications en attente, les conflits et les adaptateurs désactivés.</value>
+  </data>
+  <data name="Sync.AvailabilityFailed" xml:space="preserve">
+    <value>Impossible de vérifier la disponibilité. Vérifiez le chemin du fichier et la connexion au service.</value>
+  </data>
+  <data name="Sync.Unknown" xml:space="preserve">
+    <value>Inconnu</value>
+  </data>
+  <data name="Sync.BlockedTotal" xml:space="preserve">
+    <value>Opérations locales bloquées · {0:N0}</value>
+  </data>
+  <data name="Sync.PageFailed" xml:space="preserve">
+    <value>Impossible de lire la page suivante. Réessayez ou actualisez.</value>
+  </data>
+  <data name="Sync.Refreshing" xml:space="preserve">
+    <value>Actualisation du stockage</value>
+  </data>
+  <data name="Sync.UploadCount" xml:space="preserve">
+    <value>Envois en attente : {0:N0}</value>
+  </data>
+  <data name="Sync.ConflictCount" xml:space="preserve">
+    <value>Conflits en attente : {0:N0} à distance, {1:N0} lors de l’envoi</value>
+  </data>
+  <data name="Sync.OfflineCount" xml:space="preserve">
+    <value>Déploiements hors connexion : {0:N0}. Leurs fichiers restent visibles localement. Activez un déploiement pour reprendre la synchronisation.</value>
+  </data>
+  <data name="Sync.Cursor" xml:space="preserve">
+    <value>Empreinte du curseur</value>
+  </data>
+  <data name="Sync.CursorDated" xml:space="preserve">
+    <value>Empreinte du curseur, mise à jour le {0:g}</value>
+  </data>
+  <data name="Sync.NoCursor" xml:space="preserve">
+    <value>Aucun curseur distant</value>
+  </data>
+  <data name="Sync.LastError" xml:space="preserve">
+    <value>Dernière erreur : {0}</value>
+  </data>
+  <data name="Sync.BytesTransferred" xml:space="preserve">
+    <value>{0} : {1:N0} octets</value>
+  </data>
+  <data name="Sync.BytesTotal" xml:space="preserve">
+    <value>{0} : {1:N0} / {2:N0} octets</value>
+  </data>
+  <data name="Sync.RemoteScan" xml:space="preserve">
+    <value>Analyse à distance : {0}</value>
+  </data>
+  <data name="Sync.NextAttempt" xml:space="preserve">
+    <value>Prochaine tentative : {0:g}</value>
+  </data>
+  <data name="Sync.BackgroundAttention" xml:space="preserve">
+    <value>Des tâches en arrière-plan nécessitent votre attention. {0}</value>
+  </data>
+  <data name="Sync.NoDeployments" xml:space="preserve">
+    <value>Aucun déploiement d’adaptateur n’est configuré.</value>
+  </data>
+  <data name="Sync.FingerprintNote" xml:space="preserve">
+    <value>Les empreintes indiquent la progression de la synchronisation sans exposer les valeurs des curseurs distants.</value>
+  </data>
+  <data name="Sync.ReadFailed" xml:space="preserve">
+    <value>Impossible de lire l’état de la synchronisation. Vérifiez le service, puis actualisez.</value>
+  </data>
+  <data name="Deployment.Enabled" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="Deployment.Disabled" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
+  <data name="Deployment.Stopped" xml:space="preserve">
+    <value>Arrêté</value>
+  </data>
+  <data name="Deployment.Starting" xml:space="preserve">
+    <value>Démarrage</value>
+  </data>
+  <data name="Deployment.Connected" xml:space="preserve">
+    <value>Connecté</value>
+  </data>
+  <data name="Deployment.Stopping" xml:space="preserve">
+    <value>Arrêt en cours</value>
+  </data>
+  <data name="Deployment.Failed" xml:space="preserve">
+    <value>Échec</value>
+  </data>
+  <data name="Deployment.Quarantined" xml:space="preserve">
+    <value>En quarantaine</value>
+  </data>
+  <data name="Deployment.ConfigurationRequired" xml:space="preserve">
+    <value>Configuration requise</value>
+  </data>
+  <data name="Deployment.PackageChangePending" xml:space="preserve">
+    <value>Modification du paquet en attente</value>
+  </data>
+  <data name="Deployment.ConfigurationChangePending" xml:space="preserve">
+    <value>Modification de la configuration en attente</value>
+  </data>
+  <data name="Deployment.WorkerNotConnected" xml:space="preserve">
+    <value>En attente du processus de l’adaptateur</value>
+  </data>
+  <data name="Deployment.WorkerFailed" xml:space="preserve">
+    <value>Échec du processus de l’adaptateur</value>
+  </data>
+  <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
+    <value>Processus de l’adaptateur mis en quarantaine. Réessayez depuis la gestion des adaptateurs.</value>
   </data>
 </root>

@@ -756,7 +756,7 @@
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>الحزم المثبّتة: {0} · عمليات النشر: {1} · الجذور: {2}</value>
   </data>
-  <data name="Cli.DeploymentSummary" xml:space="preserve">
+  <data name="Deployment.Summary" xml:space="preserve">
     <value>{0} · الحالة المطلوبة {1} ({2}) · {3}{4}{5}</value>
   </data>
   <data name="Cli.RemoteScan" xml:space="preserve">
@@ -1064,5 +1064,212 @@
   </data>
   <data name="Install.Failed" xml:space="preserve">
     <value>تعذّر تثبيت المهايئ.</value>
+  </data>
+  <data name="Authorization.Open" xml:space="preserve">
+    <value>فتح صفحة التفويض</value>
+  </data>
+  <data name="Authorization.Check" xml:space="preserve">
+    <value>التحقق من التفويض</value>
+  </data>
+  <data name="Authorization.Cancel" xml:space="preserve">
+    <value>إلغاء التفويض</value>
+  </data>
+  <data name="Authorization.Pending" xml:space="preserve">
+    <value>أكمل التفويض ثم تحقّق من حالته هنا.</value>
+  </data>
+  <data name="Authorization.Ready" xml:space="preserve">
+    <value>التفويض جاهز. احفظ لتطبيقه.</value>
+  </data>
+  <data name="Authorization.Cancelled" xml:space="preserve">
+    <value>أُلغي التفويض.</value>
+  </data>
+  <data name="Authorization.Expired" xml:space="preserve">
+    <value>انتهت صلاحية التفويض. ابدأ من جديد للمتابعة.</value>
+  </data>
+  <data name="Authorization.Failed" xml:space="preserve">
+    <value>تعذّر إكمال التفويض.</value>
+  </data>
+  <data name="Authorization.OpenFailed" xml:space="preserve">
+    <value>تعذّر فتح صفحة التفويض.</value>
+  </data>
+  <data name="Authorization.FinishBeforeSaving" xml:space="preserve">
+    <value>أكمل التفويض المعلّق أو ألغِه قبل الحفظ.</value>
+  </data>
+  <data name="Form.SavedCredential" xml:space="preserve">
+    <value>بيانات اعتماد محفوظة</value>
+  </data>
+  <data name="Form.RemoveSavedValue" xml:space="preserve">
+    <value>إزالة القيمة المحفوظة للحقل «{0}»</value>
+  </data>
+  <data name="Form.SavedCredentialId" xml:space="preserve">
+    <value>معرّف بيانات الاعتماد المحفوظة</value>
+  </data>
+  <data name="Form.CredentialScope" xml:space="preserve">
+    <value>لنفس التثبيت والحقل والإعدادات</value>
+  </data>
+  <data name="Form.UseSavedCredential" xml:space="preserve">
+    <value>استخدام بيانات اعتماد محفوظة</value>
+  </data>
+  <data name="Form.CredentialSelection" xml:space="preserve">
+    <value>استخدم معرّفًا واحدًا لبيانات الاعتماد المحفوظة لكل عملية حفظ. اترك كلمة المرور المقابلة فارغة.</value>
+  </data>
+  <data name="Form.RemoveOrReplaceSecret" xml:space="preserve">
+    <value>اختر إزالة كلمة المرور المحفوظة أو استبدالها.</value>
+  </data>
+  <data name="Form.NewDeploymentUnknown" xml:space="preserve">
+    <value>لم تؤكد الخدمة الخلفية النشر الجديد. راجع الصفحة الرئيسية قبل إعادة المحاولة.</value>
+  </data>
+  <data name="Form.SetupInvalidFolder" xml:space="preserve">
+    <value>أدخل اسم مجلد Windows واحدًا من دون نقطة أو مسافة في نهايته.</value>
+  </data>
+  <data name="Form.OptionalSecret" xml:space="preserve">
+    <value>كلمة مرور أو رمز اختياري. يحميه Windows لحسابك في بيانات التطبيق الخاصة بهذا الإصدار.</value>
+  </data>
+  <data name="Form.InstanceUnavailable" xml:space="preserve">
+    <value>هذا النشر غير متاح. أعد فتح إدارة المحوّلات ثم حاول مجددًا.</value>
+  </data>
+  <data name="Form.InstallationUnavailable" xml:space="preserve">
+    <value>المحوّل المثبّت غير متاح. راجع إدارة المحوّلات.</value>
+  </data>
+  <data name="Form.NoSettings" xml:space="preserve">
+    <value>لم يوفّر المحوّل المثبّت نموذج الإعدادات.</value>
+  </data>
+  <data name="Form.RenameNow" xml:space="preserve">
+    <value>إعادة تسمية المجلد الآن</value>
+  </data>
+  <data name="Form.RenameChanged" xml:space="preserve">
+    <value>تغيّر المجلد. أعد فتح هذا النشر لمراجعته.</value>
+  </data>
+  <data name="Form.RenamePending" xml:space="preserve">
+    <value>أكمل أولًا عملية إعادة التسمية إلى «{0}» أو ألغِها.</value>
+  </data>
+  <data name="Form.RenameRecovery" xml:space="preserve">
+    <value>تتطلب إعادة تسمية المجلد استردادًا. أعد فتح النشر للتحقق من الحالة.</value>
+  </data>
+  <data name="Form.Renamed" xml:space="preserve">
+    <value>أُعيدت تسمية المجلد. لم تُحفظ الإعدادات الأخرى بعد.</value>
+  </data>
+  <data name="Form.LocalSourceMissing" xml:space="preserve">
+    <value>دليل المصدر المحلي غير موجود.</value>
+  </data>
+  <data name="Form.SettingsJson" xml:space="preserve">
+    <value>يجب أن تكون الإعدادات الإضافية كائن JSON بقيم نصية.</value>
+  </data>
+  <data name="Form.ManagedCredential" xml:space="preserve">
+    <value>يدير MirrorPulse مراجع بيانات الاعتماد.</value>
+  </data>
+  <data name="Sync.AvailabilityChecking" xml:space="preserve">
+    <value>جارٍ فحص الملف…</value>
+  </data>
+  <data name="Sync.PinWorking" xml:space="preserve">
+    <value>جارٍ إبقاء الملف متاحًا دون اتصال</value>
+  </data>
+  <data name="Sync.FreeWorking" xml:space="preserve">
+    <value>جارٍ تحرير مساحة</value>
+  </data>
+  <data name="Sync.AvailabilityDeclined" xml:space="preserve">
+    <value>لم يُنفّذ التغيير. تحقّق من التعديلات المعلّقة أو التعارضات أو المحوّلات المعطّلة.</value>
+  </data>
+  <data name="Sync.AvailabilityFailed" xml:space="preserve">
+    <value>تعذّر التحقق من التوفّر. تحقّق من مسار الملف والاتصال بالخدمة الخلفية.</value>
+  </data>
+  <data name="Sync.Unknown" xml:space="preserve">
+    <value>غير معروف</value>
+  </data>
+  <data name="Sync.BlockedTotal" xml:space="preserve">
+    <value>العمليات المحلية المحظورة · {0:N0}</value>
+  </data>
+  <data name="Sync.PageFailed" xml:space="preserve">
+    <value>تعذّرت قراءة الصفحة التالية. أعد المحاولة أو حدّث القائمة.</value>
+  </data>
+  <data name="Sync.Refreshing" xml:space="preserve">
+    <value>جارٍ تحديث التخزين</value>
+  </data>
+  <data name="Sync.UploadCount" xml:space="preserve">
+    <value>عمليات الرفع المعلّقة: {0:N0}</value>
+  </data>
+  <data name="Sync.ConflictCount" xml:space="preserve">
+    <value>التعارضات المعلّقة: {0:N0} بعيدة، {1:N0} في الرفع</value>
+  </data>
+  <data name="Sync.OfflineCount" xml:space="preserve">
+    <value>عمليات النشر غير المتصلة: {0:N0}. تبقى ملفاتها مرئية محليًا. فعّل النشر لاستئناف المزامنة.</value>
+  </data>
+  <data name="Sync.Cursor" xml:space="preserve">
+    <value>بصمة مؤشر المزامنة</value>
+  </data>
+  <data name="Sync.CursorDated" xml:space="preserve">
+    <value>بصمة مؤشر المزامنة، حُدّثت في {0:g}</value>
+  </data>
+  <data name="Sync.NoCursor" xml:space="preserve">
+    <value>لا يوجد مؤشر مزامنة بعيد</value>
+  </data>
+  <data name="Sync.LastError" xml:space="preserve">
+    <value>آخر خطأ: {0}</value>
+  </data>
+  <data name="Sync.BytesTransferred" xml:space="preserve">
+    <value>{0}: ‏{1:N0} بايت</value>
+  </data>
+  <data name="Sync.BytesTotal" xml:space="preserve">
+    <value>{0}: ‏{1:N0} من {2:N0} بايت</value>
+  </data>
+  <data name="Sync.RemoteScan" xml:space="preserve">
+    <value>الفحص البعيد: {0}</value>
+  </data>
+  <data name="Sync.NextAttempt" xml:space="preserve">
+    <value>المحاولة التالية: {0:g}</value>
+  </data>
+  <data name="Sync.BackgroundAttention" xml:space="preserve">
+    <value>تتطلب مهام الخلفية الانتباه. {0}</value>
+  </data>
+  <data name="Sync.NoDeployments" xml:space="preserve">
+    <value>لم تُضبط أي عمليات نشر للمحوّلات.</value>
+  </data>
+  <data name="Sync.FingerprintNote" xml:space="preserve">
+    <value>تعرّف بصمات المؤشر تقدّم المزامنة من دون كشف قيم المؤشرات البعيدة.</value>
+  </data>
+  <data name="Sync.ReadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة حالة المزامنة. تحقّق من الخدمة الخلفية ثم حدّث الصفحة.</value>
+  </data>
+  <data name="Deployment.Enabled" xml:space="preserve">
+    <value>مفعّل</value>
+  </data>
+  <data name="Deployment.Disabled" xml:space="preserve">
+    <value>معطّل</value>
+  </data>
+  <data name="Deployment.Stopped" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="Deployment.Starting" xml:space="preserve">
+    <value>جارٍ التشغيل</value>
+  </data>
+  <data name="Deployment.Connected" xml:space="preserve">
+    <value>متصل</value>
+  </data>
+  <data name="Deployment.Stopping" xml:space="preserve">
+    <value>جارٍ الإيقاف</value>
+  </data>
+  <data name="Deployment.Failed" xml:space="preserve">
+    <value>فشل</value>
+  </data>
+  <data name="Deployment.Quarantined" xml:space="preserve">
+    <value>معزول</value>
+  </data>
+  <data name="Deployment.ConfigurationRequired" xml:space="preserve">
+    <value>يتطلب إعدادًا</value>
+  </data>
+  <data name="Deployment.PackageChangePending" xml:space="preserve">
+    <value>تغيير الحزمة معلّق</value>
+  </data>
+  <data name="Deployment.ConfigurationChangePending" xml:space="preserve">
+    <value>تغيير الإعدادات معلّق</value>
+  </data>
+  <data name="Deployment.WorkerNotConnected" xml:space="preserve">
+    <value>في انتظار عملية المحوّل</value>
+  </data>
+  <data name="Deployment.WorkerFailed" xml:space="preserve">
+    <value>فشلت عملية المحوّل</value>
+  </data>
+  <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
+    <value>عُزلت عملية المحوّل. أعد المحاولة من إدارة المحوّلات.</value>
   </data>
 </root>

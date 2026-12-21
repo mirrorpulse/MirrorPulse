@@ -1,4 +1,5 @@
 using MirrorPulse.Adapter.Sdk;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Control.Contracts;
@@ -43,4 +44,16 @@ public static class ControlMessageText
         ArgumentNullException.ThrowIfNull(text);
         return text.Strings.GetValueOrDefault("Health." + reason) ?? text.Get("Health.WorkerFailure");
     }
+
+    public static string FormatDeployment(string name, MirrorPulseDeploymentRuntime state, ProductText text)
+    {
+        string running = state.EffectiveVersion is { } version ? $" ({text.LeftToRight(version)})" : string.Empty;
+        string reason = state.Reason is { } detail and not MirrorPulseDeploymentStateReason.Disabled
+            ? " · " + DeploymentValue(detail, text) : string.Empty;
+        return text.Format("Deployment.Summary", name, DeploymentValue(state.DesiredState, text),
+            text.LeftToRight(state.DesiredVersion), DeploymentValue(state.EffectiveState, text), running, reason);
+    }
+
+    private static string DeploymentValue<T>(T value, ProductText text) where T : struct, Enum =>
+        text.Strings.GetValueOrDefault("Deployment." + value) ?? text.LeftToRight(value.ToString());
 }

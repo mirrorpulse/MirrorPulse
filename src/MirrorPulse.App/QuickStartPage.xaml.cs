@@ -72,11 +72,12 @@ public sealed partial class QuickStartPage : Page
                         (direct is null || item.AdapterId == direct))
                     .GroupBy(item => item.AdapterId, StringComparer.Ordinal)
                     .Select(group => group.OrderByDescending(item => AdapterPackageVersion.Parse(item.Version)).First())
-                    .OrderBy(item => item.Form!.Title, StringComparer.Create(AppLanguage.Text.Culture, ignoreCase: true))
+                    .Select(item => (Installation: item, Title: item.Form!.Presentation?.Title ?? item.Form.Title))
+                    .OrderBy(item => item.Title, StringComparer.Create(AppLanguage.Text.Culture, ignoreCase: true))
                     .Select(item =>
                     {
-                        var choice = new ComboBoxItem { Content = item.Form!.Title, Tag = item.InstallId };
-                        AutomationProperties.SetAutomationId(choice, "SetupAdapter." + item.AdapterId);
+                        var choice = new ComboBoxItem { Content = item.Title, Tag = item.Installation.InstallId };
+                        AutomationProperties.SetAutomationId(choice, "SetupAdapter." + item.Installation.AdapterId);
                         return choice;
                     })
                     .ToArray();

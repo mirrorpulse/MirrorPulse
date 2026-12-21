@@ -756,7 +756,7 @@
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Installations: {0}; instances: {1}; roots: {2}</value>
   </data>
-  <data name="Cli.DeploymentSummary" xml:space="preserve">
+  <data name="Deployment.Summary" xml:space="preserve">
     <value>{0} · Requested {1} ({2}) · {3}{4}{5}</value>
   </data>
   <data name="Cli.RemoteScan" xml:space="preserve">
@@ -1064,5 +1064,212 @@
   </data>
   <data name="Install.Failed" xml:space="preserve">
     <value>Could not install the Adapter.</value>
+  </data>
+  <data name="Authorization.Open" xml:space="preserve">
+    <value>Open authorization page</value>
+  </data>
+  <data name="Authorization.Check" xml:space="preserve">
+    <value>Check authorization</value>
+  </data>
+  <data name="Authorization.Cancel" xml:space="preserve">
+    <value>Cancel authorization</value>
+  </data>
+  <data name="Authorization.Pending" xml:space="preserve">
+    <value>Finish authorizing, then check authorization here.</value>
+  </data>
+  <data name="Authorization.Ready" xml:space="preserve">
+    <value>Authorization is ready. Save to apply it.</value>
+  </data>
+  <data name="Authorization.Cancelled" xml:space="preserve">
+    <value>Authorization cancelled.</value>
+  </data>
+  <data name="Authorization.Expired" xml:space="preserve">
+    <value>Authorization expired. Start again to continue.</value>
+  </data>
+  <data name="Authorization.Failed" xml:space="preserve">
+    <value>Authorization could not be completed.</value>
+  </data>
+  <data name="Authorization.OpenFailed" xml:space="preserve">
+    <value>The authorization page could not be opened.</value>
+  </data>
+  <data name="Authorization.FinishBeforeSaving" xml:space="preserve">
+    <value>Finish or cancel the pending authorization before saving.</value>
+  </data>
+  <data name="Form.SavedCredential" xml:space="preserve">
+    <value>Saved credential</value>
+  </data>
+  <data name="Form.RemoveSavedValue" xml:space="preserve">
+    <value>Remove saved value for {0}</value>
+  </data>
+  <data name="Form.SavedCredentialId" xml:space="preserve">
+    <value>Saved credential ID</value>
+  </data>
+  <data name="Form.CredentialScope" xml:space="preserve">
+    <value>Same installation, field and settings</value>
+  </data>
+  <data name="Form.UseSavedCredential" xml:space="preserve">
+    <value>Use a saved credential</value>
+  </data>
+  <data name="Form.CredentialSelection" xml:space="preserve">
+    <value>Use one saved credential ID per save. Leave that password blank.</value>
+  </data>
+  <data name="Form.RemoveOrReplaceSecret" xml:space="preserve">
+    <value>Choose either to remove or replace a saved password.</value>
+  </data>
+  <data name="Form.NewDeploymentUnknown" xml:space="preserve">
+    <value>The Host did not confirm the new deployment. Check Home before trying again.</value>
+  </data>
+  <data name="Form.SetupInvalidFolder" xml:space="preserve">
+    <value>Enter a single Windows folder name without a trailing dot or space.</value>
+  </data>
+  <data name="Form.OptionalSecret" xml:space="preserve">
+    <value>Optional password or token. Windows protects it for your account in this edition’s app data.</value>
+  </data>
+  <data name="Form.InstanceUnavailable" xml:space="preserve">
+    <value>This deployment is unavailable. Reopen Adapter management and try again.</value>
+  </data>
+  <data name="Form.InstallationUnavailable" xml:space="preserve">
+    <value>The installed Adapter is unavailable. Check Adapter management.</value>
+  </data>
+  <data name="Form.NoSettings" xml:space="preserve">
+    <value>The installed Adapter did not provide its settings form.</value>
+  </data>
+  <data name="Form.RenameNow" xml:space="preserve">
+    <value>Rename folder now</value>
+  </data>
+  <data name="Form.RenameChanged" xml:space="preserve">
+    <value>The folder changed. Reopen this deployment to review it.</value>
+  </data>
+  <data name="Form.RenamePending" xml:space="preserve">
+    <value>Finish or cancel the pending rename to {0} first.</value>
+  </data>
+  <data name="Form.RenameRecovery" xml:space="preserve">
+    <value>Folder rename requires recovery. Reopen the deployment to check its status.</value>
+  </data>
+  <data name="Form.Renamed" xml:space="preserve">
+    <value>Folder renamed. Other settings have not been saved.</value>
+  </data>
+  <data name="Form.LocalSourceMissing" xml:space="preserve">
+    <value>The local source directory does not exist.</value>
+  </data>
+  <data name="Form.SettingsJson" xml:space="preserve">
+    <value>Additional settings must be a JSON object of string values.</value>
+  </data>
+  <data name="Form.ManagedCredential" xml:space="preserve">
+    <value>Credential references are managed by MirrorPulse.</value>
+  </data>
+  <data name="Sync.AvailabilityChecking" xml:space="preserve">
+    <value>Checking file…</value>
+  </data>
+  <data name="Sync.PinWorking" xml:space="preserve">
+    <value>Keeping file offline</value>
+  </data>
+  <data name="Sync.FreeWorking" xml:space="preserve">
+    <value>Freeing space</value>
+  </data>
+  <data name="Sync.AvailabilityDeclined" xml:space="preserve">
+    <value>Change declined. Check for pending edits, conflicts or a disabled Adapter.</value>
+  </data>
+  <data name="Sync.AvailabilityFailed" xml:space="preserve">
+    <value>Could not check availability. Check the file path and Host connection.</value>
+  </data>
+  <data name="Sync.Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Sync.BlockedTotal" xml:space="preserve">
+    <value>Blocked local operations · {0:N0}</value>
+  </data>
+  <data name="Sync.PageFailed" xml:space="preserve">
+    <value>Could not read the next page. Retry or refresh.</value>
+  </data>
+  <data name="Sync.Refreshing" xml:space="preserve">
+    <value>Refreshing storage</value>
+  </data>
+  <data name="Sync.UploadCount" xml:space="preserve">
+    <value>Pending uploads: {0:N0}</value>
+  </data>
+  <data name="Sync.ConflictCount" xml:space="preserve">
+    <value>Pending conflicts: {0:N0} remote, {1:N0} upload</value>
+  </data>
+  <data name="Sync.OfflineCount" xml:space="preserve">
+    <value>Offline deployments: {0:N0}. Their files remain visible locally. Enable a deployment to resume synchronization.</value>
+  </data>
+  <data name="Sync.Cursor" xml:space="preserve">
+    <value>Cursor fingerprint</value>
+  </data>
+  <data name="Sync.CursorDated" xml:space="preserve">
+    <value>Cursor fingerprint, updated {0:g}</value>
+  </data>
+  <data name="Sync.NoCursor" xml:space="preserve">
+    <value>No remote cursor</value>
+  </data>
+  <data name="Sync.LastError" xml:space="preserve">
+    <value>Last error: {0}</value>
+  </data>
+  <data name="Sync.BytesTransferred" xml:space="preserve">
+    <value>{0}: {1:N0} B</value>
+  </data>
+  <data name="Sync.BytesTotal" xml:space="preserve">
+    <value>{0}: {1:N0} / {2:N0} B</value>
+  </data>
+  <data name="Sync.RemoteScan" xml:space="preserve">
+    <value>Remote scan: {0}</value>
+  </data>
+  <data name="Sync.NextAttempt" xml:space="preserve">
+    <value>Next attempt: {0:g}</value>
+  </data>
+  <data name="Sync.BackgroundAttention" xml:space="preserve">
+    <value>Background tasks need attention. {0}</value>
+  </data>
+  <data name="Sync.NoDeployments" xml:space="preserve">
+    <value>No Adapter deployments are configured.</value>
+  </data>
+  <data name="Sync.FingerprintNote" xml:space="preserve">
+    <value>Cursor fingerprints identify sync progress without exposing remote cursor values.</value>
+  </data>
+  <data name="Sync.ReadFailed" xml:space="preserve">
+    <value>Unable to read sync status. Check the Host and refresh.</value>
+  </data>
+  <data name="Deployment.Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Deployment.Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="Deployment.Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="Deployment.Starting" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="Deployment.Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Deployment.Stopping" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="Deployment.Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Deployment.Quarantined" xml:space="preserve">
+    <value>Quarantined</value>
+  </data>
+  <data name="Deployment.ConfigurationRequired" xml:space="preserve">
+    <value>Needs configuration</value>
+  </data>
+  <data name="Deployment.PackageChangePending" xml:space="preserve">
+    <value>Package change pending</value>
+  </data>
+  <data name="Deployment.ConfigurationChangePending" xml:space="preserve">
+    <value>Configuration change pending</value>
+  </data>
+  <data name="Deployment.WorkerNotConnected" xml:space="preserve">
+    <value>Waiting for the Worker</value>
+  </data>
+  <data name="Deployment.WorkerFailed" xml:space="preserve">
+    <value>Worker failed</value>
+  </data>
+  <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
+    <value>Worker quarantined. Retry from Adapter management.</value>
   </data>
 </root>

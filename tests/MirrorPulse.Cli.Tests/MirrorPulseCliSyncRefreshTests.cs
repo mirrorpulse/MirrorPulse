@@ -47,9 +47,12 @@ public sealed class MirrorPulseCliSyncRefreshTests
     }
 
     [TestMethod]
-    [DataRow(true, "en-US", "Pending uploads:", "Remote scan:", "Next attempt:", "Requested Enabled (2.0.0)")]
-    [DataRow(false, "fr-FR", "Téléversements en attente", "Analyse distante", "Prochaine tentative", "État demandé Enabled (2.0.0)")]
-    [DataRow(true, "zh-CN", "待上传", "远端扫描", "下次尝试", "预期 Enabled（2.0.0）")]
+    [DataRow(true, "en-US", "Pending uploads:", "Remote scan:", "Next attempt:",
+        "Requested Enabled (2.0.0) · Connected (1.9.0) · Package change pending")]
+    [DataRow(false, "fr-FR", "Téléversements en attente", "Analyse distante", "Prochaine tentative",
+        "État demandé Activé (2.0.0) · Connecté (1.9.0) · Modification du paquet en attente")]
+    [DataRow(true, "zh-CN", "待上传", "远端扫描", "下次尝试",
+        "预期 已启用（2.0.0） · 已连接 (1.9.0) · 包变更待应用")]
     public async Task SyncRefreshSendsTheRetryChoiceAndShowsTheRootStatus(bool force, string language, string summary,
         string scan, string retry, string deployment)
     {
@@ -88,7 +91,7 @@ public sealed class MirrorPulseCliSyncRefreshTests
             StringAssert.Contains(display, scan);
             StringAssert.Contains(display, "Retrying (RootOffline)");
             StringAssert.Contains(display, retry);
-            StringAssert.Contains(display, deployment + " · Connected (1.9.0) · PackageChangePending");
+            StringAssert.Contains(display, deployment);
         }
         finally { await shutdown.CancelAsync(); await serving; }
     }

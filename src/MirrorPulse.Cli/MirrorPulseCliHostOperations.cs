@@ -1065,13 +1065,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     private static string FormatDeployments(IEnumerable<(string Name, MirrorPulseDeploymentRuntime? State)> deployments, ProductText text)
     {
         return string.Concat(deployments.Where(item => item.State is not null).Select(item =>
-        {
-            var state = item.State!;
-            string running = state.EffectiveVersion is { } version ? $" ({text.LeftToRight(version)})" : string.Empty;
-            string reason = state.Reason is { } pending ? $" · {text.LeftToRight(pending.ToString())}" : string.Empty;
-            return Environment.NewLine + text.Format("Cli.DeploymentSummary", item.Name, text.LeftToRight(state.DesiredState.ToString()),
-                text.LeftToRight(state.DesiredVersion), text.LeftToRight(state.EffectiveState.ToString()), running, reason);
-        }));
+            Environment.NewLine + ControlMessageText.FormatDeployment(item.Name, item.State!, text)));
     }
 
     private static string FormatHealth(IEnumerable<(string Name, string Id, IReadOnlyList<MirrorPulseAdapterHealthIssue>? Issues)> deployments, ProductText text)

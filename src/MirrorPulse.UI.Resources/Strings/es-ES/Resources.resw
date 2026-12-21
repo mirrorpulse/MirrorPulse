@@ -756,7 +756,7 @@
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Instalaciones: {0} · despliegues: {1} · raíces: {2}</value>
   </data>
-  <data name="Cli.DeploymentSummary" xml:space="preserve">
+  <data name="Deployment.Summary" xml:space="preserve">
     <value>{0} · Estado solicitado {1} ({2}) · {3}{4}{5}</value>
   </data>
   <data name="Cli.RemoteScan" xml:space="preserve">
@@ -1064,5 +1064,212 @@
   </data>
   <data name="Install.Failed" xml:space="preserve">
     <value>No se pudo instalar el adaptador.</value>
+  </data>
+  <data name="Authorization.Open" xml:space="preserve">
+    <value>Abrir la página de autorización</value>
+  </data>
+  <data name="Authorization.Check" xml:space="preserve">
+    <value>Comprobar la autorización</value>
+  </data>
+  <data name="Authorization.Cancel" xml:space="preserve">
+    <value>Cancelar la autorización</value>
+  </data>
+  <data name="Authorization.Pending" xml:space="preserve">
+    <value>Completa la autorización y comprueba aquí su estado.</value>
+  </data>
+  <data name="Authorization.Ready" xml:space="preserve">
+    <value>La autorización está lista. Guarda para aplicarla.</value>
+  </data>
+  <data name="Authorization.Cancelled" xml:space="preserve">
+    <value>Se canceló la autorización.</value>
+  </data>
+  <data name="Authorization.Expired" xml:space="preserve">
+    <value>La autorización caducó. Vuelve a iniciarla para continuar.</value>
+  </data>
+  <data name="Authorization.Failed" xml:space="preserve">
+    <value>No se pudo completar la autorización.</value>
+  </data>
+  <data name="Authorization.OpenFailed" xml:space="preserve">
+    <value>No se pudo abrir la página de autorización.</value>
+  </data>
+  <data name="Authorization.FinishBeforeSaving" xml:space="preserve">
+    <value>Completa o cancela la autorización pendiente antes de guardar.</value>
+  </data>
+  <data name="Form.SavedCredential" xml:space="preserve">
+    <value>Credencial guardada</value>
+  </data>
+  <data name="Form.RemoveSavedValue" xml:space="preserve">
+    <value>Quitar el valor guardado de «{0}»</value>
+  </data>
+  <data name="Form.SavedCredentialId" xml:space="preserve">
+    <value>ID de la credencial guardada</value>
+  </data>
+  <data name="Form.CredentialScope" xml:space="preserve">
+    <value>Misma instalación, campo y configuración</value>
+  </data>
+  <data name="Form.UseSavedCredential" xml:space="preserve">
+    <value>Usar una credencial guardada</value>
+  </data>
+  <data name="Form.CredentialSelection" xml:space="preserve">
+    <value>Usa un solo ID de credencial guardada cada vez que guardes. Deja en blanco la contraseña correspondiente.</value>
+  </data>
+  <data name="Form.RemoveOrReplaceSecret" xml:space="preserve">
+    <value>Elige si quieres quitar o sustituir la contraseña guardada.</value>
+  </data>
+  <data name="Form.NewDeploymentUnknown" xml:space="preserve">
+    <value>El servicio en segundo plano no confirmó el nuevo despliegue. Consulta Inicio antes de volver a intentarlo.</value>
+  </data>
+  <data name="Form.SetupInvalidFolder" xml:space="preserve">
+    <value>Introduce un solo nombre de carpeta de Windows, sin punto ni espacio al final.</value>
+  </data>
+  <data name="Form.OptionalSecret" xml:space="preserve">
+    <value>Contraseña o token opcional. Windows lo protege para tu cuenta en los datos de esta edición.</value>
+  </data>
+  <data name="Form.InstanceUnavailable" xml:space="preserve">
+    <value>Este despliegue no está disponible. Vuelve a abrir la gestión de adaptadores e inténtalo otra vez.</value>
+  </data>
+  <data name="Form.InstallationUnavailable" xml:space="preserve">
+    <value>El adaptador instalado no está disponible. Revisa la gestión de adaptadores.</value>
+  </data>
+  <data name="Form.NoSettings" xml:space="preserve">
+    <value>El adaptador instalado no proporcionó su formulario de configuración.</value>
+  </data>
+  <data name="Form.RenameNow" xml:space="preserve">
+    <value>Cambiar el nombre de la carpeta ahora</value>
+  </data>
+  <data name="Form.RenameChanged" xml:space="preserve">
+    <value>La carpeta ha cambiado. Vuelve a abrir este despliegue para revisarla.</value>
+  </data>
+  <data name="Form.RenamePending" xml:space="preserve">
+    <value>Completa o cancela primero el cambio de nombre a «{0}».</value>
+  </data>
+  <data name="Form.RenameRecovery" xml:space="preserve">
+    <value>El cambio de nombre requiere recuperación. Vuelve a abrir el despliegue para comprobar su estado.</value>
+  </data>
+  <data name="Form.Renamed" xml:space="preserve">
+    <value>Se ha cambiado el nombre de la carpeta. Los demás ajustes siguen sin guardar.</value>
+  </data>
+  <data name="Form.LocalSourceMissing" xml:space="preserve">
+    <value>La carpeta de origen local no existe.</value>
+  </data>
+  <data name="Form.SettingsJson" xml:space="preserve">
+    <value>La configuración adicional debe ser un objeto JSON con valores de texto.</value>
+  </data>
+  <data name="Form.ManagedCredential" xml:space="preserve">
+    <value>MirrorPulse administra las referencias a las credenciales.</value>
+  </data>
+  <data name="Sync.AvailabilityChecking" xml:space="preserve">
+    <value>Comprobando el archivo…</value>
+  </data>
+  <data name="Sync.PinWorking" xml:space="preserve">
+    <value>Conservando el archivo sin conexión</value>
+  </data>
+  <data name="Sync.FreeWorking" xml:space="preserve">
+    <value>Liberando espacio</value>
+  </data>
+  <data name="Sync.AvailabilityDeclined" xml:space="preserve">
+    <value>Se rechazó el cambio. Comprueba si hay modificaciones pendientes, conflictos o algún adaptador deshabilitado.</value>
+  </data>
+  <data name="Sync.AvailabilityFailed" xml:space="preserve">
+    <value>No se pudo comprobar la disponibilidad. Revisa la ruta del archivo y la conexión con el servicio.</value>
+  </data>
+  <data name="Sync.Unknown" xml:space="preserve">
+    <value>Desconocido</value>
+  </data>
+  <data name="Sync.BlockedTotal" xml:space="preserve">
+    <value>Operaciones locales bloqueadas · {0:N0}</value>
+  </data>
+  <data name="Sync.PageFailed" xml:space="preserve">
+    <value>No se pudo leer la página siguiente. Vuelve a intentarlo o actualiza la lista.</value>
+  </data>
+  <data name="Sync.Refreshing" xml:space="preserve">
+    <value>Actualizando el almacenamiento</value>
+  </data>
+  <data name="Sync.UploadCount" xml:space="preserve">
+    <value>Subidas pendientes: {0:N0}</value>
+  </data>
+  <data name="Sync.ConflictCount" xml:space="preserve">
+    <value>Conflictos pendientes: remotos {0:N0}, de subida {1:N0}</value>
+  </data>
+  <data name="Sync.OfflineCount" xml:space="preserve">
+    <value>Despliegues sin conexión: {0:N0}. Sus archivos siguen visibles en este equipo. Habilita un despliegue para reanudar la sincronización.</value>
+  </data>
+  <data name="Sync.Cursor" xml:space="preserve">
+    <value>Huella del cursor</value>
+  </data>
+  <data name="Sync.CursorDated" xml:space="preserve">
+    <value>Huella del cursor, actualizada el {0:g}</value>
+  </data>
+  <data name="Sync.NoCursor" xml:space="preserve">
+    <value>No hay cursor remoto</value>
+  </data>
+  <data name="Sync.LastError" xml:space="preserve">
+    <value>Último error: {0}</value>
+  </data>
+  <data name="Sync.BytesTransferred" xml:space="preserve">
+    <value>{0}: {1:N0} bytes</value>
+  </data>
+  <data name="Sync.BytesTotal" xml:space="preserve">
+    <value>{0}: {1:N0} de {2:N0} bytes</value>
+  </data>
+  <data name="Sync.RemoteScan" xml:space="preserve">
+    <value>Análisis remoto: {0}</value>
+  </data>
+  <data name="Sync.NextAttempt" xml:space="preserve">
+    <value>Próximo intento: {0:g}</value>
+  </data>
+  <data name="Sync.BackgroundAttention" xml:space="preserve">
+    <value>Hay tareas en segundo plano que requieren atención. {0}</value>
+  </data>
+  <data name="Sync.NoDeployments" xml:space="preserve">
+    <value>No hay despliegues de adaptadores configurados.</value>
+  </data>
+  <data name="Sync.FingerprintNote" xml:space="preserve">
+    <value>Las huellas identifican el progreso de la sincronización sin revelar los valores de los cursores remotos.</value>
+  </data>
+  <data name="Sync.ReadFailed" xml:space="preserve">
+    <value>No se pudo leer el estado de sincronización. Revisa el servicio y actualiza la página.</value>
+  </data>
+  <data name="Deployment.Enabled" xml:space="preserve">
+    <value>Habilitado</value>
+  </data>
+  <data name="Deployment.Disabled" xml:space="preserve">
+    <value>Deshabilitado</value>
+  </data>
+  <data name="Deployment.Stopped" xml:space="preserve">
+    <value>Detenido</value>
+  </data>
+  <data name="Deployment.Starting" xml:space="preserve">
+    <value>Iniciando</value>
+  </data>
+  <data name="Deployment.Connected" xml:space="preserve">
+    <value>Conectado</value>
+  </data>
+  <data name="Deployment.Stopping" xml:space="preserve">
+    <value>Deteniendo</value>
+  </data>
+  <data name="Deployment.Failed" xml:space="preserve">
+    <value>Fallido</value>
+  </data>
+  <data name="Deployment.Quarantined" xml:space="preserve">
+    <value>En cuarentena</value>
+  </data>
+  <data name="Deployment.ConfigurationRequired" xml:space="preserve">
+    <value>Requiere configuración</value>
+  </data>
+  <data name="Deployment.PackageChangePending" xml:space="preserve">
+    <value>Cambio de paquete pendiente</value>
+  </data>
+  <data name="Deployment.ConfigurationChangePending" xml:space="preserve">
+    <value>Cambio de configuración pendiente</value>
+  </data>
+  <data name="Deployment.WorkerNotConnected" xml:space="preserve">
+    <value>Esperando el proceso del adaptador</value>
+  </data>
+  <data name="Deployment.WorkerFailed" xml:space="preserve">
+    <value>Falló el proceso del adaptador</value>
+  </data>
+  <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
+    <value>El proceso del adaptador está en cuarentena. Reintenta desde la gestión de adaptadores.</value>
   </data>
 </root>

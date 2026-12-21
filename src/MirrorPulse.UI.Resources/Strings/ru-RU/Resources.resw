@@ -756,7 +756,7 @@
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Установки: {0} · подключения: {1} · корневые папки: {2}</value>
   </data>
-  <data name="Cli.DeploymentSummary" xml:space="preserve">
+  <data name="Deployment.Summary" xml:space="preserve">
     <value>{0} · Запрошено {1} ({2}) · {3}{4}{5}</value>
   </data>
   <data name="Cli.RemoteScan" xml:space="preserve">
@@ -1064,5 +1064,212 @@
   </data>
   <data name="Install.Failed" xml:space="preserve">
     <value>Не удалось установить адаптер.</value>
+  </data>
+  <data name="Authorization.Open" xml:space="preserve">
+    <value>Открыть страницу авторизации</value>
+  </data>
+  <data name="Authorization.Check" xml:space="preserve">
+    <value>Проверить авторизацию</value>
+  </data>
+  <data name="Authorization.Cancel" xml:space="preserve">
+    <value>Отменить авторизацию</value>
+  </data>
+  <data name="Authorization.Pending" xml:space="preserve">
+    <value>Завершите авторизацию, затем проверьте её здесь.</value>
+  </data>
+  <data name="Authorization.Ready" xml:space="preserve">
+    <value>Авторизация готова. Сохраните настройки, чтобы применить её.</value>
+  </data>
+  <data name="Authorization.Cancelled" xml:space="preserve">
+    <value>Авторизация отменена.</value>
+  </data>
+  <data name="Authorization.Expired" xml:space="preserve">
+    <value>Срок авторизации истёк. Начните заново, чтобы продолжить.</value>
+  </data>
+  <data name="Authorization.Failed" xml:space="preserve">
+    <value>Не удалось завершить авторизацию.</value>
+  </data>
+  <data name="Authorization.OpenFailed" xml:space="preserve">
+    <value>Не удалось открыть страницу авторизации.</value>
+  </data>
+  <data name="Authorization.FinishBeforeSaving" xml:space="preserve">
+    <value>Перед сохранением завершите или отмените начатую авторизацию.</value>
+  </data>
+  <data name="Form.SavedCredential" xml:space="preserve">
+    <value>Сохранённые учётные данные</value>
+  </data>
+  <data name="Form.RemoveSavedValue" xml:space="preserve">
+    <value>Удалить сохранённое значение поля «{0}»</value>
+  </data>
+  <data name="Form.SavedCredentialId" xml:space="preserve">
+    <value>Идентификатор сохранённых учётных данных</value>
+  </data>
+  <data name="Form.CredentialScope" xml:space="preserve">
+    <value>Та же установка, поле и настройки</value>
+  </data>
+  <data name="Form.UseSavedCredential" xml:space="preserve">
+    <value>Использовать сохранённые учётные данные</value>
+  </data>
+  <data name="Form.CredentialSelection" xml:space="preserve">
+    <value>Указывайте один идентификатор сохранённых учётных данных за сохранение. Оставьте соответствующий пароль пустым.</value>
+  </data>
+  <data name="Form.RemoveOrReplaceSecret" xml:space="preserve">
+    <value>Выберите, удалить или заменить сохранённый пароль.</value>
+  </data>
+  <data name="Form.NewDeploymentUnknown" xml:space="preserve">
+    <value>Фоновая служба не подтвердила новое развёртывание. Проверьте главную страницу перед повторной попыткой.</value>
+  </data>
+  <data name="Form.SetupInvalidFolder" xml:space="preserve">
+    <value>Введите одно имя папки Windows без точки или пробела в конце.</value>
+  </data>
+  <data name="Form.OptionalSecret" xml:space="preserve">
+    <value>Пароль или токен необязателен. Windows защищает его для вашей учётной записи в данных этого выпуска.</value>
+  </data>
+  <data name="Form.InstanceUnavailable" xml:space="preserve">
+    <value>Это развёртывание недоступно. Снова откройте управление адаптерами и повторите попытку.</value>
+  </data>
+  <data name="Form.InstallationUnavailable" xml:space="preserve">
+    <value>Установленный адаптер недоступен. Проверьте раздел управления адаптерами.</value>
+  </data>
+  <data name="Form.NoSettings" xml:space="preserve">
+    <value>Установленный адаптер не предоставил форму настроек.</value>
+  </data>
+  <data name="Form.RenameNow" xml:space="preserve">
+    <value>Переименовать папку сейчас</value>
+  </data>
+  <data name="Form.RenameChanged" xml:space="preserve">
+    <value>Папка изменилась. Снова откройте это развёртывание для проверки.</value>
+  </data>
+  <data name="Form.RenamePending" xml:space="preserve">
+    <value>Сначала завершите или отмените переименование в «{0}».</value>
+  </data>
+  <data name="Form.RenameRecovery" xml:space="preserve">
+    <value>Переименование папки требует восстановления. Снова откройте развёртывание, чтобы проверить состояние.</value>
+  </data>
+  <data name="Form.Renamed" xml:space="preserve">
+    <value>Папка переименована. Остальные настройки ещё не сохранены.</value>
+  </data>
+  <data name="Form.LocalSourceMissing" xml:space="preserve">
+    <value>Локальная исходная папка не существует.</value>
+  </data>
+  <data name="Form.SettingsJson" xml:space="preserve">
+    <value>Дополнительные настройки должны быть объектом JSON со строковыми значениями.</value>
+  </data>
+  <data name="Form.ManagedCredential" xml:space="preserve">
+    <value>Ссылками на учётные данные управляет MirrorPulse.</value>
+  </data>
+  <data name="Sync.AvailabilityChecking" xml:space="preserve">
+    <value>Проверка файла…</value>
+  </data>
+  <data name="Sync.PinWorking" xml:space="preserve">
+    <value>Подготовка файла к работе без сети</value>
+  </data>
+  <data name="Sync.FreeWorking" xml:space="preserve">
+    <value>Освобождение места</value>
+  </data>
+  <data name="Sync.AvailabilityDeclined" xml:space="preserve">
+    <value>Изменение отклонено. Проверьте незавершённые правки, конфликты и отключённые адаптеры.</value>
+  </data>
+  <data name="Sync.AvailabilityFailed" xml:space="preserve">
+    <value>Не удалось проверить доступность. Проверьте путь к файлу и подключение к службе.</value>
+  </data>
+  <data name="Sync.Unknown" xml:space="preserve">
+    <value>Неизвестно</value>
+  </data>
+  <data name="Sync.BlockedTotal" xml:space="preserve">
+    <value>Заблокированные локальные операции · {0:N0}</value>
+  </data>
+  <data name="Sync.PageFailed" xml:space="preserve">
+    <value>Не удалось прочитать следующую страницу. Повторите попытку или обновите список.</value>
+  </data>
+  <data name="Sync.Refreshing" xml:space="preserve">
+    <value>Обновление хранилища</value>
+  </data>
+  <data name="Sync.UploadCount" xml:space="preserve">
+    <value>Ожидают отправки: {0:N0}</value>
+  </data>
+  <data name="Sync.ConflictCount" xml:space="preserve">
+    <value>Нерешённые конфликты: удалённые — {0:N0}, при отправке — {1:N0}</value>
+  </data>
+  <data name="Sync.OfflineCount" xml:space="preserve">
+    <value>Автономные развёртывания: {0:N0}. Их файлы по-прежнему видны на устройстве. Включите развёртывание, чтобы возобновить синхронизацию.</value>
+  </data>
+  <data name="Sync.Cursor" xml:space="preserve">
+    <value>Отпечаток курсора</value>
+  </data>
+  <data name="Sync.CursorDated" xml:space="preserve">
+    <value>Отпечаток курсора, обновлён {0:g}</value>
+  </data>
+  <data name="Sync.NoCursor" xml:space="preserve">
+    <value>Нет удалённого курсора</value>
+  </data>
+  <data name="Sync.LastError" xml:space="preserve">
+    <value>Последняя ошибка: {0}</value>
+  </data>
+  <data name="Sync.BytesTransferred" xml:space="preserve">
+    <value>{0}: {1:N0} Б</value>
+  </data>
+  <data name="Sync.BytesTotal" xml:space="preserve">
+    <value>{0}: {1:N0} из {2:N0} Б</value>
+  </data>
+  <data name="Sync.RemoteScan" xml:space="preserve">
+    <value>Удалённое сканирование: {0}</value>
+  </data>
+  <data name="Sync.NextAttempt" xml:space="preserve">
+    <value>Следующая попытка: {0:g}</value>
+  </data>
+  <data name="Sync.BackgroundAttention" xml:space="preserve">
+    <value>Фоновые задачи требуют внимания. {0}</value>
+  </data>
+  <data name="Sync.NoDeployments" xml:space="preserve">
+    <value>Нет настроенных развёртываний адаптеров.</value>
+  </data>
+  <data name="Sync.FingerprintNote" xml:space="preserve">
+    <value>Отпечатки показывают ход синхронизации без раскрытия значений удалённых курсоров.</value>
+  </data>
+  <data name="Sync.ReadFailed" xml:space="preserve">
+    <value>Не удалось прочитать состояние синхронизации. Проверьте службу и обновите страницу.</value>
+  </data>
+  <data name="Deployment.Enabled" xml:space="preserve">
+    <value>Включено</value>
+  </data>
+  <data name="Deployment.Disabled" xml:space="preserve">
+    <value>Отключено</value>
+  </data>
+  <data name="Deployment.Stopped" xml:space="preserve">
+    <value>Остановлено</value>
+  </data>
+  <data name="Deployment.Starting" xml:space="preserve">
+    <value>Запускается</value>
+  </data>
+  <data name="Deployment.Connected" xml:space="preserve">
+    <value>Подключено</value>
+  </data>
+  <data name="Deployment.Stopping" xml:space="preserve">
+    <value>Останавливается</value>
+  </data>
+  <data name="Deployment.Failed" xml:space="preserve">
+    <value>Сбой</value>
+  </data>
+  <data name="Deployment.Quarantined" xml:space="preserve">
+    <value>Изолировано</value>
+  </data>
+  <data name="Deployment.ConfigurationRequired" xml:space="preserve">
+    <value>Требуется настройка</value>
+  </data>
+  <data name="Deployment.PackageChangePending" xml:space="preserve">
+    <value>Ожидается смена пакета</value>
+  </data>
+  <data name="Deployment.ConfigurationChangePending" xml:space="preserve">
+    <value>Ожидается смена настроек</value>
+  </data>
+  <data name="Deployment.WorkerNotConnected" xml:space="preserve">
+    <value>Ожидание процесса адаптера</value>
+  </data>
+  <data name="Deployment.WorkerFailed" xml:space="preserve">
+    <value>Сбой процесса адаптера</value>
+  </data>
+  <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
+    <value>Процесс адаптера изолирован. Повторите попытку в разделе управления адаптерами.</value>
   </data>
 </root>

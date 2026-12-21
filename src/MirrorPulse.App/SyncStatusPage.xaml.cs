@@ -29,7 +29,9 @@ public sealed partial class SyncStatusPage : Page
     {
         FilePath.IsEnabled = false;
         foreach (var button in FileActions.Children.OfType<Button>()) button.IsEnabled = false;
-        Availability.Text = "Checking file…";
+        ResolvedFilePath.Visibility = Visibility.Collapsed;
+        ResolvedFilePath.Text = string.Empty;
+        Availability.Text = AppLanguage.Get("Sync.AvailabilityChecking");
         try
         {
             string result = string.Empty;
@@ -37,16 +39,19 @@ public sealed partial class SyncStatusPage : Page
             {
                 var receipt = await ((App)Application.Current).CurrentWindow.RunOperationAsync(
                     new(Guid.NewGuid(), action, RelativePath: FilePath.Text),
-                    action == MirrorPulseControlCommands.PinFile ? "Keeping file offline" : "Freeing space");
+                    AppLanguage.Get(action == MirrorPulseControlCommands.PinFile ? "Sync.PinWorking" : "Sync.FreeWorking"));
                 result = receipt.State == "failed"
-                    ? "Change declined. Check for pending edits, conflicts or a disabled Adapter. " : receipt.State + " · ";
+                    ? AppLanguage.Get("Sync.AvailabilityDeclined") : AppLanguage.Text.LeftToRight(receipt.State);
+                result += " · ";
             }
             var file = await AppControl.Client.InspectNamespaceMemberAsync(FilePath.Text);
-            Availability.Text = $"{result}{file.RelativePath} · {file.ContentAvailability ?? "Unknown"} · {file.PinState ?? "Unknown"}";
+            Availability.Text = $"{result}{AvailabilityValue(file.ContentAvailability)} · {AvailabilityValue(file.PinState)}";
+            ResolvedFilePath.Text = file.RelativePath;
+            ResolvedFilePath.Visibility = Visibility.Visible;
         }
-        catch (Exception)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
-            Availability.Text = "Could not check availability. Check the file path and Host connection.";
+            Availability.Text = AppLanguage.Get("Sync.AvailabilityFailed");
         }
         finally
         {
@@ -54,6 +59,9 @@ public sealed partial class SyncStatusPage : Page
             foreach (var button in FileActions.Children.OfType<Button>()) button.IsEnabled = true;
         }
     }
+
+    private static string AvailabilityValue(string? value) =>
+        value is null ? AppLanguage.Get("Sync.Unknown") : AppLanguage.Text.LeftToRight(value);
 
     private void ConfigureStorageButton_Click(object sender, RoutedEventArgs e) =>
         Frame.Navigate(typeof(InstanceConfigurationPage));
@@ -68,8 +76,9 @@ public sealed partial class SyncStatusPage : Page
     {
         _nextBlocked = page.NextCursor;
         BlockedPanel.Visibility = page.Total == 0 ? Visibility.Collapsed : Visibility.Visible;
-        BlockedTitle.Text = $"Blocked local operations · {page.Total}";
-        BlockedRows.Text = string.Join(Environment.NewLine, page.Items.Select(item => $"{item.RelativePath} · {item.Reason}"));
+        BlockedTitle.Text = AppLanguage.Format("Sync.BlockedTotal", page.Total);
+        BlockedRows.Text = string.Join(Environment.NewLine, page.Items.Select(item =>
+            $"{AppLanguage.Text.LeftToRight(item.RelativePath)} · {AppLanguage.Text.LeftToRight(item.Reason)}"));
         NextBlocked.IsEnabled = true;
         NextBlocked.Visibility = _nextBlocked is null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -88,7 +97,7 @@ public sealed partial class SyncStatusPage : Page
         {
             if (version != _statusRequest) return;
             NextBlocked.IsEnabled = true;
-            StatusMessageText.Text = "Could not read the next page. Retry or refresh.";
+            StatusMessageText.Text = AppLanguage.Get("Sync.PageFailed");
         }
     }
 
@@ -99,16 +108,16 @@ public sealed partial class SyncStatusPage : Page
         Refresh.IsEnabled = false;
         OfflineNotice.IsOpen = false;
         InstanceStatusList.ItemsSource = null;
-        PendingUploadsText.Text = "Pending uploads: —";
-        PendingConflictsText.Text = "Pending conflicts: —";
-        StatusMessageText.Text = "Reading sync status…";
+        PendingUploadsText.Text = AppLanguage.Get("Sync.InitialUploads");
+        PendingConflictsText.Text = AppLanguage.Get("Sync.InitialRemote");
+        StatusMessageText.Text = AppLanguage.Get("Sync.Reading");
         BlockedPanel.Visibility = Visibility.Collapsed;
         try
         {
             if (requestPoll)
                 await ((App)Application.Current).CurrentWindow.RunOperationAsync(
-                    new(Guid.NewGuid(), MirrorPulse.Control.Contracts.MirrorPulseControlCommands.SyncRefresh, Force: true),
-                    "Refreshing storage");
+                    new(Guid.NewGuid(), MirrorPulseControlCommands.SyncRefresh, Force: true),
+                    AppLanguage.Get("Sync.Refreshing"));
             MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
             if (version != _statusRequest) return;
             if (status.Error is not null) throw new InvalidOperationException();
@@ -116,48 +125,51 @@ public sealed partial class SyncStatusPage : Page
                 new BlockedOperationItem(row.OperationId, row.RelativePath, row.Reason.ToString())).ToArray() ?? [],
                 status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0,
                 status.BlockedOperationCursor));
-            PendingUploadsText.Text = $"Pending uploads: {status.PendingUploads}";
-            PendingConflictsText.Text =
-                $"Pending conflicts: {status.PendingRemoteConflicts} remote, " +
-                $"{status.PendingUploadConflicts} upload";
-            var offline = status.Instances.Where(instance => !instance.Enabled).ToArray();
-            OfflineNotice.IsOpen = offline.Length > 0;
-            OfflineNotice.Message = offline.Length == 0
-                ? string.Empty
-                : $"{offline.Length} Adapter instance(s) remain visible locally but do not access the remote source. Enable them to resume synchronization.";
+            PendingUploadsText.Text = AppLanguage.Format("Sync.UploadCount", status.PendingUploads);
+            PendingConflictsText.Text = AppLanguage.Format("Sync.ConflictCount", status.PendingRemoteConflicts, status.PendingUploadConflicts);
+            int offline = status.Instances.Count(instance => !instance.Enabled);
+            OfflineNotice.IsOpen = offline > 0;
+            OfflineNotice.Message = offline == 0 ? string.Empty : AppLanguage.Format("Sync.OfflineCount", offline);
             InstanceStatusList.ItemsSource = status.Instances.Select(instance =>
             {
-                string checkpoint = instance.CursorFingerprint is not null
-                    ? $"Cursor {instance.CursorFingerprint} ({instance.CursorUpdatedAt:yyyy-MM-dd HH:mm})"
-                    : "No remote cursor";
-                string error = instance.LastErrorCode is null
-                    ? string.Empty : $"  ·  Last error: {instance.LastErrorCode}";
-                string progress = instance.TransferProgress is null
-                    ? string.Empty
-                    : $"  ·  {instance.TransferProgress.Operation}: " +
-                      (instance.TransferProgress.TotalBytes is null
-                          ? $"{instance.TransferProgress.BytesTransferred} bytes"
-                          : $"{instance.TransferProgress.BytesTransferred}/{instance.TransferProgress.TotalBytes} bytes");
-                string health = instance.HealthIssues is { Count: > 0 }
-                    ? "  ·  " + string.Join(" ", instance.HealthIssues.Select(AdapterHealthText.Describe)) : string.Empty;
-                string polling = string.Concat((instance.RemotePolling ?? []).Select(poll =>
-                    $"  ·  Remote scan: {poll.Phase}" + (poll.Reason is null ? string.Empty : $" ({poll.Reason})") +
-                    (poll.NextAttemptAt is { } retry ? $"  ·  Next attempt: {retry.ToLocalTime():g}" : string.Empty)));
+                var text = AppLanguage.Text;
                 string deployment = instance.Deployment is { } state
-                    ? $"Requested {state.DesiredState} ({state.DesiredVersion})  ·  {state.EffectiveState}"
-                        + (state.EffectiveVersion is { } version ? $" ({version})" : string.Empty) + DescribeReason(state.Reason)
-                    : instance.Phase;
-                return $"{instance.DisplayName}  ·  {deployment}  ·  {checkpoint}{progress}{error}{health}{polling}";
+                    ? ControlMessageText.FormatDeployment(instance.DisplayName, state, text)
+                    : $"{instance.DisplayName} · {text.LeftToRight(instance.Phase)}";
+                var lines = new List<string> { deployment };
+                string? fingerprint = instance.CursorFingerprint;
+                if (instance.LastErrorCode is { } error)
+                    lines.Add(text.Format("Sync.LastError", text.LeftToRight(error)));
+                if (instance.TransferProgress is { } transfer)
+                {
+                    string operation = text.LeftToRight(transfer.Operation);
+                    lines.Add(transfer.TotalBytes is { } total
+                        ? text.Format("Sync.BytesTotal", operation, transfer.BytesTransferred, total)
+                        : text.Format("Sync.BytesTransferred", operation, transfer.BytesTransferred));
+                }
+                if (instance.HealthIssues is { Count: > 0 } issues)
+                    lines.AddRange(issues.Select(AdapterHealthText.Describe));
+                foreach (var poll in instance.RemotePolling ?? [])
+                {
+                    string phase = text.LeftToRight(poll.Phase);
+                    if (poll.Reason is { } reason) phase += $" ({text.LeftToRight(reason)})";
+                    lines.Add(text.Format("Sync.RemoteScan", phase));
+                    if (poll.NextAttemptAt is { } retry) lines.Add(text.Format("Sync.NextAttempt", retry.ToLocalTime()));
+                }
+                lines.Add(fingerprint is null ? text.Get("Sync.NoCursor") :
+                    instance.CursorUpdatedAt is { } updated ? text.Format("Sync.CursorDated", updated.ToLocalTime()) :
+                    text.Get("Sync.Cursor"));
+                return new SyncInstanceDisplay(string.Join(" · ", lines), fingerprint);
             }).ToArray();
             StatusMessageText.Text = status.BackgroundFailures is { Count: > 0 } errors
-                ? "Background tasks need attention. " + string.Join(", ", errors)
+                ? AppLanguage.Format("Sync.BackgroundAttention", string.Join(", ", errors.Select(AppLanguage.Text.LeftToRight)))
                 : status.Instances.Count == 0
-                ? "No Adapter instances are configured."
-                : "Cursor values are shown as fingerprints to keep opaque tokens private.";
+                ? AppLanguage.Get("Sync.NoDeployments")
+                : AppLanguage.Get("Sync.FingerprintNote");
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            if (version == _statusRequest) StatusMessageText.Text = "Unable to read sync status. Check the Host and refresh.";
+            if (version == _statusRequest) StatusMessageText.Text = AppLanguage.Get("Sync.ReadFailed");
         }
         finally
         {
@@ -169,14 +181,9 @@ public sealed partial class SyncStatusPage : Page
         }
     }
 
-    private static string DescribeReason(MirrorPulseDeploymentStateReason? reason) => reason switch
-    {
-        MirrorPulseDeploymentStateReason.ConfigurationRequired => "  ·  Needs configuration",
-        MirrorPulseDeploymentStateReason.PackageChangePending => "  ·  Package change pending",
-        MirrorPulseDeploymentStateReason.ConfigurationChangePending => "  ·  Configuration change pending",
-        MirrorPulseDeploymentStateReason.WorkerNotConnected => "  ·  Waiting for the Worker",
-        MirrorPulseDeploymentStateReason.WorkerRestartLimitReached => "  ·  Worker quarantined. Retry from Adapter management.",
-        MirrorPulseDeploymentStateReason.WorkerFailed => "  ·  Worker failed",
-        _ => string.Empty
-    };
+}
+
+internal sealed record SyncInstanceDisplay(string Summary, string? Fingerprint)
+{
+    public Visibility FingerprintVisibility => Fingerprint is null ? Visibility.Collapsed : Visibility.Visible;
 }

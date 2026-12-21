@@ -756,7 +756,7 @@
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>安装 {0} · 部署 {1} · 根目录 {2}</value>
   </data>
-  <data name="Cli.DeploymentSummary" xml:space="preserve">
+  <data name="Deployment.Summary" xml:space="preserve">
     <value>{0} · 预期 {1}（{2}） · {3}{4}{5}</value>
   </data>
   <data name="Cli.RemoteScan" xml:space="preserve">
@@ -1064,5 +1064,212 @@
   </data>
   <data name="Install.Failed" xml:space="preserve">
     <value>无法安装 Adapter。</value>
+  </data>
+  <data name="Authorization.Open" xml:space="preserve">
+    <value>打开授权页面</value>
+  </data>
+  <data name="Authorization.Check" xml:space="preserve">
+    <value>检查授权状态</value>
+  </data>
+  <data name="Authorization.Cancel" xml:space="preserve">
+    <value>取消授权</value>
+  </data>
+  <data name="Authorization.Pending" xml:space="preserve">
+    <value>完成授权后，在这里检查授权状态。</value>
+  </data>
+  <data name="Authorization.Ready" xml:space="preserve">
+    <value>授权已就绪。保存后生效。</value>
+  </data>
+  <data name="Authorization.Cancelled" xml:space="preserve">
+    <value>已取消授权。</value>
+  </data>
+  <data name="Authorization.Expired" xml:space="preserve">
+    <value>授权已过期，请重新开始。</value>
+  </data>
+  <data name="Authorization.Failed" xml:space="preserve">
+    <value>无法完成授权。</value>
+  </data>
+  <data name="Authorization.OpenFailed" xml:space="preserve">
+    <value>无法打开授权页面。</value>
+  </data>
+  <data name="Authorization.FinishBeforeSaving" xml:space="preserve">
+    <value>请先完成或取消尚未结束的授权，再保存。</value>
+  </data>
+  <data name="Form.SavedCredential" xml:space="preserve">
+    <value>已保存的凭据</value>
+  </data>
+  <data name="Form.RemoveSavedValue" xml:space="preserve">
+    <value>移除「{0}」的已保存值</value>
+  </data>
+  <data name="Form.SavedCredentialId" xml:space="preserve">
+    <value>已保存的凭据 ID</value>
+  </data>
+  <data name="Form.CredentialScope" xml:space="preserve">
+    <value>限同一安装、字段和设置</value>
+  </data>
+  <data name="Form.UseSavedCredential" xml:space="preserve">
+    <value>使用已保存的凭据</value>
+  </data>
+  <data name="Form.CredentialSelection" xml:space="preserve">
+    <value>每次保存只能使用一个已保存的凭据 ID。请将对应的密码留空。</value>
+  </data>
+  <data name="Form.RemoveOrReplaceSecret" xml:space="preserve">
+    <value>请选择移除或替换已保存的密码。</value>
+  </data>
+  <data name="Form.NewDeploymentUnknown" xml:space="preserve">
+    <value>Host 未确认新部署。重试前请查看首页。</value>
+  </data>
+  <data name="Form.SetupInvalidFolder" xml:space="preserve">
+    <value>请输入单个 Windows 文件夹名称，名称末尾不能有句点或空格。</value>
+  </data>
+  <data name="Form.OptionalSecret" xml:space="preserve">
+    <value>可选的密码或令牌。Windows 将其加密保存在此版本为你的账户使用的应用数据中。</value>
+  </data>
+  <data name="Form.InstanceUnavailable" xml:space="preserve">
+    <value>此部署不可用。请重新打开 Adapter 管理再试。</value>
+  </data>
+  <data name="Form.InstallationUnavailable" xml:space="preserve">
+    <value>已安装的 Adapter 不可用。请检查 Adapter 管理。</value>
+  </data>
+  <data name="Form.NoSettings" xml:space="preserve">
+    <value>已安装的 Adapter 未提供设置表单。</value>
+  </data>
+  <data name="Form.RenameNow" xml:space="preserve">
+    <value>立即重命名文件夹</value>
+  </data>
+  <data name="Form.RenameChanged" xml:space="preserve">
+    <value>文件夹已更改。请重新打开此部署查看。</value>
+  </data>
+  <data name="Form.RenamePending" xml:space="preserve">
+    <value>请先完成或取消将文件夹改名为「{0}」的操作。</value>
+  </data>
+  <data name="Form.RenameRecovery" xml:space="preserve">
+    <value>文件夹重命名需要恢复。请重新打开部署查看状态。</value>
+  </data>
+  <data name="Form.Renamed" xml:space="preserve">
+    <value>文件夹已重命名。其他设置尚未保存。</value>
+  </data>
+  <data name="Form.LocalSourceMissing" xml:space="preserve">
+    <value>本地源目录不存在。</value>
+  </data>
+  <data name="Form.SettingsJson" xml:space="preserve">
+    <value>附加设置必须是 JSON 对象，且所有值均为字符串。</value>
+  </data>
+  <data name="Form.ManagedCredential" xml:space="preserve">
+    <value>凭据引用由 MirrorPulse 管理。</value>
+  </data>
+  <data name="Sync.AvailabilityChecking" xml:space="preserve">
+    <value>正在检查文件…</value>
+  </data>
+  <data name="Sync.PinWorking" xml:space="preserve">
+    <value>正在保留文件供离线使用</value>
+  </data>
+  <data name="Sync.FreeWorking" xml:space="preserve">
+    <value>正在释放空间</value>
+  </data>
+  <data name="Sync.AvailabilityDeclined" xml:space="preserve">
+    <value>未执行更改。请检查待处理的编辑、冲突或已禁用的 Adapter。</value>
+  </data>
+  <data name="Sync.AvailabilityFailed" xml:space="preserve">
+    <value>无法检查可用性。请检查文件路径和 Host 连接。</value>
+  </data>
+  <data name="Sync.Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Sync.BlockedTotal" xml:space="preserve">
+    <value>受阻的本地操作 · {0:N0}</value>
+  </data>
+  <data name="Sync.PageFailed" xml:space="preserve">
+    <value>无法读取下一页。请重试或刷新。</value>
+  </data>
+  <data name="Sync.Refreshing" xml:space="preserve">
+    <value>正在刷新存储</value>
+  </data>
+  <data name="Sync.UploadCount" xml:space="preserve">
+    <value>待上传：{0:N0}</value>
+  </data>
+  <data name="Sync.ConflictCount" xml:space="preserve">
+    <value>待处理冲突：远端 {0:N0}，上传 {1:N0}</value>
+  </data>
+  <data name="Sync.OfflineCount" xml:space="preserve">
+    <value>离线部署：{0:N0}。文件仍在本地可见。启用部署可恢复同步。</value>
+  </data>
+  <data name="Sync.Cursor" xml:space="preserve">
+    <value>游标指纹</value>
+  </data>
+  <data name="Sync.CursorDated" xml:space="preserve">
+    <value>游标指纹，更新于 {0:g}</value>
+  </data>
+  <data name="Sync.NoCursor" xml:space="preserve">
+    <value>没有远端游标</value>
+  </data>
+  <data name="Sync.LastError" xml:space="preserve">
+    <value>最近错误：{0}</value>
+  </data>
+  <data name="Sync.BytesTransferred" xml:space="preserve">
+    <value>{0}：{1:N0} 字节</value>
+  </data>
+  <data name="Sync.BytesTotal" xml:space="preserve">
+    <value>{0}：{1:N0} / {2:N0} 字节</value>
+  </data>
+  <data name="Sync.RemoteScan" xml:space="preserve">
+    <value>远端扫描：{0}</value>
+  </data>
+  <data name="Sync.NextAttempt" xml:space="preserve">
+    <value>下次尝试：{0:g}</value>
+  </data>
+  <data name="Sync.BackgroundAttention" xml:space="preserve">
+    <value>后台任务需要处理。{0}</value>
+  </data>
+  <data name="Sync.NoDeployments" xml:space="preserve">
+    <value>尚未配置 Adapter 部署。</value>
+  </data>
+  <data name="Sync.FingerprintNote" xml:space="preserve">
+    <value>游标指纹可识别同步进度，同时保护远端游标值。</value>
+  </data>
+  <data name="Sync.ReadFailed" xml:space="preserve">
+    <value>无法读取同步状态。请检查 Host 后刷新。</value>
+  </data>
+  <data name="Deployment.Enabled" xml:space="preserve">
+    <value>已启用</value>
+  </data>
+  <data name="Deployment.Disabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="Deployment.Stopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="Deployment.Starting" xml:space="preserve">
+    <value>正在启动</value>
+  </data>
+  <data name="Deployment.Connected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="Deployment.Stopping" xml:space="preserve">
+    <value>正在停止</value>
+  </data>
+  <data name="Deployment.Failed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="Deployment.Quarantined" xml:space="preserve">
+    <value>已隔离</value>
+  </data>
+  <data name="Deployment.ConfigurationRequired" xml:space="preserve">
+    <value>需要配置</value>
+  </data>
+  <data name="Deployment.PackageChangePending" xml:space="preserve">
+    <value>包变更待应用</value>
+  </data>
+  <data name="Deployment.ConfigurationChangePending" xml:space="preserve">
+    <value>设置变更待应用</value>
+  </data>
+  <data name="Deployment.WorkerNotConnected" xml:space="preserve">
+    <value>正在等待 Worker 连接</value>
+  </data>
+  <data name="Deployment.WorkerFailed" xml:space="preserve">
+    <value>Worker 运行失败</value>
+  </data>
+  <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
+    <value>Worker 已隔离。请到 Adapter 管理重试。</value>
   </data>
 </root>

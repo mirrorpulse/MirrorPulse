@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Host;
@@ -78,9 +79,9 @@ public sealed partial class InstanceConfigurationPage
         string key = control.Key!;
         var panel = new StackPanel { Spacing = 6 };
         var start = new Button { Content = control.Label };
-        var open = new Button { Content = "Open authorization page", Visibility = Visibility.Collapsed };
-        var check = new Button { Content = "Check authorization", Visibility = Visibility.Collapsed };
-        var cancel = new Button { Content = "Cancel authorization", Visibility = Visibility.Collapsed };
+        var open = new Button { Content = AppLanguage.Get("Authorization.Open"), Visibility = Visibility.Collapsed };
+        var check = new Button { Content = AppLanguage.Get("Authorization.Check"), Visibility = Visibility.Collapsed };
+        var cancel = new Button { Content = AppLanguage.Get("Authorization.Cancel"), Visibility = Visibility.Collapsed };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetAutomationId(start, $"AdapterCallback.{key}.Start");
         AutomationProperties.SetAutomationId(check, $"AdapterCallback.{key}.Check");
@@ -127,14 +128,14 @@ public sealed partial class InstanceConfigurationPage
             open.Visibility = pending && result.InteractionUri is not null ? Visibility.Visible : Visibility.Collapsed;
             check.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
             cancel.Visibility = pending || ready ? Visibility.Visible : Visibility.Collapsed;
-            status.Text = result.Phase switch
+            status.Text = AppLanguage.Get(result.Phase switch
             {
-                AdapterAuthorizationPhase.Pending => "Finish authorizing, then check authorization here.",
-                AdapterAuthorizationPhase.ReadyToSave => "Authorization is ready. Save to apply it.",
-                AdapterAuthorizationPhase.Cancelled => "Authorization cancelled.",
-                AdapterAuthorizationPhase.Expired => "Authorization expired. Start again to continue.",
-                _ => "Authorization could not be completed.",
-            };
+                AdapterAuthorizationPhase.Pending => "Authorization.Pending",
+                AdapterAuthorizationPhase.ReadyToSave => "Authorization.Ready",
+                AdapterAuthorizationPhase.Cancelled => "Authorization.Cancelled",
+                AdapterAuthorizationPhase.Expired => "Authorization.Expired",
+                _ => "Authorization.Failed",
+            });
         }
 
         async Task ExecuteAsync(Func<Task> operation)
@@ -143,13 +144,14 @@ public sealed partial class InstanceConfigurationPage
             _authorizationRequestRunning = true;
             ConfigurationStatusBar.IsOpen = false;
             try { await operation(); }
-            catch (Exception exception) { ShowError(exception.Message); }
+            catch (MirrorPulseControlException error) { ShowError(ControlMessageText.Describe(error.Error.Code, AppLanguage.Text)); }
+            catch (Exception error) when (error is not OutOfMemoryException) { ShowError(AppLanguage.Get("Authorization.Failed")); }
             finally { _authorizationRequestRunning = false; }
         }
 
         async Task LaunchAsync(Uri page)
         {
-            if (!await Launcher.LaunchUriAsync(page)) ShowError("The authorization page could not be opened.");
+            if (!await Launcher.LaunchUriAsync(page)) ShowError(AppLanguage.Get("Authorization.OpenFailed"));
         }
     }
 
@@ -167,20 +169,26 @@ public sealed partial class InstanceConfigurationPage
     {
         bool configured = _instance?.ConfiguredPasswordFields?.Contains(control.Key!, StringComparer.Ordinal) is true;
         var input = new PasswordBox { Header = label, MaxLength = 16384 };
-        if (configured) input.PlaceholderText = "Saved credential";
+        if (configured) input.PlaceholderText = AppLanguage.Get("Form.SavedCredential");
         var panel = new StackPanel { Spacing = 4 };
         panel.Children.Add(input);
         CheckBox? clear = null;
         if (configured && !control.Required)
         {
-            clear = new CheckBox { Content = $"Remove saved value for {control.Label}" };
+            clear = new CheckBox { Content = AppLanguage.Format("Form.RemoveSavedValue", control.Label) };
             panel.Children.Add(clear);
         }
-        var reference = new TextBox { Header = "Saved credential ID", MaxLength = 36, PlaceholderText = "Same installation, field and settings" };
+        var reference = new TextBox
+        {
+            Header = AppLanguage.Get("Form.SavedCredentialId"),
+            MaxLength = 36,
+            PlaceholderText = AppLanguage.Get("Form.CredentialScope"),
+            FlowDirection = FlowDirection.LeftToRight,
+        };
         AutomationProperties.SetAutomationId(reference, $"CredentialReference.{control.Key}");
         panel.Children.Add(new Expander
         {
-            Header = "Use a saved credential",
+            Header = AppLanguage.Get("Form.UseSavedCredential"),
             Content = reference,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch
@@ -262,7 +270,7 @@ public sealed partial class InstanceConfigurationPage
     private async Task SaveSignedFormAsync()
     {
         if (_authorizations.Values.Any(item => item.Phase == AdapterAuthorizationPhase.Pending))
-            throw new InvalidDataException("Finish or cancel the pending authorization before saving.");
+            throw new FormInputException("Authorization.FinishBeforeSaving");
         var values = ReadSignedValues();
         Guid[]? authorizationIds = _authorizations.Values.Where(item => item.Phase == AdapterAuthorizationPhase.ReadyToSave)
             .Select(item => item.AuthorizationId).ToArray();
@@ -276,11 +284,11 @@ public sealed partial class InstanceConfigurationPage
             {
                 if (input.Password.Length != 0 || clear?.IsChecked is true || credential is not null ||
                     !Guid.TryParseExact(reference.Text.Trim(), "D", out Guid id) || id == Guid.Empty)
-                    throw new InvalidDataException("Use one saved credential ID per save. Leave that password blank.");
+                    throw new FormInputException("Form.CredentialSelection");
                 credential = new(id, key);
             }
             if (clear?.IsChecked is true && input.Password.Length != 0)
-                throw new InvalidDataException("Choose either to remove or replace a saved password.");
+                throw new FormInputException("Form.RemoveOrReplaceSecret");
             if (clear?.IsChecked is true) passwords.Add(key, null);
             if (input.Password.Length > 0) passwords.Add(key, input.Password);
         }
@@ -292,7 +300,7 @@ public sealed partial class InstanceConfigurationPage
                 _installation!.InstallId, name, values, roots, null, StartWithMirrorPulseToggle.IsOn, passwords, authorizationIds, credential,
                 FirstDeploymentOnly: _firstDeployment is not null));
             if (string.IsNullOrWhiteSpace(created.CreatedInstanceId))
-                throw new InvalidDataException("The Host did not return the new instance ID.");
+                throw new FormInputException("Form.NewDeploymentUnknown");
             _createdId = InstanceId.Parse(created.CreatedInstanceId);
         }
         else
