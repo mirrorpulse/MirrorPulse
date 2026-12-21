@@ -30,6 +30,9 @@ if ([bool]$DirectLocalPackagePath -xor [bool]$DirectLocalPackageSha256) {
 if ($RunInstalledSoak -and (!$DirectLocalPackagePath -or $VerifyInstalledAuthorization)) {
     throw 'The installed soak needs the signed direct Local test configuration.'
 }
+if ($DirectLocalPackagePath -and $VerifyInstalledAuthorization) {
+    throw 'Run the installed authorization fixture separately so its catalog is empty.'
+}
 if ($StandardAdapterBundleDirectory -and ($DirectLocalPackagePath -or $VerifyInstalledAuthorization -or $RemovalScenario -ne 'none')) {
     throw 'Run the standard first-use fixture separately so its first deployment starts with an empty catalog.'
 }
@@ -264,12 +267,12 @@ function Start-EditionWindow($Edition) {
                 ($_.Id -eq $activationPid -or $_.Path -ieq $image) -and $_.MainWindowHandle -ne [IntPtr]::Zero
             })
             if ($windows.Count -gt 1) { throw 'Two windows claimed the same installed edition.' }
-            if ($windows.Count -eq 1) {
-                Assert-EditionProcess $Edition $windows[0].Id 'MirrorPulse.App.exe'
-                return $windows[0].Id
-            }
             if ($activation -and $activation.HasExited -and $activation.ExitCode -ne 0) {
                 throw "The activation process exited with code $($activation.ExitCode)."
+            }
+            if ($windows.Count -eq 1 -and (!$activation -or $activation.Id -eq $windows[0].Id -or $activation.HasExited)) {
+                Assert-EditionProcess $Edition $windows[0].Id 'MirrorPulse.App.exe'
+                return $windows[0].Id
             }
             Start-Sleep -Milliseconds 200
         } while ([DateTime]::UtcNow -lt $deadline)

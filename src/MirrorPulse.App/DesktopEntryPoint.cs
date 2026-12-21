@@ -86,17 +86,24 @@ internal static class DesktopEntryPoint
         // The native entry point must carry STAThread. Keep COM dispatching until
         // the existing window owner accepts the payload.
         var redirect = Task.Run(() => owner.RedirectActivationToAsync(activation).AsTask());
-        var wait = ((IAsyncResult)redirect).AsyncWaitHandle;
-        nint handle = wait.SafeWaitHandle.DangerousGetHandle();
-        const uint dispatchCallsAndWindowMessages = 0x08 | 0x10;
-        int result = CoWaitForMultipleObjects(dispatchCallsAndWindowMessages, 15_000, 1, ref handle, out _);
-        GC.KeepAlive(wait);
-        Marshal.ThrowExceptionForHR(result);
+        if (!redirect.IsCompleted)
+        {
+            var wait = ((IAsyncResult)redirect).AsyncWaitHandle;
+            nint handle = wait.SafeWaitHandle.DangerousGetHandle();
+            int result = CoWaitForMultipleObjects(CoWaitOptions.DispatchCalls | CoWaitOptions.DispatchWindowMessages,
+                15_000, 1, ref handle, out _);
+            GC.KeepAlive(wait);
+            Marshal.ThrowExceptionForHR(result);
+        }
         redirect.GetAwaiter().GetResult();
     }
 
+    // Values from CWMO_FLAGS for CoWaitForMultipleObjects.
+    [Flags]
+    private enum CoWaitOptions : uint { DispatchCalls = 1, DispatchWindowMessages = 2 }
+
     [DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CoWaitForMultipleObjects(uint flags, uint timeout, uint count,
+    private static extern int CoWaitForMultipleObjects(CoWaitOptions flags, uint timeout, uint count,
         ref nint handles, out uint index);
 
     [DllImport("user32.dll", ExactSpelling = true)]
