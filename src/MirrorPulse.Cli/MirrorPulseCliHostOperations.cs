@@ -633,7 +633,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         creationInput.Secret,
                         !HasFlag(command.Arguments, "disabled"),
                         creationInput.Fields,
-                        ParseAuthorizationIds(command.Arguments), creationInput.Reference), cancellationToken)
+                        ParseAuthorizationIds(command.Arguments), creationInput.Reference,
+                        FirstDeploymentOnly: HasFlag(command.Arguments, "first-deployment-only")), cancellationToken)
                         .ConfigureAwait(false);
                     human = "Adapter instance created: " +
                         ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).CreatedInstanceId;
@@ -902,7 +903,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                             cancellationToken).ConfigureAwait(false);
                         if (((MirrorPulseControlSettings)result).UnregisteredHostProcessId is int stoppedHost)
                         {
-                            await WaitForHostExitAsync(stoppedHost, cancellationToken).ConfigureAwait(false);
+                            await MirrorPulseHostExit.WaitAsync(stoppedHost, _exitTimeout, cancellationToken).ConfigureAwait(false);
                             human = HasFlag(command.Arguments, "remount") ? "Remounted this edition. Start the Host to resume sync." :
                                 ((MirrorPulseControlSettings)result).RemovalState == "Disconnected" ?
                                 HasFlag(command.Arguments, "release-online")

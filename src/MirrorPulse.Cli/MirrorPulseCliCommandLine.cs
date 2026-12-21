@@ -1,3 +1,6 @@
+using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Localization;
+
 namespace MirrorPulse.Cli;
 
 public sealed record MirrorPulseCliGlobalOptions(
@@ -5,7 +8,8 @@ public sealed record MirrorPulseCliGlobalOptions(
     bool NoStart = false,
     TimeSpan? Timeout = null,
     bool DeveloperMode = false,
-    bool JsonV2 = false);
+    bool JsonV2 = false,
+    string? Language = null);
 
 public sealed record MirrorPulseCliCommand(
     IReadOnlyList<string> Path,
@@ -74,6 +78,15 @@ public static class MirrorPulseCliCommandLine
                 continue;
             }
 
+            if (token.Equals("--language", StringComparison.OrdinalIgnoreCase))
+            {
+                if (++index >= arguments.Count || !LocaleCode.TryParse(arguments[index], out var locale))
+                    return Failure("Option --language requires a language tag.", options);
+                start++;
+                options = options with { Language = locale.Value };
+                continue;
+            }
+
             if (token.Equals("--timeout", StringComparison.OrdinalIgnoreCase))
             {
                 if (++index >= arguments.Count)
@@ -139,6 +152,7 @@ public static class MirrorPulseCliHelp
           --no-start       Do not start the Host automatically.
           --developer-mode Allow the configured development Host executable.
           --timeout SEC    Set the total command deadline.
+          --language TAG   Choose the language for human-readable output.
 
         Commands:
         {CommandSchema.Help}
@@ -149,5 +163,31 @@ public static class MirrorPulseCliHelp
         A saved reference must match the same installation, field and configuration.
         Use --password-stdin or --password-prompt to avoid exposing values in process arguments.
         Use --output only for synchronous diagnostics. Watch emits one JSON result per event.
+        """;
+
+    internal static string ForLanguage(ProductText text) => text.Locale.Value == "en-US" ? Text :
+        $"""
+        {text.Format("Cli.Title", MirrorPulse.Core.ProductInfo.Name)}
+
+        {text.Get("Cli.Usage")}
+          {MirrorPulseCliApplication.CommandName} [OPTIONS] <COMMAND> [SUBCOMMAND] [ARGUMENTS]
+
+        {text.Get("Cli.Options")}
+          -h, --help       {text.Get("Cli.Help")}
+          --version        {text.Get("Cli.Version")}
+          --json           {text.Get("Cli.Json")}
+          --no-start       {text.Get("Cli.NoStart")}
+          --developer-mode {text.Get("Cli.Developer")}
+          --timeout SEC    {text.Get("Cli.Timeout")}
+          --language TAG   {text.Get("Cli.Language")}
+
+        {text.Get("Cli.Commands")}
+        {CommandSchema.Help}
+
+        {text.Get("Cli.Wait")}
+        {text.Get("Cli.Install")}
+        {text.Get("Cli.SignedForm")}
+        {text.Get("Cli.Credentials")}
+        {text.Get("Cli.Diagnostics")}
         """;
 }

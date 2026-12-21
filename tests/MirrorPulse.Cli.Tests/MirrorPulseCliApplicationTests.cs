@@ -51,11 +51,30 @@ public sealed class MirrorPulseCliApplicationTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        int exitCode = await MirrorPulseCliApplication.RunAsync(["unknown"], output, error);
+        int exitCode = await MirrorPulseCliApplication.RunAsync(["--language", "en-US", "unknown"], output, error);
 
         Assert.AreEqual(1, exitCode);
         Assert.AreEqual(string.Empty, output.ToString());
         StringAssert.Contains(error.ToString(), "Unknown command");
+    }
+
+    [TestMethod]
+    public async Task ExplicitLanguageChangesOnlyHumanOutput()
+    {
+        using var help = new StringWriter();
+        using var errors = new StringWriter();
+        Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(["--language", "fr-CA", "--help"], help, errors));
+        StringAssert.Contains(help.ToString(), "Options globales");
+        StringAssert.Contains(help.ToString(), "host stop");
+        Assert.AreEqual(1, await MirrorPulseCliApplication.RunAsync(["--language", "ar-EG", "unknown"], TextWriter.Null, errors));
+        StringAssert.Contains(errors.ToString(), "تحقق من الإعدادات");
+
+        using var baseline = new StringWriter();
+        using var selected = new StringWriter();
+        Assert.AreEqual(1, await MirrorPulseCliApplication.RunAsync(["--json=2", "unknown"], TextWriter.Null, baseline));
+        Assert.AreEqual(1, await MirrorPulseCliApplication.RunAsync(
+            ["--language", "es-ES", "--json=2", "unknown"], TextWriter.Null, selected));
+        Assert.AreEqual(baseline.ToString(), selected.ToString());
     }
 
     [TestMethod]

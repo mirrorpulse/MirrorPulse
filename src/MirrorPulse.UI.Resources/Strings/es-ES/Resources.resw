@@ -234,4 +234,94 @@
   <data name="Market.Soon" xml:space="preserve">
     <value>Próximamente</value>
   </data>
+  <data name="Cli.Title" xml:space="preserve">
+    <value>Línea de comandos de {0}</value>
+  </data>
+  <data name="Cli.Usage" xml:space="preserve">
+    <value>Uso</value>
+  </data>
+  <data name="Cli.Options" xml:space="preserve">
+    <value>Opciones globales</value>
+  </data>
+  <data name="Cli.Help" xml:space="preserve">
+    <value>Mostrar la ayuda.</value>
+  </data>
+  <data name="Cli.Version" xml:space="preserve">
+    <value>Mostrar la versión de la línea de comandos.</value>
+  </data>
+  <data name="Cli.Json" xml:space="preserve">
+    <value>Emitir JSON con el esquema 1. Usa --json=2 para datos con versión y paginación.</value>
+  </data>
+  <data name="Cli.NoStart" xml:space="preserve">
+    <value>No iniciar el host automáticamente.</value>
+  </data>
+  <data name="Cli.Developer" xml:space="preserve">
+    <value>Permitir el ejecutable de desarrollo configurado para el host.</value>
+  </data>
+  <data name="Cli.Timeout" xml:space="preserve">
+    <value>Establecer el plazo total del comando.</value>
+  </data>
+  <data name="Cli.Language" xml:space="preserve">
+    <value>Elegir el idioma de la salida legible.</value>
+  </data>
+  <data name="Cli.Commands" xml:space="preserve">
+    <value>Comandos</value>
+  </data>
+  <data name="Cli.Wait" xml:space="preserve">
+    <value>Usa --wait o --detach para tareas en segundo plano. Reutiliza --operation-id al reintentar.</value>
+  </data>
+  <data name="Cli.Install" xml:space="preserve">
+    <value>Para instalar y actualizar, indica PACKAGE o --package FILE.</value>
+  </data>
+  <data name="Cli.SignedForm" xml:space="preserve">
+    <value>En los formularios firmados, usa --field KEY con una sola fuente de credenciales. Para editar, usa --revision.</value>
+  </data>
+  <data name="Cli.Credentials" xml:space="preserve">
+    <value>Una referencia guardada debe coincidir con la instalación, el campo y la configuración. Usa --password-stdin o --password-prompt para datos secretos.</value>
+  </data>
+  <data name="Cli.Diagnostics" xml:space="preserve">
+    <value>Usa --output solo para diagnósticos síncronos. El seguimiento emite un resultado JSON por evento.</value>
+  </data>
+  <data name="Error.FirstDeployment" xml:space="preserve">
+    <value>Ya hay una implementación. Ábrela desde Inicio.</value>
+  </data>
+  <data name="Error.Stale" xml:space="preserve">
+    <value>La configuración del adaptador ha cambiado. Vuelve a cargarla antes de guardar.</value>
+  </data>
+  <data name="Error.ProtectedRename" xml:space="preserve">
+    <value>Cambia el nombre de una carpeta de MirrorPulse mediante el comando protegido de cambio de nombre de la raíz.</value>
+  </data>
+  <data name="Error.HostUnavailable" xml:space="preserve">
+    <value>El host o su almacenamiento no están disponibles.</value>
+  </data>
+  <data name="Error.HostInstall" xml:space="preserve">
+    <value>Comprueba la instalación del host de MirrorPulse.</value>
+  </data>
+  <data name="Error.Timeout" xml:space="preserve">
+    <value>Se agotó el tiempo de espera de la solicitud.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>Se canceló la solicitud. Comprueba el estado de las operaciones en segundo plano.</value>
+  </data>
+  <data name="Error.Busy" xml:space="preserve">
+    <value>Hay una operación en curso. Inténtalo de nuevo en unos instantes.</value>
+  </data>
+  <data name="Error.Access" xml:space="preserve">
+    <value>El usuario actual no puede realizar esta operación.</value>
+  </data>
+  <data name="Error.Storage" xml:space="preserve">
+    <value>Error en la operación de almacenamiento.</value>
+  </data>
+  <data name="Error.Unsupported" xml:space="preserve">
+    <value>Esta operación no está disponible en la versión instalada.</value>
+  </data>
+  <data name="Error.Invalid" xml:space="preserve">
+    <value>Comprueba la configuración o los argumentos e inténtalo de nuevo.</value>
+  </data>
+  <data name="Error.Registration" xml:space="preserve">
+    <value>Revisa los cambios pendientes y el registro de la carpeta antes de reintentar.</value>
+  </data>
+  <data name="Error.General" xml:space="preserve">
+    <value>No se pudo completar la operación.</value>
+  </data>
 </root>

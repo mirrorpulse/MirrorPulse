@@ -66,7 +66,7 @@ public sealed partial class MainWindow : Window
         {
             if (_windowLifetime.IsCancellationRequested) return false;
             RecoveryBar.Title = failure.Error.Code;
-            RecoveryBar.Message = failure.Error.Message;
+            RecoveryBar.Message = ControlMessageText.Describe(failure.Error.Code, AppLanguage.Text);
             RecoveryBar.IsOpen = true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -92,7 +92,7 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
         catch (MirrorPulseControlException error)
         {
-            RecoveryBar.Message = error.Error.Message;
+            RecoveryBar.Message = ControlMessageText.Describe(error.Error.Code, AppLanguage.Text);
             BackupCatalog.IsEnabled = true;
         }
     }

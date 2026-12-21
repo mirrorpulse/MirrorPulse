@@ -1,6 +1,8 @@
 using System.Reflection;
+using System.Globalization;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
@@ -31,6 +33,12 @@ public sealed class MirrorPulseCliApplication
         {
             output = new VersionedOutput(output);
             error = new VersionedOutput(error);
+        }
+        else if (!parsed.Options.Json)
+        {
+            var text = ProductText.Select(parsed.Options.Language, [CultureInfo.CurrentUICulture.Name]);
+            output = new LocalizedOutput(output, text);
+            error = new LocalizedOutput(error, text);
         }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (parsed.Options.Timeout is { } limit) deadline.CancelAfter(limit);

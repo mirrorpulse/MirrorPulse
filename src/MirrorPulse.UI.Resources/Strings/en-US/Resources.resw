@@ -234,4 +234,94 @@
   <data name="Market.Soon" xml:space="preserve">
     <value>Coming soon</value>
   </data>
+  <data name="Cli.Title" xml:space="preserve">
+    <value>{0} command line</value>
+  </data>
+  <data name="Cli.Usage" xml:space="preserve">
+    <value>Usage</value>
+  </data>
+  <data name="Cli.Options" xml:space="preserve">
+    <value>Global options</value>
+  </data>
+  <data name="Cli.Help" xml:space="preserve">
+    <value>Show help.</value>
+  </data>
+  <data name="Cli.Version" xml:space="preserve">
+    <value>Show the CLI version.</value>
+  </data>
+  <data name="Cli.Json" xml:space="preserve">
+    <value>Emit schema 1 JSON. Use --json=2 for versioned payloads and paging.</value>
+  </data>
+  <data name="Cli.NoStart" xml:space="preserve">
+    <value>Do not start the Host automatically.</value>
+  </data>
+  <data name="Cli.Developer" xml:space="preserve">
+    <value>Allow the configured development Host executable.</value>
+  </data>
+  <data name="Cli.Timeout" xml:space="preserve">
+    <value>Set the total command deadline.</value>
+  </data>
+  <data name="Cli.Language" xml:space="preserve">
+    <value>Choose a language for human-readable output.</value>
+  </data>
+  <data name="Cli.Commands" xml:space="preserve">
+    <value>Commands</value>
+  </data>
+  <data name="Cli.Wait" xml:space="preserve">
+    <value>Use --wait or --detach for background work. Reuse --operation-id when retrying.</value>
+  </data>
+  <data name="Cli.Install" xml:space="preserve">
+    <value>For install and update, supply either PACKAGE or --package FILE.</value>
+  </data>
+  <data name="Cli.SignedForm" xml:space="preserve">
+    <value>Use --field KEY with one credential source for signed forms. Use --revision for edits.</value>
+  </data>
+  <data name="Cli.Credentials" xml:space="preserve">
+    <value>A saved reference must match the installation, field and settings. Use --password-stdin or --password-prompt for secrets.</value>
+  </data>
+  <data name="Cli.Diagnostics" xml:space="preserve">
+    <value>Use --output only for synchronous diagnostics. Watch emits one JSON result per event.</value>
+  </data>
+  <data name="Error.FirstDeployment" xml:space="preserve">
+    <value>A deployment already exists. Open it from Home.</value>
+  </data>
+  <data name="Error.Stale" xml:space="preserve">
+    <value>The Adapter configuration changed. Reload it before saving.</value>
+  </data>
+  <data name="Error.ProtectedRename" xml:space="preserve">
+    <value>Rename an existing MirrorPulse folder with the protected root rename command.</value>
+  </data>
+  <data name="Error.HostUnavailable" xml:space="preserve">
+    <value>The Host or its storage is unavailable.</value>
+  </data>
+  <data name="Error.HostInstall" xml:space="preserve">
+    <value>Check the MirrorPulse Host installation.</value>
+  </data>
+  <data name="Error.Timeout" xml:space="preserve">
+    <value>The request timed out.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>The request was cancelled. Check the status of detached operations.</value>
+  </data>
+  <data name="Error.Busy" xml:space="preserve">
+    <value>An operation is in progress. Try again shortly.</value>
+  </data>
+  <data name="Error.Access" xml:space="preserve">
+    <value>The current user cannot perform this operation.</value>
+  </data>
+  <data name="Error.Storage" xml:space="preserve">
+    <value>The storage operation failed.</value>
+  </data>
+  <data name="Error.Unsupported" xml:space="preserve">
+    <value>This operation is unavailable in the installed version.</value>
+  </data>
+  <data name="Error.Invalid" xml:space="preserve">
+    <value>Check the settings or command arguments and try again.</value>
+  </data>
+  <data name="Error.Registration" xml:space="preserve">
+    <value>Check pending changes and folder registration before retrying.</value>
+  </data>
+  <data name="Error.General" xml:space="preserve">
+    <value>The operation could not be completed.</value>
+  </data>
 </root>

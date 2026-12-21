@@ -1,6 +1,7 @@
 using Microsoft.Windows.AppNotifications;
-using MirrorPulse.Core;
 using MirrorPulse.Core.Conflicts;
+using MirrorPulse.Localization;
+using static System.Security.SecurityElement;
 
 namespace MirrorPulse.Host;
 
@@ -36,13 +37,17 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
         }
 
         string target = ConflictNavigation.Create(conflict.ConflictId).AbsoluteUri;
+        var text = WindowsProductPreferences.SelectLanguage();
+        string title = Escape(text.Get("Notice.Title"))!;
+        string body = Escape(text.Format("Notice.Body", text.LeftToRight(conflict.RelativePath)))!;
+        string open = Escape(text.Get("Notice.Open"))!;
         var notification = new AppNotification($"""
             <toast activationType="protocol" launch="{target}">
               <visual><binding template="ToastGeneric">
-                <text>{System.Security.SecurityElement.Escape(ProductInfo.Name)} file conflict</text>
-                <text>{System.Security.SecurityElement.Escape(conflict.RelativePath)} needs your attention.</text>
+                <text lang="{text.Locale.Value}">{title}</text>
+                <text lang="{text.Locale.Value}">{body}</text>
               </binding></visual>
-              <actions><action activationType="protocol" arguments="{target}" content="View conflict"/></actions>
+              <actions><action activationType="protocol" arguments="{target}" content="{open}"/></actions>
             </toast>
             """) { Tag = conflict.ConflictId.ToString("N") };
         try

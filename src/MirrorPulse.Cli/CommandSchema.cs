@@ -25,7 +25,7 @@ internal sealed class CommandSchema
         adapter remove --adapter-id ID [--install-id ID]
         adapter uninstall --adapter-id ID [--install-id ID]
         instance list [--search TEXT] [--sort name|version|maintenance]
-        instance create --install-id ID --name NAME [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY] [--secret-field KEY=VALUE]... [--authorization ID]... [--disabled]
+        instance create --install-id ID --name NAME [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY] [--secret-field KEY=VALUE]... [--authorization ID]... [--disabled] [--first-deployment-only]
         instance configure --instance-id ID --name NAME [--revision GUID] [--config KEY=VALUE]... [--root KEY=LABEL]... [--secret VALUE] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY] [--secret-field KEY=VALUE]... [--clear-secret-field KEY]... [--authorization ID]... [--remove-credential]
         credential set --instance-id ID [--revision GUID] [--password VALUE] [--token VALUE] [--password-stdin] [--password-prompt] [--credential-ref GUID] [--field KEY]
         credential remove --instance-id ID [--revision GUID] [--field KEY]
@@ -178,7 +178,7 @@ internal sealed class CommandSchema
                 result[key] = found = new(StringComparer.Ordinal);
             return found;
         }
-        At("").UnionWith(["--help", "--version", "--json", "--json=2", "--no-start", "--developer-mode", "--timeout"]);
+        At("").UnionWith(["--help", "--version", "--json", "--json=2", "--no-start", "--developer-mode", "--timeout", "--language"]);
         foreach (var rule in Commands.Values)
         {
             string path = "";

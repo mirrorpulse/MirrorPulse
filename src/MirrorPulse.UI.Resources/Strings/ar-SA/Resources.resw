@@ -234,4 +234,94 @@
   <data name="Market.Soon" xml:space="preserve">
     <value>قريبًا</value>
   </data>
+  <data name="Cli.Title" xml:space="preserve">
+    <value>سطر أوامر {0}</value>
+  </data>
+  <data name="Cli.Usage" xml:space="preserve">
+    <value>الاستخدام</value>
+  </data>
+  <data name="Cli.Options" xml:space="preserve">
+    <value>الخيارات العامة</value>
+  </data>
+  <data name="Cli.Help" xml:space="preserve">
+    <value>عرض المساعدة.</value>
+  </data>
+  <data name="Cli.Version" xml:space="preserve">
+    <value>عرض إصدار واجهة سطر الأوامر.</value>
+  </data>
+  <data name="Cli.Json" xml:space="preserve">
+    <value>إخراج JSON بالمخطط 1. استخدم --json=2 للبيانات ذات الإصدار وترقيم الصفحات.</value>
+  </data>
+  <data name="Cli.NoStart" xml:space="preserve">
+    <value>عدم تشغيل المضيف تلقائيًا.</value>
+  </data>
+  <data name="Cli.Developer" xml:space="preserve">
+    <value>السماح بتشغيل ملف المضيف المخصص للتطوير.</value>
+  </data>
+  <data name="Cli.Timeout" xml:space="preserve">
+    <value>تحديد المهلة الإجمالية للأمر.</value>
+  </data>
+  <data name="Cli.Language" xml:space="preserve">
+    <value>اختيار لغة المخرجات المقروءة.</value>
+  </data>
+  <data name="Cli.Commands" xml:space="preserve">
+    <value>الأوامر</value>
+  </data>
+  <data name="Cli.Wait" xml:space="preserve">
+    <value>استخدم --wait أو --detach لمهام الخلفية. أعد استخدام --operation-id عند المحاولة مجددًا.</value>
+  </data>
+  <data name="Cli.Install" xml:space="preserve">
+    <value>للتثبيت والتحديث، حدد PACKAGE أو --package FILE.</value>
+  </data>
+  <data name="Cli.SignedForm" xml:space="preserve">
+    <value>للنماذج الموقّعة، استخدم --field KEY مع مصدر بيانات اعتماد واحد. استخدم --revision للتعديل.</value>
+  </data>
+  <data name="Cli.Credentials" xml:space="preserve">
+    <value>يجب أن يطابق المرجع المحفوظ التثبيت والحقل والإعدادات. استخدم --password-stdin أو --password-prompt للبيانات السرية.</value>
+  </data>
+  <data name="Cli.Diagnostics" xml:space="preserve">
+    <value>استخدم --output للتشخيص المتزامن فقط. يخرج أمر المتابعة نتيجة JSON لكل حدث.</value>
+  </data>
+  <data name="Error.FirstDeployment" xml:space="preserve">
+    <value>يوجد نشر بالفعل. افتحه من الصفحة الرئيسية.</value>
+  </data>
+  <data name="Error.Stale" xml:space="preserve">
+    <value>تغيّر إعداد المهايئ. أعد تحميله قبل الحفظ.</value>
+  </data>
+  <data name="Error.ProtectedRename" xml:space="preserve">
+    <value>أعد تسمية مجلد MirrorPulse الحالي باستخدام أمر إعادة تسمية الجذر المحمي.</value>
+  </data>
+  <data name="Error.HostUnavailable" xml:space="preserve">
+    <value>المضيف أو تخزينه غير متاح.</value>
+  </data>
+  <data name="Error.HostInstall" xml:space="preserve">
+    <value>تحقق من تثبيت مضيف MirrorPulse.</value>
+  </data>
+  <data name="Error.Timeout" xml:space="preserve">
+    <value>انتهت مهلة الطلب.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>أُلغي الطلب. تحقق من حالة المهام المنفصلة.</value>
+  </data>
+  <data name="Error.Busy" xml:space="preserve">
+    <value>هناك عملية جارية. حاول مجددًا بعد قليل.</value>
+  </data>
+  <data name="Error.Access" xml:space="preserve">
+    <value>لا يستطيع المستخدم الحالي تنفيذ هذه العملية.</value>
+  </data>
+  <data name="Error.Storage" xml:space="preserve">
+    <value>فشلت عملية التخزين.</value>
+  </data>
+  <data name="Error.Unsupported" xml:space="preserve">
+    <value>هذه العملية غير متاحة في الإصدار المثبت.</value>
+  </data>
+  <data name="Error.Invalid" xml:space="preserve">
+    <value>تحقق من الإعدادات أو وسائط الأمر ثم حاول مجددًا.</value>
+  </data>
+  <data name="Error.Registration" xml:space="preserve">
+    <value>تحقق من التغييرات المعلّقة وتسجيل المجلد قبل المحاولة مجددًا.</value>
+  </data>
+  <data name="Error.General" xml:space="preserve">
+    <value>تعذر إكمال العملية.</value>
+  </data>
 </root>

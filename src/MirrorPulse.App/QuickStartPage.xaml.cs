@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Navigation;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Localization;
 using Windows.Storage;
 using Windows.System;
 
@@ -26,7 +27,7 @@ public sealed partial class QuickStartPage : Page
         Unloaded += (_, _) => _request?.Cancel();
     }
 
-    internal static bool ShouldOffer => ClientPreferences.Read(DismissedSetting) is null;
+    internal static bool ShouldOffer => WindowsProductPreferences.Read(DismissedSetting) is null;
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -140,7 +141,7 @@ public sealed partial class QuickStartPage : Page
 
     private void Later_Click(object sender, RoutedEventArgs args)
     {
-        ClientPreferences.Write(DismissedSetting, "1");
+        WindowsProductPreferences.Write(DismissedSetting, "1");
         ((App)Application.Current).CurrentWindow.NavigateHome();
     }
 }

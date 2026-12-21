@@ -550,6 +550,14 @@ $directProfile
             throw 'The signed single-root deployment was not saved independently in the custom edition.'
         }
         $directRootId = $customTopology.roots[0].rootId
+        $duplicate = & $custom.AliasPath --json --no-start instance create --first-deployment-only --install-id $directInstallId `
+            --name 'Repeated quick start request' --root "$($directManifest.rootDefinitions[0].key)=Repeated" `
+            --config "sourceDirectory=$source" 2>&1
+        if ($LASTEXITCODE -eq 0) { throw 'A repeated first deployment request was accepted.' }
+        $rejected = ($duplicate | Out-String).Trim() | ConvertFrom-Json
+        if ($rejected.code -cne 'mp.control.firstDeploymentAlreadyExists') { throw 'First deployment was rejected at the wrong boundary.' }
+        Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
+        $evidence.firstDeploymentReplay = @{ duplicateRejected=$true; sameInstance=$true; sameRoot=$true }
         $null = & $custom.AliasPath --json --no-start config --unregister-empty-root --confirm 2>&1
         if ($LASTEXITCODE -eq 0 -or (Get-EditionHost $custom) -ne $custom.HostId -or
             (Invoke-ShellCheck $custom) -cne 'Present') {

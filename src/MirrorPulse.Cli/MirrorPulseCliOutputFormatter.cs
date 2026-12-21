@@ -3,12 +3,22 @@ using System.Text.Json.Serialization;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
 // Per-invocation selection keeps concurrent clients isolated without ambient state.
 internal sealed class VersionedOutput(TextWriter destination) : TextWriter
 {
+    public override System.Text.Encoding Encoding => destination.Encoding;
+    public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default) =>
+        destination.WriteLineAsync(buffer, cancellationToken);
+    public override Task WriteLineAsync(string? value) => destination.WriteLineAsync(value);
+}
+
+internal sealed class LocalizedOutput(TextWriter destination, ProductText text) : TextWriter
+{
+    public ProductText Text { get; } = text;
     public override System.Text.Encoding Encoding => destination.Encoding;
     public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default) =>
         destination.WriteLineAsync(buffer, cancellationToken);
@@ -62,7 +72,8 @@ public static class MirrorPulseCliOutputFormatter
             return;
         }
 
-        await output.WriteLineAsync(help).ConfigureAwait(false);
+        await output.WriteLineAsync(output is LocalizedOutput selected ? MirrorPulseCliHelp.ForLanguage(selected.Text) : help)
+            .ConfigureAwait(false);
     }
 
     public static async Task WriteErrorAsync(
@@ -86,7 +97,9 @@ public static class MirrorPulseCliOutputFormatter
             return;
         }
 
-        await error.WriteLineAsync(message).ConfigureAwait(false);
+        string human = error is LocalizedOutput { Text.Locale.Value: not "en-US" } selected
+            ? ControlMessageText.Describe(code, selected.Text) : message;
+        await error.WriteLineAsync(human).ConfigureAwait(false);
     }
 
     public static async Task WriteDataAsync<T>(

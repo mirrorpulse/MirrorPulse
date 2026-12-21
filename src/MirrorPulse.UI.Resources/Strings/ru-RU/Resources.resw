@@ -234,4 +234,94 @@
   <data name="Market.Soon" xml:space="preserve">
     <value>Скоро</value>
   </data>
+  <data name="Cli.Title" xml:space="preserve">
+    <value>Командная строка {0}</value>
+  </data>
+  <data name="Cli.Usage" xml:space="preserve">
+    <value>Использование</value>
+  </data>
+  <data name="Cli.Options" xml:space="preserve">
+    <value>Общие параметры</value>
+  </data>
+  <data name="Cli.Help" xml:space="preserve">
+    <value>Показать справку.</value>
+  </data>
+  <data name="Cli.Version" xml:space="preserve">
+    <value>Показать версию командной строки.</value>
+  </data>
+  <data name="Cli.Json" xml:space="preserve">
+    <value>Вывести JSON схемы 1. Параметр --json=2 включает версию данных и разбивку на страницы.</value>
+  </data>
+  <data name="Cli.NoStart" xml:space="preserve">
+    <value>Не запускать хост автоматически.</value>
+  </data>
+  <data name="Cli.Developer" xml:space="preserve">
+    <value>Разрешить запуск настроенного исполняемого файла хоста для разработки.</value>
+  </data>
+  <data name="Cli.Timeout" xml:space="preserve">
+    <value>Задать общее время выполнения команды.</value>
+  </data>
+  <data name="Cli.Language" xml:space="preserve">
+    <value>Выбрать язык вывода для пользователя.</value>
+  </data>
+  <data name="Cli.Commands" xml:space="preserve">
+    <value>Команды</value>
+  </data>
+  <data name="Cli.Wait" xml:space="preserve">
+    <value>Для фоновой работы используйте --wait или --detach. При повторе сохраните прежний --operation-id.</value>
+  </data>
+  <data name="Cli.Install" xml:space="preserve">
+    <value>Для установки и обновления укажите PACKAGE или --package FILE.</value>
+  </data>
+  <data name="Cli.SignedForm" xml:space="preserve">
+    <value>В подписанных формах используйте --field KEY и один источник учётных данных. Для изменения укажите --revision.</value>
+  </data>
+  <data name="Cli.Credentials" xml:space="preserve">
+    <value>Сохранённая ссылка должна соответствовать установке, полю и настройкам. Для секретов используйте --password-stdin или --password-prompt.</value>
+  </data>
+  <data name="Cli.Diagnostics" xml:space="preserve">
+    <value>Параметр --output применяется только к синхронной диагностике. Наблюдение выводит один JSON-результат на событие.</value>
+  </data>
+  <data name="Error.FirstDeployment" xml:space="preserve">
+    <value>Развёртывание уже есть. Откройте его с главной страницы.</value>
+  </data>
+  <data name="Error.Stale" xml:space="preserve">
+    <value>Конфигурация адаптера изменилась. Загрузите её заново перед сохранением.</value>
+  </data>
+  <data name="Error.ProtectedRename" xml:space="preserve">
+    <value>Чтобы переименовать папку MirrorPulse, используйте защищённое переименование корневой папки.</value>
+  </data>
+  <data name="Error.HostUnavailable" xml:space="preserve">
+    <value>Хост или его хранилище недоступны.</value>
+  </data>
+  <data name="Error.HostInstall" xml:space="preserve">
+    <value>Проверьте установку хоста MirrorPulse.</value>
+  </data>
+  <data name="Error.Timeout" xml:space="preserve">
+    <value>Время ожидания запроса истекло.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>Запрос отменён. Проверьте состояние отделённых операций.</value>
+  </data>
+  <data name="Error.Busy" xml:space="preserve">
+    <value>Выполняется другая операция. Повторите попытку позже.</value>
+  </data>
+  <data name="Error.Access" xml:space="preserve">
+    <value>Текущий пользователь не может выполнить эту операцию.</value>
+  </data>
+  <data name="Error.Storage" xml:space="preserve">
+    <value>Операция с хранилищем завершилась ошибкой.</value>
+  </data>
+  <data name="Error.Unsupported" xml:space="preserve">
+    <value>Эта операция недоступна в установленной версии.</value>
+  </data>
+  <data name="Error.Invalid" xml:space="preserve">
+    <value>Проверьте настройки или аргументы команды и повторите попытку.</value>
+  </data>
+  <data name="Error.Registration" xml:space="preserve">
+    <value>Перед повтором проверьте ожидающие изменения и регистрацию папки.</value>
+  </data>
+  <data name="Error.General" xml:space="preserve">
+    <value>Не удалось выполнить операцию.</value>
+  </data>
 </root>

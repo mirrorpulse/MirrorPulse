@@ -1,0 +1,34 @@
+using MirrorPulse.Core.Localization;
+
+namespace MirrorPulse.Control.Contracts;
+
+/// <summary>Localizes stable control codes without displaying arbitrary server text or inputs.</summary>
+public static class ControlMessageText
+{
+    public static string Describe(string code, ProductText text)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        ArgumentNullException.ThrowIfNull(text);
+        string key = code switch
+        {
+            MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists => "Error.FirstDeployment",
+            MirrorPulseControlErrorCodes.StaleAdapterConfiguration => "Error.Stale",
+            MirrorPulseControlErrorCodes.ProtectedRootRenameRequired => "Error.ProtectedRename",
+            MirrorPulseControlErrorCodes.HostUnavailable => "Error.HostUnavailable",
+            MirrorPulseControlErrorCodes.HostExecutableNotFound or MirrorPulseControlErrorCodes.HostPathUntrusted
+                or MirrorPulseControlErrorCodes.HostStartFailed => "Error.HostInstall",
+            MirrorPulseControlErrorCodes.RequestTimeout or MirrorPulseControlErrorCodes.HostStartTimeout => "Error.Timeout",
+            MirrorPulseControlErrorCodes.OperationCancelled => "Error.Cancelled",
+            MirrorPulseControlErrorCodes.HostBusy or MirrorPulseControlErrorCodes.ConflictChoiceBusy => "Error.Busy",
+            MirrorPulseControlErrorCodes.Forbidden or MirrorPulseControlErrorCodes.Unauthorized => "Error.Access",
+            MirrorPulseControlErrorCodes.StorageFailure => "Error.Storage",
+            MirrorPulseControlErrorCodes.Unsupported or MirrorPulseControlErrorCodes.UnknownCommand or
+                MirrorPulseControlErrorCodes.ProtocolVersionUnsupported => "Error.Unsupported",
+            MirrorPulseControlErrorCodes.InvalidRequest or "mp.cli.usage" or "mp.cli.validation" => "Error.Invalid",
+            _ when code.StartsWith("mp.catalog.", StringComparison.Ordinal) => "QuickStart.Review",
+            _ when code.StartsWith("mp.registration.", StringComparison.Ordinal) => "Error.Registration",
+            _ => "Error.General",
+        };
+        return text.Get(key);
+    }
+}

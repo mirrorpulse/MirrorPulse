@@ -234,4 +234,94 @@
   <data name="Market.Soon" xml:space="preserve">
     <value>Bientôt disponible</value>
   </data>
+  <data name="Cli.Title" xml:space="preserve">
+    <value>Interface en ligne de commande de {0}</value>
+  </data>
+  <data name="Cli.Usage" xml:space="preserve">
+    <value>Utilisation</value>
+  </data>
+  <data name="Cli.Options" xml:space="preserve">
+    <value>Options globales</value>
+  </data>
+  <data name="Cli.Help" xml:space="preserve">
+    <value>Afficher l’aide.</value>
+  </data>
+  <data name="Cli.Version" xml:space="preserve">
+    <value>Afficher la version de la ligne de commande.</value>
+  </data>
+  <data name="Cli.Json" xml:space="preserve">
+    <value>Émettre du JSON de schéma 1. Utilisez --json=2 pour les données versionnées et la pagination.</value>
+  </data>
+  <data name="Cli.NoStart" xml:space="preserve">
+    <value>Ne pas démarrer l’hôte automatiquement.</value>
+  </data>
+  <data name="Cli.Developer" xml:space="preserve">
+    <value>Autoriser l’exécutable de développement configuré pour l’hôte.</value>
+  </data>
+  <data name="Cli.Timeout" xml:space="preserve">
+    <value>Définir le délai total de la commande.</value>
+  </data>
+  <data name="Cli.Language" xml:space="preserve">
+    <value>Choisir la langue de la sortie lisible.</value>
+  </data>
+  <data name="Cli.Commands" xml:space="preserve">
+    <value>Commandes</value>
+  </data>
+  <data name="Cli.Wait" xml:space="preserve">
+    <value>Utilisez --wait ou --detach pour le travail en arrière-plan. Réutilisez --operation-id lors d’une nouvelle tentative.</value>
+  </data>
+  <data name="Cli.Install" xml:space="preserve">
+    <value>Pour l’installation et la mise à jour, indiquez PACKAGE ou --package FILE.</value>
+  </data>
+  <data name="Cli.SignedForm" xml:space="preserve">
+    <value>Pour les formulaires signés, utilisez --field KEY avec une seule source d’identifiants. Pour modifier, utilisez --revision.</value>
+  </data>
+  <data name="Cli.Credentials" xml:space="preserve">
+    <value>Une référence enregistrée doit correspondre à l’installation, au champ et aux paramètres. Saisissez les secrets avec --password-stdin ou --password-prompt.</value>
+  </data>
+  <data name="Cli.Diagnostics" xml:space="preserve">
+    <value>Utilisez --output uniquement pour les diagnostics synchrones. La surveillance renvoie un résultat JSON par événement.</value>
+  </data>
+  <data name="Error.FirstDeployment" xml:space="preserve">
+    <value>Un déploiement existe déjà. Ouvrez-le depuis l’accueil.</value>
+  </data>
+  <data name="Error.Stale" xml:space="preserve">
+    <value>La configuration de l’adaptateur a changé. Rechargez-la avant d’enregistrer.</value>
+  </data>
+  <data name="Error.ProtectedRename" xml:space="preserve">
+    <value>Renommez un dossier MirrorPulse existant avec la commande de renommage protégé de la racine.</value>
+  </data>
+  <data name="Error.HostUnavailable" xml:space="preserve">
+    <value>L’hôte ou son stockage est indisponible.</value>
+  </data>
+  <data name="Error.HostInstall" xml:space="preserve">
+    <value>Vérifiez l’installation de l’hôte MirrorPulse.</value>
+  </data>
+  <data name="Error.Timeout" xml:space="preserve">
+    <value>Le délai de la demande a expiré.</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>La demande a été annulée. Vérifiez l’état des opérations détachées.</value>
+  </data>
+  <data name="Error.Busy" xml:space="preserve">
+    <value>Une opération est en cours. Réessayez dans un instant.</value>
+  </data>
+  <data name="Error.Access" xml:space="preserve">
+    <value>L’utilisateur actuel ne peut pas effectuer cette opération.</value>
+  </data>
+  <data name="Error.Storage" xml:space="preserve">
+    <value>L’opération de stockage a échoué.</value>
+  </data>
+  <data name="Error.Unsupported" xml:space="preserve">
+    <value>Cette opération est indisponible dans la version installée.</value>
+  </data>
+  <data name="Error.Invalid" xml:space="preserve">
+    <value>Vérifiez les paramètres ou les arguments de la commande, puis réessayez.</value>
+  </data>
+  <data name="Error.Registration" xml:space="preserve">
+    <value>Vérifiez les modifications en attente et l’inscription du dossier avant de réessayer.</value>
+  </data>
+  <data name="Error.General" xml:space="preserve">
+    <value>L’opération n’a pas pu aboutir.</value>
+  </data>
 </root>

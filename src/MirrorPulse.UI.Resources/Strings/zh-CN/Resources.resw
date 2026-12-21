@@ -234,4 +234,94 @@
   <data name="Market.Soon" xml:space="preserve">
     <value>即将推出</value>
   </data>
+  <data name="Cli.Title" xml:space="preserve">
+    <value>{0} 命令行</value>
+  </data>
+  <data name="Cli.Usage" xml:space="preserve">
+    <value>用法</value>
+  </data>
+  <data name="Cli.Options" xml:space="preserve">
+    <value>全局选项</value>
+  </data>
+  <data name="Cli.Help" xml:space="preserve">
+    <value>显示帮助。</value>
+  </data>
+  <data name="Cli.Version" xml:space="preserve">
+    <value>显示 CLI 版本。</value>
+  </data>
+  <data name="Cli.Json" xml:space="preserve">
+    <value>输出架构 1 的 JSON。使用 --json=2 获取版本化数据和分页信息。</value>
+  </data>
+  <data name="Cli.NoStart" xml:space="preserve">
+    <value>禁用自动启动 Host。</value>
+  </data>
+  <data name="Cli.Developer" xml:space="preserve">
+    <value>允许运行配置的开发版 Host 可执行文件。</value>
+  </data>
+  <data name="Cli.Timeout" xml:space="preserve">
+    <value>设置命令总时限。</value>
+  </data>
+  <data name="Cli.Language" xml:space="preserve">
+    <value>选择人读输出的语言。</value>
+  </data>
+  <data name="Cli.Commands" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="Cli.Wait" xml:space="preserve">
+    <value>后台操作可使用 --wait 或 --detach。重试时沿用 --operation-id。</value>
+  </data>
+  <data name="Cli.Install" xml:space="preserve">
+    <value>安装和更新时，可使用 PACKAGE 或 --package FILE。</value>
+  </data>
+  <data name="Cli.SignedForm" xml:space="preserve">
+    <value>签名表单使用 --field KEY，并只指定一个凭据来源。编辑时使用 --revision。</value>
+  </data>
+  <data name="Cli.Credentials" xml:space="preserve">
+    <value>已保存的凭据引用必须与安装项、字段和设置匹配。机密信息请使用 --password-stdin 或 --password-prompt。</value>
+  </data>
+  <data name="Cli.Diagnostics" xml:space="preserve">
+    <value>仅同步诊断命令可使用 --output。观察命令会为每个事件输出一条 JSON。</value>
+  </data>
+  <data name="Error.FirstDeployment" xml:space="preserve">
+    <value>已有部署。请从首页打开。</value>
+  </data>
+  <data name="Error.Stale" xml:space="preserve">
+    <value>适配器配置已更改。请重新加载后保存。</value>
+  </data>
+  <data name="Error.ProtectedRename" xml:space="preserve">
+    <value>请使用受保护的根目录重命名操作更改已有 MirrorPulse 文件夹名。</value>
+  </data>
+  <data name="Error.HostUnavailable" xml:space="preserve">
+    <value>Host 或其存储暂不可用。</value>
+  </data>
+  <data name="Error.HostInstall" xml:space="preserve">
+    <value>请检查 MirrorPulse Host 的安装。</value>
+  </data>
+  <data name="Error.Timeout" xml:space="preserve">
+    <value>请求超时。</value>
+  </data>
+  <data name="Error.Cancelled" xml:space="preserve">
+    <value>请求已取消。请检查后台操作的状态。</value>
+  </data>
+  <data name="Error.Busy" xml:space="preserve">
+    <value>有操作正在进行。请稍后重试。</value>
+  </data>
+  <data name="Error.Access" xml:space="preserve">
+    <value>当前用户无法执行此操作。</value>
+  </data>
+  <data name="Error.Storage" xml:space="preserve">
+    <value>存储操作失败。</value>
+  </data>
+  <data name="Error.Unsupported" xml:space="preserve">
+    <value>当前安装的版本无法执行此操作。</value>
+  </data>
+  <data name="Error.Invalid" xml:space="preserve">
+    <value>请检查设置或命令参数后重试。</value>
+  </data>
+  <data name="Error.Registration" xml:space="preserve">
+    <value>请检查待处理更改和文件夹注册状态后重试。</value>
+  </data>
+  <data name="Error.General" xml:space="preserve">
+    <value>无法完成此操作。</value>
+  </data>
 </root>

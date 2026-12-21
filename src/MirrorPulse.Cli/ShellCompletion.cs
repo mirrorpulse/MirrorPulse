@@ -20,7 +20,7 @@ internal static class ShellCompletion
                         if ($part.Extent.EndOffset -ge $cursorPosition) { break }
                         $word = $part.Extent.Text
                         if ($skip) { $skip = $false; continue }
-                        if ($word -eq '--timeout') { $skip = $true; continue }
+                        if ($word -in @('--timeout', '--language')) { $skip = $true; continue }
                         if ($word.StartsWith('-')) { continue }
                         $next = "$path $word".Trim()
                         if ($paths.ContainsKey($next)) { $path = $next }
@@ -39,7 +39,7 @@ internal static class ShellCompletion
                 for ((i=0; i<COMP_CWORD; i++)); do
                     word="${COMP_WORDS[i]}"
                     if ((i == 0)); then word=''; fi
-                    if [[ $word == --timeout ]]; then ((i+=1)); continue; fi
+                    if [[ $word == --timeout || $word == --language ]]; then ((i+=1)); continue; fi
                     if [[ $word == -* ]]; then continue; fi
                     case "${path:+$path }$word" in
             {{string.Join(Environment.NewLine, cases)}}
