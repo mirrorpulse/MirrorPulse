@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
     [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
-    [switch]$Quit)
+    [switch]$Quit,
+    [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
+    [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System')][string]$SetDisplayLanguage,
+    [switch]$VerifyDisplayLanguage)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -65,11 +68,66 @@ try {
         throw "The installed dialog did not offer '$Name'."
     }
 
+    function Get-LocalizedLabel([string]$Key) {
+        $path = Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$CurrentLanguage/Resources.resw"
+        $resources = [xml][IO.File]::ReadAllText((Resolve-Path -LiteralPath $path).Path)
+        $entry = @($resources.root.data | Where-Object name -CEQ $Key)
+        if ($entry.Count -ne 1) { throw 'The expected product label is missing from the test input.' }
+        [string]$entry[0].value
+    }
+
     if ($Quit) {
         Invoke-NavigationControl 'ShellSettings'
         Invoke-NavigationControl 'ExitAndStopSync'
-        Invoke-ButtonByName 'Exit and stop syncing'
+        Invoke-ButtonByName (Get-LocalizedLabel 'Settings.Quit')
         if (!$process.WaitForExit(65000)) { throw 'The app did not quit after Host shutdown.' }
+        return
+    }
+
+    if ($SetDisplayLanguage -or $VerifyDisplayLanguage) {
+        $resize = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+        $resize.Resize(1100, 740)
+        if ($VerifyDisplayLanguage) {
+            $home = Wait-NavigationControl 'ShellHome'
+            $about = Wait-NavigationControl 'ShellAbout'
+            if ($home.Current.Name -cne (Get-LocalizedLabel 'Navigation.Home') -or
+                $about.Current.Name -cne (Get-LocalizedLabel 'Navigation.About')) {
+                throw "Installed navigation did not use $CurrentLanguage."
+            }
+            Invoke-NavigationControl 'ShellAbout'
+            $version = Wait-NavigationControl 'AboutPackage'
+            $check = Wait-NavigationControl 'StoreUpdateCheck'
+            if ($check.Current.Name -cne (Get-LocalizedLabel 'Store.Check') -or
+                $version.Current.Name -cnotmatch '^[0-9A-F-]{36}\s+\u00b7\s+[0-9]+(?:\.[0-9]+){3}$') {
+                throw 'The localized About page lost its label or exact package identity.'
+            }
+            $product = Wait-NavigationControl 'AboutProduct'
+            $direction = if ($home.Current.BoundingRectangle.Left -gt $product.Current.BoundingRectangle.Left) { 'rtl' } else { 'ltr' }
+            if (($direction -ceq 'rtl') -ne ($CurrentLanguage -ceq 'ar-SA')) {
+                throw "Installed layout did not mirror as expected for $CurrentLanguage."
+            }
+            "$CurrentLanguage|$direction"
+        }
+        if ($SetDisplayLanguage) {
+            Invoke-NavigationControl 'ShellSettings'
+            $languages = Wait-NavigationControl 'DisplayLanguage'
+            $languages.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            $filter = [System.Windows.Automation.AndCondition]::new(
+                [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, "DisplayLanguage.$SetDisplayLanguage"),
+                [System.Windows.Automation.PropertyCondition]::new($element::ProcessIdProperty, $ProcessId))
+            $deadline = [DateTime]::UtcNow.AddSeconds(10)
+            do {
+                $item = $element::RootElement.FindFirst($tree, $filter)
+                if ($item) { break }
+                if ($process.HasExited -or [DateTime]::UtcNow -ge $deadline) { throw 'The requested display language did not appear.' }
+                Start-Sleep -Milliseconds 150
+            } while ($true)
+            $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $notice = Wait-NavigationControl 'DisplayLanguageNotice'
+            if ($notice.Current.Name -cne (Get-LocalizedLabel 'Settings.LanguageRestart')) {
+                throw 'The app could not save the display language for its next launch.'
+            }
+        }
         return
     }
 

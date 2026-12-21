@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Localization;
@@ -15,7 +16,10 @@ public sealed partial class StartupSettingsPage : Page
     public StartupSettingsPage()
     {
         InitializeComponent();
-        DisplayLanguage.Items.Add(new ComboBoxItem { Content = AppLanguage.Get("Settings.SystemLanguage") });
+        var systemLanguage = new ComboBoxItem { Content = AppLanguage.Get("Settings.SystemLanguage") };
+        AutomationProperties.SetAutomationId(systemLanguage, "DisplayLanguage.System");
+        DisplayLanguage.Items.Add(systemLanguage);
+        string? selectedLanguage = AppLanguage.Preference;
         foreach (var language in ProductText.Languages)
         {
             var culture = System.Globalization.CultureInfo.GetCultureInfo(language.Value);
@@ -25,8 +29,9 @@ public sealed partial class StartupSettingsPage : Page
                 Tag = language.Value,
                 FlowDirection = culture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
             };
+            AutomationProperties.SetAutomationId(option, "DisplayLanguage." + language.Value);
             DisplayLanguage.Items.Add(option);
-            if (AppLanguage.Preference == language.Value) DisplayLanguage.SelectedItem = option;
+            if (selectedLanguage == language.Value) DisplayLanguage.SelectedItem = option;
         }
         if (DisplayLanguage.SelectedIndex == -1) DisplayLanguage.SelectedIndex = 0;
         _loadedLanguages = true;

@@ -18,6 +18,9 @@ on:
       verify_standard_first_use:
         type: boolean
         default: false
+      verify_desktop_languages:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       verify_signed_direct_local:
@@ -30,6 +33,10 @@ on:
         default: false
       verify_standard_first_use:
         description: Verify the full official bundle and first Local deployment in standard WinUI
+        type: boolean
+        default: false
+      verify_desktop_languages:
+        description: Verify navigation, preferences and layout direction in all six desktop languages
         type: boolean
         default: false
   push:
@@ -108,6 +115,7 @@ jobs:
           VERIFY_SIGNED_DIRECT_LOCAL: ${{ inputs.verify_signed_direct_local }}
           VERIFY_INSTALLED_AUTHORIZATION: ${{ inputs.verify_installed_authorization }}
           VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use }}
+          VERIFY_DESKTOP_LANGUAGES: ${{ inputs.verify_desktop_languages }}
         run: |
           $arguments = @{ ExpectedArchitecture = 'Arm64'; EvidencePath = 'artifacts/edition-coexistence.json' }
           if ($env:VERIFY_SIGNED_DIRECT_LOCAL -ceq 'true') {
@@ -125,6 +133,7 @@ jobs:
           if ($env:VERIFY_INSTALLED_AUTHORIZATION -ceq 'true') {
             $arguments.VerifyInstalledAuthorization = $true
           }
+          if ($env:VERIFY_DESKTOP_LANGUAGES -ceq 'true') { $arguments.VerifyDesktopLanguages = $true }
           if ($env:RUN_INSTALLED_SOAK -ceq 'true') { $arguments.RunInstalledSoak = $true }
           if ($env:REMOVAL_SCENARIO) { $arguments.RemovalScenario = $env:REMOVAL_SCENARIO }
           ./eng/verify-edition-coexistence.ps1 @arguments

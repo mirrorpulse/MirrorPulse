@@ -7,7 +7,8 @@ param(
     [string]$StandardAdapterBundleDirectory,
     [ValidateSet('none','running','stopped','offline','remount','release','prepared')][string]$RemovalScenario = 'none',
     [switch]$RunInstalledSoak,
-    [switch]$VerifyInstalledAuthorization
+    [switch]$VerifyInstalledAuthorization,
+    [switch]$VerifyDesktopLanguages
 )
 
 $ErrorActionPreference = 'Stop'
@@ -307,14 +308,41 @@ function Start-EditionWindow($Edition) {
     }
 }
 
-function Stop-EditionFromWindow($Edition) {
+function Stop-EditionFromWindow($Edition, [string]$CurrentLanguage = 'en-US') {
     & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') `
-        -ProcessId $Edition.WindowId -Quit
+        -ProcessId $Edition.WindowId -Quit -CurrentLanguage $CurrentLanguage
     if ($LASTEXITCODE -ne 0) { throw 'The installed quit command did not complete.' }
     Wait-EditionHostExit $Edition
     $null = & $Edition.AliasPath --json --no-start host status 2>&1
     if ($LASTEXITCODE -eq 0) { throw 'The Host was still running after the edition quit.' }
     $Edition.WindowId = $null
+}
+
+function Verify-EditionDisplayLanguages($Edition) {
+    $navigation = Join-Path $PSScriptRoot 'verify-installed-navigation.ps1'
+    $evidence.displayLanguages = @()
+    $current = 'en-US'
+    foreach ($next in @('zh-CN','ar-SA','fr-FR','ru-RU','es-ES','en-US','System')) {
+        $evidence.phase = "Verify installed display language $current"
+        $check = $next -cne 'System'
+        $options = @(if ($check) { '-VerifyDisplayLanguage' })
+        $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId `
+            -CurrentLanguage $current -SetDisplayLanguage $next @options
+        if ($LASTEXITCODE -ne 0) { throw 'Installed locale verification failed.' }
+        $Edition.HostId = Get-EditionHost $Edition
+        if (!$check) { break }
+        $direction = if ($current -ceq 'ar-SA') { 'rtl' } else { 'ltr' }
+        if (@($result).Count -ne 1 -or [string]$result -cne "$current|$direction") {
+            throw 'The installed locale did not report the verified layout direction.'
+        }
+        $evidence.displayLanguages += @{ locale=$current; direction=$direction; appProcessId=$Edition.WindowId; hostProcessId=$Edition.HostId }
+        Stop-EditionFromWindow $Edition -CurrentLanguage $current
+        $Edition.WindowId = Start-EditionWindow $Edition
+        $current = $next
+    }
+    if (@($evidence.displayLanguages.locale | Sort-Object -Unique).Count -ne 6) {
+        throw 'Installed navigation and layout direction were not verified in six languages.'
+    }
 }
 
 function Build-EditionPackage([string]$PackageDirectory, [string[]]$Overrides) {
@@ -505,6 +533,7 @@ $directProfile
         (Get-EditionHost $custom) -ne $custom.HostId) { throw 'Disconnect did not isolate the empty edition.' }
     $evidence.phase = 'Activate the disconnected empty edition'
     $coldApp = Start-EditionWindow $standard
+    $evidence.winUiColdStart = $true
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
     Wait-EditionRegistration $standard $deadline
     do {
@@ -513,6 +542,7 @@ $directProfile
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $deadline)
     $standard.HostId = Get-EditionHost $standard
+    $evidence.phase = 'Close WinUI while keeping sync'
     $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
     try {
         if (!$coldWindow.CloseMainWindow()) { throw 'Windows did not send the close request.' }
@@ -526,11 +556,12 @@ $directProfile
         } while ($true)
     } finally { $coldWindow.Dispose() }
     if ((Get-EditionHost $standard) -ne $standard.HostId) { throw 'Closing WinUI stopped the background Host.' }
+    $evidence.phase = 'Redirect successive activations to the existing window'
     if ((Start-EditionWindow $standard) -ne $coldApp -or (Start-EditionWindow $standard) -ne $coldApp) {
         throw 'Rapid activation did not reuse the same edition window.'
     }
     $standard.WindowId = $coldApp
-    $evidence.winUiColdStart = $true
+    $evidence.singleWindowReactivated = $true
     $restored = Invoke-EditionCli $standard @('config')
     if ((Invoke-ShellCheck $standard) -cne 'Present' -or $restored.locale -cne 'zh-CN' -or $restored.theme -cne 'Light') {
         throw 'Reconnection failed to preserve the edition settings.'
@@ -1071,6 +1102,7 @@ $directProfile
         . (Join-Path $PSScriptRoot 'installed-authorization-fixture.ps1')
         Invoke-InstalledAuthorization $standard
     }
+    if ($VerifyDesktopLanguages) { Verify-EditionDisplayLanguages $standard }
     $evidence.packages = @($editions | ForEach-Object { @{ identity=$_.PackageName; alias=$_.Alias; sha256=$_.Sha256 } })
     $evidence.phase = 'Complete'
     $evidence.verified = $true

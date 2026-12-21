@@ -14,7 +14,8 @@
             <ComboBox x:Name="DisplayLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.DisplayLanguage')}"
                       AutomationProperties.AutomationId="DisplayLanguage" SelectionChanged="DisplayLanguage_Changed" />
             <TextBlock x:Name="DisplayLanguageNotice" Text="{x:Bind text:AppLanguage.Get('Settings.LanguageRestart')}"
-                       Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                       Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="DisplayLanguageNotice" />
             <TextBox x:Name="AdapterLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.AdapterLanguage')}" MaxLength="64"
                      FlowDirection="LeftToRight" />
             <ComboBox x:Name="Appearance" Header="{x:Bind text:AppLanguage.Get('Settings.Theme')}">
