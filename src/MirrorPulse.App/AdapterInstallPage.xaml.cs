@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Windows.Storage.Pickers;
+using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 
@@ -15,7 +17,7 @@ public sealed partial class AdapterInstallPage : Page
     public AdapterInstallPage()
     {
         InitializeComponent();
-        EditionNotice.Text = $"Install a signed package in {ProductInfo.Name}. Other editions will stay unchanged.";
+        EditionNotice.Text = AppLanguage.Format("Install.ScopedChoose", ProductInfo.Name);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -35,7 +37,7 @@ public sealed partial class AdapterInstallPage : Page
             var picker = new FileOpenPicker(((App)Application.Current).CurrentWindow.AppWindow.Id)
             {
                 FileTypeFilter = { ".mpadapter" },
-                CommitButtonText = "Select Adapter package",
+                CommitButtonText = AppLanguage.Get("Install.Select"),
             };
             PickFileResult? result = await picker.PickSingleFileAsync();
             if (result is not null)
@@ -43,10 +45,10 @@ public sealed partial class AdapterInstallPage : Page
                 PackagePathTextBox.Text = result.Path;
             }
         }
-        catch (Exception exception)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
             InstallStatusBar.Severity = InfoBarSeverity.Error;
-            InstallStatusBar.Message = $"Could not open the file picker: {exception.Message}";
+            InstallStatusBar.Message = AppLanguage.Get("Install.PickerFailed");
             InstallStatusBar.IsOpen = true;
         }
     }
@@ -59,40 +61,38 @@ public sealed partial class AdapterInstallPage : Page
         InstallStatusBar.IsOpen = true;
         if (string.IsNullOrWhiteSpace(PackagePathTextBox.Text))
         {
-            InstallStatusBar.Message = "Choose a .mpadapter package first.";
+            InstallStatusBar.Message = AppLanguage.Get("Install.Choose");
             return;
         }
 
         InstallButton.IsEnabled = BrowseButton.IsEnabled = Dismiss.IsEnabled = PackagePathTextBox.IsEnabled = false;
         InstallStatusBar.IsOpen = false;
         InstallResult.Text = "";
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(InstallResult, "Installing");
+        AutomationProperties.SetAutomationId(InstallResult, "Installing");
         try
         {
             var result = await ((App)Application.Current).CurrentWindow.RunOperationAsync(
                 new(Guid.NewGuid(), MirrorPulseControlCommands.AdapterInstall, Path.GetFullPath(PackagePathTextBox.Text.Trim())),
-                "Installing Adapter");
+                AppLanguage.Get("Install.Progress"));
             if (!ReferenceEquals(Frame?.Content, this)) return;
             if (result.State != "completed")
             {
-                InstallResult.Text = result.State == "cancelled"
-                    ? "Installation cancelled."
-                    : "Package not installed. Check the package and its publisher signature.";
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(InstallResult, $"InstallResult.{result.State}");
+                InstallResult.Text = AppLanguage.Get(result.State == "cancelled" ? "Install.Cancelled" : "Install.CheckSignature");
+                AutomationProperties.SetAutomationId(InstallResult, $"InstallResult.{result.State}");
                 return;
             }
             if (string.IsNullOrWhiteSpace(result.ResultReference))
             {
                 throw new InvalidDataException("The Host did not return the new installation ID.");
             }
-            InstallStatusBar.Severity = InfoBarSeverity.Success;
-            InstallStatusBar.Message = "The signed Adapter is installed. Configure its first instance.";
             Frame.Navigate(typeof(InstanceConfigurationPage), result.ResultReference);
         }
-        catch (Exception exception)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
             InstallStatusBar.Severity = InfoBarSeverity.Error;
-            InstallStatusBar.Message = $"Could not install the Adapter: {exception.Message}";
+            InstallStatusBar.Message = error is MirrorPulseControlException control
+                ? ControlMessageText.Describe(control.Error.Code, AppLanguage.Text) : AppLanguage.Get("Install.Failed");
+            InstallStatusBar.IsOpen = true;
         }
         finally
         {

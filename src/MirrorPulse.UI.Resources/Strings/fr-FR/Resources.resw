@@ -891,4 +891,178 @@
   <data name="Adapters.CheckUpdate" xml:space="preserve">
     <value>Rechercher des mises à jour</value>
   </data>
+  <data name="Maintenance.CheckFiles" xml:space="preserve">
+    <value>Vérification des fichiers locaux…</value>
+  </data>
+  <data name="Maintenance.Inventory" xml:space="preserve">
+    <value>Disponibles localement {0:N0} · en ligne uniquement {1:N0} · partielles {2:N0} · inconnues {3:N0} · non synchronisées {4:N0}.</value>
+  </data>
+  <data name="Maintenance.Space" xml:space="preserve">
+    <value>Jusqu’à {0:N0} octets à télécharger.</value>
+  </data>
+  <data name="Maintenance.SpaceUnknown" xml:space="preserve">
+    <value>Estimation de l’espace indisponible.</value>
+  </data>
+  <data name="Maintenance.ReleaseSpace" xml:space="preserve">
+    <value>La suppression des espaces réservés en ligne uniquement demande jusqu’à {0:N0} octets pour les autres fichiers.</value>
+  </data>
+  <data name="Maintenance.NothingRemoved" xml:space="preserve">
+    <value>Aucun fichier n’a été supprimé.</value>
+  </data>
+  <data name="Maintenance.CannotInspect" xml:space="preserve">
+    <value>Impossible d’examiner le dossier de synchronisation de cette édition. Vérifiez son état puis réessayez.</value>
+  </data>
+  <data name="Maintenance.ReconnectTitle" xml:space="preserve">
+    <value>Reconnecter ce dossier de synchronisation ?</value>
+  </data>
+  <data name="Maintenance.PrepareTitle" xml:space="preserve">
+    <value>Préparer la désinstallation de cette édition ?</value>
+  </data>
+  <data name="Maintenance.DisconnectTitle" xml:space="preserve">
+    <value>Déconnecter ce dossier de synchronisation ?</value>
+  </data>
+  <data name="Maintenance.ReconnectHelp" xml:space="preserve">
+    <value>Vérifiez les fichiers locaux et les versions distantes avant de restaurer les espaces réservés. Examinez les fichiers modifiés. Rouvrez l’application après la vérification pour reprendre la synchronisation.</value>
+  </data>
+  <data name="Maintenance.PrepareHelp" xml:space="preserve">
+    <value>Téléchargez et vérifiez tous les fichiers avant de déconnecter le dossier. Désinstallez ensuite cette édition dans les paramètres de Windows.</value>
+  </data>
+  <data name="Maintenance.DisconnectHelp" xml:space="preserve">
+    <value>Vérifiez tous les fichiers et arrêtez la synchronisation de cette édition. Téléchargez tout le contenu ou retirez uniquement les espaces réservés en ligne après avoir vérifié leurs copies distantes. Le contenu local, les fichiers distants, les déploiements et les identifiants sont conservés.</value>
+  </data>
+  <data name="Maintenance.Reconnect" xml:space="preserve">
+    <value>Vérifier et reconnecter</value>
+  </data>
+  <data name="Maintenance.DownloadDisconnect" xml:space="preserve">
+    <value>Télécharger et déconnecter</value>
+  </data>
+  <data name="Maintenance.Release" xml:space="preserve">
+    <value>Libérer les fichiers en ligne</value>
+  </data>
+  <data name="Maintenance.VerifyFiles" xml:space="preserve">
+    <value>Vérification des fichiers et des versions distantes…</value>
+  </data>
+  <data name="Maintenance.ReadyUninstall" xml:space="preserve">
+    <value>Prêt pour la désinstallation</value>
+  </data>
+  <data name="Maintenance.UninstallHelp" xml:space="preserve">
+    <value>Tous les fichiers locaux ont été vérifiés et la synchronisation est arrêtée. Vous pouvez désinstaller cette édition dans les paramètres de Windows.</value>
+  </data>
+  <data name="Maintenance.NotConfirmed" xml:space="preserve">
+    <value>Impossible de confirmer la fin de l’opération. Rouvrez les paramètres pour vérifier l’inscription. Contrôlez les modifications locales, l’espace disponible et la connexion avant de réessayer.</value>
+  </data>
+  <data name="Maintenance.Review" xml:space="preserve">
+    <value>Examiner les modifications locales</value>
+  </data>
+  <data name="Maintenance.Detached" xml:space="preserve">
+    <value>La synchronisation est suspendue. Vérifiez vos fichiers avant de vous reconnecter.</value>
+  </data>
+  <data name="Maintenance.ReviewClean" xml:space="preserve">
+    <value>Les fichiers locaux correspondent à l’inventaire de déconnexion. La reconnexion les vérifiera à nouveau et contrôlera les versions distantes.</value>
+  </data>
+  <data name="Maintenance.ReviewConflict" xml:space="preserve">
+    <value>La synchronisation reste suspendue. {0:N0} conflits locaux affichés sur {1:N0}. Enregistrez les fichiers modifiés hors du dossier synchronisé avant de restaurer les originaux. Aucune modification n’a été envoyée.</value>
+  </data>
+  <data name="Maintenance.SyncRoot" xml:space="preserve">
+    <value>(racine de synchronisation)</value>
+  </data>
+  <data name="Settings.CacheLimits" xml:space="preserve">
+    <value>Les téléversements partagent une limite de {0:N0} Gio et laissent {1:N0} Mio libres. L’espace des fichiers temporaires est récupéré après transfert.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByUser" xml:space="preserve">
+    <value>Pour autoriser à nouveau le démarrage, ouvrez les paramètres Windows, puis Applications et Démarrage.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByPolicy" xml:space="preserve">
+    <value>Votre organisation a désactivé le démarrage à l’ouverture de session.</value>
+  </data>
+  <data name="Settings.SignIn.EnabledByPolicy" xml:space="preserve">
+    <value>Votre organisation exige le démarrage à l’ouverture de session.</value>
+  </data>
+  <data name="Settings.SignIn.Unavailable" xml:space="preserve">
+    <value>Le démarrage à l’ouverture de session est réservé aux éditions installées.</value>
+  </data>
+  <data name="Settings.SignIn.Enabled" xml:space="preserve">
+    <value>Démarre à l’ouverture de session Windows.</value>
+  </data>
+  <data name="Settings.SignIn.Disabled" xml:space="preserve">
+    <value>Le démarrage à l’ouverture de session est désactivé.</value>
+  </data>
+  <data name="Settings.SignInUnknown" xml:space="preserve">
+    <value>État du démarrage Windows : {0}.</value>
+  </data>
+  <data name="Settings.SignInUnchanged" xml:space="preserve">
+    <value>Le démarrage n’a pas été modifié.</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>Impossible de confirmer les préférences. Vérifiez le code de langue et réessayez.</value>
+  </data>
+  <data name="Settings.HostFailed" xml:space="preserve">
+    <value>Impossible de vérifier les paramètres du service local. Rouvrez les paramètres pour réessayer.</value>
+  </data>
+  <data name="Maintenance.ResetTitle" xml:space="preserve">
+    <value>Réinitialiser la langue et le thème ?</value>
+  </data>
+  <data name="Maintenance.ResetHelp" xml:space="preserve">
+    <value>Restaurez les ressources anglaises des adaptateurs et le thème système. Le démarrage, les fichiers, les déploiements et les identifiants sont conservés.</value>
+  </data>
+  <data name="Maintenance.ResetAction" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Maintenance.ResetFailed" xml:space="preserve">
+    <value>Impossible de confirmer la réinitialisation. Rouvrez les paramètres pour vérifier les préférences.</value>
+  </data>
+  <data name="Maintenance.EmptyTitle" xml:space="preserve">
+    <value>Déconnecter ce dossier de synchronisation vide ?</value>
+  </data>
+  <data name="Maintenance.EmptyHelp" xml:space="preserve">
+    <value>Désactivez d’abord le démarrage à l’ouverture de session. Le dossier doit être vide, sans déploiement ni tâche en attente. L’édition se fermera. Rouvrez-la pour rétablir l’inscription. Les paquets et les paramètres restent sur ce PC.</value>
+  </data>
+  <data name="Maintenance.EmptyAction" xml:space="preserve">
+    <value>Déconnecter</value>
+  </data>
+  <data name="Maintenance.EmptyFailed" xml:space="preserve">
+    <value>Impossible de confirmer la déconnexion. Vérifiez le démarrage, les tâches en attente et le contenu du dossier de cette édition.</value>
+  </data>
+  <data name="Settings.DiagnosticsWithLogs" xml:space="preserve">
+    <value>Le ZIP inclut les journaux de diagnostic filtrés s’ils sont disponibles.</value>
+  </data>
+  <data name="Settings.DiagnosticsNoLogs" xml:space="preserve">
+    <value>Le ZIP exclut les journaux de diagnostic.</value>
+  </data>
+  <data name="Settings.DiagnosticsPreviewFailed" xml:space="preserve">
+    <value>Impossible de prévisualiser le dossier de diagnostic.</value>
+  </data>
+  <data name="Settings.Exporting" xml:space="preserve">
+    <value>Export du diagnostic</value>
+  </data>
+  <data name="Settings.Exported" xml:space="preserve">
+    <value>L’archive de diagnostic a été enregistrée sur cet appareil.</value>
+  </data>
+  <data name="Settings.ExportState" xml:space="preserve">
+    <value>État de l’export du diagnostic : {0}.</value>
+  </data>
+  <data name="Settings.ExportFailed" xml:space="preserve">
+    <value>Impossible de confirmer l’export.</value>
+  </data>
+  <data name="Install.ScopedChoose" xml:space="preserve">
+    <value>Sélectionnez un paquet .mpadapter signé pour {0}.</value>
+  </data>
+  <data name="Install.Select" xml:space="preserve">
+    <value>Sélectionner le paquet d’adaptateur</value>
+  </data>
+  <data name="Install.PickerFailed" xml:space="preserve">
+    <value>Impossible d’ouvrir le sélecteur de fichiers. Réessayez.</value>
+  </data>
+  <data name="Install.Progress" xml:space="preserve">
+    <value>Installation de l’adaptateur</value>
+  </data>
+  <data name="Install.Cancelled" xml:space="preserve">
+    <value>Installation annulée.</value>
+  </data>
+  <data name="Install.CheckSignature" xml:space="preserve">
+    <value>Paquet non installé. Vérifiez le paquet et la signature de son éditeur.</value>
+  </data>
+  <data name="Install.Failed" xml:space="preserve">
+    <value>Impossible d’installer l’adaptateur.</value>
+  </data>
 </root>

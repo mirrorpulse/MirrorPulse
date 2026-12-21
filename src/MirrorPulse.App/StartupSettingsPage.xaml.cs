@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Localization;
 
@@ -50,24 +51,25 @@ public sealed partial class StartupSettingsPage : Page
         IsEnabled = false;
         _confirmedInventory = null;
         RegistrationAction.IsEnabled = false;
-        RemovalPreviewText.Text = "Checking local files…";
+        RemovalPreviewText.Text = AppLanguage.Get("Maintenance.CheckFiles");
         try
         {
             var settings = await AppControl.Client.SetSettingsAsync(new(PreviewRemoval: true));
             if (_suspended)
             {
                 var review = settings.DetachedReview ?? throw new InvalidOperationException();
-                RemovalPreviewText.Text = DetachedReviewText.Format(review);
+                RemovalPreviewText.Text = DetachedReviewText.Format(review, AppLanguage.Text);
                 RegistrationAction.IsEnabled = review.ConflictCount == 0;
                 return;
             }
             var preview = settings.RemovalPreview ?? throw new InvalidOperationException();
-            RemovalPreviewText.Text = $"Resident {preview.Resident}, online only {preview.OnlineOnly}, partial {preview.Partial}, " +
-                $"unknown {preview.Unknown}, unsynced {preview.Unsynced}. " +
-                (preview.HydrationUpperBoundBytes is long bytes ? $"Up to {bytes:N0} bytes to hydrate." : "Space estimate unavailable.") +
+            RemovalPreviewText.Text = AppLanguage.Format("Maintenance.Inventory", preview.Resident, preview.OnlineOnly, preview.Partial,
+                preview.Unknown, preview.Unsynced) + " " +
+                (preview.HydrationUpperBoundBytes is long bytes ? AppLanguage.Format("Maintenance.Space", bytes) :
+                    AppLanguage.Get("Maintenance.SpaceUnknown")) +
                 (preview.ReleaseHydrationUpperBoundBytes is long partial && preview.OnlineOnly > 0
-                    ? $" Releasing online placeholders needs up to {partial:N0} bytes for the remaining files." : "") +
-                " No files were removed.";
+                    ? " " + AppLanguage.Format("Maintenance.ReleaseSpace", partial) : "") +
+                " " + AppLanguage.Get("Maintenance.NothingRemoved");
             if (preview is { Unsynced: 0, Unknown: 0, InventorySha256.Length: 64 })
             {
                 _confirmedInventory = preview.InventorySha256;
@@ -77,7 +79,7 @@ public sealed partial class StartupSettingsPage : Page
         }
         catch (Exception)
         {
-            RemovalPreviewText.Text = "Could not inspect this edition’s sync folder. Check sync status and try again.";
+            RemovalPreviewText.Text = AppLanguage.Get("Maintenance.CannotInspect");
         }
         finally { IsEnabled = true; }
     }
@@ -99,16 +101,17 @@ public sealed partial class StartupSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = remount ? "Reconnect this sync folder?" : prepareUninstall ? "Prepare this edition for uninstall?" : "Disconnect this sync folder?",
+            Title = AppLanguage.Get(remount ? "Maintenance.ReconnectTitle" :
+                prepareUninstall ? "Maintenance.PrepareTitle" : "Maintenance.DisconnectTitle"),
             Content = remount
-                ? "Check local files and remote versions before restoring placeholders. Changed files need review. Reopen the app after verification to resume sync."
+                ? AppLanguage.Get("Maintenance.ReconnectHelp")
                 : prepareUninstall
-                    ? "Download and verify all files before disconnecting. After verification, you can uninstall this edition in Windows Settings.\n\n" +
+                    ? AppLanguage.Get("Maintenance.PrepareHelp") + "\n\n" +
                         RemovalPreviewText.Text
-                    : "Verify every file and stop sync for this edition. Download all content, or release only online placeholders after verifying their remote copies. Local content, remote files, deployments and credentials are preserved.",
-            PrimaryButtonText = remount ? "Verify and reconnect" : "Download and disconnect",
-            SecondaryButtonText = !remount && !prepareUninstall && _onlineOnly > 0 ? "Release online files" : "",
-            CloseButtonText = "Cancel",
+                    : AppLanguage.Get("Maintenance.DisconnectHelp"),
+            PrimaryButtonText = AppLanguage.Get(remount ? "Maintenance.Reconnect" : "Maintenance.DownloadDisconnect"),
+            SecondaryButtonText = !remount && !prepareUninstall && _onlineOnly > 0 ? AppLanguage.Get("Maintenance.Release") : "",
+            CloseButtonText = AppLanguage.Get("Common.Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
         var choice = await dialog.ShowAsync();
@@ -117,22 +120,23 @@ public sealed partial class StartupSettingsPage : Page
         IsEnabled = false;
         _confirmedInventory = null;
         RegistrationAction.IsEnabled = false;
-        RemovalPreviewText.Text = "Verifying files and remote versions…";
+        RemovalPreviewText.Text = AppLanguage.Get("Maintenance.VerifyFiles");
         try
         {
             var result = await AppControl.Client.SetSettingsAsync(new(Confirmed: true, RemovalDigest: remount ? null : digest,
                 Remount: remount, ReleaseOnline: releaseOnline));
-            if (result.UnregisteredHostProcessId is null || result.RemovalState != (remount ? null : "Disconnected"))
+            if (result.UnregisteredHostProcessId is not int stoppedHost || result.RemovalState != (remount ? null : "Disconnected"))
                 throw new InvalidOperationException();
+            await MirrorPulseHostExit.WaitAsync(stoppedHost, TimeSpan.FromSeconds(45), CancellationToken.None);
             if (prepareUninstall)
             {
                 PrepareUninstall.IsEnabled = PreviewRemoval.IsEnabled = DisconnectEmpty.IsEnabled = false;
                 await new ContentDialog
                 {
                     XamlRoot = XamlRoot,
-                    Title = "Ready to uninstall",
-                    Content = "All local files were verified and sync has stopped. You can uninstall this edition in Windows Settings.",
-                    CloseButtonText = "Done",
+                    Title = AppLanguage.Get("Maintenance.ReadyUninstall"),
+                    Content = AppLanguage.Get("Maintenance.UninstallHelp"),
+                    CloseButtonText = AppLanguage.Get("QuickStart.Done"),
                     DefaultButton = ContentDialogButton.Close
                 }.ShowAsync();
             }
@@ -140,7 +144,7 @@ public sealed partial class StartupSettingsPage : Page
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            RemovalPreviewText.Text = "Could not verify completion. Reopen Settings to check registration. Review local changes, free space and Adapter connectivity before retrying.";
+            RemovalPreviewText.Text = AppLanguage.Get("Maintenance.NotConfirmed");
         }
         finally { IsEnabled = true; }
     }
@@ -225,13 +229,13 @@ public sealed partial class StartupSettingsPage : Page
             DisconnectEmpty.IsEnabled = !_suspended;
             PrepareUninstall.IsEnabled = !_suspended;
             PreviewRemoval.IsEnabled = !_suspended || settings.RemovalState == "Disconnected";
-            PreviewRemoval.Content = _suspended ? "Review local changes" : "Preview placeholder removal";
-            RegistrationAction.Content = _suspended ? "Verify and reconnect" : "Disconnect…";
+            PreviewRemoval.Content = AppLanguage.Get(_suspended ? "Maintenance.Review" : "Settings.InspectRemoval");
+            RegistrationAction.Content = AppLanguage.Get(_suspended ? "Maintenance.Reconnect" : "Settings.Disconnect");
             RegistrationAction.IsEnabled = _suspended || _confirmedInventory is not null;
-            if (_suspended)
+            if (settings.RemovalState is { } removalState)
             {
                 editable = false;
-                RemovalPreviewText.Text = $"Registration: {settings.RemovalState}. Sync is paused. Review your files before reconnecting.";
+                RemovalPreviewText.Text = $"{AppLanguage.Get("Maintenance.Detached")} ({AppLanguage.Text.LeftToRight(removalState)})";
             }
             if (editable)
             {
@@ -240,24 +244,17 @@ public sealed partial class StartupSettingsPage : Page
                 ((App)Application.Current).CurrentWindow.ApplyTheme(settings.Theme);
             }
 
-            CacheSummary.Text = $"Uploads share a {settings.UploadBudgetBytes >> 30} GiB limit and leave " +
-                $"{settings.MinimumFreeBytes >> 20} MiB free on disk. Temporary files are reclaimed after transfer.";
+            CacheSummary.Text = AppLanguage.Format("Settings.CacheLimits", settings.UploadBudgetBytes >> 30, settings.MinimumFreeBytes >> 20);
             StartWithWindowsToggle.IsOn = settings.StartWithWindows;
             SyncRootNameText.Text = settings.SyncRootDisplayName;
             StartWithWindowsToggle.IsEnabled = !_suspended && settings.StartupState is ("Enabled" or "Disabled");
             StartupStatusBar.Severity = InfoBarSeverity.Informational;
-            StartupStatusBar.Message = settings.StartupState switch
-            {
-                "DisabledByUser" => "To allow startup again, open Windows Settings > Apps > Startup.",
-                "DisabledByPolicy" => "Startup is disabled by your organization.",
-                "EnabledByPolicy" => "Startup is required by your organization.",
-                "Unavailable" => "Startup is only available for an installed edition.",
-                _ => $"Windows sign-in task: {settings.StartupState}"
-            };
+            StartupStatusBar.Message = AppLanguage.Text.Strings.TryGetValue("Settings.SignIn." + settings.StartupState, out var signIn)
+                ? signIn : AppLanguage.Format("Settings.SignInUnknown", AppLanguage.Text.LeftToRight(settings.StartupState));
             if (startupWriteFailed && settings.StartWithWindows != value)
             {
                 StartupStatusBar.Severity = InfoBarSeverity.Warning;
-                StartupStatusBar.Message = "Startup was not changed. " + StartupStatusBar.Message;
+                StartupStatusBar.Message = AppLanguage.Get("Settings.SignInUnchanged") + " " + StartupStatusBar.Message;
             }
             StartupStatusBar.IsOpen = true;
         }
@@ -265,9 +262,7 @@ public sealed partial class StartupSettingsPage : Page
         {
             if (value.HasValue) StartWithWindowsToggle.IsOn = !value.Value;
             StartupStatusBar.Severity = InfoBarSeverity.Warning;
-            StartupStatusBar.Message = apply
-                ? "Could not confirm preferences. Check the language code and retry."
-                : "Unable to verify the Host settings. Reopen Settings to retry.";
+            StartupStatusBar.Message = AppLanguage.Get(apply ? "Settings.SaveFailed" : "Settings.HostFailed");
             StartupStatusBar.IsOpen = true;
         }
         finally
@@ -287,12 +282,10 @@ public sealed partial class StartupSettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = disconnect ? "Disconnect this empty sync folder?" : "Reset language and theme?",
-            Content = disconnect
-                ? "Turn off sign-in startup first. The folder must be empty with no deployments or pending work. This edition will close. Reopen it to restore registration. Installed packages and settings stay on this PC."
-                : "Restore English Adapter resources and the system theme. Sign-in startup, files, deployments and credentials will stay unchanged.",
-            PrimaryButtonText = disconnect ? "Disconnect" : "Reset",
-            CloseButtonText = "Cancel",
+            Title = AppLanguage.Get(disconnect ? "Maintenance.EmptyTitle" : "Maintenance.ResetTitle"),
+            Content = AppLanguage.Get(disconnect ? "Maintenance.EmptyHelp" : "Maintenance.ResetHelp"),
+            PrimaryButtonText = AppLanguage.Get(disconnect ? "Maintenance.EmptyAction" : "Maintenance.ResetAction"),
+            CloseButtonText = AppLanguage.Get("Common.Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
@@ -301,17 +294,19 @@ public sealed partial class StartupSettingsPage : Page
         {
             var result = await AppControl.Client.SetSettingsAsync(new(ResetPreferences: !disconnect,
                 UnregisterEmptyRoot: disconnect, Confirmed: true));
-            if (disconnect && result.UnregisteredHostProcessId.HasValue)
+            if (disconnect)
+            {
+                if (result.UnregisteredHostProcessId is not int stoppedHost) throw new InvalidOperationException();
+                await MirrorPulseHostExit.WaitAsync(stoppedHost, TimeSpan.FromSeconds(45), CancellationToken.None);
                 ((App)Application.Current).CloseAfterMaintenance();
+            }
             else
                 await LoadSettingsAsync(null);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             StartupStatusBar.Severity = InfoBarSeverity.Warning;
-            StartupStatusBar.Message = disconnect
-                ? "Disconnect was not confirmed. Check sign-in startup, pending work and the contents of this edition’s folder."
-                : "Could not confirm the reset. Reopen Settings to check the current preferences.";
+            StartupStatusBar.Message = AppLanguage.Get(disconnect ? "Maintenance.EmptyFailed" : "Maintenance.ResetFailed");
             StartupStatusBar.IsOpen = true;
         }
         finally { IsEnabled = true; }
@@ -321,36 +316,58 @@ public sealed partial class StartupSettingsPage : Page
 
     private async void Preview_Click(object sender, RoutedEventArgs args)
     {
+        if (!ExportDiagnostics.IsEnabled) return;
         Guid id = _nextExport;
         bool logs = Logs.IsChecked == true;
+        ShowExportPath(null);
+        AutomationProperties.SetAutomationId(ExportResult, "DiagnosticsExportPreview");
         try
         {
             var preview = await AppControl.Client.PreviewDiagnosticsAsync(new(id, logs));
             if (id == _nextExport && logs == (Logs.IsChecked == true))
-                ExportResult.Text = $"{preview.Description} {preview.PackagePath}";
+            {
+                if (preview.OperationId != id || preview.IncludeLogs != logs) throw new InvalidOperationException();
+                ExportResult.Text = AppLanguage.Get(logs ? "Settings.DiagnosticsWithLogs" : "Settings.DiagnosticsNoLogs");
+                ShowExportPath(preview.PackagePath);
+            }
         }
         catch (Exception)
         {
-            if (id == _nextExport) ExportResult.Text = "Could not preview the diagnostic package.";
+            if (id == _nextExport) ExportResult.Text = AppLanguage.Get("Settings.DiagnosticsPreviewFailed");
         }
     }
 
     private async void Export_Click(object sender, RoutedEventArgs args)
     {
+        ExportDiagnostics.IsEnabled = false;
+        ShowExportPath(null);
+        AutomationProperties.SetAutomationId(ExportResult, "DiagnosticsExportPending");
         try
         {
             Guid id = _nextExport;
             _nextExport = Guid.NewGuid();
             var receipt = await ((App)Application.Current).CurrentWindow.RunOperationAsync(
                 new(id, MirrorPulseControlCommands.DiagnosticsCollect, IncludeLogs: Logs.IsChecked == true),
-                "Exporting diagnostics");
-            ExportResult.Text = receipt.ResultReference ?? receipt.State;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(ExportResult,
+                AppLanguage.Get("Settings.Exporting"));
+            bool published = receipt.State == "completed";
+            if (published && string.IsNullOrWhiteSpace(receipt.ResultReference)) throw new InvalidDataException();
+            ExportResult.Text = published ? AppLanguage.Get("Settings.Exported") :
+                AppLanguage.Format("Settings.ExportState", AppLanguage.Text.LeftToRight(receipt.State));
+            if (published) ShowExportPath(receipt.ResultReference);
+            AutomationProperties.SetAutomationId(ExportResult,
                 $"ExportResult.{receipt.State}.{receipt.OperationId}");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            ExportResult.Text = "The export could not be confirmed.";
+            ExportResult.Text = AppLanguage.Get("Settings.ExportFailed");
+            AutomationProperties.SetAutomationId(ExportResult, "DiagnosticsExportFailed");
         }
+        finally { ExportDiagnostics.IsEnabled = true; }
+    }
+
+    private void ShowExportPath(string? path)
+    {
+        ExportPath.Text = path ?? string.Empty;
+        ExportPath.Visibility = string.IsNullOrEmpty(path) ? Visibility.Collapsed : Visibility.Visible;
     }
 }

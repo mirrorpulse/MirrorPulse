@@ -891,4 +891,178 @@
   <data name="Adapters.CheckUpdate" xml:space="preserve">
     <value>Buscar actualizaciones</value>
   </data>
+  <data name="Maintenance.CheckFiles" xml:space="preserve">
+    <value>Comprobando los archivos locales…</value>
+  </data>
+  <data name="Maintenance.Inventory" xml:space="preserve">
+    <value>Disponibles localmente {0:N0} · solo en línea {1:N0} · parciales {2:N0} · desconocidos {3:N0} · sin sincronizar {4:N0}.</value>
+  </data>
+  <data name="Maintenance.Space" xml:space="preserve">
+    <value>Hasta {0:N0} bytes por descargar.</value>
+  </data>
+  <data name="Maintenance.SpaceUnknown" xml:space="preserve">
+    <value>No se pudo estimar el espacio necesario.</value>
+  </data>
+  <data name="Maintenance.ReleaseSpace" xml:space="preserve">
+    <value>Al liberar los marcadores solo en línea, los archivos restantes pueden necesitar hasta {0:N0} bytes.</value>
+  </data>
+  <data name="Maintenance.NothingRemoved" xml:space="preserve">
+    <value>No se ha eliminado ningún archivo.</value>
+  </data>
+  <data name="Maintenance.CannotInspect" xml:space="preserve">
+    <value>No se pudo revisar la carpeta sincronizada de esta edición. Comprueba el estado y vuelve a intentarlo.</value>
+  </data>
+  <data name="Maintenance.ReconnectTitle" xml:space="preserve">
+    <value>¿Reconectar esta carpeta sincronizada?</value>
+  </data>
+  <data name="Maintenance.PrepareTitle" xml:space="preserve">
+    <value>¿Preparar esta edición para desinstalarla?</value>
+  </data>
+  <data name="Maintenance.DisconnectTitle" xml:space="preserve">
+    <value>¿Desconectar esta carpeta sincronizada?</value>
+  </data>
+  <data name="Maintenance.ReconnectHelp" xml:space="preserve">
+    <value>Comprueba los archivos locales y las versiones remotas antes de restaurar los marcadores. Revisa los archivos modificados. Después de verificar, vuelve a abrir la aplicación para reanudar la sincronización.</value>
+  </data>
+  <data name="Maintenance.PrepareHelp" xml:space="preserve">
+    <value>Descarga y verifica todos los archivos antes de desconectar. Después podrás desinstalar esta edición en Configuración de Windows.</value>
+  </data>
+  <data name="Maintenance.DisconnectHelp" xml:space="preserve">
+    <value>Comprueba todos los archivos y detén la sincronización de esta edición. Descarga todo el contenido o libera solo los marcadores en línea tras verificar sus copias remotas. Se conservan los archivos locales y remotos, los despliegues y las credenciales.</value>
+  </data>
+  <data name="Maintenance.Reconnect" xml:space="preserve">
+    <value>Verificar y reconectar</value>
+  </data>
+  <data name="Maintenance.DownloadDisconnect" xml:space="preserve">
+    <value>Descargar y desconectar</value>
+  </data>
+  <data name="Maintenance.Release" xml:space="preserve">
+    <value>Liberar archivos en línea</value>
+  </data>
+  <data name="Maintenance.VerifyFiles" xml:space="preserve">
+    <value>Verificando los archivos y las versiones remotas…</value>
+  </data>
+  <data name="Maintenance.ReadyUninstall" xml:space="preserve">
+    <value>Listo para desinstalar</value>
+  </data>
+  <data name="Maintenance.UninstallHelp" xml:space="preserve">
+    <value>Se han verificado los archivos locales y la sincronización se ha detenido. Puedes desinstalar esta edición en Configuración de Windows.</value>
+  </data>
+  <data name="Maintenance.NotConfirmed" xml:space="preserve">
+    <value>No se pudo verificar la finalización. Abre Ajustes para comprobar el registro. Revisa los cambios locales, el espacio libre y la conexión del adaptador antes de reintentar.</value>
+  </data>
+  <data name="Maintenance.Review" xml:space="preserve">
+    <value>Revisar los cambios locales</value>
+  </data>
+  <data name="Maintenance.Detached" xml:space="preserve">
+    <value>La sincronización está en pausa. Revisa los archivos antes de volver a conectar.</value>
+  </data>
+  <data name="Maintenance.ReviewClean" xml:space="preserve">
+    <value>Los archivos locales coinciden con el inventario de desconexión. Al reconectar se verificarán otra vez y se comprobarán las versiones remotas.</value>
+  </data>
+  <data name="Maintenance.ReviewConflict" xml:space="preserve">
+    <value>La sincronización sigue en pausa. Se muestran {0:N0} de {1:N0} conflictos locales. Guarda los archivos modificados fuera de la carpeta sincronizada antes de restaurar los originales. No se ha enviado ningún cambio.</value>
+  </data>
+  <data name="Maintenance.SyncRoot" xml:space="preserve">
+    <value>(raíz de sincronización)</value>
+  </data>
+  <data name="Settings.CacheLimits" xml:space="preserve">
+    <value>Las subidas comparten un límite de {0:N0} GiB y dejan {1:N0} MiB libres. El espacio de los archivos temporales se recupera después de la transferencia.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByUser" xml:space="preserve">
+    <value>Para volver a permitir el inicio, abre Configuración de Windows, Aplicaciones e Inicio.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByPolicy" xml:space="preserve">
+    <value>Tu organización ha desactivado el inicio automático.</value>
+  </data>
+  <data name="Settings.SignIn.EnabledByPolicy" xml:space="preserve">
+    <value>Tu organización exige el inicio automático.</value>
+  </data>
+  <data name="Settings.SignIn.Unavailable" xml:space="preserve">
+    <value>El inicio automático está disponible en una edición instalada.</value>
+  </data>
+  <data name="Settings.SignIn.Enabled" xml:space="preserve">
+    <value>Se inicia cuando entras en Windows.</value>
+  </data>
+  <data name="Settings.SignIn.Disabled" xml:space="preserve">
+    <value>El inicio al entrar en Windows está desactivado.</value>
+  </data>
+  <data name="Settings.SignInUnknown" xml:space="preserve">
+    <value>Estado de inicio de Windows: {0}.</value>
+  </data>
+  <data name="Settings.SignInUnchanged" xml:space="preserve">
+    <value>No se ha cambiado el inicio automático.</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>No se pudieron confirmar los ajustes. Comprueba el código de idioma y vuelve a intentarlo.</value>
+  </data>
+  <data name="Settings.HostFailed" xml:space="preserve">
+    <value>No se pudieron verificar los ajustes del servicio local. Vuelve a abrir Ajustes.</value>
+  </data>
+  <data name="Maintenance.ResetTitle" xml:space="preserve">
+    <value>¿Restablecer el idioma y el tema?</value>
+  </data>
+  <data name="Maintenance.ResetHelp" xml:space="preserve">
+    <value>Restablece los recursos de los adaptadores en inglés y el tema del sistema. Se conservan el inicio automático, los archivos, los despliegues y las credenciales.</value>
+  </data>
+  <data name="Maintenance.ResetAction" xml:space="preserve">
+    <value>Restablecer</value>
+  </data>
+  <data name="Maintenance.ResetFailed" xml:space="preserve">
+    <value>No se pudo confirmar el restablecimiento. Abre Ajustes para comprobar las preferencias actuales.</value>
+  </data>
+  <data name="Maintenance.EmptyTitle" xml:space="preserve">
+    <value>¿Desconectar esta carpeta sincronizada vacía?</value>
+  </data>
+  <data name="Maintenance.EmptyHelp" xml:space="preserve">
+    <value>Desactiva primero el inicio automático. La carpeta debe estar vacía, sin despliegues ni tareas pendientes. Esta edición se cerrará. Vuelve a abrirla para restaurar el registro. Los paquetes y ajustes se conservan en este equipo.</value>
+  </data>
+  <data name="Maintenance.EmptyAction" xml:space="preserve">
+    <value>Desconectar</value>
+  </data>
+  <data name="Maintenance.EmptyFailed" xml:space="preserve">
+    <value>No se pudo confirmar la desconexión. Comprueba el inicio automático, las tareas pendientes y la carpeta de esta edición.</value>
+  </data>
+  <data name="Settings.DiagnosticsWithLogs" xml:space="preserve">
+    <value>El ZIP incluye registros de diagnóstico filtrados cuando están disponibles.</value>
+  </data>
+  <data name="Settings.DiagnosticsNoLogs" xml:space="preserve">
+    <value>El ZIP no incluye registros de diagnóstico.</value>
+  </data>
+  <data name="Settings.DiagnosticsPreviewFailed" xml:space="preserve">
+    <value>No se pudo mostrar la vista previa del paquete de diagnóstico.</value>
+  </data>
+  <data name="Settings.Exporting" xml:space="preserve">
+    <value>Exportando diagnóstico</value>
+  </data>
+  <data name="Settings.Exported" xml:space="preserve">
+    <value>El archivo de diagnóstico se ha guardado en este dispositivo.</value>
+  </data>
+  <data name="Settings.ExportState" xml:space="preserve">
+    <value>Estado de exportación del diagnóstico: {0}.</value>
+  </data>
+  <data name="Settings.ExportFailed" xml:space="preserve">
+    <value>No se pudo confirmar la exportación.</value>
+  </data>
+  <data name="Install.ScopedChoose" xml:space="preserve">
+    <value>Selecciona un paquete .mpadapter firmado para {0}.</value>
+  </data>
+  <data name="Install.Select" xml:space="preserve">
+    <value>Seleccionar paquete de adaptador</value>
+  </data>
+  <data name="Install.PickerFailed" xml:space="preserve">
+    <value>No se pudo abrir el selector de archivos. Vuelve a intentarlo.</value>
+  </data>
+  <data name="Install.Progress" xml:space="preserve">
+    <value>Instalando el adaptador</value>
+  </data>
+  <data name="Install.Cancelled" xml:space="preserve">
+    <value>Instalación cancelada.</value>
+  </data>
+  <data name="Install.CheckSignature" xml:space="preserve">
+    <value>No se instaló el paquete. Comprueba el paquete y la firma del editor.</value>
+  </data>
+  <data name="Install.Failed" xml:space="preserve">
+    <value>No se pudo instalar el adaptador.</value>
+  </data>
 </root>

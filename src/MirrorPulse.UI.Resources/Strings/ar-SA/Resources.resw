@@ -891,4 +891,178 @@
   <data name="Adapters.CheckUpdate" xml:space="preserve">
     <value>التحقق من التحديثات</value>
   </data>
+  <data name="Maintenance.CheckFiles" xml:space="preserve">
+    <value>جارٍ التحقق من الملفات المحلية…</value>
+  </data>
+  <data name="Maintenance.Inventory" xml:space="preserve">
+    <value>محلية بالكامل {0:N0} · عبر الإنترنت فقط {1:N0} · جزئية {2:N0} · غير معروفة {3:N0} · غير متزامنة {4:N0}.</value>
+  </data>
+  <data name="Maintenance.Space" xml:space="preserve">
+    <value>الحد الأقصى للتنزيل {0:N0} بايت.</value>
+  </data>
+  <data name="Maintenance.SpaceUnknown" xml:space="preserve">
+    <value>تعذّر تقدير المساحة المطلوبة.</value>
+  </data>
+  <data name="Maintenance.ReleaseSpace" xml:space="preserve">
+    <value>عند إزالة العناصر النائبة المتاحة على الإنترنت فقط، تحتاج الملفات المتبقية إلى ما يصل إلى {0:N0} بايت.</value>
+  </data>
+  <data name="Maintenance.NothingRemoved" xml:space="preserve">
+    <value>لم تُزَل أي ملفات.</value>
+  </data>
+  <data name="Maintenance.CannotInspect" xml:space="preserve">
+    <value>تعذّر فحص مجلد المزامنة لهذا الإصدار. تحقّق من الحالة وأعد المحاولة.</value>
+  </data>
+  <data name="Maintenance.ReconnectTitle" xml:space="preserve">
+    <value>هل تريد إعادة توصيل مجلد المزامنة؟</value>
+  </data>
+  <data name="Maintenance.PrepareTitle" xml:space="preserve">
+    <value>هل تريد تجهيز هذا الإصدار لإلغاء تثبيته؟</value>
+  </data>
+  <data name="Maintenance.DisconnectTitle" xml:space="preserve">
+    <value>هل تريد فصل مجلد المزامنة؟</value>
+  </data>
+  <data name="Maintenance.ReconnectHelp" xml:space="preserve">
+    <value>تحقّق من الملفات المحلية والإصدارات البعيدة قبل استعادة العناصر النائبة. تحتاج الملفات المعدلة إلى مراجعة. أعد فتح التطبيق بعد التحقق لاستئناف المزامنة.</value>
+  </data>
+  <data name="Maintenance.PrepareHelp" xml:space="preserve">
+    <value>نزّل جميع الملفات وتحقّق منها قبل الفصل. بعد التحقق يمكنك إلغاء تثبيت هذا الإصدار من إعدادات Windows.</value>
+  </data>
+  <data name="Maintenance.DisconnectHelp" xml:space="preserve">
+    <value>تحقّق من كل ملف وأوقف مزامنة هذا الإصدار. نزّل كل المحتوى أو أزل فقط العناصر النائبة المتاحة عبر الإنترنت بعد التحقق من نسخها البعيدة. تُحفظ الملفات المحلية والبعيدة وعمليات النشر وبيانات الاعتماد.</value>
+  </data>
+  <data name="Maintenance.Reconnect" xml:space="preserve">
+    <value>تحقّق وأعد الاتصال</value>
+  </data>
+  <data name="Maintenance.DownloadDisconnect" xml:space="preserve">
+    <value>نزّل وافصل</value>
+  </data>
+  <data name="Maintenance.Release" xml:space="preserve">
+    <value>أزل العناصر المتاحة عبر الإنترنت فقط</value>
+  </data>
+  <data name="Maintenance.VerifyFiles" xml:space="preserve">
+    <value>جارٍ التحقق من الملفات والإصدارات البعيدة…</value>
+  </data>
+  <data name="Maintenance.ReadyUninstall" xml:space="preserve">
+    <value>جاهز لإلغاء التثبيت</value>
+  </data>
+  <data name="Maintenance.UninstallHelp" xml:space="preserve">
+    <value>جرى التحقق من جميع الملفات المحلية وتوقفت المزامنة. يمكنك إلغاء تثبيت هذا الإصدار من إعدادات Windows.</value>
+  </data>
+  <data name="Maintenance.NotConfirmed" xml:space="preserve">
+    <value>تعذّر تأكيد اكتمال العملية. أعد فتح الإعدادات للتحقق من التسجيل. راجع التغييرات المحلية والمساحة المتاحة واتصال المهايئ قبل إعادة المحاولة.</value>
+  </data>
+  <data name="Maintenance.Review" xml:space="preserve">
+    <value>راجع التغييرات المحلية</value>
+  </data>
+  <data name="Maintenance.Detached" xml:space="preserve">
+    <value>المزامنة متوقفة مؤقتًا. راجع ملفاتك قبل إعادة الاتصال.</value>
+  </data>
+  <data name="Maintenance.ReviewClean" xml:space="preserve">
+    <value>تطابق الملفات المحلية قائمة الجرد عند الفصل. ستتحقق إعادة الاتصال منها مجددًا ومن الإصدارات البعيدة.</value>
+  </data>
+  <data name="Maintenance.ReviewConflict" xml:space="preserve">
+    <value>تبقى المزامنة متوقفة. تُعرض {0:N0} من أصل {1:N0} تعارضات محلية. احفظ الملفات المعدّلة خارج مجلد المزامنة قبل استعادة الأصل. لم تُرسَل تغييرات.</value>
+  </data>
+  <data name="Maintenance.SyncRoot" xml:space="preserve">
+    <value>(جذر المزامنة)</value>
+  </data>
+  <data name="Settings.CacheLimits" xml:space="preserve">
+    <value>تتشارك عمليات الرفع حدًا قدره {0:N0} GiB وتترك {1:N0} MiB فارغة. تُسترد مساحة الملفات المؤقتة بعد النقل.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByUser" xml:space="preserve">
+    <value>للسماح بالتشغيل مجددًا، افتح إعدادات Windows ثم التطبيقات ثم بدء التشغيل.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByPolicy" xml:space="preserve">
+    <value>عطّلت مؤسستك التشغيل عند تسجيل الدخول.</value>
+  </data>
+  <data name="Settings.SignIn.EnabledByPolicy" xml:space="preserve">
+    <value>تشترط مؤسستك التشغيل عند تسجيل الدخول.</value>
+  </data>
+  <data name="Settings.SignIn.Unavailable" xml:space="preserve">
+    <value>يتاح التشغيل عند تسجيل الدخول للإصدار المثبّت فقط.</value>
+  </data>
+  <data name="Settings.SignIn.Enabled" xml:space="preserve">
+    <value>يبدأ التطبيق عند تسجيل الدخول إلى Windows.</value>
+  </data>
+  <data name="Settings.SignIn.Disabled" xml:space="preserve">
+    <value>التشغيل عند تسجيل الدخول متوقف.</value>
+  </data>
+  <data name="Settings.SignInUnknown" xml:space="preserve">
+    <value>حالة التشغيل في Windows: {0}.</value>
+  </data>
+  <data name="Settings.SignInUnchanged" xml:space="preserve">
+    <value>لم يتغير إعداد بدء التشغيل.</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>تعذّر تأكيد الإعدادات. تحقّق من رمز اللغة وأعد المحاولة.</value>
+  </data>
+  <data name="Settings.HostFailed" xml:space="preserve">
+    <value>تعذّر التحقق من إعدادات المضيف. أعد فتح الإعدادات للمحاولة مجددًا.</value>
+  </data>
+  <data name="Maintenance.ResetTitle" xml:space="preserve">
+    <value>هل تريد إعادة ضبط اللغة والسمة؟</value>
+  </data>
+  <data name="Maintenance.ResetHelp" xml:space="preserve">
+    <value>استعد موارد المهايئ الإنجليزية وسمة النظام. تبقى إعدادات بدء التشغيل والملفات وعمليات النشر وبيانات الاعتماد محفوظة.</value>
+  </data>
+  <data name="Maintenance.ResetAction" xml:space="preserve">
+    <value>إعادة ضبط</value>
+  </data>
+  <data name="Maintenance.ResetFailed" xml:space="preserve">
+    <value>تعذّر تأكيد إعادة الضبط. أعد فتح الإعدادات للتحقق من التفضيلات الحالية.</value>
+  </data>
+  <data name="Maintenance.EmptyTitle" xml:space="preserve">
+    <value>هل تريد فصل مجلد المزامنة الفارغ؟</value>
+  </data>
+  <data name="Maintenance.EmptyHelp" xml:space="preserve">
+    <value>أوقف التشغيل عند تسجيل الدخول أولًا. يجب أن يكون المجلد فارغًا بلا عمليات نشر أو مهام معلّقة. سيُغلق هذا الإصدار. أعد فتحه لاستعادة التسجيل. تبقى الحزم والإعدادات على هذا الكمبيوتر.</value>
+  </data>
+  <data name="Maintenance.EmptyAction" xml:space="preserve">
+    <value>فصل</value>
+  </data>
+  <data name="Maintenance.EmptyFailed" xml:space="preserve">
+    <value>تعذّر تأكيد الفصل. تحقّق من إعداد بدء التشغيل والمهام المعلّقة ومحتويات مجلد هذا الإصدار.</value>
+  </data>
+  <data name="Settings.DiagnosticsWithLogs" xml:space="preserve">
+    <value>يتضمن ملف ZIP سجلات التشخيص المفلترة عند توفرها.</value>
+  </data>
+  <data name="Settings.DiagnosticsNoLogs" xml:space="preserve">
+    <value>لا يتضمن ملف ZIP سجلات التشخيص.</value>
+  </data>
+  <data name="Settings.DiagnosticsPreviewFailed" xml:space="preserve">
+    <value>تعذّرت معاينة حزمة التشخيص.</value>
+  </data>
+  <data name="Settings.Exporting" xml:space="preserve">
+    <value>جارٍ تصدير التشخيص</value>
+  </data>
+  <data name="Settings.Exported" xml:space="preserve">
+    <value>حُفظ أرشيف التشخيص على هذا الجهاز.</value>
+  </data>
+  <data name="Settings.ExportState" xml:space="preserve">
+    <value>حالة تصدير التشخيص: {0}.</value>
+  </data>
+  <data name="Settings.ExportFailed" xml:space="preserve">
+    <value>تعذّر تأكيد التصدير.</value>
+  </data>
+  <data name="Install.ScopedChoose" xml:space="preserve">
+    <value>اختر حزمة .mpadapter موقّعة لتطبيق {0}.</value>
+  </data>
+  <data name="Install.Select" xml:space="preserve">
+    <value>اختر حزمة المهايئ</value>
+  </data>
+  <data name="Install.PickerFailed" xml:space="preserve">
+    <value>تعذّر فتح منتقي الملفات. أعد المحاولة.</value>
+  </data>
+  <data name="Install.Progress" xml:space="preserve">
+    <value>جارٍ تثبيت المهايئ</value>
+  </data>
+  <data name="Install.Cancelled" xml:space="preserve">
+    <value>أُلغي التثبيت.</value>
+  </data>
+  <data name="Install.CheckSignature" xml:space="preserve">
+    <value>لم تُثبّت الحزمة. تحقّق من الحزمة وتوقيع الناشر.</value>
+  </data>
+  <data name="Install.Failed" xml:space="preserve">
+    <value>تعذّر تثبيت المهايئ.</value>
+  </data>
 </root>

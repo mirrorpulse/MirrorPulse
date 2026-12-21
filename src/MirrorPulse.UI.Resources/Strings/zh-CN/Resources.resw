@@ -891,4 +891,178 @@
   <data name="Adapters.CheckUpdate" xml:space="preserve">
     <value>检查更新</value>
   </data>
+  <data name="Maintenance.CheckFiles" xml:space="preserve">
+    <value>正在检查本地文件…</value>
+  </data>
+  <data name="Maintenance.Inventory" xml:space="preserve">
+    <value>已下载 {0:N0} · 仅联机 {1:N0} · 部分下载 {2:N0} · 未知 {3:N0} · 未同步 {4:N0}。</value>
+  </data>
+  <data name="Maintenance.Space" xml:space="preserve">
+    <value>最多需要下载 {0:N0} 字节。</value>
+  </data>
+  <data name="Maintenance.SpaceUnknown" xml:space="preserve">
+    <value>无法估算所需空间。</value>
+  </data>
+  <data name="Maintenance.ReleaseSpace" xml:space="preserve">
+    <value>移除仅联机的占位符时，其余文件最多需要 {0:N0} 字节。</value>
+  </data>
+  <data name="Maintenance.NothingRemoved" xml:space="preserve">
+    <value>尚未移除任何文件。</value>
+  </data>
+  <data name="Maintenance.CannotInspect" xml:space="preserve">
+    <value>无法检查此版本的同步文件夹。请检查同步状态后重试。</value>
+  </data>
+  <data name="Maintenance.ReconnectTitle" xml:space="preserve">
+    <value>重新连接此同步文件夹？</value>
+  </data>
+  <data name="Maintenance.PrepareTitle" xml:space="preserve">
+    <value>准备卸载此版本？</value>
+  </data>
+  <data name="Maintenance.DisconnectTitle" xml:space="preserve">
+    <value>断开此同步文件夹？</value>
+  </data>
+  <data name="Maintenance.ReconnectHelp" xml:space="preserve">
+    <value>恢复占位符前，先核对本地文件和远端版本。已更改的文件需要检查。验证后重新打开应用以恢复同步。</value>
+  </data>
+  <data name="Maintenance.PrepareHelp" xml:space="preserve">
+    <value>断开连接前，下载并验证所有文件。验证完成后，可在 Windows 设置中卸载此版本。</value>
+  </data>
+  <data name="Maintenance.DisconnectHelp" xml:space="preserve">
+    <value>逐项验证文件并停止此版本的同步。可下载全部内容，也可在验证远端副本后仅移除纯在线占位符。本地内容、远端文件、部署与凭据都将保留。</value>
+  </data>
+  <data name="Maintenance.Reconnect" xml:space="preserve">
+    <value>验证并重新连接</value>
+  </data>
+  <data name="Maintenance.DownloadDisconnect" xml:space="preserve">
+    <value>下载并断开</value>
+  </data>
+  <data name="Maintenance.Release" xml:space="preserve">
+    <value>释放仅联机文件</value>
+  </data>
+  <data name="Maintenance.VerifyFiles" xml:space="preserve">
+    <value>正在验证文件和远端版本…</value>
+  </data>
+  <data name="Maintenance.ReadyUninstall" xml:space="preserve">
+    <value>可以卸载</value>
+  </data>
+  <data name="Maintenance.UninstallHelp" xml:space="preserve">
+    <value>所有本地文件均已验证，同步已停止。现在可在 Windows 设置中卸载此版本。</value>
+  </data>
+  <data name="Maintenance.NotConfirmed" xml:space="preserve">
+    <value>无法确认操作已完成。请重新打开设置查看注册状态。重试前请检查本地改动、剩余空间与 Adapter 连接。</value>
+  </data>
+  <data name="Maintenance.Review" xml:space="preserve">
+    <value>检查本地改动</value>
+  </data>
+  <data name="Maintenance.Detached" xml:space="preserve">
+    <value>同步已暂停。重新连接前请检查文件。</value>
+  </data>
+  <data name="Maintenance.ReviewClean" xml:space="preserve">
+    <value>本地文件与断开时的清单一致。重新连接时会再次验证本地文件并核对远端版本。</value>
+  </data>
+  <data name="Maintenance.ReviewConflict" xml:space="preserve">
+    <value>同步仍暂停。已显示 {1:N0} 项本地冲突中的 {0:N0} 项。恢复原文件前，请把改动过的文件保存到同步目录之外。尚未发送任何更改。</value>
+  </data>
+  <data name="Maintenance.SyncRoot" xml:space="preserve">
+    <value>（同步根目录）</value>
+  </data>
+  <data name="Settings.CacheLimits" xml:space="preserve">
+    <value>所有上传共用 {0:N0} GiB 上限，并保留 {1:N0} MiB 磁盘空间。传输结束后会清理临时文件。</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByUser" xml:space="preserve">
+    <value>如需再次允许自启动，请打开 Windows 设置中的「应用 → 启动」。</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByPolicy" xml:space="preserve">
+    <value>组织策略已禁用自启动。</value>
+  </data>
+  <data name="Settings.SignIn.EnabledByPolicy" xml:space="preserve">
+    <value>组织策略要求自启动。</value>
+  </data>
+  <data name="Settings.SignIn.Unavailable" xml:space="preserve">
+    <value>只有已安装的版本支持自启动。</value>
+  </data>
+  <data name="Settings.SignIn.Enabled" xml:space="preserve">
+    <value>登录 Windows 时会启动。</value>
+  </data>
+  <data name="Settings.SignIn.Disabled" xml:space="preserve">
+    <value>登录时启动已关闭。</value>
+  </data>
+  <data name="Settings.SignInUnknown" xml:space="preserve">
+    <value>Windows 启动状态：{0}。</value>
+  </data>
+  <data name="Settings.SignInUnchanged" xml:space="preserve">
+    <value>自启动设置未更改。</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>无法确认设置已保存。请检查语言代码后重试。</value>
+  </data>
+  <data name="Settings.HostFailed" xml:space="preserve">
+    <value>无法验证 Host 设置。请重新打开设置以重试。</value>
+  </data>
+  <data name="Maintenance.ResetTitle" xml:space="preserve">
+    <value>重置语言和主题？</value>
+  </data>
+  <data name="Maintenance.ResetHelp" xml:space="preserve">
+    <value>恢复英文 Adapter 资源和系统主题。登录时启动、文件、部署和凭据都将保留。</value>
+  </data>
+  <data name="Maintenance.ResetAction" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Maintenance.ResetFailed" xml:space="preserve">
+    <value>无法确认重置完成。请重新打开设置检查当前选项。</value>
+  </data>
+  <data name="Maintenance.EmptyTitle" xml:space="preserve">
+    <value>断开此空的同步文件夹？</value>
+  </data>
+  <data name="Maintenance.EmptyHelp" xml:space="preserve">
+    <value>请先关闭登录时启动。同步文件夹必须为空，且不能有部署或待处理任务。此版本将关闭，重新打开即可恢复注册。已安装的包和设置保留在此电脑。</value>
+  </data>
+  <data name="Maintenance.EmptyAction" xml:space="preserve">
+    <value>断开</value>
+  </data>
+  <data name="Maintenance.EmptyFailed" xml:space="preserve">
+    <value>无法确认断开。请检查登录时启动、待处理任务和此版本同步文件夹的内容。</value>
+  </data>
+  <data name="Settings.DiagnosticsWithLogs" xml:space="preserve">
+    <value>ZIP 会包含可用且已过滤的诊断日志。</value>
+  </data>
+  <data name="Settings.DiagnosticsNoLogs" xml:space="preserve">
+    <value>ZIP 不包含诊断日志。</value>
+  </data>
+  <data name="Settings.DiagnosticsPreviewFailed" xml:space="preserve">
+    <value>无法预览诊断包。</value>
+  </data>
+  <data name="Settings.Exporting" xml:space="preserve">
+    <value>正在导出诊断信息</value>
+  </data>
+  <data name="Settings.Exported" xml:space="preserve">
+    <value>诊断归档文件已保存在此设备。</value>
+  </data>
+  <data name="Settings.ExportState" xml:space="preserve">
+    <value>诊断导出状态：{0}。</value>
+  </data>
+  <data name="Settings.ExportFailed" xml:space="preserve">
+    <value>无法确认导出结果。</value>
+  </data>
+  <data name="Install.ScopedChoose" xml:space="preserve">
+    <value>为 {0} 选择一个已签名的 .mpadapter 包。</value>
+  </data>
+  <data name="Install.Select" xml:space="preserve">
+    <value>选择 Adapter 包</value>
+  </data>
+  <data name="Install.PickerFailed" xml:space="preserve">
+    <value>无法打开文件选择器。请重试。</value>
+  </data>
+  <data name="Install.Progress" xml:space="preserve">
+    <value>正在安装 Adapter</value>
+  </data>
+  <data name="Install.Cancelled" xml:space="preserve">
+    <value>已取消安装。</value>
+  </data>
+  <data name="Install.CheckSignature" xml:space="preserve">
+    <value>未安装此包。请检查包及发布者签名。</value>
+  </data>
+  <data name="Install.Failed" xml:space="preserve">
+    <value>无法安装 Adapter。</value>
+  </data>
 </root>

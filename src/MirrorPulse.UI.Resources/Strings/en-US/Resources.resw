@@ -891,4 +891,178 @@
   <data name="Adapters.CheckUpdate" xml:space="preserve">
     <value>Check for updates</value>
   </data>
+  <data name="Maintenance.CheckFiles" xml:space="preserve">
+    <value>Checking local files…</value>
+  </data>
+  <data name="Maintenance.Inventory" xml:space="preserve">
+    <value>Resident {0:N0} · Online only {1:N0} · Partial {2:N0} · Unknown {3:N0} · Unsynced {4:N0}.</value>
+  </data>
+  <data name="Maintenance.Space" xml:space="preserve">
+    <value>Up to {0:N0} bytes to download.</value>
+  </data>
+  <data name="Maintenance.SpaceUnknown" xml:space="preserve">
+    <value>Space estimate unavailable.</value>
+  </data>
+  <data name="Maintenance.ReleaseSpace" xml:space="preserve">
+    <value>Releasing online-only placeholders needs up to {0:N0} bytes for the remaining files.</value>
+  </data>
+  <data name="Maintenance.NothingRemoved" xml:space="preserve">
+    <value>No files were removed.</value>
+  </data>
+  <data name="Maintenance.CannotInspect" xml:space="preserve">
+    <value>Could not inspect this edition’s sync folder. Check sync status and try again.</value>
+  </data>
+  <data name="Maintenance.ReconnectTitle" xml:space="preserve">
+    <value>Reconnect this sync folder?</value>
+  </data>
+  <data name="Maintenance.PrepareTitle" xml:space="preserve">
+    <value>Prepare this edition for uninstall?</value>
+  </data>
+  <data name="Maintenance.DisconnectTitle" xml:space="preserve">
+    <value>Disconnect this sync folder?</value>
+  </data>
+  <data name="Maintenance.ReconnectHelp" xml:space="preserve">
+    <value>Check local files and remote versions before restoring placeholders. Changed files need review. Reopen the app after verification to resume sync.</value>
+  </data>
+  <data name="Maintenance.PrepareHelp" xml:space="preserve">
+    <value>Download and verify all files before disconnecting. After verification, you can uninstall this edition in Windows Settings.</value>
+  </data>
+  <data name="Maintenance.DisconnectHelp" xml:space="preserve">
+    <value>Verify every file and stop sync for this edition. Download all content, or release only online placeholders after verifying their remote copies. Local content, remote files, deployments and credentials are preserved.</value>
+  </data>
+  <data name="Maintenance.Reconnect" xml:space="preserve">
+    <value>Verify and reconnect</value>
+  </data>
+  <data name="Maintenance.DownloadDisconnect" xml:space="preserve">
+    <value>Download and disconnect</value>
+  </data>
+  <data name="Maintenance.Release" xml:space="preserve">
+    <value>Release online files</value>
+  </data>
+  <data name="Maintenance.VerifyFiles" xml:space="preserve">
+    <value>Verifying files and remote versions…</value>
+  </data>
+  <data name="Maintenance.ReadyUninstall" xml:space="preserve">
+    <value>Ready to uninstall</value>
+  </data>
+  <data name="Maintenance.UninstallHelp" xml:space="preserve">
+    <value>All local files were verified and sync has stopped. You can uninstall this edition in Windows Settings.</value>
+  </data>
+  <data name="Maintenance.NotConfirmed" xml:space="preserve">
+    <value>Could not verify completion. Reopen Settings to check registration. Review local changes, free space and Adapter connectivity before retrying.</value>
+  </data>
+  <data name="Maintenance.Review" xml:space="preserve">
+    <value>Review local changes</value>
+  </data>
+  <data name="Maintenance.Detached" xml:space="preserve">
+    <value>Synchronization is paused. Review your files before reconnecting.</value>
+  </data>
+  <data name="Maintenance.ReviewClean" xml:space="preserve">
+    <value>Local files match the disconnected inventory. Reconnecting will verify them again and check remote versions.</value>
+  </data>
+  <data name="Maintenance.ReviewConflict" xml:space="preserve">
+    <value>Sync remains paused. Showing {0:N0} of {1:N0} local conflicts. Save changed files outside the sync folder before restoring the originals. No changes were sent.</value>
+  </data>
+  <data name="Maintenance.SyncRoot" xml:space="preserve">
+    <value>(sync root)</value>
+  </data>
+  <data name="Settings.CacheLimits" xml:space="preserve">
+    <value>Uploads share a {0:N0} GiB limit and keep {1:N0} MiB free on disk. Temporary files are reclaimed after transfer.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByUser" xml:space="preserve">
+    <value>To allow startup again, open Windows Settings &gt; Apps &gt; Startup.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByPolicy" xml:space="preserve">
+    <value>Startup is disabled by your organization.</value>
+  </data>
+  <data name="Settings.SignIn.EnabledByPolicy" xml:space="preserve">
+    <value>Startup is required by your organization.</value>
+  </data>
+  <data name="Settings.SignIn.Unavailable" xml:space="preserve">
+    <value>Startup is only available for an installed edition.</value>
+  </data>
+  <data name="Settings.SignIn.Enabled" xml:space="preserve">
+    <value>Starts when you sign in to Windows.</value>
+  </data>
+  <data name="Settings.SignIn.Disabled" xml:space="preserve">
+    <value>Sign-in startup is off.</value>
+  </data>
+  <data name="Settings.SignInUnknown" xml:space="preserve">
+    <value>Windows startup state: {0}.</value>
+  </data>
+  <data name="Settings.SignInUnchanged" xml:space="preserve">
+    <value>Startup was not changed.</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>Could not confirm preferences. Check the language code and retry.</value>
+  </data>
+  <data name="Settings.HostFailed" xml:space="preserve">
+    <value>Unable to verify the Host settings. Reopen Settings to retry.</value>
+  </data>
+  <data name="Maintenance.ResetTitle" xml:space="preserve">
+    <value>Reset language and theme?</value>
+  </data>
+  <data name="Maintenance.ResetHelp" xml:space="preserve">
+    <value>Restore English Adapter resources and the system theme. Sign-in startup, files, deployments and credentials will stay unchanged.</value>
+  </data>
+  <data name="Maintenance.ResetAction" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Maintenance.ResetFailed" xml:space="preserve">
+    <value>Could not confirm the reset. Reopen Settings to check the current preferences.</value>
+  </data>
+  <data name="Maintenance.EmptyTitle" xml:space="preserve">
+    <value>Disconnect this empty sync folder?</value>
+  </data>
+  <data name="Maintenance.EmptyHelp" xml:space="preserve">
+    <value>Turn off sign-in startup first. The folder must be empty with no deployments or pending work. This edition will close. Reopen it to restore registration. Installed packages and settings stay on this PC.</value>
+  </data>
+  <data name="Maintenance.EmptyAction" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="Maintenance.EmptyFailed" xml:space="preserve">
+    <value>Disconnect was not confirmed. Check sign-in startup, pending work and the contents of this edition’s folder.</value>
+  </data>
+  <data name="Settings.DiagnosticsWithLogs" xml:space="preserve">
+    <value>The ZIP includes filtered diagnostic logs when available.</value>
+  </data>
+  <data name="Settings.DiagnosticsNoLogs" xml:space="preserve">
+    <value>The ZIP excludes diagnostic logs.</value>
+  </data>
+  <data name="Settings.DiagnosticsPreviewFailed" xml:space="preserve">
+    <value>Could not preview the diagnostic package.</value>
+  </data>
+  <data name="Settings.Exporting" xml:space="preserve">
+    <value>Exporting diagnostics</value>
+  </data>
+  <data name="Settings.Exported" xml:space="preserve">
+    <value>The diagnostic archive was saved on this device.</value>
+  </data>
+  <data name="Settings.ExportState" xml:space="preserve">
+    <value>Diagnostic export state: {0}.</value>
+  </data>
+  <data name="Settings.ExportFailed" xml:space="preserve">
+    <value>The export could not be confirmed.</value>
+  </data>
+  <data name="Install.ScopedChoose" xml:space="preserve">
+    <value>Select a signed .mpadapter package for {0}.</value>
+  </data>
+  <data name="Install.Select" xml:space="preserve">
+    <value>Select Adapter package</value>
+  </data>
+  <data name="Install.PickerFailed" xml:space="preserve">
+    <value>Could not open the file picker. Try again.</value>
+  </data>
+  <data name="Install.Progress" xml:space="preserve">
+    <value>Installing Adapter</value>
+  </data>
+  <data name="Install.Cancelled" xml:space="preserve">
+    <value>Installation cancelled.</value>
+  </data>
+  <data name="Install.CheckSignature" xml:space="preserve">
+    <value>Package not installed. Check the package and its publisher signature.</value>
+  </data>
+  <data name="Install.Failed" xml:space="preserve">
+    <value>Could not install the Adapter.</value>
+  </data>
 </root>

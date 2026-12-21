@@ -51,8 +51,10 @@
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.DiagnosticsExplain')}" TextWrapping="Wrap" />
             <CheckBox x:Name="Logs" Content="{x:Bind text:AppLanguage.Get('Settings.IncludeLogs')}" />
             <Button Content="{x:Bind text:AppLanguage.Get('Settings.PreviewExport')}" Click="Preview_Click" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Settings.Export')}" Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
+            <Button x:Name="ExportDiagnostics" Content="{x:Bind text:AppLanguage.Get('Settings.Export')}"
+                    Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
             <TextBlock x:Name="ExportResult" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            <TextBlock x:Name="ExportPath" TextWrapping="Wrap" IsTextSelectionEnabled="True" FlowDirection="LeftToRight" Visibility="Collapsed" />
             <Button Content="{x:Bind text:AppLanguage.Get('Settings.Quit')}" Click="Quit_Click"
                     AutomationProperties.AutomationId="ExitAndStopSync" />
         </StackPanel>

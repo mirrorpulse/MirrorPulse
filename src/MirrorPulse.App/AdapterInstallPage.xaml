@@ -11,7 +11,7 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock x:Name="EditionNotice" Text="{x:Bind text:AppLanguage.Get('Install.Choose')}" TextWrapping="Wrap" />
+            <TextBlock x:Name="EditionNotice" TextWrapping="Wrap" />
             <TextBox x:Name="PackagePathTextBox" AutomationProperties.AutomationId="PackagePathTextBox"
                      Header="{x:Bind text:AppLanguage.Get('Install.Package')}" PlaceholderText="C:\Path\to\Adapter.mpadapter" FlowDirection="LeftToRight" />
             <StackPanel Orientation="Horizontal" Spacing="12">

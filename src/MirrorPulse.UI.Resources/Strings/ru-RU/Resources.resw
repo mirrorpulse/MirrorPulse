@@ -891,4 +891,178 @@
   <data name="Adapters.CheckUpdate" xml:space="preserve">
     <value>Проверить обновления</value>
   </data>
+  <data name="Maintenance.CheckFiles" xml:space="preserve">
+    <value>Проверка локальных файлов…</value>
+  </data>
+  <data name="Maintenance.Inventory" xml:space="preserve">
+    <value>Локальные {0:N0} · только в сети {1:N0} · частичные {2:N0} · неизвестные {3:N0} · без синхронизации {4:N0}.</value>
+  </data>
+  <data name="Maintenance.Space" xml:space="preserve">
+    <value>Нужно скачать до {0:N0} байт.</value>
+  </data>
+  <data name="Maintenance.SpaceUnknown" xml:space="preserve">
+    <value>Оценка требуемого места недоступна.</value>
+  </data>
+  <data name="Maintenance.ReleaseSpace" xml:space="preserve">
+    <value>При удалении заполнителей, доступных только в сети, остальным файлам потребуется до {0:N0} байт.</value>
+  </data>
+  <data name="Maintenance.NothingRemoved" xml:space="preserve">
+    <value>Файлы не удалялись.</value>
+  </data>
+  <data name="Maintenance.CannotInspect" xml:space="preserve">
+    <value>Не удалось проверить папку синхронизации этого выпуска. Проверьте состояние и повторите попытку.</value>
+  </data>
+  <data name="Maintenance.ReconnectTitle" xml:space="preserve">
+    <value>Подключить папку синхронизации снова?</value>
+  </data>
+  <data name="Maintenance.PrepareTitle" xml:space="preserve">
+    <value>Подготовить выпуск к удалению?</value>
+  </data>
+  <data name="Maintenance.DisconnectTitle" xml:space="preserve">
+    <value>Отключить папку синхронизации?</value>
+  </data>
+  <data name="Maintenance.ReconnectHelp" xml:space="preserve">
+    <value>Перед восстановлением заполнителей проверьте локальные файлы и удалённые версии. Проверьте изменённые файлы. После проверки откройте приложение снова, чтобы возобновить синхронизацию.</value>
+  </data>
+  <data name="Maintenance.PrepareHelp" xml:space="preserve">
+    <value>Скачайте и проверьте все файлы перед отключением. Затем вы сможете удалить этот выпуск в параметрах Windows.</value>
+  </data>
+  <data name="Maintenance.DisconnectHelp" xml:space="preserve">
+    <value>Проверьте файлы и остановите синхронизацию этого выпуска. Скачайте всё содержимое или удалите только заполнители для файлов в сети после проверки удалённых копий. Локальное содержимое, удалённые файлы, подключения и учётные данные сохраняются.</value>
+  </data>
+  <data name="Maintenance.Reconnect" xml:space="preserve">
+    <value>Проверить и подключить</value>
+  </data>
+  <data name="Maintenance.DownloadDisconnect" xml:space="preserve">
+    <value>Скачать и отключить</value>
+  </data>
+  <data name="Maintenance.Release" xml:space="preserve">
+    <value>Убрать заполнители сетевых файлов</value>
+  </data>
+  <data name="Maintenance.VerifyFiles" xml:space="preserve">
+    <value>Проверка файлов и удалённых версий…</value>
+  </data>
+  <data name="Maintenance.ReadyUninstall" xml:space="preserve">
+    <value>Готово к удалению</value>
+  </data>
+  <data name="Maintenance.UninstallHelp" xml:space="preserve">
+    <value>Локальные файлы проверены, синхронизация остановлена. Теперь можно удалить этот выпуск в параметрах Windows.</value>
+  </data>
+  <data name="Maintenance.NotConfirmed" xml:space="preserve">
+    <value>Не удалось подтвердить завершение. Откройте параметры и проверьте регистрацию. Перед повтором проверьте локальные изменения, свободное место и подключение адаптера.</value>
+  </data>
+  <data name="Maintenance.Review" xml:space="preserve">
+    <value>Проверить локальные изменения</value>
+  </data>
+  <data name="Maintenance.Detached" xml:space="preserve">
+    <value>Синхронизация приостановлена. Перед подключением проверьте файлы.</value>
+  </data>
+  <data name="Maintenance.ReviewClean" xml:space="preserve">
+    <value>Локальные файлы совпадают с перечнем на момент отключения. При подключении файлы и удалённые версии будут проверены снова.</value>
+  </data>
+  <data name="Maintenance.ReviewConflict" xml:space="preserve">
+    <value>Синхронизация приостановлена. Показано {0:N0} из {1:N0} локальных конфликтов. Скопируйте изменённые файлы за пределы папки синхронизации, прежде чем восстанавливать оригиналы. Изменения не отправлялись.</value>
+  </data>
+  <data name="Maintenance.SyncRoot" xml:space="preserve">
+    <value>(корневая папка синхронизации)</value>
+  </data>
+  <data name="Settings.CacheLimits" xml:space="preserve">
+    <value>Отправки используют общий лимит {0:N0} ГиБ и оставляют на диске {1:N0} МиБ. Временные файлы очищаются после передачи.</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByUser" xml:space="preserve">
+    <value>Чтобы снова разрешить запуск, откройте в параметрах Windows раздел «Приложения», затем «Автозагрузка».</value>
+  </data>
+  <data name="Settings.SignIn.DisabledByPolicy" xml:space="preserve">
+    <value>Ваша организация отключила автозапуск.</value>
+  </data>
+  <data name="Settings.SignIn.EnabledByPolicy" xml:space="preserve">
+    <value>Ваша организация требует автозапуска.</value>
+  </data>
+  <data name="Settings.SignIn.Unavailable" xml:space="preserve">
+    <value>Автозапуск доступен для установленного выпуска.</value>
+  </data>
+  <data name="Settings.SignIn.Enabled" xml:space="preserve">
+    <value>Запускается при входе в Windows.</value>
+  </data>
+  <data name="Settings.SignIn.Disabled" xml:space="preserve">
+    <value>Автозапуск при входе отключён.</value>
+  </data>
+  <data name="Settings.SignInUnknown" xml:space="preserve">
+    <value>Состояние автозапуска Windows: {0}.</value>
+  </data>
+  <data name="Settings.SignInUnchanged" xml:space="preserve">
+    <value>Настройка автозапуска не изменилась.</value>
+  </data>
+  <data name="Settings.SaveFailed" xml:space="preserve">
+    <value>Не удалось подтвердить настройки. Проверьте код языка и повторите попытку.</value>
+  </data>
+  <data name="Settings.HostFailed" xml:space="preserve">
+    <value>Не удалось проверить настройки хоста. Откройте параметры снова.</value>
+  </data>
+  <data name="Maintenance.ResetTitle" xml:space="preserve">
+    <value>Сбросить язык и тему?</value>
+  </data>
+  <data name="Maintenance.ResetHelp" xml:space="preserve">
+    <value>Будут восстановлены английские ресурсы адаптеров и системная тема. Автозапуск, файлы, подключения и учётные данные сохранятся.</value>
+  </data>
+  <data name="Maintenance.ResetAction" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Maintenance.ResetFailed" xml:space="preserve">
+    <value>Не удалось подтвердить сброс. Откройте параметры и проверьте текущие значения.</value>
+  </data>
+  <data name="Maintenance.EmptyTitle" xml:space="preserve">
+    <value>Отключить пустую папку синхронизации?</value>
+  </data>
+  <data name="Maintenance.EmptyHelp" xml:space="preserve">
+    <value>Сначала выключите автозапуск. Папка должна быть пустой, без подключений и незавершённых операций. Выпуск закроется. Откройте его снова, чтобы восстановить регистрацию. Пакеты и настройки сохранятся на компьютере.</value>
+  </data>
+  <data name="Maintenance.EmptyAction" xml:space="preserve">
+    <value>Отключить</value>
+  </data>
+  <data name="Maintenance.EmptyFailed" xml:space="preserve">
+    <value>Не удалось подтвердить отключение. Проверьте автозапуск, незавершённые операции и содержимое папки этого выпуска.</value>
+  </data>
+  <data name="Settings.DiagnosticsWithLogs" xml:space="preserve">
+    <value>ZIP включает отфильтрованные журналы диагностики при их наличии.</value>
+  </data>
+  <data name="Settings.DiagnosticsNoLogs" xml:space="preserve">
+    <value>Журналы диагностики в ZIP не включаются.</value>
+  </data>
+  <data name="Settings.DiagnosticsPreviewFailed" xml:space="preserve">
+    <value>Не удалось показать сведения о диагностическом архиве.</value>
+  </data>
+  <data name="Settings.Exporting" xml:space="preserve">
+    <value>Экспорт диагностики</value>
+  </data>
+  <data name="Settings.Exported" xml:space="preserve">
+    <value>Диагностический архив сохранён на этом устройстве.</value>
+  </data>
+  <data name="Settings.ExportState" xml:space="preserve">
+    <value>Состояние экспорта диагностики: {0}.</value>
+  </data>
+  <data name="Settings.ExportFailed" xml:space="preserve">
+    <value>Не удалось подтвердить экспорт.</value>
+  </data>
+  <data name="Install.ScopedChoose" xml:space="preserve">
+    <value>Выберите подписанный пакет .mpadapter для {0}.</value>
+  </data>
+  <data name="Install.Select" xml:space="preserve">
+    <value>Выбрать пакет адаптера</value>
+  </data>
+  <data name="Install.PickerFailed" xml:space="preserve">
+    <value>Не удалось открыть окно выбора файла. Повторите попытку.</value>
+  </data>
+  <data name="Install.Progress" xml:space="preserve">
+    <value>Установка адаптера</value>
+  </data>
+  <data name="Install.Cancelled" xml:space="preserve">
+    <value>Установка отменена.</value>
+  </data>
+  <data name="Install.CheckSignature" xml:space="preserve">
+    <value>Пакет не установлен. Проверьте пакет и подпись издателя.</value>
+  </data>
+  <data name="Install.Failed" xml:space="preserve">
+    <value>Не удалось установить адаптер.</value>
+  </data>
 </root>
