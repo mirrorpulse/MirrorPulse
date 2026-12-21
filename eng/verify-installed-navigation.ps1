@@ -4,7 +4,8 @@ param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$Long
     [switch]$Quit,
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System')][string]$SetDisplayLanguage,
-    [switch]$VerifyDisplayLanguage)
+    [switch]$VerifyDisplayLanguage,
+    [ValidatePattern('\A[0-9]+,[0-9]+,[0-9]+\z')][string]$ExpectedHomeCounts = '0,0,0')
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -238,6 +239,7 @@ try {
     $listing = $window.FindFirst($tree, [System.Windows.Automation.PropertyCondition]::new(
         $element::AutomationIdProperty, 'OpenStoreListing'))
     if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
+    $storeState = $result.Current.AutomationId.Substring('StoreUpdateState.'.Length)
     Invoke-NavigationControl 'ShellSettings'
     $null = Wait-NavigationControl 'ExportDiagnostics'
     $resize.Resize(540, 700)
@@ -261,10 +263,18 @@ try {
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
     }
     Invoke-NavigationShortcut 'ExportDiagnostics' '^1'
-    $counts = Wait-NavigationControl 'HomeCounts'
-    if ($counts.Current.Name -cnotmatch '^\d+ pending uploads\s+\u00b7\s+\d+ remote conflicts\s+\u00b7\s+\d+ upload conflicts$') {
-        throw 'The installed home page did not expose the Host counts.'
-    }
+    $expectedCounts = @($ExpectedHomeCounts.Split(',') | ForEach-Object {
+        [long]::Parse($_, [Globalization.CultureInfo]::InvariantCulture)
+    })
+    $expectedLabel = [string]::Format([Globalization.CultureInfo]::GetCultureInfo($CurrentLanguage),
+        (Get-LocalizedLabel 'Home.Counts'), [object[]]$expectedCounts)
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        $counts = Wait-NavigationControl 'HomeCounts'
+        if ($counts.Current.Name -ceq $expectedLabel) { break }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'The installed home page did not agree with the CLI Host counts.' }
+        Start-Sleep -Milliseconds 150
+    } while ($true)
     Invoke-NavigationShortcut 'GetStarted' '%{LEFT}'
     Invoke-NavigationControl 'ExportDiagnostics'
     $until = [DateTime]::UtcNow.AddSeconds(45)
@@ -275,7 +285,7 @@ try {
                 $id = [guid]::ParseExact($Matches[1], 'D')
                 if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
                 $resize.Resize(1100, 740)
-                return $id.ToString('D')
+                return (@{ operationId=$id.ToString('D'); storeState=$storeState; homeCounts=$expectedCounts } | ConvertTo-Json -Compress)
             }
         }
         Start-Sleep -Milliseconds 250

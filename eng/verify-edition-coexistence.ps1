@@ -8,7 +8,8 @@ param(
     [ValidateSet('none','running','stopped','offline','remount','release','prepared')][string]$RemovalScenario = 'none',
     [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization,
-    [switch]$VerifyDesktopLanguages
+    [switch]$VerifyDesktopLanguages,
+    [switch]$VerifyDesktopTray
 )
 
 $ErrorActionPreference = 'Stop'
@@ -878,8 +879,17 @@ $directProfile
     $evidence.concurrentApps = $true
     if (!$directPackage -and !$VerifyInstalledAuthorization) {
         $evidence.phase = 'Observe an installed WinUI operation from the CLI'
-        $exportId = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $standard.WindowId
-        if ($LASTEXITCODE -ne 0 -or @($exportId).Count -ne 1) { throw 'Installed navigation verification failed.' }
+        $homeStatus = Invoke-EditionCli $standard @('--no-start','status')
+        $expectedCounts = @($homeStatus.pendingUploads,$homeStatus.pendingRemoteConflicts,$homeStatus.pendingUploadConflicts)
+        $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') `
+            -ProcessId $standard.WindowId -ExpectedHomeCounts ($expectedCounts -join ',')
+        if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed navigation verification failed.' }
+        $navigation = $report | ConvertFrom-Json
+        if ($navigation.storeState -cnotin @('NotListed','StoreUnavailable') -or
+            ($navigation.homeCounts -join ',') -cne ($expectedCounts -join ',')) {
+            throw 'Installed navigation did not report the CLI counters and the observed Store state.'
+        }
+        $exportId = [guid]::ParseExact($navigation.operationId, 'D').ToString('D')
         $receipt = Invoke-EditionCli $standard @('--no-start', 'operation', 'get', '--operation-id', $exportId)
         $expectedName = 'mirrorpulse-' + ([guid]$exportId).ToString('N') + '.zip'
         $exports = @(foreach ($dataRoot in Get-EditionDataRoots $standard) {
@@ -890,7 +900,8 @@ $directProfile
             $receipt.state -cne 'completed' -or $exports.Count -ne 1 -or [IO.Path]::GetFileName($receipt.resultReference) -cne $expectedName) {
             throw 'The CLI could not confirm the exact WinUI export.'
         }
-        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540; emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true }
+        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540
+            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; storeState=$navigation.storeState }
     }
 
     if ($StandardAdapterBundleDirectory) {
@@ -1101,6 +1112,19 @@ $directProfile
         $evidence.phase = 'Installed WinUI authorization'
         . (Join-Path $PSScriptRoot 'installed-authorization-fixture.ps1')
         Invoke-InstalledAuthorization $standard
+    }
+    if ($VerifyDesktopTray) {
+        $evidence.phase = 'Verify notification area interaction and Explorer restart'
+        $standard.WindowId = Start-EditionWindow $standard
+        $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-tray.ps1') `
+            -ProcessId $standard.WindowId -IconGuid $standard.ProviderId -ProductName $standard.Name
+        if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed tray verification failed.' }
+        $tray = $report | ConvertFrom-Json
+        if ($tray.processId -ne $standard.WindowId -or $tray.left -ne $true -or $tray.right -ne $true -or
+            $tray.explorerRestarted -ne $true -or $tray.dpi -le 0 -or (Get-EditionHost $standard) -ne $standard.HostId) {
+            throw 'The tray did not retain the same WinUI and Host owners across Explorer restart.'
+        }
+        $evidence.tray = $tray
     }
     if ($VerifyDesktopLanguages) { Verify-EditionDisplayLanguages $standard }
     $evidence.packages = @($editions | ForEach-Object { @{ identity=$_.PackageName; alias=$_.Alias; sha256=$_.Sha256 } })
