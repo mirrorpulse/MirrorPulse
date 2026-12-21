@@ -654,4 +654,94 @@
   <data name="Health.WorkerFailure" xml:space="preserve">
     <value>The Adapter reported a Worker failure.</value>
   </data>
+  <data name="Conflict.LoadFailed" xml:space="preserve">
+    <value>Could not load this page. Refresh to reconnect.</value>
+  </data>
+  <data name="Conflict.Count" xml:space="preserve">
+    <value>{0:N0} of {1:N0}</value>
+  </data>
+  <data name="Conflict.Missing" xml:space="preserve">
+    <value>Conflict unavailable</value>
+  </data>
+  <data name="Conflict.ReadFailed" xml:space="preserve">
+    <value>Could not read the conflict. Refresh to reconnect.</value>
+  </data>
+  <data name="Conflict.LocalRevision" xml:space="preserve">
+    <value>Local revision: {0}</value>
+  </data>
+  <data name="Conflict.RemoteRevision" xml:space="preserve">
+    <value>Remote revision: {0}</value>
+  </data>
+  <data name="Conflict.UnknownRevision" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="Conflict.CopyDetails" xml:space="preserve">
+    <value>{0} copy: {1}&#10;{2:N0} bytes · SHA-256 {3}</value>
+  </data>
+  <data name="Conflict.SavedTo" xml:space="preserve">
+    <value>Saved to {0}</value>
+  </data>
+  <data name="Conflict.ReminderScheduled" xml:space="preserve">
+    <value>Reminder scheduled</value>
+  </data>
+  <data name="Conflict.ArchiveDirectory" xml:space="preserve">
+    <value>Save both trees as a ZIP outside the sync folder</value>
+  </data>
+  <data name="Conflict.ArchiveFile" xml:space="preserve">
+    <value>Save a copy outside the sync folder</value>
+  </data>
+  <data name="Conflict.ConfirmTitle" xml:space="preserve">
+    <value>Apply this action? {0}</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteLocal" xml:space="preserve">
+    <value>Remove the local file and preserve a recovery copy. Keep the remote file.</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteRemote" xml:space="preserve">
+    <value>Delete the remote file at the shown revision. This affects other devices.</value>
+  </data>
+  <data name="Conflict.ConfirmRetry" xml:space="preserve">
+    <value>Queue the original upload again. The conflict stays pending until verification.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveDirectory" xml:space="preserve">
+    <value>Save both directory trees in one ZIP. The conflict stays open for review.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveSide" xml:space="preserve">
+    <value>Save a separate copy of the chosen version ({0}). Keep the other version in place.</value>
+  </data>
+  <data name="Conflict.ConfirmReplace" xml:space="preserve">
+    <value>This decision may replace or remove file content.</value>
+  </data>
+  <data name="Conflict.CheckOperation" xml:space="preserve">
+    <value>Check operation {0} before retrying.</value>
+  </data>
+  <data name="Conflict.UnknownOutcome" xml:space="preserve">
+    <value>The action could not be confirmed. Check the current state.</value>
+  </data>
+  <data name="Conflict.Side.Local" xml:space="preserve">
+    <value>local</value>
+  </data>
+  <data name="Conflict.Side.Remote" xml:space="preserve">
+    <value>remote</value>
+  </data>
+  <data name="Conflict.Action.KeepLocal" xml:space="preserve">
+    <value>Keep local version</value>
+  </data>
+  <data name="Conflict.Action.KeepRemote" xml:space="preserve">
+    <value>Keep remote version</value>
+  </data>
+  <data name="Conflict.Action.KeepBoth" xml:space="preserve">
+    <value>Keep both versions</value>
+  </data>
+  <data name="Conflict.Action.Retry" xml:space="preserve">
+    <value>Retry original upload</value>
+  </data>
+  <data name="Conflict.Action.DeleteLocal" xml:space="preserve">
+    <value>Delete local file</value>
+  </data>
+  <data name="Conflict.Action.DeleteRemote" xml:space="preserve">
+    <value>Delete remote file</value>
+  </data>
+  <data name="Conflict.Action.Defer" xml:space="preserve">
+    <value>Defer</value>
+  </data>
 </root>

@@ -654,4 +654,94 @@
   <data name="Health.WorkerFailure" xml:space="preserve">
     <value>Адаптер сообщил об ошибке рабочего процесса.</value>
   </data>
+  <data name="Conflict.LoadFailed" xml:space="preserve">
+    <value>Не удалось загрузить страницу. Обновите её для повторного подключения.</value>
+  </data>
+  <data name="Conflict.Count" xml:space="preserve">
+    <value>{0:N0} из {1:N0}</value>
+  </data>
+  <data name="Conflict.Missing" xml:space="preserve">
+    <value>Конфликт недоступен</value>
+  </data>
+  <data name="Conflict.ReadFailed" xml:space="preserve">
+    <value>Не удалось прочитать данные о конфликте. Обновите страницу для повторного подключения.</value>
+  </data>
+  <data name="Conflict.LocalRevision" xml:space="preserve">
+    <value>Локальная ревизия: {0}</value>
+  </data>
+  <data name="Conflict.RemoteRevision" xml:space="preserve">
+    <value>Удалённая ревизия: {0}</value>
+  </data>
+  <data name="Conflict.UnknownRevision" xml:space="preserve">
+    <value>неизвестна</value>
+  </data>
+  <data name="Conflict.CopyDetails" xml:space="preserve">
+    <value>Копия ({0}): {1}&#10;{2:N0} байт · SHA-256 {3}</value>
+  </data>
+  <data name="Conflict.SavedTo" xml:space="preserve">
+    <value>Сохранено в {0}</value>
+  </data>
+  <data name="Conflict.ReminderScheduled" xml:space="preserve">
+    <value>Напоминание запланировано</value>
+  </data>
+  <data name="Conflict.ArchiveDirectory" xml:space="preserve">
+    <value>Сохранить оба дерева в ZIP за пределами папки синхронизации</value>
+  </data>
+  <data name="Conflict.ArchiveFile" xml:space="preserve">
+    <value>Сохранить копию за пределами папки синхронизации</value>
+  </data>
+  <data name="Conflict.ConfirmTitle" xml:space="preserve">
+    <value>Применить действие? {0}</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteLocal" xml:space="preserve">
+    <value>Удаляется локальный файл и сохраняется копия для восстановления. Удалённый файл сохраняется.</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteRemote" xml:space="preserve">
+    <value>Удаляется удалённый файл указанной ревизии. Изменение затронет другие устройства.</value>
+  </data>
+  <data name="Conflict.ConfirmRetry" xml:space="preserve">
+    <value>Исходная отправка снова ставится в очередь. До проверки конфликт остаётся открытым.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveDirectory" xml:space="preserve">
+    <value>Оба дерева папок сохраняются в одном ZIP. Конфликт остаётся открытым для проверки.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveSide" xml:space="preserve">
+    <value>Копия выбранной версии ({0}) сохраняется отдельно. Другая версия остаётся на месте.</value>
+  </data>
+  <data name="Conflict.ConfirmReplace" xml:space="preserve">
+    <value>Выбранное действие может заменить или удалить содержимое файла.</value>
+  </data>
+  <data name="Conflict.CheckOperation" xml:space="preserve">
+    <value>Перед повтором проверьте операцию {0}.</value>
+  </data>
+  <data name="Conflict.UnknownOutcome" xml:space="preserve">
+    <value>Не удалось подтвердить действие. Проверьте текущее состояние.</value>
+  </data>
+  <data name="Conflict.Side.Local" xml:space="preserve">
+    <value>локальная</value>
+  </data>
+  <data name="Conflict.Side.Remote" xml:space="preserve">
+    <value>удалённая</value>
+  </data>
+  <data name="Conflict.Action.KeepLocal" xml:space="preserve">
+    <value>Сохранить локальную версию</value>
+  </data>
+  <data name="Conflict.Action.KeepRemote" xml:space="preserve">
+    <value>Сохранить удалённую версию</value>
+  </data>
+  <data name="Conflict.Action.KeepBoth" xml:space="preserve">
+    <value>Сохранить обе версии</value>
+  </data>
+  <data name="Conflict.Action.Retry" xml:space="preserve">
+    <value>Повторить исходную отправку</value>
+  </data>
+  <data name="Conflict.Action.DeleteLocal" xml:space="preserve">
+    <value>Удалить локальный файл</value>
+  </data>
+  <data name="Conflict.Action.DeleteRemote" xml:space="preserve">
+    <value>Удалить удалённый файл</value>
+  </data>
+  <data name="Conflict.Action.Defer" xml:space="preserve">
+    <value>Отложить</value>
+  </data>
 </root>

@@ -92,7 +92,7 @@ public sealed partial class NotificationsPage : Page
         }
         catch (Exception)
         {
-            Message.Text = "Could not load this page. Refresh to reconnect.";
+            Message.Text = AppLanguage.Get("Conflict.LoadFailed");
             return;
         }
         finally { _busy = false; ShowHistory.IsEnabled = true; }
@@ -109,14 +109,14 @@ public sealed partial class NotificationsPage : Page
         _visible = _page.Where(row => $"{row.RelativePath} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
             .Contains(Filter.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
         NotificationsList.ItemsSource = _visible.Select(row =>
-            $"{row.RelativePath}   |   {row.RootLabel ?? row.InstanceId}   |   {row.Source}   |   {row.Reason}" +
+            $"{MachineText(row.RelativePath)}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   {row.Source}   |   {row.Reason}" +
             (row.Operation is null ? "" : $"   |   {row.OperationAction}   {row.Status}")).ToArray();
-        CountText.Text = $"{_visible.Length} of {_page.Count}";
+        CountText.Text = AppLanguage.Format("Conflict.Count", _visible.Length, _page.Count);
         if (_target is null)
         {
             _selected = null;
             Detail.Text = "";
-            SelectionTitle.Text = "Select a conflict";
+            SelectionTitle.Text = AppLanguage.Get("Conflict.Select");
             Cancel.Visibility = Visibility.Collapsed;
         }
     }
@@ -144,75 +144,72 @@ public sealed partial class NotificationsPage : Page
             if (row is null || row.ConflictId != id.ToString("D") || _operation is not null && row.Operation?.CommandId != _operation)
             {
                 _timer.Stop();
-                SelectionTitle.Text = "Conflict unavailable";
-                Detail.Text = id.ToString("D");
+                SelectionTitle.Text = AppLanguage.Get("Conflict.Missing");
+                Detail.Text = MachineText(id.ToString("D"));
                 return;
             }
             _selected = row;
-            SelectionTitle.Text = row.RelativePath;
-            Detail.Text = $"{row.RootLabel}   {row.InstanceId}\n{row.Source}   {row.Reason}   {row.Status}\n" +
-                $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}";
+            SelectionTitle.Text = MachineText(row.RelativePath);
+            Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n{row.Source}   {row.Reason}   {row.Status}\n" + Revisions(row);
             foreach (string reason in ConflictChoiceText.DescribeUnavailable(row, AppLanguage.Text))
                 Detail.Text += $"\n{reason}";
             foreach (var copy in row.Copies ?? [])
-                Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
+                Detail.Text += "\n" + AppLanguage.Format("Conflict.CopyDetails", SideLabel(copy.Side),
+                    MachineText(copy.Path), copy.Length, MachineText(copy.Sha256));
             if (row.Operation is { } command)
             {
                 Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "")}";
-                if (command.PreservedPath is not null) Detail.Text += $"\nSaved to {command.PreservedPath}";
+                if (command.PreservedPath is not null) Detail.Text += "\n" +
+                    AppLanguage.Format("Conflict.SavedTo", MachineText(command.PreservedPath));
                 if (command.CommandId == _unconfirmed?.CommandId) _unconfirmed = null;
             }
             if (row.Operation?.State == "pending") _timer.Start();
             else _timer.Stop();
             Cancel.Visibility = row.CanCancel ? Visibility.Visible : Visibility.Collapsed;
             Snooze.IsEnabled = !row.Snoozed && row.Status == "Pending";
-            Snooze.Content = row.Snoozed ? "Reminder scheduled" : "Remind me in an hour";
-            Choice.ItemsSource = row.Actions ?? [];
+            Snooze.Content = AppLanguage.Get(row.Snoozed ? "Conflict.ReminderScheduled" : "Conflict.Remind");
+            Choice.ItemsSource = (row.Actions ?? []).Select(code => new ComboBoxItem { Tag = code, Content = ActionLabel(code) }).ToArray();
             Choice.SelectedIndex = -1;
             Apply.IsEnabled = false;
             Destination.Text = "";
-            ArchiveSide.ItemsSource = row.PreservedSides ?? [];
-            ArchiveSide.SelectedItem = row.PreservedSide;
-            Destination.Header = row.DirectoryArchive ? "Save both trees as a ZIP outside the sync folder" : "Save a copy outside the sync folder";
+            var sides = (row.PreservedSides ?? []).Select(code => new ComboBoxItem { Tag = code, Content = SideLabel(code) }).ToArray();
+            ArchiveSide.ItemsSource = sides;
+            ArchiveSide.SelectedItem = sides.FirstOrDefault(option => string.Equals((string)option.Tag, row.PreservedSide, StringComparison.Ordinal));
+            Destination.Header = AppLanguage.Get(row.DirectoryArchive ? "Conflict.ArchiveDirectory" : "Conflict.ArchiveFile");
             Actions.Visibility = row.Actions is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception)
         {
-            if (generation == _generation) Message.Text = "Could not read the conflict. Refresh to reconnect.";
+            if (generation == _generation) Message.Text = AppLanguage.Get("Conflict.ReadFailed");
         }
     }
 
     private void Choice_Changed(object sender, SelectionChangedEventArgs args)
     {
         if (Apply is null || Destination is null) return;
-        Apply.IsEnabled = Choice.SelectedItem is string;
-        Destination.Visibility = Choice.SelectedItem as string == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
+        string? code = SelectedCode(Choice);
+        Apply.IsEnabled = code is not null;
+        Destination.Visibility = code == "KeepBoth" ? Visibility.Visible : Visibility.Collapsed;
         ArchiveSide.Visibility = _selected?.DirectoryArchive == true ? Visibility.Collapsed : Destination.Visibility;
     }
 
     private async void Apply_Click(object sender, RoutedEventArgs args)
     {
-        if (_busy || _selected is not { } row || !Enum.TryParse<MirrorPulseConflictAction>(Choice.SelectedItem as string, out var action)) return;
+        if (_busy || _selected is not { } row || !Enum.TryParse<MirrorPulseConflictAction>(SelectedCode(Choice), out var action)) return;
         var id = Guid.Parse(row.ConflictId);
         bool both = action == MirrorPulseConflictAction.KeepBoth;
         var request = new ConflictResolveArguments(id, action, both && Destination.Text.Length > 0 ? Destination.Text : null,
-            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(ArchiveSide.SelectedItem as string ?? row.PreservedSide, out var side) ? side : null)
+            Guid.NewGuid(), both && Enum.TryParse<MirrorPulseConflictPreservedSide>(SelectedCode(ArchiveSide) ?? row.PreservedSide, out var side) ? side : null)
         { ExpectedSnapshot = row.Snapshot };
         await RunAsync(id, async () =>
         {
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = $"Apply {action}?",
-                Content = $"{row.RootLabel}\n{row.RelativePath}\n" +
-                    $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}\n" +
-                    (action == MirrorPulseConflictAction.DeleteLocal ? "Remove the local file and preserve a recovery copy. Keep the remote file." :
-                     action == MirrorPulseConflictAction.DeleteRemote ? "Delete the remote file at the shown revision. This affects other devices." :
-                     action == MirrorPulseConflictAction.Retry ? "Queue the original upload again. The conflict stays pending until verification." :
-                     both && row.DirectoryArchive ? "Save both directory trees in one ZIP. The conflict stays open for review." :
-                     both ? $"Save the {request.PreservedSide} version separately and keep the other version in place." : "This decision may replace or remove file content."),
-                PrimaryButtonText = "Apply",
-                CloseButtonText = "Cancel",
+                Title = AppLanguage.Format("Conflict.ConfirmTitle", ActionLabel(action.ToString())),
+                Content = $"{row.RootLabel}\n{MachineText(row.RelativePath)}\n{Revisions(row)}\n" + ConfirmationText(action, row, request),
+                PrimaryButtonText = AppLanguage.Get("Conflict.Apply"),
+                CloseButtonText = AppLanguage.Get("Common.Cancel"),
                 DefaultButton = ContentDialogButton.Close
             };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
@@ -248,10 +245,41 @@ public sealed partial class NotificationsPage : Page
         try { await operation(); }
         catch (Exception)
         {
-            Message.Text = _unconfirmed is { } request ? $"Check operation {request.CommandId:D} before retrying." :
-                "The action could not be confirmed. Check the current state.";
+            Message.Text = _unconfirmed?.CommandId is { } pendingId ?
+                AppLanguage.Format("Conflict.CheckOperation", MachineText(pendingId.ToString("D"))) :
+                AppLanguage.Get("Conflict.UnknownOutcome");
         }
         finally { _busy = false; ShowHistory.IsEnabled = NotificationsList.IsEnabled = true; }
         if (IsLoaded) await ShowAsync(id);
     }
+
+    private static string ConfirmationText(MirrorPulseConflictAction action, MirrorPulseControlConflict row,
+        ConflictResolveArguments request) => action switch
+    {
+        MirrorPulseConflictAction.DeleteLocal => AppLanguage.Get("Conflict.ConfirmDeleteLocal"),
+        MirrorPulseConflictAction.DeleteRemote => AppLanguage.Get("Conflict.ConfirmDeleteRemote"),
+        MirrorPulseConflictAction.Retry => AppLanguage.Get("Conflict.ConfirmRetry"),
+        MirrorPulseConflictAction.KeepBoth when row.DirectoryArchive => AppLanguage.Get("Conflict.ConfirmArchiveDirectory"),
+        MirrorPulseConflictAction.KeepBoth when request.PreservedSide is { } side =>
+            AppLanguage.Format("Conflict.ConfirmArchiveSide", SideLabel(side.ToString())),
+        _ => AppLanguage.Get("Conflict.ConfirmReplace"),
+    };
+
+    private static string? SelectedCode(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string;
+
+    private static string Revisions(MirrorPulseControlConflict row)
+    {
+        string unknown = AppLanguage.Get("Conflict.UnknownRevision");
+        return AppLanguage.Format("Conflict.LocalRevision", row.LocalRevision is { } local ? MachineText(local) : unknown) + "\n" +
+            AppLanguage.Format("Conflict.RemoteRevision", row.RemoteRevision is { } remote ? MachineText(remote) : unknown);
+    }
+
+    private static string ActionLabel(string code) =>
+        AppLanguage.Text.Strings.GetValueOrDefault("Conflict.Action." + code, MachineText(code));
+
+    private static string SideLabel(string code) =>
+        Enum.TryParse<MirrorPulseConflictPreservedSide>(code, ignoreCase: true, out var side) &&
+            AppLanguage.Text.Strings.TryGetValue("Conflict.Side." + side, out var label) ? label : MachineText(code);
+
+    private static string MachineText(string value) => AppLanguage.Text.LeftToRight(value);
 }

@@ -654,4 +654,94 @@
   <data name="Health.WorkerFailure" xml:space="preserve">
     <value>适配器报告 Worker 故障。</value>
   </data>
+  <data name="Conflict.LoadFailed" xml:space="preserve">
+    <value>无法加载此页。请刷新以重新连接。</value>
+  </data>
+  <data name="Conflict.Count" xml:space="preserve">
+    <value>{0:N0} / {1:N0}</value>
+  </data>
+  <data name="Conflict.Missing" xml:space="preserve">
+    <value>冲突不可用</value>
+  </data>
+  <data name="Conflict.ReadFailed" xml:space="preserve">
+    <value>无法读取此冲突。请刷新以重新连接。</value>
+  </data>
+  <data name="Conflict.LocalRevision" xml:space="preserve">
+    <value>本地版本：{0}</value>
+  </data>
+  <data name="Conflict.RemoteRevision" xml:space="preserve">
+    <value>远端版本：{0}</value>
+  </data>
+  <data name="Conflict.UnknownRevision" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Conflict.CopyDetails" xml:space="preserve">
+    <value>{0}副本：{1}&#10;{2:N0} 字节 · SHA-256 {3}</value>
+  </data>
+  <data name="Conflict.SavedTo" xml:space="preserve">
+    <value>已保存到 {0}</value>
+  </data>
+  <data name="Conflict.ReminderScheduled" xml:space="preserve">
+    <value>已安排提醒</value>
+  </data>
+  <data name="Conflict.ArchiveDirectory" xml:space="preserve">
+    <value>将两棵目录树保存到同步目录之外的同一个 ZIP 文件</value>
+  </data>
+  <data name="Conflict.ArchiveFile" xml:space="preserve">
+    <value>将副本保存到同步目录之外</value>
+  </data>
+  <data name="Conflict.ConfirmTitle" xml:space="preserve">
+    <value>应用此操作？{0}</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteLocal" xml:space="preserve">
+    <value>移除本地文件并保留恢复副本。远端文件将保留。</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteRemote" xml:space="preserve">
+    <value>删除所显示版本的远端文件。这会影响其他设备。</value>
+  </data>
+  <data name="Conflict.ConfirmRetry" xml:space="preserve">
+    <value>重新将原始上传加入队列。验证完成前，冲突仍待处理。</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveDirectory" xml:space="preserve">
+    <value>将两棵目录树保存到同一个 ZIP 文件。冲突仍保持打开以供核对。</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveSide" xml:space="preserve">
+    <value>单独保存所选版本（{0}）的副本。另一版本保留在原处。</value>
+  </data>
+  <data name="Conflict.ConfirmReplace" xml:space="preserve">
+    <value>此操作可能替换或移除文件内容。</value>
+  </data>
+  <data name="Conflict.CheckOperation" xml:space="preserve">
+    <value>重试前请检查操作 {0}。</value>
+  </data>
+  <data name="Conflict.UnknownOutcome" xml:space="preserve">
+    <value>无法确认操作结果。请检查当前状态。</value>
+  </data>
+  <data name="Conflict.Side.Local" xml:space="preserve">
+    <value>本地</value>
+  </data>
+  <data name="Conflict.Side.Remote" xml:space="preserve">
+    <value>远端</value>
+  </data>
+  <data name="Conflict.Action.KeepLocal" xml:space="preserve">
+    <value>保留本地版本</value>
+  </data>
+  <data name="Conflict.Action.KeepRemote" xml:space="preserve">
+    <value>保留远端版本</value>
+  </data>
+  <data name="Conflict.Action.KeepBoth" xml:space="preserve">
+    <value>保留两个版本</value>
+  </data>
+  <data name="Conflict.Action.Retry" xml:space="preserve">
+    <value>重试原始上传</value>
+  </data>
+  <data name="Conflict.Action.DeleteLocal" xml:space="preserve">
+    <value>删除本地文件</value>
+  </data>
+  <data name="Conflict.Action.DeleteRemote" xml:space="preserve">
+    <value>删除远端文件</value>
+  </data>
+  <data name="Conflict.Action.Defer" xml:space="preserve">
+    <value>稍后处理</value>
+  </data>
 </root>

@@ -654,4 +654,94 @@
   <data name="Health.WorkerFailure" xml:space="preserve">
     <value>أبلغ المهايئ عن تعطل العامل.</value>
   </data>
+  <data name="Conflict.LoadFailed" xml:space="preserve">
+    <value>تعذّر تحميل الصفحة. حدّثها لإعادة الاتصال.</value>
+  </data>
+  <data name="Conflict.Count" xml:space="preserve">
+    <value>{0:N0} من {1:N0}</value>
+  </data>
+  <data name="Conflict.Missing" xml:space="preserve">
+    <value>التعارض غير متاح</value>
+  </data>
+  <data name="Conflict.ReadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة التعارض. حدّث الصفحة لإعادة الاتصال.</value>
+  </data>
+  <data name="Conflict.LocalRevision" xml:space="preserve">
+    <value>المراجعة المحلية: {0}</value>
+  </data>
+  <data name="Conflict.RemoteRevision" xml:space="preserve">
+    <value>المراجعة البعيدة: {0}</value>
+  </data>
+  <data name="Conflict.UnknownRevision" xml:space="preserve">
+    <value>غير معروفة</value>
+  </data>
+  <data name="Conflict.CopyDetails" xml:space="preserve">
+    <value>نسخة {0}: {1}&#10;{2:N0} بايت · SHA-256 {3}</value>
+  </data>
+  <data name="Conflict.SavedTo" xml:space="preserve">
+    <value>حُفظ في {0}</value>
+  </data>
+  <data name="Conflict.ReminderScheduled" xml:space="preserve">
+    <value>جرت جدولة التذكير</value>
+  </data>
+  <data name="Conflict.ArchiveDirectory" xml:space="preserve">
+    <value>احفظ بنيتي المجلدات في ملف ZIP خارج مجلد المزامنة</value>
+  </data>
+  <data name="Conflict.ArchiveFile" xml:space="preserve">
+    <value>احفظ نسخة خارج مجلد المزامنة</value>
+  </data>
+  <data name="Conflict.ConfirmTitle" xml:space="preserve">
+    <value>هل تريد تطبيق هذا الإجراء؟ {0}</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteLocal" xml:space="preserve">
+    <value>أزل الملف المحلي واحتفظ بنسخة للاسترداد. سيبقى الملف البعيد.</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteRemote" xml:space="preserve">
+    <value>احذف الملف البعيد بالمراجعة المعروضة. يؤثر ذلك في الأجهزة الأخرى.</value>
+  </data>
+  <data name="Conflict.ConfirmRetry" xml:space="preserve">
+    <value>أعد وضع الرفع الأصلي في قائمة الانتظار. يبقى التعارض معلّقًا إلى أن يكتمل التحقق.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveDirectory" xml:space="preserve">
+    <value>احفظ بنيتي المجلدات في ملف ZIP واحد. يبقى التعارض مفتوحًا للمراجعة.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveSide" xml:space="preserve">
+    <value>احفظ نسخة منفصلة من الإصدار المحدد ({0}). يبقى الإصدار الآخر في مكانه.</value>
+  </data>
+  <data name="Conflict.ConfirmReplace" xml:space="preserve">
+    <value>قد يؤدي هذا القرار إلى استبدال محتوى الملف أو إزالته.</value>
+  </data>
+  <data name="Conflict.CheckOperation" xml:space="preserve">
+    <value>تحقق من العملية {0} قبل إعادة المحاولة.</value>
+  </data>
+  <data name="Conflict.UnknownOutcome" xml:space="preserve">
+    <value>تعذّر تأكيد الإجراء. تحقّق من الحالة الحالية.</value>
+  </data>
+  <data name="Conflict.Side.Local" xml:space="preserve">
+    <value>محلية</value>
+  </data>
+  <data name="Conflict.Side.Remote" xml:space="preserve">
+    <value>بعيدة</value>
+  </data>
+  <data name="Conflict.Action.KeepLocal" xml:space="preserve">
+    <value>احتفظ بالإصدار المحلي</value>
+  </data>
+  <data name="Conflict.Action.KeepRemote" xml:space="preserve">
+    <value>احتفظ بالإصدار البعيد</value>
+  </data>
+  <data name="Conflict.Action.KeepBoth" xml:space="preserve">
+    <value>احتفظ بالإصدارين</value>
+  </data>
+  <data name="Conflict.Action.Retry" xml:space="preserve">
+    <value>أعد محاولة الرفع الأصلي</value>
+  </data>
+  <data name="Conflict.Action.DeleteLocal" xml:space="preserve">
+    <value>احذف الملف المحلي</value>
+  </data>
+  <data name="Conflict.Action.DeleteRemote" xml:space="preserve">
+    <value>احذف الملف البعيد</value>
+  </data>
+  <data name="Conflict.Action.Defer" xml:space="preserve">
+    <value>أجّل</value>
+  </data>
 </root>

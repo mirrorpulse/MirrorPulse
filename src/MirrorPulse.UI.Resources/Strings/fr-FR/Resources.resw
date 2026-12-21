@@ -654,4 +654,94 @@
   <data name="Health.WorkerFailure" xml:space="preserve">
     <value>L’adaptateur a signalé une erreur de son processus.</value>
   </data>
+  <data name="Conflict.LoadFailed" xml:space="preserve">
+    <value>Impossible de charger la page. Actualisez-la pour vous reconnecter.</value>
+  </data>
+  <data name="Conflict.Count" xml:space="preserve">
+    <value>{0:N0} sur {1:N0}</value>
+  </data>
+  <data name="Conflict.Missing" xml:space="preserve">
+    <value>Conflit indisponible</value>
+  </data>
+  <data name="Conflict.ReadFailed" xml:space="preserve">
+    <value>Impossible de lire le conflit. Actualisez la page pour vous reconnecter.</value>
+  </data>
+  <data name="Conflict.LocalRevision" xml:space="preserve">
+    <value>Révision locale : {0}</value>
+  </data>
+  <data name="Conflict.RemoteRevision" xml:space="preserve">
+    <value>Révision distante : {0}</value>
+  </data>
+  <data name="Conflict.UnknownRevision" xml:space="preserve">
+    <value>inconnue</value>
+  </data>
+  <data name="Conflict.CopyDetails" xml:space="preserve">
+    <value>Copie {0} : {1}&#10;{2:N0} octets · SHA-256 {3}</value>
+  </data>
+  <data name="Conflict.SavedTo" xml:space="preserve">
+    <value>Enregistré dans {0}</value>
+  </data>
+  <data name="Conflict.ReminderScheduled" xml:space="preserve">
+    <value>Rappel programmé</value>
+  </data>
+  <data name="Conflict.ArchiveDirectory" xml:space="preserve">
+    <value>Enregistrer les deux arborescences dans un ZIP hors du dossier synchronisé</value>
+  </data>
+  <data name="Conflict.ArchiveFile" xml:space="preserve">
+    <value>Enregistrer une copie hors du dossier synchronisé</value>
+  </data>
+  <data name="Conflict.ConfirmTitle" xml:space="preserve">
+    <value>Appliquer cette action ? {0}</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteLocal" xml:space="preserve">
+    <value>Supprimez le fichier local et conservez une copie de récupération. Le fichier distant est conservé.</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteRemote" xml:space="preserve">
+    <value>Supprimez le fichier distant à la révision affichée. Cela affecte les autres appareils.</value>
+  </data>
+  <data name="Conflict.ConfirmRetry" xml:space="preserve">
+    <value>Remettez le téléversement d’origine en file d’attente. Le conflit reste en attente jusqu’à la vérification.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveDirectory" xml:space="preserve">
+    <value>Enregistrez les deux arborescences dans un seul ZIP. Le conflit reste ouvert pour vérification.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveSide" xml:space="preserve">
+    <value>Enregistrez une copie séparée de la version choisie ({0}). L’autre version reste en place.</value>
+  </data>
+  <data name="Conflict.ConfirmReplace" xml:space="preserve">
+    <value>Cette décision peut remplacer ou supprimer le contenu du fichier.</value>
+  </data>
+  <data name="Conflict.CheckOperation" xml:space="preserve">
+    <value>Vérifiez l’opération {0} avant de réessayer.</value>
+  </data>
+  <data name="Conflict.UnknownOutcome" xml:space="preserve">
+    <value>Impossible de confirmer l’action. Vérifiez l’état actuel.</value>
+  </data>
+  <data name="Conflict.Side.Local" xml:space="preserve">
+    <value>locale</value>
+  </data>
+  <data name="Conflict.Side.Remote" xml:space="preserve">
+    <value>distante</value>
+  </data>
+  <data name="Conflict.Action.KeepLocal" xml:space="preserve">
+    <value>Conserver la version locale</value>
+  </data>
+  <data name="Conflict.Action.KeepRemote" xml:space="preserve">
+    <value>Conserver la version distante</value>
+  </data>
+  <data name="Conflict.Action.KeepBoth" xml:space="preserve">
+    <value>Conserver les deux versions</value>
+  </data>
+  <data name="Conflict.Action.Retry" xml:space="preserve">
+    <value>Relancer le téléversement d’origine</value>
+  </data>
+  <data name="Conflict.Action.DeleteLocal" xml:space="preserve">
+    <value>Supprimer le fichier local</value>
+  </data>
+  <data name="Conflict.Action.DeleteRemote" xml:space="preserve">
+    <value>Supprimer le fichier distant</value>
+  </data>
+  <data name="Conflict.Action.Defer" xml:space="preserve">
+    <value>Reporter</value>
+  </data>
 </root>

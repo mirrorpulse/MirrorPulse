@@ -654,4 +654,94 @@
   <data name="Health.WorkerFailure" xml:space="preserve">
     <value>El adaptador informó de un fallo en su proceso.</value>
   </data>
+  <data name="Conflict.LoadFailed" xml:space="preserve">
+    <value>No se pudo cargar la página. Actualízala para volver a conectar.</value>
+  </data>
+  <data name="Conflict.Count" xml:space="preserve">
+    <value>{0:N0} de {1:N0}</value>
+  </data>
+  <data name="Conflict.Missing" xml:space="preserve">
+    <value>Conflicto no disponible</value>
+  </data>
+  <data name="Conflict.ReadFailed" xml:space="preserve">
+    <value>No se pudo leer el conflicto. Actualiza para volver a conectar.</value>
+  </data>
+  <data name="Conflict.LocalRevision" xml:space="preserve">
+    <value>Revisión local: {0}</value>
+  </data>
+  <data name="Conflict.RemoteRevision" xml:space="preserve">
+    <value>Revisión remota: {0}</value>
+  </data>
+  <data name="Conflict.UnknownRevision" xml:space="preserve">
+    <value>desconocida</value>
+  </data>
+  <data name="Conflict.CopyDetails" xml:space="preserve">
+    <value>Copia {0}: {1}&#10;{2:N0} bytes · SHA-256 {3}</value>
+  </data>
+  <data name="Conflict.SavedTo" xml:space="preserve">
+    <value>Guardado en {0}</value>
+  </data>
+  <data name="Conflict.ReminderScheduled" xml:space="preserve">
+    <value>Recordatorio programado</value>
+  </data>
+  <data name="Conflict.ArchiveDirectory" xml:space="preserve">
+    <value>Guarda ambos árboles en un ZIP fuera de la carpeta sincronizada</value>
+  </data>
+  <data name="Conflict.ArchiveFile" xml:space="preserve">
+    <value>Guarda una copia fuera de la carpeta sincronizada</value>
+  </data>
+  <data name="Conflict.ConfirmTitle" xml:space="preserve">
+    <value>¿Quieres aplicar esta acción? {0}</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteLocal" xml:space="preserve">
+    <value>Elimina el archivo local y conserva una copia de recuperación. El archivo remoto se mantiene.</value>
+  </data>
+  <data name="Conflict.ConfirmDeleteRemote" xml:space="preserve">
+    <value>Elimina el archivo remoto en la revisión indicada. Afecta a los demás dispositivos.</value>
+  </data>
+  <data name="Conflict.ConfirmRetry" xml:space="preserve">
+    <value>Vuelve a poner en cola la subida original. El conflicto sigue pendiente hasta la verificación.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveDirectory" xml:space="preserve">
+    <value>Guarda ambos árboles de directorios en un ZIP. El conflicto sigue abierto para revisarlo.</value>
+  </data>
+  <data name="Conflict.ConfirmArchiveSide" xml:space="preserve">
+    <value>Guarda una copia separada de la versión elegida ({0}). La otra versión se mantiene en su ubicación.</value>
+  </data>
+  <data name="Conflict.ConfirmReplace" xml:space="preserve">
+    <value>Esta decisión puede reemplazar o eliminar el contenido del archivo.</value>
+  </data>
+  <data name="Conflict.CheckOperation" xml:space="preserve">
+    <value>Comprueba la operación {0} antes de volver a intentarlo.</value>
+  </data>
+  <data name="Conflict.UnknownOutcome" xml:space="preserve">
+    <value>No se pudo confirmar la acción. Comprueba el estado actual.</value>
+  </data>
+  <data name="Conflict.Side.Local" xml:space="preserve">
+    <value>local</value>
+  </data>
+  <data name="Conflict.Side.Remote" xml:space="preserve">
+    <value>remota</value>
+  </data>
+  <data name="Conflict.Action.KeepLocal" xml:space="preserve">
+    <value>Conservar versión local</value>
+  </data>
+  <data name="Conflict.Action.KeepRemote" xml:space="preserve">
+    <value>Conservar versión remota</value>
+  </data>
+  <data name="Conflict.Action.KeepBoth" xml:space="preserve">
+    <value>Conservar ambas versiones</value>
+  </data>
+  <data name="Conflict.Action.Retry" xml:space="preserve">
+    <value>Reintentar la subida original</value>
+  </data>
+  <data name="Conflict.Action.DeleteLocal" xml:space="preserve">
+    <value>Eliminar el archivo local</value>
+  </data>
+  <data name="Conflict.Action.DeleteRemote" xml:space="preserve">
+    <value>Eliminar el archivo remoto</value>
+  </data>
+  <data name="Conflict.Action.Defer" xml:space="preserve">
+    <value>Aplazar</value>
+  </data>
 </root>
