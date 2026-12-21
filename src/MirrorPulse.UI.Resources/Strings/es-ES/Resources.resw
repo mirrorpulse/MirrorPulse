@@ -744,4 +744,10 @@
   <data name="Conflict.Action.Defer" xml:space="preserve">
     <value>Aplazar</value>
   </data>
+  <data name="Startup.Problem" xml:space="preserve">
+    <value>No se pudo iniciar la sincronización</value>
+  </data>
+  <data name="Startup.BackupComplete" xml:space="preserve">
+    <value>Hay una copia verificada del catálogo en la carpeta de estado privada de esta edición. Mantenla en privado. No contiene datos de los archivos y se eliminará al desinstalar esta edición.</value>
+  </data>
 </root>

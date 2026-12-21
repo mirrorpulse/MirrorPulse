@@ -744,4 +744,10 @@
   <data name="Conflict.Action.Defer" xml:space="preserve">
     <value>أجّل</value>
   </data>
+  <data name="Startup.Problem" xml:space="preserve">
+    <value>تعذّر بدء المزامنة</value>
+  </data>
+  <data name="Startup.BackupComplete" xml:space="preserve">
+    <value>توجد نسخة متحقّق منها من الفهرس في مجلد الحالة الخاص بهذا الإصدار. احتفظ بها سرية. لا تتضمن محتويات الملفات وستُزال عند إلغاء تثبيت هذا الإصدار.</value>
+  </data>
 </root>

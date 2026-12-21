@@ -744,4 +744,10 @@
   <data name="Conflict.Action.Defer" xml:space="preserve">
     <value>稍后处理</value>
   </data>
+  <data name="Startup.Problem" xml:space="preserve">
+    <value>无法启动同步</value>
+  </data>
+  <data name="Startup.BackupComplete" xml:space="preserve">
+    <value>已验证的目录库副本保存在此版本的私有状态目录。请勿共享。它不含文件内容，并将在卸载此版本时移除。</value>
+  </data>
 </root>

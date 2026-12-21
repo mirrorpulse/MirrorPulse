@@ -744,4 +744,10 @@
   <data name="Conflict.Action.Defer" xml:space="preserve">
     <value>Reporter</value>
   </data>
+  <data name="Startup.Problem" xml:space="preserve">
+    <value>Impossible de démarrer la synchronisation</value>
+  </data>
+  <data name="Startup.BackupComplete" xml:space="preserve">
+    <value>Une copie vérifiée du catalogue se trouve dans le dossier d’état privé de cette édition. Gardez-la confidentielle. Elle ne contient pas le contenu des fichiers et sera supprimée lors de la désinstallation.</value>
+  </data>
 </root>

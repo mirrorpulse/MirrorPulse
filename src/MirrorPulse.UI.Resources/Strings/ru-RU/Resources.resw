@@ -744,4 +744,10 @@
   <data name="Conflict.Action.Defer" xml:space="preserve">
     <value>Отложить</value>
   </data>
+  <data name="Startup.Problem" xml:space="preserve">
+    <value>Не удалось запустить синхронизацию</value>
+  </data>
+  <data name="Startup.BackupComplete" xml:space="preserve">
+    <value>Проверенная копия каталога находится в закрытой папке состояния этого выпуска. Не передавайте её другим. В копии нет содержимого файлов. При удалении выпуска копия удаляется.</value>
+  </data>
 </root>

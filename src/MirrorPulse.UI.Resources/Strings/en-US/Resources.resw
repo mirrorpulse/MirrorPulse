@@ -744,4 +744,10 @@
   <data name="Conflict.Action.Defer" xml:space="preserve">
     <value>Defer</value>
   </data>
+  <data name="Startup.Problem" xml:space="preserve">
+    <value>Synchronization could not start</value>
+  </data>
+  <data name="Startup.BackupComplete" xml:space="preserve">
+    <value>A verified catalog copy is in this edition’s private state folder. Keep it private. The copy contains no file contents and will be removed if this edition is uninstalled.</value>
+  </data>
 </root>

@@ -58,7 +58,7 @@
                 <InfoBar x:Name="RecoveryBar" Grid.Row="1" IsOpen="False" Severity="Error"
                          AutomationProperties.AutomationId="CatalogRecovery" AutomationProperties.LiveSetting="Assertive">
                     <InfoBar.ActionButton>
-                        <Button x:Name="BackupCatalog" Content="{x:Bind text:AppLanguage.Get('Startup.Backup')}" Click="BackupCatalog_Click" />
+                        <Button x:Name="BackupCatalog" Content="{x:Bind text:AppLanguage.Get('Startup.Backup')}" Click="RecoverStartup_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <Frame x:Name="RootFrame" Grid.Row="2" />

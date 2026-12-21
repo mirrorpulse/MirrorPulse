@@ -12,6 +12,8 @@ public sealed partial class MainWindow : Window
 {
     private readonly CancellationToken _windowLifetime;
     private Guid? _operation;
+    private bool _starting;
+    private bool _canBackUpCatalog;
 
     public MainWindow()
     {
@@ -56,44 +58,77 @@ public sealed partial class MainWindow : Window
 
     internal async Task<bool> StartAsync()
     {
+        if (_starting || _windowLifetime.IsCancellationRequested) return false;
+        _starting = true;
+        Starting.Visibility = Visibility.Visible;
+        Starting.IsActive = true;
         try
         {
             await AppControl.EnsureReadyAsync(_windowLifetime);
             var settings = await AppControl.Client.GetSettingsAsync(_windowLifetime);
-            if (!_windowLifetime.IsCancellationRequested) ApplyTheme(settings.Theme);
+            if (!_windowLifetime.IsCancellationRequested)
+            {
+                ApplyTheme(settings.Theme);
+                RecoveryBar.IsOpen = false;
+            }
         }
-        catch (MirrorPulseControlException failure) when (failure.Error.Code.StartsWith("mp.catalog.", StringComparison.Ordinal))
+        catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
+        catch (MirrorPulseControlException failure)
         {
-            if (_windowLifetime.IsCancellationRequested) return false;
-            RecoveryBar.Title = failure.Error.Code;
-            RecoveryBar.Message = ControlMessageText.Describe(failure.Error.Code, AppLanguage.Text);
-            RecoveryBar.IsOpen = true;
+            if (!_windowLifetime.IsCancellationRequested)
+                ShowStartupFailure(ControlMessageText.Describe(failure.Error.Code, AppLanguage.Text), failure.Error.Code);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            // Keep the activation destination available during a transient Host outage.
+            if (!_windowLifetime.IsCancellationRequested)
+                ShowStartupFailure(AppLanguage.Get("QuickStart.Retry"), errorCode: null);
         }
-        if (_windowLifetime.IsCancellationRequested) return false;
-        Starting.IsActive = false;
-        Starting.Visibility = Visibility.Collapsed;
-        Shell.IsEnabled = true;
-        return true;
+        finally
+        {
+            _starting = false;
+            if (!_windowLifetime.IsCancellationRequested)
+            {
+                Starting.IsActive = false;
+                Starting.Visibility = Visibility.Collapsed;
+                Shell.IsEnabled = true;
+            }
+        }
+        return !_windowLifetime.IsCancellationRequested;
     }
 
-    private async void BackupCatalog_Click(object sender, RoutedEventArgs args)
+    private void ShowStartupFailure(string message, string? errorCode)
+    {
+        _canBackUpCatalog = errorCode?.StartsWith("mp.catalog.", StringComparison.Ordinal) == true;
+        RecoveryBar.Title = _canBackUpCatalog ? AppLanguage.Text.LeftToRight(errorCode!) : AppLanguage.Get("Startup.Problem");
+        RecoveryBar.Message = message;
+        BackupCatalog.Content = AppLanguage.Get(_canBackUpCatalog ? "Startup.Backup" : "Common.Refresh");
+        BackupCatalog.IsEnabled = true;
+        RecoveryBar.IsOpen = true;
+    }
+
+    private async void RecoverStartup_Click(object sender, RoutedEventArgs args)
     {
         BackupCatalog.IsEnabled = false;
+        if (!_canBackUpCatalog)
+        {
+            if (await StartAsync() && !RecoveryBar.IsOpen && RootFrame.Content is MainPage home)
+                await home.RefreshAsync();
+            return;
+        }
         try
         {
             await AppControl.BackupCatalogAsync(_windowLifetime);
             if (!_windowLifetime.IsCancellationRequested)
-                RecoveryBar.Message = MirrorPulseHostStartupCoordinator.BackupComplete;
+                RecoveryBar.Message = AppLanguage.Get("Startup.BackupComplete");
         }
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
         catch (MirrorPulseControlException error)
         {
-            RecoveryBar.Message = ControlMessageText.Describe(error.Error.Code, AppLanguage.Text);
-            BackupCatalog.IsEnabled = true;
+            if (!_windowLifetime.IsCancellationRequested)
+            {
+                RecoveryBar.Message = ControlMessageText.Describe(error.Error.Code, AppLanguage.Text);
+                BackupCatalog.IsEnabled = true;
+            }
         }
     }
 

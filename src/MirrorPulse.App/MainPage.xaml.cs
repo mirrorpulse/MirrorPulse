@@ -25,6 +25,7 @@ public sealed partial class MainPage : Page
     private void Conflicts_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(NotificationsPage));
     private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
     private async void Reload_Click(object sender, RoutedEventArgs args) => await LoadAsync(reconnect: true);
+    internal Task RefreshAsync() => LoadAsync();
 
     private void GetStartedButton_Click(object sender, RoutedEventArgs e) =>
         Frame.Navigate(_hasDeployments ? typeof(InstalledAdaptersPage) : typeof(QuickStartPage));
