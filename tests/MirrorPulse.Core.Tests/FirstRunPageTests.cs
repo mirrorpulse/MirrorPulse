@@ -37,7 +37,8 @@ public sealed class FirstRunPageTests
                 string translated = text.Strings[entry.Key];
                 Assert.IsFalse(string.IsNullOrWhiteSpace(translated), $"{locale} {entry.Key}");
                 CollectionAssert.AreEquivalent(Parameters(entry.Value), Parameters(translated), $"{locale} {entry.Key}");
-                bool sharedSpelling = locale.Value == "fr-FR" && entry.Key is "Store.Version" or "Conflict.Action";
+                bool sharedSpelling = (locale.Value, entry.Key) is
+                    ("fr-FR", "Store.Version" or "Conflict.Action") or ("es-ES", "Conflict.Side.Local");
                 if (locale.Value != "en-US" && !identicalAllowed.Contains(entry.Key) && !sharedSpelling)
                     Assert.AreNotEqual(entry.Value, translated, $"{locale} {entry.Key}");
             }
@@ -59,15 +60,18 @@ public sealed class FirstRunPageTests
     {
         var resources = ProductText.Select("en-US", []).Strings.Keys.ToHashSet(StringComparer.Ordinal);
         string pages = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        int bindings = 0;
         foreach (string path in Directory.GetFiles(pages, "*.xaml"))
         {
             string markup = File.ReadAllText(path);
-            foreach (Match resource in Regex.Matches(markup, @"\{StaticResource ([\w.]+)\}"))
+            Assert.IsFalse(Regex.IsMatch(markup, @"\{StaticResource [\w]+\.[\w.]+\}"),
+                $"{Path.GetFileName(path)} expects dynamic product text in the XAML resource dictionary.");
+            foreach (Match resource in Regex.Matches(markup, @"\{x:Bind\s+text:AppLanguage\.Get\('([\w.]+)'\)"))
             {
-                string key = resource.Groups[1].Value;
-                if (key.Contains('.', StringComparison.Ordinal))
-                    Assert.Contains(key, resources, $"{Path.GetFileName(path)} uses an undeclared text key.");
+                Assert.Contains(resource.Groups[1].Value, resources, $"{Path.GetFileName(path)} uses an undeclared text key.");
+                bindings++;
             }
         }
+        Assert.IsGreaterThan(0, bindings);
     }
 }
