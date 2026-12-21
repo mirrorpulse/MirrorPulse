@@ -66,7 +66,10 @@ entering a credential. A configuration patch preserves omitted fields.
 
 ## Commands
 
-Global options precede the command. Use `--json` for automation, `--version`
+Global options precede the command. Use `--language LOCALE` to choose the
+language of help and localized messages for one run. For example, run
+`mp --language fr-FR --help`. JSON field names and error codes stay stable.
+Use `--json` for automation, `--version`
 for the version, and `-h` or `--help` for help. `--developer-mode` allows the
 configured development Host. Official package signature checks still apply.
 Use `--timeout SEC` to bound the whole invocation, including startup and observation.

@@ -6,6 +6,11 @@ directories, WebDAV, and SMB.
 
 ## Getting started
 
+Read the first-use guide in [English](docs/help/en-US.md),
+[中文](docs/help/zh-CN.md), [العربية](docs/help/ar-SA.md),
+[français](docs/help/fr-FR.md), [русский](docs/help/ru-RU.md), or
+[español](docs/help/es-ES.md).
+
 Use a Microsoft-supported Windows 11 desktop release, version 24H2 or later,
 and choose the package for your system's x64 or ARM64 architecture. See
 [Windows support](docs/windows-support.md).
