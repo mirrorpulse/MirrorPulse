@@ -77,7 +77,7 @@ public sealed record RootRegistration
     public DateTimeOffset RegisteredAt { get; }
     public RootIdentityScope IdentityScope { get; }
 
-    private static bool IsSafeDirectoryName(string? directoryName)
+    public static bool IsSafeDirectoryName(string? directoryName)
     {
         if (string.IsNullOrWhiteSpace(directoryName) || directoryName.Contains('/') || directoryName.Contains('\\'))
         {

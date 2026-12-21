@@ -65,8 +65,16 @@ try {
         foreach ($field in $fields.GetEnumerator()) {
             (Read-ValuePattern $field.Key).SetValue($field.Value)
         }
-        if ($StandardSyncPath -and (Find-Control 'SetupFolderPreview').Current.Name -ine $StandardSyncPath) {
-            throw 'The first-use form did not preview the exact deployment path.'
+        if ($StandardSyncPath) {
+            $preview = Find-Control 'SetupFolderPreview'
+            $until = [DateTime]::UtcNow.AddSeconds(10)
+            do {
+                if ($preview.Current.Name -ieq $StandardSyncPath) { break }
+                if ($process.HasExited -or [DateTime]::UtcNow -ge $until) {
+                    throw 'The first-use form did not preview the exact deployment path.'
+                }
+                Start-Sleep -Milliseconds 150
+            } while ($true)
         }
         Invoke-Control 'AdapterInstanceSave'
         if ($StandardSyncPath) {

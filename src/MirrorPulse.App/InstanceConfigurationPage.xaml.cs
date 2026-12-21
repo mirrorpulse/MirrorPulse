@@ -160,10 +160,10 @@ public sealed partial class InstanceConfigurationPage : Page
 
     private void PreviewFirstFolder(string root, string name)
     {
-        bool valid = name.Length > 0 && name == name.TrimEnd(' ', '.') &&
-            name.IndexOfAny(Path.GetInvalidFileNameChars()) == -1;
-        FirstFolderPreview.Visibility = valid ? Visibility.Visible : Visibility.Collapsed;
-        FirstFolderPreview.Text = valid ? Path.Combine(root, name) : string.Empty;
+        string? path = RootRegistration.IsSafeDirectoryName(name) ? Path.Combine(root, name) : null;
+        FirstFolderPreview.Text = path ?? string.Empty;
+        AutomationProperties.SetName(FirstFolderPreview, FirstFolderPreview.Text);
+        FirstFolderPreview.Visibility = path is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private readonly Dictionary<string, string> _savedLabels = new(StringComparer.Ordinal);
