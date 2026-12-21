@@ -15,6 +15,7 @@ internal static class DesktopEntryPoint
 
     internal static void Run()
     {
+        DesktopStartupDiagnostics.Stage = "ProcessEntry";
         try { RunDesktop(); }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
@@ -27,8 +28,9 @@ internal static class DesktopEntryPoint
     {
         DesktopStartupDiagnostics.Stage = "InitializeCom";
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        DesktopStartupDiagnostics.Stage = "RegisterInstance";
+        DesktopStartupDiagnostics.Stage = "ReadActivation";
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+        DesktopStartupDiagnostics.Stage = "RegisterInstance";
         var owner = AppInstance.FindOrRegisterForKey(ProductInfo.Edition.IdentityPrefix);
         if (!owner.IsCurrent)
         {
@@ -55,6 +57,7 @@ internal static class DesktopEntryPoint
         DesktopStartupDiagnostics.Stage = "StartXaml";
         Application.Start(_ =>
         {
+            DesktopStartupDiagnostics.Stage = "StartXamlCallback";
             var queue = DispatcherQueue.GetForCurrentThread();
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
             app = new App(activation);

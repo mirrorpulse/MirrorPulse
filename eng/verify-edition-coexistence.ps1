@@ -273,11 +273,11 @@ function Start-EditionWindow($Edition) {
         } while ([DateTime]::UtcNow -lt $deadline)
         throw 'The activated edition did not open a window.'
     } catch {
-        $log = Join-Path $local "Packages/$($Edition.Installed.PackageFamilyName)/LocalState/desktop-startup-failure.txt"
+        $log = Join-Path $local "Packages/$($Edition.Installed.PackageFamilyName)/LocalState/desktop-startup-status.txt"
         if (Test-Path -LiteralPath $log -PathType Leaf) {
             $diagnostic = Get-Content -LiteralPath $log -Raw
-            if ($diagnostic -cmatch '\A[A-Za-z]+ [A-Za-z0-9_.+]+ [A-F0-9]{8}\z') {
-                $evidence.desktopStartupStage = $diagnostic
+            if ($diagnostic -cmatch "\A$activationPid ([A-Za-z]+(?: [A-Za-z0-9_.+]+ [A-F0-9]{8})?)\z") {
+                $evidence.desktopStartupStage = $Matches[1]
             }
         }
         $crashes = Get-WinEvent -FilterHashtable @{ LogName='Application'; Id=1000,1026; StartTime=$attempt } `
@@ -290,7 +290,15 @@ function Start-EditionWindow($Edition) {
                 $managedFrames = @([regex]::Matches($event.Message, '(?m)^\s*at\s+((?:MirrorPulse|WinRT|Microsoft\.UI|Microsoft\.Windows|System)\.[A-Za-z_0-9.+<>`]+)\(') |
                     ForEach-Object { $_.Groups[1].Value } | Select-Object -First 20)
                 $codes = @([regex]::Matches($event.Message, '(?i)\b0x[0-9a-f]{8}\b') | ForEach-Object Value | Select-Object -Unique -First 8)
-                @{ id=$event.Id; exceptionTypes=$exceptionTypes; frames=$managedFrames; codes=$codes }
+                $module = if ($event.Id -eq 1000 -and $event.Properties.Count -gt 7) {
+                    $name = [string]$event.Properties[3].Value
+                    if ($name -cmatch '\A[A-Za-z0-9_.-]+\z') { $name }
+                }
+                $offset = if ($module) {
+                    $value = [string]$event.Properties[7].Value
+                    if ($value -cmatch '\A(?:0x)?[0-9A-Fa-f]{1,16}\z') { $value }
+                }
+                @{ id=$event.Id; module=$module; offset=$offset; exceptionTypes=$exceptionTypes; frames=$managedFrames; codes=$codes }
             }
         )
         throw
