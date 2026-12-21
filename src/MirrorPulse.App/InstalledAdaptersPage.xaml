@@ -3,6 +3,7 @@
     x:Class="MirrorPulse.App.InstalledAdaptersPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -15,10 +16,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid>
-            <TextBlock Text="{StaticResource Navigation.Adapters}" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Navigation.Adapters')}" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button Content="{StaticResource Sync.Status}" Click="SyncStatusButton_Click" />
-                <Button Content="{StaticResource Adapter.Install}" Style="{ThemeResource AccentButtonStyle}" Click="InstallAdapterButton_Click" />
+                <Button Content="{x:Bind text:AppLanguage.Get('Sync.Status')}" Click="SyncStatusButton_Click" />
+                <Button Content="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Style="{ThemeResource AccentButtonStyle}" Click="InstallAdapterButton_Click" />
             </StackPanel>
         </Grid>
         <Grid Grid.Row="1" ColumnSpacing="12">
@@ -27,22 +28,22 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="Search" PlaceholderText="{StaticResource Adapters.Search}" TextChanged="SearchChanged"
-                     AutomationProperties.Name="{StaticResource Adapters.SearchName}" AutomationProperties.AutomationId="AdapterSearch" />
+            <TextBox x:Name="Search" PlaceholderText="{x:Bind text:AppLanguage.Get('Adapters.Search')}" TextChanged="SearchChanged"
+                     AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.SearchName')}" AutomationProperties.AutomationId="AdapterSearch" />
             <ComboBox x:Name="Sort" Grid.Column="1" SelectedIndex="0" MinWidth="156" SelectionChanged="SortChanged"
-                      AutomationProperties.Name="{StaticResource Adapters.Sort}" AutomationProperties.AutomationId="AdapterSort">
-                <ComboBoxItem Content="{StaticResource Adapters.Name}" />
-                <ComboBoxItem Content="{StaticResource Adapters.Newest}" />
-                <ComboBoxItem Content="{StaticResource Home.Attention}" />
+                      AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.Sort')}" AutomationProperties.AutomationId="AdapterSort">
+                <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Adapters.Name')}" />
+                <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Adapters.Newest')}" />
+                <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Home.Attention')}" />
             </ComboBox>
-            <Button Grid.Column="2" Click="Refresh_Click" AutomationProperties.Name="{StaticResource Adapters.Refresh}" ToolTipService.ToolTip="Refresh">
+            <Button Grid.Column="2" Click="Refresh_Click" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.Refresh')}" ToolTipService.ToolTip="Refresh">
                 <SymbolIcon Symbol="Refresh" />
             </Button>
         </Grid>
         <InfoBar Grid.Row="2" x:Name="Notice" IsOpen="False" IsClosable="True" />
         <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="10">
-                <TextBlock x:Name="EmptyStateText" Text="{StaticResource Adapters.Empty}" TextWrapping="Wrap" Visibility="Collapsed" />
+                <TextBlock x:Name="EmptyStateText" Text="{x:Bind text:AppLanguage.Get('Adapters.Empty')}" TextWrapping="Wrap" Visibility="Collapsed" />
                 <StackPanel x:Name="InstalledAdaptersList" Spacing="10" AutomationProperties.AutomationId="AdapterInstallations" />
             </StackPanel>
         </ScrollViewer>

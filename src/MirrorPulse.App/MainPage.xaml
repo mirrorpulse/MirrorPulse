@@ -3,6 +3,7 @@
     x:Class="MirrorPulse.App.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:MirrorPulse.App"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -11,25 +12,25 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="880" Spacing="16" Padding="24,28">
             <TextBlock x:Name="Welcome" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
-            <ProgressBar x:Name="HomeProgress" IsIndeterminate="True" AutomationProperties.Name="{StaticResource Home.Reading}" />
+            <ProgressBar x:Name="HomeProgress" IsIndeterminate="True" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Home.Reading')}" />
             <TextBlock x:Name="StartupStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <StackPanel Spacing="8">
-                <Button x:Name="GetStartedButton" Content="{StaticResource QuickStart.Title}" Click="GetStartedButton_Click"
+                <Button x:Name="GetStartedButton" Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="GetStartedButton_Click"
                         Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="GetStarted" />
-                <Button x:Name="Reload" Content="{StaticResource Common.Refresh}" Click="Reload_Click" AutomationProperties.AutomationId="HomeRefresh" />
+                <Button x:Name="Reload" Content="{x:Bind text:AppLanguage.Get('Common.Refresh')}" Click="Reload_Click" AutomationProperties.AutomationId="HomeRefresh" />
             </StackPanel>
             <StackPanel x:Name="Overview" Visibility="Collapsed" Spacing="12">
-                <TextBlock Text="{StaticResource Home.Sync}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock Text="{x:Bind text:AppLanguage.Get('Home.Sync')}" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <TextBlock x:Name="Counts" TextWrapping="Wrap" AutomationProperties.AutomationId="HomeCounts" />
                 <StackPanel Spacing="8">
-                    <Button Content="{StaticResource Home.SyncDetails}" Click="Sync_Click" AutomationProperties.AutomationId="HomeSync" />
-                    <Button Content="{StaticResource Navigation.Conflicts}" Click="Conflicts_Click" />
+                    <Button Content="{x:Bind text:AppLanguage.Get('Home.SyncDetails')}" Click="Sync_Click" AutomationProperties.AutomationId="HomeSync" />
+                    <Button Content="{x:Bind text:AppLanguage.Get('Navigation.Conflicts')}" Click="Conflicts_Click" />
                 </StackPanel>
-                <InfoBar x:Name="Attention" Severity="Warning" IsClosable="False" Title="{StaticResource Home.Attention}" />
+                <InfoBar x:Name="Attention" Severity="Warning" IsClosable="False" Title="{x:Bind text:AppLanguage.Get('Home.Attention')}" />
                 <StackPanel x:Name="Deployments" Spacing="8" />
             </StackPanel>
-            <InfoBar IsOpen="True" Severity="Informational" Title="{StaticResource Privacy.LocalOnly}"
-                     Message="{StaticResource Home.PrivacyDetail}" />
+            <InfoBar IsOpen="True" Severity="Informational" Title="{x:Bind text:AppLanguage.Get('Privacy.LocalOnly')}"
+                     Message="{x:Bind text:AppLanguage.Get('Home.PrivacyDetail')}" />
         </StackPanel>
     </ScrollViewer>
 </Page>

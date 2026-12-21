@@ -3,20 +3,21 @@
     x:Class="MirrorPulse.App.AdapterInstallPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-            <TextBlock Text="{StaticResource Adapter.Install}" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock x:Name="EditionNotice" Text="{StaticResource Install.Choose}" TextWrapping="Wrap" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock x:Name="EditionNotice" Text="{x:Bind text:AppLanguage.Get('Install.Choose')}" TextWrapping="Wrap" />
             <TextBox x:Name="PackagePathTextBox" AutomationProperties.AutomationId="PackagePathTextBox"
-                     Header="{StaticResource Install.Package}" PlaceholderText="C:\Path\to\Adapter.mpadapter" FlowDirection="LeftToRight" />
+                     Header="{x:Bind text:AppLanguage.Get('Install.Package')}" PlaceholderText="C:\Path\to\Adapter.mpadapter" FlowDirection="LeftToRight" />
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button x:Name="BrowseButton" Content="{StaticResource Common.Browse}" Click="BrowseButton_Click" />
-                <Button x:Name="InstallButton" AutomationProperties.AutomationId="InstallButton" Content="{StaticResource Common.Install}" Click="InstallButton_Click" />
-                <Button x:Name="Dismiss" AutomationProperties.AutomationId="CancelInstall" Content="{StaticResource Common.Cancel}" Click="CancelButton_Click" />
+                <Button x:Name="BrowseButton" Content="{x:Bind text:AppLanguage.Get('Common.Browse')}" Click="BrowseButton_Click" />
+                <Button x:Name="InstallButton" AutomationProperties.AutomationId="InstallButton" Content="{x:Bind text:AppLanguage.Get('Common.Install')}" Click="InstallButton_Click" />
+                <Button x:Name="Dismiss" AutomationProperties.AutomationId="CancelInstall" Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelButton_Click" />
             </StackPanel>
             <TextBlock x:Name="InstallResult" TextWrapping="Wrap" />
             <InfoBar x:Name="InstallStatusBar" IsOpen="False" Severity="Informational" />

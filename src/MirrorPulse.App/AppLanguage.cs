@@ -10,6 +10,6 @@ internal static class AppLanguage
 
     internal static void SetPreference(string? culture) => WindowsProductPreferences.Write(ProductText.DisplayLanguagePreference, culture);
 
-    internal static string Get(string key) => Text.Get(key);
+    public static string Get(string key) => Text.Get(key);
     internal static string Format(string key, params object[] arguments) => Text.Format(key, arguments);
 }

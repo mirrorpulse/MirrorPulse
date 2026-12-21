@@ -3,15 +3,16 @@
     x:Class="MirrorPulse.App.DeveloperModePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
     <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-        <TextBlock Text="{StaticResource Trust.Title}" Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="{StaticResource Trust.Policy}" TextWrapping="Wrap" />
-        <ToggleSwitch x:Name="DeveloperModeToggle" Header="{StaticResource Trust.UnsignedAllow}" IsEnabled="False" />
-        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="{StaticResource Trust.Unsigned}" Message="Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter." />
+        <TextBlock Text="{x:Bind text:AppLanguage.Get('Trust.Title')}" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Trust.Policy')}" TextWrapping="Wrap" />
+        <ToggleSwitch x:Name="DeveloperModeToggle" Header="{x:Bind text:AppLanguage.Get('Trust.UnsignedAllow')}" IsEnabled="False" />
+        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="{x:Bind text:AppLanguage.Get('Trust.Unsigned')}" Message="Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter." />
         <TextBlock x:Name="DeveloperModeStatusText" TextWrapping="Wrap" />
     </StackPanel>
 </Page>

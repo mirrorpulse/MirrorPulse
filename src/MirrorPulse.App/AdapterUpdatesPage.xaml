@@ -3,26 +3,27 @@
     x:Class="MirrorPulse.App.AdapterUpdatesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
     <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-        <TextBlock Text="{StaticResource Updates.Title}" Style="{StaticResource TitleTextBlockStyle}" />
-        <TextBlock Text="{StaticResource Updates.Explain}" TextWrapping="Wrap" />
+        <TextBlock Text="{x:Bind text:AppLanguage.Get('Updates.Title')}" Style="{StaticResource TitleTextBlockStyle}" />
+        <TextBlock Text="{x:Bind text:AppLanguage.Get('Updates.Explain')}" TextWrapping="Wrap" />
         <Grid ColumnSpacing="24" RowSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="{StaticResource Updates.Installed}" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Updates.Installed')}" />
             <TextBlock Grid.Column="1" x:Name="InstalledVersionText" Text="—" />
-            <TextBlock Grid.Row="1" Text="{StaticResource Updates.Latest}" />
+            <TextBlock Grid.Row="1" Text="{x:Bind text:AppLanguage.Get('Updates.Latest')}" />
             <TextBlock Grid.Row="1" Grid.Column="1" x:Name="LatestVersionText" Text="—" />
         </Grid>
         <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button x:Name="CheckForUpdatesButton" Content="{StaticResource Store.Check}" Click="CheckForUpdatesButton_Click" />
-            <Button x:Name="UpdateButton" Content="{StaticResource Common.Update}" IsEnabled="False" Click="UpdateButton_Click" />
+            <Button x:Name="CheckForUpdatesButton" Content="{x:Bind text:AppLanguage.Get('Store.Check')}" Click="CheckForUpdatesButton_Click" />
+            <Button x:Name="UpdateButton" Content="{x:Bind text:AppLanguage.Get('Common.Update')}" IsEnabled="False" Click="UpdateButton_Click" />
         </StackPanel>
         <InfoBar x:Name="UpdateStatusBar" IsOpen="False" Severity="Informational" />
     </StackPanel>

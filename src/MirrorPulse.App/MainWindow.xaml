@@ -3,6 +3,7 @@
     x:Class="MirrorPulse.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:MirrorPulse.App"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -33,14 +34,14 @@
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="Back_Invoked" />
             </NavigationView.KeyboardAccelerators>
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="HomeRoute" Content="{StaticResource Navigation.Home}" Icon="Home" AutomationProperties.AutomationId="ShellHome" />
-                <NavigationViewItem x:Name="ConflictRoute" Content="{StaticResource Navigation.Conflicts}" Icon="Flag" AutomationProperties.AutomationId="ShellConflicts" />
-                <NavigationViewItem x:Name="MarketRoute" Content="{StaticResource Navigation.Market}" Icon="Shop" AutomationProperties.AutomationId="ShellMarket" />
-                <NavigationViewItem x:Name="AdaptersRoute" Content="{StaticResource Navigation.Adapters}" Icon="Folder" AutomationProperties.AutomationId="ShellAdapters" />
+                <NavigationViewItem x:Name="HomeRoute" Content="{x:Bind text:AppLanguage.Get('Navigation.Home')}" Icon="Home" AutomationProperties.AutomationId="ShellHome" />
+                <NavigationViewItem x:Name="ConflictRoute" Content="{x:Bind text:AppLanguage.Get('Navigation.Conflicts')}" Icon="Flag" AutomationProperties.AutomationId="ShellConflicts" />
+                <NavigationViewItem x:Name="MarketRoute" Content="{x:Bind text:AppLanguage.Get('Navigation.Market')}" Icon="Shop" AutomationProperties.AutomationId="ShellMarket" />
+                <NavigationViewItem x:Name="AdaptersRoute" Content="{x:Bind text:AppLanguage.Get('Navigation.Adapters')}" Icon="Folder" AutomationProperties.AutomationId="ShellAdapters" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Name="SettingsRoute" Content="{StaticResource Settings.Title}" Icon="Setting" AutomationProperties.AutomationId="ShellSettings" />
-                <NavigationViewItem x:Name="AboutRoute" Content="{StaticResource Navigation.About}" Icon="Help" AutomationProperties.AutomationId="ShellAbout" />
+                <NavigationViewItem x:Name="SettingsRoute" Content="{x:Bind text:AppLanguage.Get('Settings.Title')}" Icon="Setting" AutomationProperties.AutomationId="ShellSettings" />
+                <NavigationViewItem x:Name="AboutRoute" Content="{x:Bind text:AppLanguage.Get('Navigation.About')}" Icon="Help" AutomationProperties.AutomationId="ShellAbout" />
             </NavigationView.FooterMenuItems>
             <Grid>
                 <Grid.RowDefinitions>
@@ -51,18 +52,18 @@
                 <InfoBar x:Name="OperationBar" IsOpen="False" IsClosable="False"
                          AutomationProperties.AutomationId="OperationStatus" AutomationProperties.LiveSetting="Polite">
                     <InfoBar.ActionButton>
-                        <Button x:Name="CancelOperation" Content="{StaticResource Common.Cancel}" Click="CancelOperation_Click" />
+                        <Button x:Name="CancelOperation" Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelOperation_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <InfoBar x:Name="RecoveryBar" Grid.Row="1" IsOpen="False" Severity="Error"
                          AutomationProperties.AutomationId="CatalogRecovery" AutomationProperties.LiveSetting="Assertive">
                     <InfoBar.ActionButton>
-                        <Button x:Name="BackupCatalog" Content="{StaticResource Startup.Backup}" Click="BackupCatalog_Click" />
+                        <Button x:Name="BackupCatalog" Content="{x:Bind text:AppLanguage.Get('Startup.Backup')}" Click="BackupCatalog_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
                 <Frame x:Name="RootFrame" Grid.Row="2" />
             </Grid>
         </NavigationView>
-        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{StaticResource Startup.Wait}" />
+        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />
     </Grid>
 </Window>

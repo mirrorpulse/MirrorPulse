@@ -2,7 +2,8 @@
 <Page
     x:Class="MirrorPulse.App.AboutPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App">
     <ScrollViewer>
         <StackPanel Padding="32" Spacing="12">
             <TextBlock x:Name="ProductTitle" AutomationProperties.AutomationId="AboutProduct" FontSize="28" TextWrapping="Wrap" />
@@ -10,12 +11,13 @@
             <TextBlock Text="MirrorPulse Team" AutomationProperties.AutomationId="AboutTeam" />
             <TextBlock x:Name="PackageIdentity" FlowDirection="LeftToRight" AutomationProperties.AutomationId="AboutPackage"
                        IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-            <Button x:Name="CheckForUpdates" Content="{StaticResource Store.Check}" Click="CheckForUpdates_Click"
+            <Button x:Name="CheckForUpdates" Content="{x:Bind text:AppLanguage.Get('Store.Check')}" Click="CheckForUpdates_Click"
                     AutomationProperties.AutomationId="StoreUpdateCheck" />
-            <Button x:Name="CancelCheck" Content="{StaticResource Common.Cancel}" Click="CancelCheck_Click" Visibility="Collapsed" />
+            <Button x:Name="CancelCheck" Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelCheck_Click" Visibility="Collapsed" />
             <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="StoreUpdateState" />
-            <Button x:Name="OpenStore" Content="{StaticResource Store.Open}" Click="OpenStore_Click" Visibility="Collapsed" />
+            <Button x:Name="OpenStore" Content="{x:Bind text:AppLanguage.Get('Store.Open')}" Click="OpenStore_Click" Visibility="Collapsed"
+                    AutomationProperties.AutomationId="OpenStoreListing" />
         </StackPanel>
     </ScrollViewer>
 </Page>

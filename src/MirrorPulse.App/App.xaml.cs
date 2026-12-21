@@ -39,9 +39,10 @@ public partial class App : Application
         MirrorPulsePackagedShellProbeProgress.RecordFromEnvironment(MirrorPulsePackagedShellProbeStage.AppConstructing);
 #endif
         InitializeComponent();
-        DesktopStartupDiagnostics.Stage = "LoadProductResources";
-        foreach (var (key, value) in AppLanguage.Text.Strings)
-            Resources[key] = value;
+        DesktopStartupDiagnostics.Stage = "SelectProductLanguage";
+        var text = AppLanguage.Text;
+        DesktopStartupDiagnostics.Stage = "LoadProductCatalog";
+        _ = text.Strings;
 #if MIRRORPULSE_SHELL_PROBE
         MirrorPulsePackagedShellProbeProgress.RecordFromEnvironment(MirrorPulsePackagedShellProbeStage.AppInitialized);
 #endif

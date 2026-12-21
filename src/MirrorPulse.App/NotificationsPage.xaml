@@ -3,6 +3,7 @@
     x:Class="MirrorPulse.App.NotificationsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:text="using:MirrorPulse.App"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -10,34 +11,34 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="14" Padding="28" MaxWidth="940" HorizontalAlignment="Stretch">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="{StaticResource Common.Back}" Click="Back_Click" />
-                <TextBlock Text="{StaticResource Navigation.Conflicts}" Style="{StaticResource TitleTextBlockStyle}" />
+                <Button Content="{x:Bind text:AppLanguage.Get('Common.Back')}" Click="Back_Click" />
+                <TextBlock Text="{x:Bind text:AppLanguage.Get('Navigation.Conflicts')}" Style="{StaticResource TitleTextBlockStyle}" />
             </StackPanel>
             <ToggleSwitch x:Name="ShowHistory" AutomationProperties.AutomationId="ConflictHistory"
-                          OnContent="{StaticResource Conflict.History}" OffContent="{StaticResource Conflict.Pending}" Toggled="History_Toggled" />
-            <TextBox x:Name="Filter" PlaceholderText="{StaticResource Conflict.Filter}" TextChanged="Filter_Changed" />
+                          OnContent="{x:Bind text:AppLanguage.Get('Conflict.History')}" OffContent="{x:Bind text:AppLanguage.Get('Conflict.Pending')}" Toggled="History_Toggled" />
+            <TextBox x:Name="Filter" PlaceholderText="{x:Bind text:AppLanguage.Get('Conflict.Filter')}" TextChanged="Filter_Changed" />
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="{StaticResource Common.Refresh}" Click="Refresh_Click" />
-                <Button x:Name="Previous" Content="{StaticResource Common.Previous}" Click="Previous_Click" IsEnabled="False" />
-                <Button x:Name="Next" Content="{StaticResource Common.Next}" Click="Next_Click" IsEnabled="False" />
+                <Button Content="{x:Bind text:AppLanguage.Get('Common.Refresh')}" Click="Refresh_Click" />
+                <Button x:Name="Previous" Content="{x:Bind text:AppLanguage.Get('Common.Previous')}" Click="Previous_Click" IsEnabled="False" />
+                <Button x:Name="Next" Content="{x:Bind text:AppLanguage.Get('Common.Next')}" Click="Next_Click" IsEnabled="False" />
                 <TextBlock x:Name="CountText" VerticalAlignment="Center" />
             </StackPanel>
             <ListView x:Name="NotificationsList" MaxHeight="250" SelectionMode="Single" SelectionChanged="Selected_Changed"
-                      AutomationProperties.Name="{StaticResource Conflict.Pending}" />
+                      AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Conflict.Pending')}" />
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
                 <StackPanel Spacing="10">
-                    <TextBlock x:Name="SelectionTitle" AutomationProperties.AutomationId="ConflictTitle" Text="{StaticResource Conflict.Select}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SelectionTitle" AutomationProperties.AutomationId="ConflictTitle" Text="{x:Bind text:AppLanguage.Get('Conflict.Select')}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                     <TextBlock x:Name="Detail" AutomationProperties.AutomationId="ConflictDetail" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="Snooze" Content="{StaticResource Conflict.Remind}" Click="Snooze_Click" IsEnabled="False" />
-                        <Button x:Name="Cancel" Content="{StaticResource Conflict.CancelQueued}" Click="Cancel_Click" Visibility="Collapsed" />
+                        <Button x:Name="Snooze" Content="{x:Bind text:AppLanguage.Get('Conflict.Remind')}" Click="Snooze_Click" IsEnabled="False" />
+                        <Button x:Name="Cancel" Content="{x:Bind text:AppLanguage.Get('Conflict.CancelQueued')}" Click="Cancel_Click" Visibility="Collapsed" />
                     </StackPanel>
                     <StackPanel x:Name="Actions" Spacing="10" Visibility="Collapsed">
-                        <ComboBox x:Name="Choice" Header="{StaticResource Conflict.Action}" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
-                        <ComboBox x:Name="ArchiveSide" Header="{StaticResource Conflict.CopyVersion}" Visibility="Collapsed" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="Choice" Header="{x:Bind text:AppLanguage.Get('Conflict.Action')}" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="ArchiveSide" Header="{x:Bind text:AppLanguage.Get('Conflict.CopyVersion')}" Visibility="Collapsed" HorizontalAlignment="Stretch" />
                         <TextBox x:Name="Destination" Visibility="Collapsed" FlowDirection="LeftToRight"
-                                 PlaceholderText="{StaticResource Conflict.CopyPath}" />
-                        <Button x:Name="Apply" Content="{StaticResource Conflict.Apply}" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
+                                 PlaceholderText="{x:Bind text:AppLanguage.Get('Conflict.CopyPath')}" />
+                        <Button x:Name="Apply" Content="{x:Bind text:AppLanguage.Get('Conflict.Apply')}" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
