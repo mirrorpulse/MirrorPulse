@@ -594,4 +594,64 @@
   <data name="Error.CatalogRecovery" xml:space="preserve">
     <value>Keep the database and backups. Contact support before changing the stored schema.</value>
   </data>
+  <data name="ConflictReason.ConflictUploadRequired" xml:space="preserve">
+    <value>This action needs an original upload from this device.</value>
+  </data>
+  <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
+    <value>MirrorPulse could not verify the original operation and file identity.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
+    <value>MirrorPulse could not verify the remote object for this choice.</value>
+  </data>
+  <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
+    <value>This action is unavailable for directories.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
+    <value>MirrorPulse needs a verified remote version for this choice.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
+    <value>This deployment is unavailable.</value>
+  </data>
+  <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
+    <value>This conflict is no longer pending.</value>
+  </data>
+  <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
+    <value>Another choice is already being processed.</value>
+  </data>
+  <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
+    <value>The previous choice is still being verified. Its outcome remains pending.</value>
+  </data>
+  <data name="ConflictReason.ConflictSnapshotChanged" xml:space="preserve">
+    <value>This conflict changed. Open it again before choosing an action.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeletionConfirmationRequired" xml:space="preserve">
+    <value>Open the current conflict and explicitly confirm the deletion.</value>
+  </data>
+  <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
+    <value>MirrorPulse could not verify the requirements for this choice.</value>
+  </data>
+  <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
+    <value>The directory archive is ready. The conflict still needs a choice.</value>
+  </data>
+  <data name="Conflict.UnavailableActions" xml:space="preserve">
+    <value>Unavailable ({0}). {1}</value>
+  </data>
+  <data name="Health.MissingConfiguration" xml:space="preserve">
+    <value>A required setting is missing.</value>
+  </data>
+  <data name="Health.InvalidConfiguration" xml:space="preserve">
+    <value>A setting needs to be corrected.</value>
+  </data>
+  <data name="Health.MissingCredential" xml:space="preserve">
+    <value>A credential is required.</value>
+  </data>
+  <data name="Health.ExpiredCredential" xml:space="preserve">
+    <value>A credential expired. Replace it or authorize again.</value>
+  </data>
+  <data name="Health.SourceUnavailable" xml:space="preserve">
+    <value>The source is unavailable.</value>
+  </data>
+  <data name="Health.WorkerFailure" xml:space="preserve">
+    <value>The Adapter reported a Worker failure.</value>
+  </data>
 </root>

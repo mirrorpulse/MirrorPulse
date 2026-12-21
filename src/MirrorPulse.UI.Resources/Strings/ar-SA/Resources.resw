@@ -594,4 +594,64 @@
   <data name="Error.CatalogRecovery" xml:space="preserve">
     <value>احتفظ بقاعدة البيانات والنسخ الاحتياطية. اتصل بالدعم قبل تغيير المخطط المخزّن.</value>
   </data>
+  <data name="ConflictReason.ConflictUploadRequired" xml:space="preserve">
+    <value>يتطلب هذا الإجراء عملية رفع أصلية من هذا الجهاز.</value>
+  </data>
+  <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
+    <value>تعذر على MirrorPulse التحقق من العملية الأصلية وهوية الملف.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
+    <value>تعذر على MirrorPulse التحقق من العنصر البعيد لهذا الإجراء.</value>
+  </data>
+  <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
+    <value>هذا الإجراء غير متاح للمجلدات.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
+    <value>يتطلب هذا الإجراء إصدارًا بعيدًا تم التحقق منه.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
+    <value>هذا النشر غير متاح.</value>
+  </data>
+  <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
+    <value>لم يعد هذا التعارض معلّقًا.</value>
+  </data>
+  <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
+    <value>هناك إجراء آخر قيد المعالجة.</value>
+  </data>
+  <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
+    <value>لا يزال التحقق من الإجراء السابق جاريًا والنتيجة معلّقة.</value>
+  </data>
+  <data name="ConflictReason.ConflictSnapshotChanged" xml:space="preserve">
+    <value>تغيّر هذا التعارض. افتحه مجددًا قبل اختيار إجراء.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeletionConfirmationRequired" xml:space="preserve">
+    <value>افتح التعارض الحالي وأكّد الحذف صراحةً.</value>
+  </data>
+  <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
+    <value>تعذر على MirrorPulse التحقق من شروط هذا الإجراء.</value>
+  </data>
+  <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
+    <value>أرشيف المجلد جاهز. لا يزال التعارض بانتظار قرار.</value>
+  </data>
+  <data name="Conflict.UnavailableActions" xml:space="preserve">
+    <value>غير متاح ({0}). {1}</value>
+  </data>
+  <data name="Health.MissingConfiguration" xml:space="preserve">
+    <value>أحد الإعدادات المطلوبة مفقود.</value>
+  </data>
+  <data name="Health.InvalidConfiguration" xml:space="preserve">
+    <value>أحد الإعدادات يحتاج إلى تصحيح.</value>
+  </data>
+  <data name="Health.MissingCredential" xml:space="preserve">
+    <value>بيانات الاعتماد مطلوبة.</value>
+  </data>
+  <data name="Health.ExpiredCredential" xml:space="preserve">
+    <value>انتهت صلاحية بيانات الاعتماد. استبدلها أو فوّض من جديد.</value>
+  </data>
+  <data name="Health.SourceUnavailable" xml:space="preserve">
+    <value>المصدر غير متاح.</value>
+  </data>
+  <data name="Health.WorkerFailure" xml:space="preserve">
+    <value>أبلغ المهايئ عن تعطل العامل.</value>
+  </data>
 </root>

@@ -594,4 +594,64 @@
   <data name="Error.CatalogRecovery" xml:space="preserve">
     <value>保留数据库和备份。在更改存储架构前联系支持。</value>
   </data>
+  <data name="ConflictReason.ConflictUploadRequired" xml:space="preserve">
+    <value>此操作需要本设备的原始上传记录。</value>
+  </data>
+  <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
+    <value>MirrorPulse 无法验证原始操作和文件身份。</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
+    <value>MirrorPulse 无法验证此选择对应的远端对象。</value>
+  </data>
+  <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
+    <value>目录无法执行此操作。</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
+    <value>此选择需要经验证的远端版本。</value>
+  </data>
+  <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
+    <value>此部署暂不可用。</value>
+  </data>
+  <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
+    <value>此冲突已不在待处理状态。</value>
+  </data>
+  <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
+    <value>正在处理另一项选择。</value>
+  </data>
+  <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
+    <value>仍在核对上一次选择，其结果仍待确认。</value>
+  </data>
+  <data name="ConflictReason.ConflictSnapshotChanged" xml:space="preserve">
+    <value>此冲突已更新。重新打开后再选择操作。</value>
+  </data>
+  <data name="ConflictReason.ConflictDeletionConfirmationRequired" xml:space="preserve">
+    <value>请打开当前冲突并明确确认删除。</value>
+  </data>
+  <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
+    <value>MirrorPulse 无法验证此选择的执行条件。</value>
+  </data>
+  <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
+    <value>目录归档已就绪。仍需选择如何处理冲突。</value>
+  </data>
+  <data name="Conflict.UnavailableActions" xml:space="preserve">
+    <value>无法执行（{0}）。{1}</value>
+  </data>
+  <data name="Health.MissingConfiguration" xml:space="preserve">
+    <value>缺少必填设置。</value>
+  </data>
+  <data name="Health.InvalidConfiguration" xml:space="preserve">
+    <value>请更正一项设置。</value>
+  </data>
+  <data name="Health.MissingCredential" xml:space="preserve">
+    <value>需要填写凭据。</value>
+  </data>
+  <data name="Health.ExpiredCredential" xml:space="preserve">
+    <value>凭据已过期。请更换凭据或重新授权。</value>
+  </data>
+  <data name="Health.SourceUnavailable" xml:space="preserve">
+    <value>来源暂不可用。</value>
+  </data>
+  <data name="Health.WorkerFailure" xml:space="preserve">
+    <value>适配器报告 Worker 故障。</value>
+  </data>
 </root>

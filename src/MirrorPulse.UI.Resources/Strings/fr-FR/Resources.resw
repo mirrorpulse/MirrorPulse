@@ -594,4 +594,64 @@
   <data name="Error.CatalogRecovery" xml:space="preserve">
     <value>Conservez la base de données et les sauvegardes. Contactez l’assistance avant de modifier le schéma enregistré.</value>
   </data>
+  <data name="ConflictReason.ConflictUploadRequired" xml:space="preserve">
+    <value>Cette action nécessite un envoi d’origine depuis cet appareil.</value>
+  </data>
+  <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
+    <value>MirrorPulse n’a pas pu vérifier l’opération d’origine ni l’identité du fichier.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
+    <value>MirrorPulse n’a pas pu vérifier l’objet distant correspondant à ce choix.</value>
+  </data>
+  <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
+    <value>Cette action est indisponible pour les dossiers.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
+    <value>Ce choix nécessite une version distante vérifiée.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
+    <value>Ce déploiement est indisponible.</value>
+  </data>
+  <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
+    <value>Ce conflit n’est plus en attente.</value>
+  </data>
+  <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
+    <value>Un autre choix est déjà en cours de traitement.</value>
+  </data>
+  <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
+    <value>Le choix précédent est toujours en cours de vérification. Son résultat reste en attente.</value>
+  </data>
+  <data name="ConflictReason.ConflictSnapshotChanged" xml:space="preserve">
+    <value>Ce conflit a changé. Rouvrez-le avant de choisir une action.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeletionConfirmationRequired" xml:space="preserve">
+    <value>Ouvrez le conflit actuel et confirmez explicitement la suppression.</value>
+  </data>
+  <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
+    <value>MirrorPulse n’a pas pu vérifier les conditions de ce choix.</value>
+  </data>
+  <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
+    <value>L’archive du dossier est prête. Le conflit attend encore une décision.</value>
+  </data>
+  <data name="Conflict.UnavailableActions" xml:space="preserve">
+    <value>Actions indisponibles ({0}). {1}</value>
+  </data>
+  <data name="Health.MissingConfiguration" xml:space="preserve">
+    <value>Un paramètre obligatoire est manquant.</value>
+  </data>
+  <data name="Health.InvalidConfiguration" xml:space="preserve">
+    <value>Un paramètre doit être corrigé.</value>
+  </data>
+  <data name="Health.MissingCredential" xml:space="preserve">
+    <value>Des identifiants sont nécessaires.</value>
+  </data>
+  <data name="Health.ExpiredCredential" xml:space="preserve">
+    <value>Des identifiants ont expiré. Remplacez-les ou autorisez de nouveau.</value>
+  </data>
+  <data name="Health.SourceUnavailable" xml:space="preserve">
+    <value>La source est indisponible.</value>
+  </data>
+  <data name="Health.WorkerFailure" xml:space="preserve">
+    <value>L’adaptateur a signalé une erreur de son processus.</value>
+  </data>
 </root>

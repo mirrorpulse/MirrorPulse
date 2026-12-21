@@ -594,4 +594,64 @@
   <data name="Error.CatalogRecovery" xml:space="preserve">
     <value>Conserva la base de datos y las copias de seguridad. Contacta con soporte antes de cambiar el esquema almacenado.</value>
   </data>
+  <data name="ConflictReason.ConflictUploadRequired" xml:space="preserve">
+    <value>Esta acción requiere una carga original desde este dispositivo.</value>
+  </data>
+  <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
+    <value>MirrorPulse no pudo verificar la operación original ni la identidad del archivo.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
+    <value>MirrorPulse no pudo verificar el objeto remoto para esta opción.</value>
+  </data>
+  <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
+    <value>Esta acción no está disponible para carpetas.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
+    <value>Esta opción requiere una versión remota verificada.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
+    <value>Esta implementación no está disponible.</value>
+  </data>
+  <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
+    <value>Este conflicto ya no está pendiente.</value>
+  </data>
+  <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
+    <value>Ya se está procesando otra opción.</value>
+  </data>
+  <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
+    <value>La opción anterior sigue en verificación y su resultado está pendiente.</value>
+  </data>
+  <data name="ConflictReason.ConflictSnapshotChanged" xml:space="preserve">
+    <value>El conflicto ha cambiado. Vuelve a abrirlo antes de elegir una acción.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeletionConfirmationRequired" xml:space="preserve">
+    <value>Abre el conflicto actual y confirma expresamente la eliminación.</value>
+  </data>
+  <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
+    <value>MirrorPulse no pudo verificar las condiciones de esta opción.</value>
+  </data>
+  <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
+    <value>El archivo de la carpeta está listo. El conflicto sigue pendiente de una decisión.</value>
+  </data>
+  <data name="Conflict.UnavailableActions" xml:space="preserve">
+    <value>Acciones no disponibles ({0}). {1}</value>
+  </data>
+  <data name="Health.MissingConfiguration" xml:space="preserve">
+    <value>Falta un ajuste obligatorio.</value>
+  </data>
+  <data name="Health.InvalidConfiguration" xml:space="preserve">
+    <value>Hay que corregir un ajuste.</value>
+  </data>
+  <data name="Health.MissingCredential" xml:space="preserve">
+    <value>Se necesitan credenciales.</value>
+  </data>
+  <data name="Health.ExpiredCredential" xml:space="preserve">
+    <value>Las credenciales han caducado. Sustitúyelas o vuelve a autorizar.</value>
+  </data>
+  <data name="Health.SourceUnavailable" xml:space="preserve">
+    <value>El origen no está disponible.</value>
+  </data>
+  <data name="Health.WorkerFailure" xml:space="preserve">
+    <value>El adaptador informó de un fallo en su proceso.</value>
+  </data>
 </root>

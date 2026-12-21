@@ -152,13 +152,13 @@ public sealed partial class NotificationsPage : Page
             SelectionTitle.Text = row.RelativePath;
             Detail.Text = $"{row.RootLabel}   {row.InstanceId}\n{row.Source}   {row.Reason}   {row.Status}\n" +
                 $"Local revision: {row.LocalRevision ?? "unknown"}\nRemote revision: {row.RemoteRevision ?? "unknown"}";
-            foreach (string reason in ConflictChoiceText.DescribeUnavailable(row))
+            foreach (string reason in ConflictChoiceText.DescribeUnavailable(row, AppLanguage.Text))
                 Detail.Text += $"\n{reason}";
             foreach (var copy in row.Copies ?? [])
                 Detail.Text += $"\n{copy.Side} copy: {copy.Path}\n{copy.Length} bytes   SHA-256 {copy.Sha256}";
             if (row.Operation is { } command)
             {
-                Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code) : "")}";
+                Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "")}";
                 if (command.PreservedPath is not null) Detail.Text += $"\nSaved to {command.PreservedPath}";
                 if (command.CommandId == _unconfirmed?.CommandId) _unconfirmed = null;
             }
@@ -223,7 +223,7 @@ public sealed partial class NotificationsPage : Page
             var result = await AppControl.Client.ResolveConflictAsync(request);
             if (result.ConflictCommand is not { } command || command.CommandId != request.CommandId || command.ConflictId != id)
                 throw new InvalidDataException();
-            Message.Text = $"{command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code) : "")}";
+            Message.Text = $"{command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "")}";
             _unconfirmed = null;
         });
     }

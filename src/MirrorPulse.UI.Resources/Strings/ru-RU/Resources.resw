@@ -594,4 +594,64 @@
   <data name="Error.CatalogRecovery" xml:space="preserve">
     <value>Сохраните базу и резервные копии. Обратитесь в поддержку перед изменением схемы хранения.</value>
   </data>
+  <data name="ConflictReason.ConflictUploadRequired" xml:space="preserve">
+    <value>Для этого действия нужна исходная отправка с данного устройства.</value>
+  </data>
+  <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
+    <value>MirrorPulse не удалось проверить исходную операцию и идентификатор файла.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
+    <value>MirrorPulse не удалось проверить удалённый объект для этого действия.</value>
+  </data>
+  <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
+    <value>Это действие недоступно для папок.</value>
+  </data>
+  <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
+    <value>Для этого действия нужна проверенная удалённая версия.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
+    <value>Это развёртывание недоступно.</value>
+  </data>
+  <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
+    <value>Этот конфликт больше не ожидает обработки.</value>
+  </data>
+  <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
+    <value>Другое решение уже обрабатывается.</value>
+  </data>
+  <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
+    <value>Предыдущее решение ещё проверяется. Результат остаётся в ожидании.</value>
+  </data>
+  <data name="ConflictReason.ConflictSnapshotChanged" xml:space="preserve">
+    <value>Конфликт изменился. Откройте его заново перед выбором действия.</value>
+  </data>
+  <data name="ConflictReason.ConflictDeletionConfirmationRequired" xml:space="preserve">
+    <value>Откройте текущий конфликт и явно подтвердите удаление.</value>
+  </data>
+  <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
+    <value>MirrorPulse не удалось проверить условия выбранного действия.</value>
+  </data>
+  <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
+    <value>Архив папки готов. Для конфликта всё ещё требуется решение.</value>
+  </data>
+  <data name="Conflict.UnavailableActions" xml:space="preserve">
+    <value>Действия недоступны ({0}). {1}</value>
+  </data>
+  <data name="Health.MissingConfiguration" xml:space="preserve">
+    <value>Отсутствует обязательная настройка.</value>
+  </data>
+  <data name="Health.InvalidConfiguration" xml:space="preserve">
+    <value>Нужно исправить настройку.</value>
+  </data>
+  <data name="Health.MissingCredential" xml:space="preserve">
+    <value>Требуются учётные данные.</value>
+  </data>
+  <data name="Health.ExpiredCredential" xml:space="preserve">
+    <value>Срок действия учётных данных истёк. Замените их или пройдите авторизацию повторно.</value>
+  </data>
+  <data name="Health.SourceUnavailable" xml:space="preserve">
+    <value>Источник недоступен.</value>
+  </data>
+  <data name="Health.WorkerFailure" xml:space="preserve">
+    <value>Адаптер сообщил об ошибке рабочего процесса.</value>
+  </data>
 </root>

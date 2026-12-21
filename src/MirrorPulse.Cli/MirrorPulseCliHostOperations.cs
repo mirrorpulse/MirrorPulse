@@ -749,7 +749,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
                         $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
                     if (selected.Snapshot is { } snapshot) human += $"\nSnapshot: {snapshot}";
-                    foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected))
+                    foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected, (output as LocalizedOutput)?.Text))
                         human += $"\n{reason}";
                     if (selected.DirectoryArchive)
                         human += "\nKeepBoth archives both directory trees in one ZIP. The conflict stays open for review.";
@@ -758,7 +758,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     if (selected.Operation is { } decision)
                     {
                         human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}";
-                        if (decision.ErrorCode is { } reasonCode) human += $"\n{ConflictChoiceText.Explain(reasonCode)}";
+                        if (decision.ErrorCode is { } reasonCode) human += $"\n{ConflictChoiceText.Explain(reasonCode, (output as LocalizedOutput)?.Text)}";
                     }
                     foreach (var copy in selected.Copies ?? [])
                         human += $"\n{copy.Side}  {copy.Path}  {copy.Length} bytes  SHA-256 {copy.Sha256}";
@@ -846,7 +846,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId} (operation {outcome.CommandId:D})" :
                             $"Conflict action {outcome.State}: {conflictId}; command {outcome.CommandId:D}";
                         if (outcome.PreservedPath is not null) human += $"\nSaved to {outcome.PreservedPath}";
-                        if (outcome.ErrorCode is { } outcomeCode) human += $"\n{ConflictChoiceText.Explain(outcomeCode)}";
+                        if (outcome.ErrorCode is { } outcomeCode) human += $"\n{ConflictChoiceText.Explain(outcomeCode, (output as LocalizedOutput)?.Text)}";
                         exitCode = outcome.State == "resolved" ? MirrorPulseControlExitCodes.Success :
                             outcome.State == "pending" ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Conflict;
                     }

@@ -188,14 +188,15 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
     }
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task FailedCommandUsesTheSharedExplanationAndKeepsItsMachineReason(bool json)
+    [DataRow(false, "en-US", "This conflict changed. Open it again before choosing an action.")]
+    [DataRow(false, "zh-CN", "此冲突已更新。重新打开后再选择操作。")]
+    [DataRow(true, "zh-CN", null)]
+    public async Task FailedCommandUsesTheSharedExplanationAndKeepsItsMachineReason(bool json, string language, string? explanation)
     {
         await using var fixture = await Fixture.OpenAsync(conflictCount: 1);
         string id = fixture.NewestFirst[0];
         var operation = Guid.NewGuid();
-        string[] resolve = ["--no-start", "conflict", "resolve", "--conflict-id", id, "--action", "Retry", "--operation-id", operation.ToString("D")];
+        string[] resolve = ["--no-start", "--language", language, "conflict", "resolve", "--conflict-id", id, "--action", "Retry", "--operation-id", operation.ToString("D")];
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exit = await MirrorPulseCliApplication.RunAsync(json ? ["--json", .. resolve] : resolve, output, error,
@@ -210,7 +211,7 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
             Assert.AreEqual("ConflictSnapshotChanged", reply.GetProperty("errorCode").GetString());
         }
         else
-            StringAssert.Contains(output.ToString(), ConflictChoiceText.Explain("ConflictSnapshotChanged"));
+            StringAssert.Contains(output.ToString(), explanation!);
     }
 
     private sealed class Fixture : IAsyncDisposable

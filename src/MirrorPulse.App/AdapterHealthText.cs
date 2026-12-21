@@ -7,16 +7,17 @@ internal static class AdapterHealthText
 {
     public static string Describe(MirrorPulseAdapterHealthIssue issue)
     {
-        string reason = issue.Reason switch
+        string key = issue.Reason switch
         {
-            AdapterHealthReason.MissingConfiguration => "A required setting is missing.",
-            AdapterHealthReason.InvalidConfiguration => "A setting needs to be corrected.",
-            AdapterHealthReason.MissingCredential => "A credential is required.",
-            AdapterHealthReason.ExpiredCredential => "A credential expired. Replace it or authorize again.",
-            AdapterHealthReason.SourceUnavailable => "The source is unavailable.",
-            _ => "The Adapter reported a Worker failure.",
+            AdapterHealthReason.MissingConfiguration => "Health.MissingConfiguration",
+            AdapterHealthReason.InvalidConfiguration => "Health.InvalidConfiguration",
+            AdapterHealthReason.MissingCredential => "Health.MissingCredential",
+            AdapterHealthReason.ExpiredCredential => "Health.ExpiredCredential",
+            AdapterHealthReason.SourceUnavailable => "Health.SourceUnavailable",
+            _ => "Health.WorkerFailure",
         };
-        string? field = issue.FieldLabel ?? issue.FieldKey;
+        string reason = AppLanguage.Get(key);
+        string? field = issue.FieldLabel ?? (issue.FieldKey is { } machineKey ? AppLanguage.Text.LeftToRight(machineKey) : null);
         return field is null ? reason : $"{field} · {reason}";
     }
 }
