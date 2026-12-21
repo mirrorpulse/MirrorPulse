@@ -16,6 +16,7 @@ public sealed partial class QuickStartPage : Page
 {
     private const string DismissedSetting = "QuickStartDismissed";
     private static bool _dismissedForSession;
+    private readonly DispatcherTimer _firstScan = new() { Interval = TimeSpan.FromSeconds(2) };
     private CancellationTokenSource? _request;
     private string? _instanceId;
     private string? _folder;
@@ -24,8 +25,13 @@ public sealed partial class QuickStartPage : Page
     {
         InitializeComponent();
         TitleText.Text = AppLanguage.Format("QuickStart.Welcome", ProductInfo.Name);
+        _firstScan.Tick += async (_, _) => await ReadAsync(reconnect: false);
         Loaded += async (_, _) => await ReadAsync(reconnect: false);
-        Unloaded += (_, _) => _request?.Cancel();
+        Unloaded += (_, _) =>
+        {
+            _firstScan.Stop();
+            _request?.Cancel();
+        };
     }
 
     internal static bool ShouldOffer => !_dismissedForSession && WindowsProductPreferences.Read(DismissedSetting) is null;
@@ -39,6 +45,7 @@ public sealed partial class QuickStartPage : Page
     private async Task ReadAsync(bool reconnect)
     {
         if (_request is not null) return;
+        _firstScan.Stop();
         using var request = new CancellationTokenSource();
         _request = request;
         Refresh.IsEnabled = Continue.IsEnabled = OpenFolder.IsEnabled = false;
@@ -99,9 +106,11 @@ public sealed partial class QuickStartPage : Page
             }
             else
             {
-                Status.Message = AppLanguage.Get(root?.NamespaceRecoveryCode is not null ? "QuickStart.Review" :
+                string waitMessage = root?.NamespaceRecoveryCode is not null ? "QuickStart.Review" :
                     !instance.Enabled ? "QuickStart.Disabled" : live?.HealthIssues?.Count > 0 ?
-                    "QuickStart.CheckSettings" : "QuickStart.SyncPending");
+                    "QuickStart.CheckSettings" : "QuickStart.SyncPending";
+                Status.Message = AppLanguage.Get(waitMessage);
+                if (waitMessage == "QuickStart.SyncPending") _firstScan.Start();
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }

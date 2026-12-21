@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using MirrorPulse.Core;
 
@@ -38,16 +39,20 @@ public sealed partial class AboutPage : Page
         OpenStore.Visibility = Visibility.Collapsed;
         _listing = null;
         UpdateStatus.Text = AppLanguage.Get("Store.Checking");
+        AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState.Checking");
         try
         {
             var result = await StoreUpdateCheck.CheckAsync(linked.Token);
             UpdateStatus.Text = AppLanguage.Get("Store." + result.State);
+            AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState." + result.State);
             _listing = result.Listing;
             OpenStore.Visibility = _listing is null ? Visibility.Collapsed : Visibility.Visible;
         }
         catch (OperationCanceledException)
         {
-            UpdateStatus.Text = AppLanguage.Get(request.IsCancellationRequested ? "Store.Cancelled" : "Store.Failed");
+            string state = request.IsCancellationRequested ? "Cancelled" : "Failed";
+            UpdateStatus.Text = AppLanguage.Get("Store." + state);
+            AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState." + state);
         }
         finally
         {

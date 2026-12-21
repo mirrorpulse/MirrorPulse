@@ -165,6 +165,21 @@ try {
         (Wait-NavigationControl 'AboutPackage').Current.Name -notlike '0B72358D-6DC9-479D-8C28-F0232B42A0B3*') {
         throw 'The About page did not identify the installed standard edition.'
     }
+    Invoke-NavigationControl 'StoreUpdateCheck'
+    $storeOutcomes = [System.Windows.Automation.OrCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.NotListed'),
+        [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.StoreUnavailable'))
+    $deadline = [DateTime]::UtcNow.AddSeconds(35)
+    do {
+        if ($process.HasExited) { throw 'The app exited during the Store update check.' }
+        $result = $window.FindFirst($tree, $storeOutcomes)
+        if ($result) { break }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'The sideloaded edition did not give a Store availability result.' }
+        Start-Sleep -Milliseconds 150
+    } while ($true)
+    $listing = $window.FindFirst($tree, [System.Windows.Automation.PropertyCondition]::new(
+        $element::AutomationIdProperty, 'OpenStoreListing'))
+    if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
     Invoke-NavigationControl 'ShellSettings'
     $null = Wait-NavigationControl 'ExportDiagnostics'
     $resize.Resize(540, 700)
