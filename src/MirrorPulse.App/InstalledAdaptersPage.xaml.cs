@@ -38,7 +38,7 @@ public sealed partial class InstalledAdaptersPage : Page
         }
         catch (Exception error)
         {
-            ShowNotice(error.Message, InfoBarSeverity.Error);
+            ShowNotice(FailureText(error), InfoBarSeverity.Error);
         }
         finally
         {
@@ -61,15 +61,14 @@ public sealed partial class InstalledAdaptersPage : Page
         var groups = AdapterDeploymentGroup.Read(_topology, Search.Text, (AdapterGroupSort)Sort.SelectedIndex);
         InstalledAdaptersList.Children.Clear();
         EmptyStateText.Visibility = groups.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyStateText.Text = _topology.Installations.Count == 0
-            ? "No Adapters are installed yet." : "No matches. Try another name, version or folder.";
+        EmptyStateText.Text = AppLanguage.Get(_topology.Installations.Count == 0 ? "Adapters.Empty" : "Adapters.NoMatches");
         foreach (var group in groups)
         {
             var content = new StackPanel { Spacing = 14 };
-            var versions = VersionList(group, 0, "Version for new deployment");
-            var create = ActionButton("New deployment", "AdapterInstanceCreate", () =>
+            var versions = VersionList(group, 0, AppLanguage.Get("Adapters.NewVersionLabel"));
+            var create = ActionButton(AppLanguage.Get("Adapters.NewDeployment"), "AdapterInstanceCreate", () =>
                 Frame.Navigate(typeof(InstanceConfigurationPage), group.Versions[versions.SelectedIndex].InstallId));
-            var uninstall = ActionButton("Uninstall", "AdapterVersionUninstall", async () =>
+            var uninstall = ActionButton(AppLanguage.Get("Adapters.Uninstall"), "AdapterVersionUninstall", async () =>
             {
                 if (versions.SelectedIndex >= 0)
                     await ConfirmUninstallAsync(group, group.Versions[versions.SelectedIndex]);
@@ -81,8 +80,9 @@ public sealed partial class InstalledAdaptersPage : Page
             var header = new StackPanel { Spacing = 3 };
             header.Children.Add(Heading(group.Title));
             int count = group.Deployments.Length;
-            header.Children.Add(Detail($"{group.AdapterId}  |  {group.Versions[0].Version}  |  {count} deployment{(count == 1 ? "" : "s")}" +
-                (group.NeedsAttention ? "  |  Needs attention" : "")));
+            header.Children.Add(Detail(AppLanguage.Format("Adapters.GroupSummary", MachineText(group.AdapterId),
+                MachineText(group.Versions[0].Version), count) +
+                (group.NeedsAttention ? "  |  " + AppLanguage.Get("Home.Attention") : "")));
             var package = new Expander
             {
                 Header = header,
@@ -102,16 +102,17 @@ public sealed partial class InstalledAdaptersPage : Page
     {
         var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
         AutomationProperties.SetAutomationId(panel, "AdapterDeployment." + item.InstanceId);
-        var configure = ActionButton("Configure", "AdapterInstanceConfigure",
+        var configure = ActionButton(AppLanguage.Get("Adapters.Configure"), "AdapterInstanceConfigure",
             () => Frame.Navigate(typeof(InstanceConfigurationPage), InstanceId.Parse(item.InstanceId)));
         configure.IsEnabled = item.ConfigurationRevision is not null;
-        var remove = ActionButton("Delete", "AdapterInstanceRemove", async () => await ConfirmRemovalAsync(item));
+        var remove = ActionButton(AppLanguage.Get("Adapters.Delete"), "AdapterInstanceRemove", async () => await ConfirmRemovalAsync(item));
         panel.Children.Add(Row(Heading(item.DisplayName), configure, remove));
         int current = Array.FindIndex(group.Versions, version => version.InstallId == item.InstallId);
         var state = item.Deployment;
         var folder = _topology!.Roots.FirstOrDefault(root => root.InstanceId == item.InstanceId)?.DirectoryName;
-        string running = state?.EffectiveVersion is { } live ? $" ({live})" : "";
-        panel.Children.Add(Detail($"{folder}  |  Selected {group.Versions[current].Version}  |  {state?.EffectiveState}{running}"));
+        string running = state?.EffectiveVersion is { } live ? $" ({MachineText(live)})" : "";
+        panel.Children.Add(Detail(AppLanguage.Format("Adapters.DeploymentSummary", MachineText(folder),
+            MachineText(group.Versions[current].Version), MachineText(state?.EffectiveState.ToString()), running)));
         if (item.HealthIssues is { Count: > 0 } issues)
         {
             panel.Children.Add(new InfoBar
@@ -119,36 +120,39 @@ public sealed partial class InstalledAdaptersPage : Page
                 IsOpen = true,
                 IsClosable = false,
                 Severity = InfoBarSeverity.Warning,
-                Title = issues.Any(issue => issue.RequiresConfiguration) ? "Configuration needs attention" : "Adapter health",
+                Title = AppLanguage.Get(issues.Any(issue => issue.RequiresConfiguration) ? "Adapters.HealthConfig" : "Adapters.Health"),
                 Message = string.Join(Environment.NewLine, issues.Select(AdapterHealthText.Describe)),
             });
         }
 
-        var toggle = new ToggleSwitch { IsOn = item.Enabled, OnContent = "Sync on", OffContent = "Sync off" };
+        var toggle = new ToggleSwitch
+        {
+            IsOn = item.Enabled, OnContent = AppLanguage.Get("Adapters.SyncOn"), OffContent = AppLanguage.Get("Adapters.SyncOff"),
+        };
         AutomationProperties.SetAutomationId(toggle, "AdapterEnableToggle");
-        AutomationProperties.SetName(toggle, "Synchronize " + item.DisplayName);
+        AutomationProperties.SetName(toggle, AppLanguage.Format("Adapters.SyncLabel", item.DisplayName));
         toggle.Toggled += async (_, _) => await RunAsync(async () =>
         {
             bool enabled = toggle.IsOn;
             await AppControl.Client.SetInstanceEnabledAsync(item.InstanceId, enabled);
-            return enabled ? "Synchronization enabled." : "Synchronization paused. Local files are retained.";
+            return AppLanguage.Get(enabled ? "Adapters.SyncOn" : "Adapters.SyncPaused");
         });
-        var check = ActionButton("Check for updates", "AdapterCheckUpdate", async () =>
+        var check = ActionButton(AppLanguage.Get("Adapters.CheckUpdate"), "AdapterCheckUpdate", async () =>
             await RunAsync(() => CheckUpdateAsync(item)));
         panel.Children.Add(Row(toggle, check));
         if (state?.EffectiveState is MirrorPulseDeploymentEffectiveState.Quarantined or MirrorPulseDeploymentEffectiveState.Failed)
-            panel.Children.Add(ActionButton("Retry Worker", "AdapterWorkerRetry", async () => await RunAsync(async () =>
+            panel.Children.Add(ActionButton(AppLanguage.Get("Adapters.RetryWorker"), "AdapterWorkerRetry", async () => await RunAsync(async () =>
             {
                 await AppControl.Client.RetryInstanceAsync(item.InstanceId);
-                return "Worker retry requested.";
+                return AppLanguage.Get("Adapters.RetryRequested");
             })));
         if (group.Versions.Length > 1)
         {
-            var choices = VersionList(group, current, "Version for " + item.DisplayName);
-            var apply = ActionButton("Switch version", "AdapterSwitchVersion", async () => await RunAsync(async () =>
+            var choices = VersionList(group, current, AppLanguage.Format("Adapters.DeployedVersionLabel", item.DisplayName));
+            var apply = ActionButton(AppLanguage.Get("Adapters.SwitchVersion"), "AdapterSwitchVersion", async () => await RunAsync(async () =>
             {
                 await AppControl.Client.SelectInstallationAsync(item.InstanceId, group.Versions[choices.SelectedIndex].InstallId);
-                return "The selected version was applied to this deployment.";
+                return AppLanguage.Get("Adapters.SwitchComplete");
             }));
             apply.IsEnabled = false;
             choices.SelectionChanged += (_, _) => apply.IsEnabled = choices.SelectedIndex >= 0 && choices.SelectedIndex != current;
@@ -162,24 +166,24 @@ public sealed partial class InstalledAdaptersPage : Page
         if (group.Deployments.Any(item => item.InstallId == selected.InstallId ||
             item.Deployment?.EffectiveInstallId == selected.InstallId))
         {
-            ShowNotice("Move deployments to another version and stop any remaining Workers first.", InfoBarSeverity.Warning);
+            ShowNotice(AppLanguage.Get("Adapters.VersionInUse"), InfoBarSeverity.Warning);
             return;
         }
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Uninstall {group.Title} {selected.Version}?",
-            Content = $"Only installation {selected.InstallId} will be removed. Other versions and remote files will stay in place.",
-            PrimaryButtonText = "Uninstall",
-            CloseButtonText = "Cancel",
+            Title = AppLanguage.Format("Adapters.UninstallTitle", group.Title, MachineText(selected.Version)),
+            Content = AppLanguage.Format("Adapters.UninstallEffect", MachineText(selected.InstallId)),
+            PrimaryButtonText = AppLanguage.Get("Adapters.Uninstall"),
+            CloseButtonText = AppLanguage.Get("Common.Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         await RunAsync(async () =>
         {
             await AppControl.Client.RemoveAdapterAsync(group.AdapterId, selected.InstallId);
-            return "Adapter version uninstalled.";
+            return AppLanguage.Get("Adapters.UninstallComplete");
         });
     }
 
@@ -187,7 +191,7 @@ public sealed partial class InstalledAdaptersPage : Page
     {
         if (item.Enabled)
         {
-            ShowNotice("Turn off synchronization before deleting this deployment.", InfoBarSeverity.Warning);
+            ShowNotice(AppLanguage.Get("Adapters.StopBeforeDelete"), InfoBarSeverity.Warning);
             return;
         }
         if (_busy) return;
@@ -196,7 +200,7 @@ public sealed partial class InstalledAdaptersPage : Page
         try { await AppControl.Client.PreviewInstanceRemovalAsync(item); }
         catch (Exception error)
         {
-            ShowNotice(error.Message, InfoBarSeverity.Warning);
+            ShowNotice(FailureText(error), InfoBarSeverity.Warning);
             return;
         }
         finally { _busy = false; IsEnabled = true; }
@@ -205,17 +209,17 @@ public sealed partial class InstalledAdaptersPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Delete {item.DisplayName}?",
-            Content = $"Settings and credentials will be removed. The folder {folder} will remain offline and its name stays reserved. Online-only files will be unavailable. Remote data and other deployments are unchanged.",
-            PrimaryButtonText = "Delete deployment",
-            CloseButtonText = "Cancel",
+            Title = AppLanguage.Format("Adapters.DeleteTitle", item.DisplayName),
+            Content = AppLanguage.Format("Adapters.DeleteEffect", MachineText(folder)),
+            PrimaryButtonText = AppLanguage.Get("Adapters.DeleteDeployment"),
+            CloseButtonText = AppLanguage.Get("Common.Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         await RunAsync(async () =>
         {
             await AppControl.Client.RemoveInstanceAsync(item, true);
-            return "Deployment removed. Local files were retained offline.";
+            return AppLanguage.Get("Adapters.DeleteComplete");
         });
     }
 
@@ -225,25 +229,30 @@ public sealed partial class InstalledAdaptersPage : Page
         if (check.OfferId is not { } offerId)
             return check.Availability switch
             {
-                AdapterUpdateAvailability.AlreadyInstalled => $"Version {check.AvailableVersion} is installed. Select it to switch this deployment.",
-                AdapterUpdateAvailability.Current => $"Version {check.CurrentVersion} is current.",
-                AdapterUpdateAvailability.Offline => "Start synchronization before checking for updates.",
-                _ => "This Adapter does not offer update checks.",
+                AdapterUpdateAvailability.AlreadyInstalled => AppLanguage.Format("Adapters.UpdateInstalled", MachineText(check.AvailableVersion)),
+                AdapterUpdateAvailability.Current => AppLanguage.Format("Adapters.UpdateCurrent", MachineText(check.CurrentVersion)),
+                AdapterUpdateAvailability.Offline => AppLanguage.Get("Adapters.UpdateOffline"),
+                _ => AppLanguage.Get("Adapters.UpdateUnsupported"),
             };
         if (!IsLoaded) return null;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Install Adapter version {check.AvailableVersion}?",
-            Content = $"Source: {check.Source}{Environment.NewLine}After installation, select the new version to switch this deployment.",
-            PrimaryButtonText = "Install version",
-            CloseButtonText = "Cancel",
+            Title = AppLanguage.Format("Adapters.UpdateTitle", MachineText(check.AvailableVersion)),
+            Content = AppLanguage.Format("Adapters.UpdateEffect", MachineText(check.Source)),
+            PrimaryButtonText = AppLanguage.Get("Common.Install"),
+            CloseButtonText = AppLanguage.Get("Common.Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return null;
         var installed = await AppControl.Client.InstallInstanceUpdateAsync(offerId);
-        return $"Installed version {installed.Version}. Select it to switch this deployment.";
+        return AppLanguage.Format("Adapters.UpdateInstalled", MachineText(installed.Version));
     }
+
+    private static string FailureText(Exception failure) => failure is MirrorPulseControlException control
+        ? ControlMessageText.Describe(control.Error.Code, AppLanguage.Text) : AppLanguage.Get("Error.General");
+
+    private static string MachineText(string? value) => value is null ? string.Empty : AppLanguage.Text.LeftToRight(value);
 
     private static TextBlock Heading(string text) => new() { Text = text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     private static TextBlock Detail(string text) => new() { Text = text, Opacity = 0.76, FontSize = 13, TextWrapping = TextWrapping.Wrap };

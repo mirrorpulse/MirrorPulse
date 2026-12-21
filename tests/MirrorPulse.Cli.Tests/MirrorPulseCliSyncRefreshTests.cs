@@ -47,9 +47,11 @@ public sealed class MirrorPulseCliSyncRefreshTests
     }
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public async Task SyncRefreshSendsTheRetryChoiceAndShowsTheRootStatus(bool force)
+    [DataRow(true, "en-US", "Pending uploads:", "Remote scan:", "Next attempt:", "Requested Enabled (2.0.0)")]
+    [DataRow(false, "fr-FR", "Téléversements en attente", "Analyse distante", "Prochaine tentative", "État demandé Enabled (2.0.0)")]
+    [DataRow(true, "zh-CN", "待上传", "远端扫描", "下次尝试", "预期 Enabled（2.0.0）")]
+    public async Task SyncRefreshSendsTheRetryChoiceAndShowsTheRootStatus(bool force, string language, string summary,
+        string scan, string retry, string deployment)
     {
         string pipe = "MirrorPulse-cli-sync-refresh-" + Guid.NewGuid().ToString("N");
         var instance = new MirrorPulseAppInstanceStatus(Guid.NewGuid().ToString("D"), "Documents", true, "Connected", null, null, null)
@@ -73,16 +75,20 @@ public sealed class MirrorPulseCliSyncRefreshTests
         await using var operations = new MirrorPulseCliHostOperations(new MirrorPulseHostStartupOptions(), client);
         try
         {
-            string[] arguments = force ? ["--no-start", "sync", "refresh", "--force"] : ["--no-start", "sync", "refresh"];
+            string[] arguments = force ? ["--no-start", "--language", language, "sync", "refresh", "--force"] :
+                ["--no-start", "--language", language, "sync", "refresh"];
             using var output = new StringWriter();
             using var error = new StringWriter();
             int exit = await MirrorPulseCliApplication.RunAsync(arguments, output, error, hostOperations: operations,
                 isPlatformSupported: () => true, cancellationToken: shutdown.Token);
             Assert.AreEqual(0, exit, error.ToString());
             Assert.AreEqual(force, await observed.Task.WaitAsync(shutdown.Token));
-            StringAssert.Contains(output.ToString(), "Remote scan: Retrying (RootOffline)");
-            StringAssert.Contains(output.ToString(), "Next attempt:");
-            StringAssert.Contains(output.ToString(), "Requested Enabled (2.0.0) · Connected (1.9.0) · PackageChangePending");
+            string display = output.ToString();
+            StringAssert.Contains(display, summary);
+            StringAssert.Contains(display, scan);
+            StringAssert.Contains(display, "Retrying (RootOffline)");
+            StringAssert.Contains(display, retry);
+            StringAssert.Contains(display, deployment + " · Connected (1.9.0) · PackageChangePending");
         }
         finally { await shutdown.CancelAsync(); await serving; }
     }

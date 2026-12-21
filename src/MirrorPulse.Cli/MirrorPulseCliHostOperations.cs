@@ -1,6 +1,7 @@
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
@@ -54,6 +55,7 @@ public static class MirrorPulseCliHostPathResolver
 public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOperations,
     IMirrorPulseCliCommandOperations, IAsyncDisposable
 {
+    private static readonly ProductText EnglishText = ProductText.Select("en-US", []);
     private readonly TextReader? _input;
     private readonly Func<CancellationToken, Task<MirrorPulseCliSecret>>? _prompt;
     private readonly TimeSpan _exitTimeout;
@@ -167,6 +169,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
             object result;
             string human;
+            ProductText text = (output as LocalizedOutput)?.Text ?? EnglishText;
             int exitCode = MirrorPulseControlExitCodes.Success;
             switch (command.Path[0].ToLowerInvariant(),
                 command.Path.Count > 1 ? command.Path[1].ToLowerInvariant() : string.Empty)
@@ -174,7 +177,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 case ("status", _):
                 case ("sync", "status"):
                     result = await _client.GetStatusAsync(cancellationToken).ConfigureAwait(false);
-                    human = FormatStatus((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result);
+                    human = FormatStatus((MirrorPulseAppStatusResponse)result, text);
                     break;
                 case ("sync", "blocked"):
                     if (!int.TryParse(GetOptionalOption(command.Arguments, "limit") ?? "50",
@@ -184,33 +187,35 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var blockedPage = await _client.GetBlockedOperationsAsync(
                         new(blockedLimit, GetOptionalOption(command.Arguments, "cursor")), cancellationToken).ConfigureAwait(false);
                     result = blockedPage;
-                    human = $"Blocked operations: {blockedPage.Total}" +
-                        string.Concat(blockedPage.Items.Select(row => Environment.NewLine + $"{row.OperationId:D} · {row.Reason} · {row.RelativePath}")) +
-                        (blockedPage.NextCursor is { } nextBlocked ? Environment.NewLine + $"Next cursor: {nextBlocked}" : string.Empty);
+                    human = text.Format("Cli.BlockedTotal", blockedPage.Total) +
+                        string.Concat(blockedPage.Items.Select(row => Environment.NewLine +
+                            $"{text.LeftToRight(row.OperationId.ToString("D"))} · {row.Reason} · {text.LeftToRight(row.RelativePath)}")) +
+                        (blockedPage.NextCursor is { } nextBlocked ?
+                            Environment.NewLine + text.Format("Cli.NextCursor", text.LeftToRight(nextBlocked)) : string.Empty);
                     break;
                 case ("sync", "refresh"):
                     result = await _client.RefreshAsync(HasFlag(command.Arguments, "force"), cancellationToken)
                         .ConfigureAwait(false);
-                    human = FormatStatus((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result);
+                    human = FormatStatus((MirrorPulseAppStatusResponse)result, text);
                     break;
                 case ("adapter", "list"):
                     result = await _client.GetAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
                     result = FilterTopology((MirrorPulseControlTopology)result, command.Arguments);
-                    human = FormatTopology((MirrorPulseControlTopology)result);
+                    human = FormatTopology((MirrorPulseControlTopology)result, text);
                     break;
                 case ("adapter", "install"):
                     string packagePath = GetRequiredValue(command.Arguments, "package", 0,
                         "adapter install requires a .mpadapter package path.");
                     result = await _client.InstallAsync(packagePath, cancellationToken).ConfigureAwait(false);
-                    human = $"Adapter package installed: " +
-                        ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).InstalledAdapterId;
+                    human = text.Format("Cli.AdapterInstalled",
+                        text.LeftToRight(((MirrorPulseAppStatusResponse)result).InstalledAdapterId ?? string.Empty));
                     break;
                 case ("adapter", "update"):
                     packagePath = GetRequiredValue(command.Arguments, "package", 0,
                         "adapter update requires a .mpadapter package path.");
                     result = await _client.InstallAsync(packagePath, cancellationToken).ConfigureAwait(false);
-                    human = "Adapter package updated: " +
-                        ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).InstalledAdapterId;
+                    human = text.Format("Cli.AdapterUpdated",
+                        text.LeftToRight(((MirrorPulseAppStatusResponse)result).InstalledAdapterId ?? string.Empty));
                     break;
                 case ("adapter", "remove"):
                 case ("adapter", "uninstall"):
@@ -218,13 +223,13 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     result = await _client.RemoveAdapterAsync(adapterId,
                         GetOptionalOption(command.Arguments, "install-id"),
                         HasFlag(command.Arguments, "purge"), cancellationToken).ConfigureAwait(false);
-                    human = "Adapter installation removed: " + adapterId;
+                    human = text.Format("Cli.AdapterRemoved", text.LeftToRight(adapterId));
                     break;
                 case ("instance", "list"):
                     result = await _client.GetInstancesAsync(cancellationToken: cancellationToken)
                         .ConfigureAwait(false);
                     result = FilterTopology((MirrorPulseControlTopology)result, command.Arguments);
-                    human = FormatTopology((MirrorPulseControlTopology)result);
+                    human = FormatTopology((MirrorPulseControlTopology)result, text);
                     break;
                 case ("root", "list"):
                     if (command.Arguments.Count != 0) throw new ArgumentException("root list does not accept command arguments.");
@@ -749,7 +754,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
                         $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
                     if (selected.Snapshot is { } snapshot) human += $"\nSnapshot: {snapshot}";
-                    foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected, (output as LocalizedOutput)?.Text))
+                    foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected, text))
                         human += $"\n{reason}";
                     if (selected.DirectoryArchive)
                         human += "\nKeepBoth archives both directory trees in one ZIP. The conflict stays open for review.";
@@ -758,7 +763,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     if (selected.Operation is { } decision)
                     {
                         human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}";
-                        if (decision.ErrorCode is { } reasonCode) human += $"\n{ConflictChoiceText.Explain(reasonCode, (output as LocalizedOutput)?.Text)}";
+                        if (decision.ErrorCode is { } reasonCode) human += $"\n{ConflictChoiceText.Explain(reasonCode, text)}";
                     }
                     foreach (var copy in selected.Copies ?? [])
                         human += $"\n{copy.Side}  {copy.Path}  {copy.Length} bytes  SHA-256 {copy.Sha256}";
@@ -846,7 +851,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId} (operation {outcome.CommandId:D})" :
                             $"Conflict action {outcome.State}: {conflictId}; command {outcome.CommandId:D}";
                         if (outcome.PreservedPath is not null) human += $"\nSaved to {outcome.PreservedPath}";
-                        if (outcome.ErrorCode is { } outcomeCode) human += $"\n{ConflictChoiceText.Explain(outcomeCode, (output as LocalizedOutput)?.Text)}";
+                        if (outcome.ErrorCode is { } outcomeCode) human += $"\n{ConflictChoiceText.Explain(outcomeCode, text)}";
                         exitCode = outcome.State == "resolved" ? MirrorPulseControlExitCodes.Success :
                             outcome.State == "pending" ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Conflict;
                     }
@@ -885,7 +890,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     if (command.Arguments.Count == 0)
                     {
                         result = await _client.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
-                        human = FormatSettings((MirrorPulseControlSettings)result);
+                        human = FormatSettings((MirrorPulseControlSettings)result, text);
                     }
                     else
                     {
@@ -923,7 +928,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                                     ? $" Add --release-online to release verified online-only placeholders. The remaining files can need up to {partial} bytes." : "");
                         else if (HasFlag(command.Arguments, "preview-removal"))
                             throw new NotSupportedException("This Host did not return a removal preview.");
-                        else human = FormatSettings((MirrorPulseControlSettings)result);
+                        else human = FormatSettings((MirrorPulseControlSettings)result, text);
                     }
                     break;
                 case ("developer-mode", _):
@@ -1018,18 +1023,19 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         _ => MirrorPulseControlExitCodes.Pending
     };
 
-    private static string FormatStatus(MirrorPulse.Core.Host.MirrorPulseAppStatusResponse status) =>
-        $"Pending uploads: {status.PendingUploads}; remote conflicts: {status.PendingRemoteConflicts}; " +
-        $"blocked operations: {status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0}; " +
-        $"upload conflicts: {status.PendingUploadConflicts}; instances: {status.Instances.Count}; " +
-        $"needs attention: {status.Instances.Count(item => AdapterDeploymentGroup.RequiresAttention(item.Deployment, item.HealthIssues))}" +
-        FormatDeployments(status.Instances.Select(item => (item.DisplayName, item.Deployment))) +
+    private static string FormatStatus(MirrorPulseAppStatusResponse status, ProductText text) =>
+        text.Format("Cli.StatusSummary", status.PendingUploads, status.PendingRemoteConflicts,
+            status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0, status.PendingUploadConflicts,
+            status.Instances.Count, status.Instances.Count(item => AdapterDeploymentGroup.RequiresAttention(item.Deployment, item.HealthIssues))) +
+        FormatDeployments(status.Instances.Select(item => (item.DisplayName, item.Deployment)), text) +
         (status.BackgroundFailures is { Count: > 0 } errors ? Environment.NewLine + string.Join(", ", errors) : string.Empty) +
-        FormatHealth(status.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues))) +
+        FormatHealth(status.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues)), text) +
         string.Concat(status.Instances.SelectMany(instance => (instance.RemotePolling ?? []).Select(poll =>
-            Environment.NewLine + $"{instance.DisplayName} ({poll.RootId}) · Remote scan: {poll.Phase}" +
-            (poll.Reason is null ? string.Empty : $" ({poll.Reason})") +
-            (poll.NextAttemptAt is { } retry ? $" · Next attempt: {retry:O}" : string.Empty))));
+            Environment.NewLine + text.Format("Cli.RemoteScan", instance.DisplayName, text.LeftToRight(poll.RootId),
+                text.LeftToRight(poll.Phase)) +
+            (poll.Reason is null ? string.Empty : $" ({text.LeftToRight(poll.Reason)})") +
+            (poll.NextAttemptAt is { } retry ? " · " + text.Format("Cli.NextRemoteScan",
+                text.LeftToRight(retry.ToString("O", System.Globalization.CultureInfo.InvariantCulture))) : string.Empty))));
 
     private static MirrorPulseControlTopology FilterTopology(MirrorPulseControlTopology topology, IReadOnlyList<string> arguments)
     {
@@ -1051,35 +1057,39 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             topology.RuntimeStates.Where(state => selected.Contains(state.InstanceId)).ToArray());
     }
 
-    private static string FormatTopology(MirrorPulseControlTopology topology) =>
-        $"Installations: {topology.Installations.Count}; instances: {topology.Instances.Count}; " +
-        $"roots: {topology.Roots.Count}" + FormatDeployments(topology.Instances.Select(item => (item.DisplayName, item.Deployment))) +
-        FormatHealth(topology.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues)));
+    private static string FormatTopology(MirrorPulseControlTopology topology, ProductText text) =>
+        text.Format("Cli.TopologySummary", topology.Installations.Count, topology.Instances.Count, topology.Roots.Count) +
+        FormatDeployments(topology.Instances.Select(item => (item.DisplayName, item.Deployment)), text) +
+        FormatHealth(topology.Instances.Select(item => (item.DisplayName, item.InstanceId, item.HealthIssues)), text);
 
-    private static string FormatDeployments(IEnumerable<(string Name, MirrorPulseDeploymentRuntime? State)> deployments)
+    private static string FormatDeployments(IEnumerable<(string Name, MirrorPulseDeploymentRuntime? State)> deployments, ProductText text)
     {
         return string.Concat(deployments.Where(item => item.State is not null).Select(item =>
         {
             var state = item.State!;
-            string running = state.EffectiveVersion is { } version ? $" ({version})" : string.Empty;
-            string reason = state.Reason is { } pending ? $" · {pending}" : string.Empty;
-            return Environment.NewLine + $"{item.Name} · Requested {state.DesiredState} ({state.DesiredVersion}) · {state.EffectiveState}{running}{reason}";
+            string running = state.EffectiveVersion is { } version ? $" ({text.LeftToRight(version)})" : string.Empty;
+            string reason = state.Reason is { } pending ? $" · {text.LeftToRight(pending.ToString())}" : string.Empty;
+            return Environment.NewLine + text.Format("Cli.DeploymentSummary", item.Name, text.LeftToRight(state.DesiredState.ToString()),
+                text.LeftToRight(state.DesiredVersion), text.LeftToRight(state.EffectiveState.ToString()), running, reason);
         }));
     }
 
-    private static string FormatHealth(IEnumerable<(string Name, string Id, IReadOnlyList<MirrorPulseAdapterHealthIssue>? Issues)> deployments)
+    private static string FormatHealth(IEnumerable<(string Name, string Id, IReadOnlyList<MirrorPulseAdapterHealthIssue>? Issues)> deployments, ProductText text)
     {
-        IEnumerable<string> lines = deployments.Where(item => item.Issues is { Count: > 0 }).Select(item =>
-            $"{item.Name} ({item.Id}) · " + string.Join(", ", item.Issues!.Select(issue =>
-                issue.FieldKey is null ? issue.Reason.ToString() : $"{issue.Reason} [{issue.FieldKey}]")));
-        return string.Concat(lines.Select(line => Environment.NewLine + line));
+        return string.Concat(deployments.Where(item => item.Issues is { Count: > 0 }).Select(item =>
+            $"{Environment.NewLine}{item.Name} ({text.LeftToRight(item.Id)}) · " +
+            string.Join(", ", item.Issues!.Select(issue =>
+            {
+                string label = ControlMessageText.DescribeAdapterHealth(issue.Reason, text);
+                return issue.FieldKey is { } key ? $"{label} [{text.LeftToRight(key)}]" : label;
+            }))));
     }
 
-    private static string FormatSettings(MirrorPulseControlSettings settings) =>
-        $"Adapter language: {settings.Locale}, theme: {settings.Theme} (reopen the app after CLI changes), " +
-        $"upload budget: {settings.UploadBudgetBytes} bytes, disk reserve: {settings.MinimumFreeBytes} bytes, " +
-        $"start with Windows: {settings.StartWithWindows} ({settings.StartupState})" +
-        (settings.RemovalState is string state ? $". Registration: {state}. Use config --remount --confirm to verify and reconnect." : "");
+    private static string FormatSettings(MirrorPulseControlSettings settings, ProductText text) =>
+        text.Format("Cli.SettingsSummary", text.LeftToRight(settings.Locale), text.LeftToRight(settings.Theme),
+            settings.UploadBudgetBytes, settings.MinimumFreeBytes, settings.StartWithWindows, text.LeftToRight(settings.StartupState)) +
+        (settings.RemovalState is { } state ? text.Format("Cli.SettingsRegistration", text.LeftToRight(state),
+            text.LeftToRight("config --remount --confirm")) : string.Empty);
 
     private static string GetRequiredValue(
         IReadOnlyList<string> arguments,

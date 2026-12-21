@@ -750,4 +750,145 @@
   <data name="Startup.BackupComplete" xml:space="preserve">
     <value>Проверенная копия каталога находится в закрытой папке состояния этого выпуска. Не передавайте её другим. В копии нет содержимого файлов. При удалении выпуска копия удаляется.</value>
   </data>
+  <data name="Cli.StatusSummary" xml:space="preserve">
+    <value>Ожидают отправки: {0} · удалённые конфликты: {1} · заблокированные операции: {2} · конфликты отправки: {3} · подключения: {4} · требуют внимания: {5}</value>
+  </data>
+  <data name="Cli.TopologySummary" xml:space="preserve">
+    <value>Установки: {0} · подключения: {1} · корневые папки: {2}</value>
+  </data>
+  <data name="Cli.DeploymentSummary" xml:space="preserve">
+    <value>{0} · Запрошено {1} ({2}) · {3}{4}{5}</value>
+  </data>
+  <data name="Cli.RemoteScan" xml:space="preserve">
+    <value>{0} ({1}) · Удалённое сканирование: {2}</value>
+  </data>
+  <data name="Cli.NextRemoteScan" xml:space="preserve">
+    <value>Следующая попытка: {0}</value>
+  </data>
+  <data name="Cli.SettingsSummary" xml:space="preserve">
+    <value>Язык адаптеров: {0} · тема: {1} (после изменения в командной строке откройте приложение заново) · лимит передачи: {2} байт · резерв на диске: {3} байт · запуск вместе с Windows: {4} ({5})</value>
+  </data>
+  <data name="Cli.SettingsRegistration" xml:space="preserve">
+    <value>. Регистрация: {0}. Для проверки и подключения выполните {1}.</value>
+  </data>
+  <data name="Cli.BlockedTotal" xml:space="preserve">
+    <value>Заблокированные операции: {0}</value>
+  </data>
+  <data name="Cli.NextCursor" xml:space="preserve">
+    <value>Следующий курсор: {0}</value>
+  </data>
+  <data name="Cli.AdapterInstalled" xml:space="preserve">
+    <value>Пакет адаптера установлен: {0}</value>
+  </data>
+  <data name="Cli.AdapterUpdated" xml:space="preserve">
+    <value>Пакет адаптера обновлён: {0}</value>
+  </data>
+  <data name="Cli.AdapterRemoved" xml:space="preserve">
+    <value>Установка адаптера удалена: {0}</value>
+  </data>
+  <data name="Adapters.NoMatches" xml:space="preserve">
+    <value>Совпадений нет. Попробуйте другое имя, версию или папку.</value>
+  </data>
+  <data name="Adapters.NewVersionLabel" xml:space="preserve">
+    <value>Версия для нового подключения</value>
+  </data>
+  <data name="Adapters.NewDeployment" xml:space="preserve">
+    <value>Новое подключение</value>
+  </data>
+  <data name="Adapters.Uninstall" xml:space="preserve">
+    <value>Удалить версию</value>
+  </data>
+  <data name="Adapters.GroupSummary" xml:space="preserve">
+    <value>{0}  |  {1}  |  Подключения: {2:N0}</value>
+  </data>
+  <data name="Adapters.Configure" xml:space="preserve">
+    <value>Настроить</value>
+  </data>
+  <data name="Adapters.Delete" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="Adapters.DeploymentSummary" xml:space="preserve">
+    <value>{0}  |  Выбрана версия {1}  |  {2}{3}</value>
+  </data>
+  <data name="Adapters.HealthConfig" xml:space="preserve">
+    <value>Проверьте настройки</value>
+  </data>
+  <data name="Adapters.Health" xml:space="preserve">
+    <value>Состояние адаптера</value>
+  </data>
+  <data name="Adapters.SyncOn" xml:space="preserve">
+    <value>Синхронизация включена</value>
+  </data>
+  <data name="Adapters.SyncOff" xml:space="preserve">
+    <value>Синхронизация отключена</value>
+  </data>
+  <data name="Adapters.SyncLabel" xml:space="preserve">
+    <value>Синхронизировать {0}</value>
+  </data>
+  <data name="Adapters.SyncPaused" xml:space="preserve">
+    <value>Синхронизация приостановлена. Локальные файлы сохранены.</value>
+  </data>
+  <data name="Adapters.RetryWorker" xml:space="preserve">
+    <value>Перезапустить Worker</value>
+  </data>
+  <data name="Adapters.RetryRequested" xml:space="preserve">
+    <value>Запрошен перезапуск Worker.</value>
+  </data>
+  <data name="Adapters.DeployedVersionLabel" xml:space="preserve">
+    <value>Версия для {0}</value>
+  </data>
+  <data name="Adapters.SwitchVersion" xml:space="preserve">
+    <value>Сменить версию</value>
+  </data>
+  <data name="Adapters.SwitchComplete" xml:space="preserve">
+    <value>Выбранная версия назначена этому подключению.</value>
+  </data>
+  <data name="Adapters.VersionInUse" xml:space="preserve">
+    <value>Сначала переключите подключения на другую версию и остановите оставшиеся Worker.</value>
+  </data>
+  <data name="Adapters.UninstallTitle" xml:space="preserve">
+    <value>Удалить {0} {1}?</value>
+  </data>
+  <data name="Adapters.UninstallEffect" xml:space="preserve">
+    <value>Установка {0} будет удалена. Другие версии и удалённые файлы останутся на месте.</value>
+  </data>
+  <data name="Adapters.UninstallComplete" xml:space="preserve">
+    <value>Версия адаптера удалена.</value>
+  </data>
+  <data name="Adapters.StopBeforeDelete" xml:space="preserve">
+    <value>Перед удалением подключения отключите синхронизацию.</value>
+  </data>
+  <data name="Adapters.DeleteTitle" xml:space="preserve">
+    <value>Удалить {0}?</value>
+  </data>
+  <data name="Adapters.DeleteEffect" xml:space="preserve">
+    <value>Настройки и учётные данные будут удалены. Папка {0} останется вне сети, а её имя — зарезервированным. Файлы, доступные только по сети, станут недоступны. Удалённые данные и другие подключения сохранятся.</value>
+  </data>
+  <data name="Adapters.DeleteDeployment" xml:space="preserve">
+    <value>Удалить подключение</value>
+  </data>
+  <data name="Adapters.DeleteComplete" xml:space="preserve">
+    <value>Подключение удалено. Локальные файлы сохранены для работы без сети.</value>
+  </data>
+  <data name="Adapters.UpdateInstalled" xml:space="preserve">
+    <value>Версия {0} установлена. Выберите её для переключения подключения.</value>
+  </data>
+  <data name="Adapters.UpdateCurrent" xml:space="preserve">
+    <value>Версия {0} актуальна.</value>
+  </data>
+  <data name="Adapters.UpdateOffline" xml:space="preserve">
+    <value>Перед проверкой обновлений запустите синхронизацию.</value>
+  </data>
+  <data name="Adapters.UpdateUnsupported" xml:space="preserve">
+    <value>Этот адаптер не поддерживает проверку обновлений.</value>
+  </data>
+  <data name="Adapters.UpdateTitle" xml:space="preserve">
+    <value>Установить версию адаптера {0}?</value>
+  </data>
+  <data name="Adapters.UpdateEffect" xml:space="preserve">
+    <value>Источник: {0}&#10;После установки выберите новую версию для переключения подключения.</value>
+  </data>
+  <data name="Adapters.CheckUpdate" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
 </root>

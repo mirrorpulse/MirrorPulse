@@ -750,4 +750,145 @@
   <data name="Startup.BackupComplete" xml:space="preserve">
     <value>已验证的目录库副本保存在此版本的私有状态目录。请勿共享。它不含文件内容，并将在卸载此版本时移除。</value>
   </data>
+  <data name="Cli.StatusSummary" xml:space="preserve">
+    <value>待上传 {0} · 远端冲突 {1} · 阻塞操作 {2} · 上传冲突 {3} · 部署 {4} · 待处理部署 {5}</value>
+  </data>
+  <data name="Cli.TopologySummary" xml:space="preserve">
+    <value>安装 {0} · 部署 {1} · 根目录 {2}</value>
+  </data>
+  <data name="Cli.DeploymentSummary" xml:space="preserve">
+    <value>{0} · 预期 {1}（{2}） · {3}{4}{5}</value>
+  </data>
+  <data name="Cli.RemoteScan" xml:space="preserve">
+    <value>{0}（{1}）· 远端扫描：{2}</value>
+  </data>
+  <data name="Cli.NextRemoteScan" xml:space="preserve">
+    <value>下次尝试：{0}</value>
+  </data>
+  <data name="Cli.SettingsSummary" xml:space="preserve">
+    <value>Adapter 语言：{0} · 主题：{1}（通过 CLI 更改后重新打开应用）· 上传预算：{2} 字节 · 磁盘预留：{3} 字节 · 随 Windows 启动：{4}（{5}）</value>
+  </data>
+  <data name="Cli.SettingsRegistration" xml:space="preserve">
+    <value>。注册状态：{0}。使用 {1} 核对并重新连接。</value>
+  </data>
+  <data name="Cli.BlockedTotal" xml:space="preserve">
+    <value>阻塞操作：{0}</value>
+  </data>
+  <data name="Cli.NextCursor" xml:space="preserve">
+    <value>下一页游标：{0}</value>
+  </data>
+  <data name="Cli.AdapterInstalled" xml:space="preserve">
+    <value>已安装 Adapter 包：{0}</value>
+  </data>
+  <data name="Cli.AdapterUpdated" xml:space="preserve">
+    <value>已更新 Adapter 包：{0}</value>
+  </data>
+  <data name="Cli.AdapterRemoved" xml:space="preserve">
+    <value>已移除 Adapter 安装：{0}</value>
+  </data>
+  <data name="Adapters.NoMatches" xml:space="preserve">
+    <value>没有匹配项。请改用其他名称、版本或文件夹。</value>
+  </data>
+  <data name="Adapters.NewVersionLabel" xml:space="preserve">
+    <value>新部署使用的版本</value>
+  </data>
+  <data name="Adapters.NewDeployment" xml:space="preserve">
+    <value>新建部署</value>
+  </data>
+  <data name="Adapters.Uninstall" xml:space="preserve">
+    <value>卸载</value>
+  </data>
+  <data name="Adapters.GroupSummary" xml:space="preserve">
+    <value>{0}  |  {1}  |  部署数：{2:N0}</value>
+  </data>
+  <data name="Adapters.Configure" xml:space="preserve">
+    <value>配置</value>
+  </data>
+  <data name="Adapters.Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Adapters.DeploymentSummary" xml:space="preserve">
+    <value>{0}  |  所选版本 {1}  |  {2}{3}</value>
+  </data>
+  <data name="Adapters.HealthConfig" xml:space="preserve">
+    <value>配置需要检查</value>
+  </data>
+  <data name="Adapters.Health" xml:space="preserve">
+    <value>Adapter 健康状态</value>
+  </data>
+  <data name="Adapters.SyncOn" xml:space="preserve">
+    <value>同步已开启</value>
+  </data>
+  <data name="Adapters.SyncOff" xml:space="preserve">
+    <value>同步已关闭</value>
+  </data>
+  <data name="Adapters.SyncLabel" xml:space="preserve">
+    <value>同步 {0}</value>
+  </data>
+  <data name="Adapters.SyncPaused" xml:space="preserve">
+    <value>同步已暂停，本地文件已保留。</value>
+  </data>
+  <data name="Adapters.RetryWorker" xml:space="preserve">
+    <value>重试 Worker</value>
+  </data>
+  <data name="Adapters.RetryRequested" xml:space="preserve">
+    <value>已请求重试 Worker。</value>
+  </data>
+  <data name="Adapters.DeployedVersionLabel" xml:space="preserve">
+    <value>{0} 使用的版本</value>
+  </data>
+  <data name="Adapters.SwitchVersion" xml:space="preserve">
+    <value>切换版本</value>
+  </data>
+  <data name="Adapters.SwitchComplete" xml:space="preserve">
+    <value>此部署已应用所选版本。</value>
+  </data>
+  <data name="Adapters.VersionInUse" xml:space="preserve">
+    <value>请先将部署切换到其他版本，并停止仍在运行的 Worker。</value>
+  </data>
+  <data name="Adapters.UninstallTitle" xml:space="preserve">
+    <value>卸载 {0} {1}？</value>
+  </data>
+  <data name="Adapters.UninstallEffect" xml:space="preserve">
+    <value>将移除安装 {0}。其他版本和远端文件将保留在原处。</value>
+  </data>
+  <data name="Adapters.UninstallComplete" xml:space="preserve">
+    <value>已卸载 Adapter 版本。</value>
+  </data>
+  <data name="Adapters.StopBeforeDelete" xml:space="preserve">
+    <value>删除此部署前，请先关闭同步。</value>
+  </data>
+  <data name="Adapters.DeleteTitle" xml:space="preserve">
+    <value>删除 {0}？</value>
+  </data>
+  <data name="Adapters.DeleteEffect" xml:space="preserve">
+    <value>将移除此部署的配置和凭据。文件夹 {0} 将保持离线，其名称仍保留。仅联机的文件将不可用。远端数据及其他部署不受影响。</value>
+  </data>
+  <data name="Adapters.DeleteDeployment" xml:space="preserve">
+    <value>删除部署</value>
+  </data>
+  <data name="Adapters.DeleteComplete" xml:space="preserve">
+    <value>已移除部署，本地文件保留在离线文件夹。</value>
+  </data>
+  <data name="Adapters.UpdateInstalled" xml:space="preserve">
+    <value>已安装版本 {0}。选择它即可切换此部署。</value>
+  </data>
+  <data name="Adapters.UpdateCurrent" xml:space="preserve">
+    <value>当前已是最新版本 {0}。</value>
+  </data>
+  <data name="Adapters.UpdateOffline" xml:space="preserve">
+    <value>检查更新前请先启动同步。</value>
+  </data>
+  <data name="Adapters.UpdateUnsupported" xml:space="preserve">
+    <value>此 Adapter 未提供更新检查。</value>
+  </data>
+  <data name="Adapters.UpdateTitle" xml:space="preserve">
+    <value>安装 Adapter 版本 {0}？</value>
+  </data>
+  <data name="Adapters.UpdateEffect" xml:space="preserve">
+    <value>来源：{0}&#10;安装后，选择新版本即可切换此部署。</value>
+  </data>
+  <data name="Adapters.CheckUpdate" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
 </root>

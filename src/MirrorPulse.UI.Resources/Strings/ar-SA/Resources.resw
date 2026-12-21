@@ -750,4 +750,145 @@
   <data name="Startup.BackupComplete" xml:space="preserve">
     <value>توجد نسخة متحقّق منها من الفهرس في مجلد الحالة الخاص بهذا الإصدار. احتفظ بها سرية. لا تتضمن محتويات الملفات وستُزال عند إلغاء تثبيت هذا الإصدار.</value>
   </data>
+  <data name="Cli.StatusSummary" xml:space="preserve">
+    <value>الرفع المعلّق: {0} · التعارضات البعيدة: {1} · العمليات المحظورة: {2} · تعارضات الرفع: {3} · عمليات النشر: {4} · تحتاج إلى مراجعة: {5}</value>
+  </data>
+  <data name="Cli.TopologySummary" xml:space="preserve">
+    <value>الحزم المثبّتة: {0} · عمليات النشر: {1} · الجذور: {2}</value>
+  </data>
+  <data name="Cli.DeploymentSummary" xml:space="preserve">
+    <value>{0} · الحالة المطلوبة {1} ({2}) · {3}{4}{5}</value>
+  </data>
+  <data name="Cli.RemoteScan" xml:space="preserve">
+    <value>{0} ({1}) · فحص المصدر البعيد: {2}</value>
+  </data>
+  <data name="Cli.NextRemoteScan" xml:space="preserve">
+    <value>المحاولة التالية: {0}</value>
+  </data>
+  <data name="Cli.SettingsSummary" xml:space="preserve">
+    <value>لغة المهايئ: {0} · السمة: {1} (أعد فتح التطبيق بعد تغييرات سطر الأوامر) · حدّ الرفع: {2} بايت · المساحة المحجوزة: {3} بايت · التشغيل عند دخول Windows: {4} ({5})</value>
+  </data>
+  <data name="Cli.SettingsRegistration" xml:space="preserve">
+    <value>. حالة التسجيل: {0}. استخدم {1} للتحقق وإعادة الاتصال.</value>
+  </data>
+  <data name="Cli.BlockedTotal" xml:space="preserve">
+    <value>العمليات المحظورة: {0}</value>
+  </data>
+  <data name="Cli.NextCursor" xml:space="preserve">
+    <value>مؤشر المتابعة التالي: {0}</value>
+  </data>
+  <data name="Cli.AdapterInstalled" xml:space="preserve">
+    <value>ثُبّتت حزمة المهايئ: {0}</value>
+  </data>
+  <data name="Cli.AdapterUpdated" xml:space="preserve">
+    <value>حُدّثت حزمة المهايئ: {0}</value>
+  </data>
+  <data name="Cli.AdapterRemoved" xml:space="preserve">
+    <value>أُزيل تثبيت المهايئ: {0}</value>
+  </data>
+  <data name="Adapters.NoMatches" xml:space="preserve">
+    <value>لا توجد نتائج. جرّب اسمًا أو إصدارًا أو مجلدًا آخر.</value>
+  </data>
+  <data name="Adapters.NewVersionLabel" xml:space="preserve">
+    <value>إصدار النشر الجديد</value>
+  </data>
+  <data name="Adapters.NewDeployment" xml:space="preserve">
+    <value>نشر جديد</value>
+  </data>
+  <data name="Adapters.Uninstall" xml:space="preserve">
+    <value>إلغاء التثبيت</value>
+  </data>
+  <data name="Adapters.GroupSummary" xml:space="preserve">
+    <value>{0}  |  {1}  |  عمليات النشر: {2:N0}</value>
+  </data>
+  <data name="Adapters.Configure" xml:space="preserve">
+    <value>تهيئة</value>
+  </data>
+  <data name="Adapters.Delete" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="Adapters.DeploymentSummary" xml:space="preserve">
+    <value>{0}  |  الإصدار المحدد {1}  |  {2}{3}</value>
+  </data>
+  <data name="Adapters.HealthConfig" xml:space="preserve">
+    <value>تحتاج التهيئة إلى مراجعة</value>
+  </data>
+  <data name="Adapters.Health" xml:space="preserve">
+    <value>حالة المهايئ</value>
+  </data>
+  <data name="Adapters.SyncOn" xml:space="preserve">
+    <value>المزامنة مفعّلة</value>
+  </data>
+  <data name="Adapters.SyncOff" xml:space="preserve">
+    <value>المزامنة متوقفة</value>
+  </data>
+  <data name="Adapters.SyncLabel" xml:space="preserve">
+    <value>زامن {0}</value>
+  </data>
+  <data name="Adapters.SyncPaused" xml:space="preserve">
+    <value>توقفت المزامنة مؤقتًا. تبقى الملفات المحلية محفوظة.</value>
+  </data>
+  <data name="Adapters.RetryWorker" xml:space="preserve">
+    <value>أعد تشغيل العامل</value>
+  </data>
+  <data name="Adapters.RetryRequested" xml:space="preserve">
+    <value>طُلبت إعادة تشغيل العامل.</value>
+  </data>
+  <data name="Adapters.DeployedVersionLabel" xml:space="preserve">
+    <value>إصدار {0}</value>
+  </data>
+  <data name="Adapters.SwitchVersion" xml:space="preserve">
+    <value>تبديل الإصدار</value>
+  </data>
+  <data name="Adapters.SwitchComplete" xml:space="preserve">
+    <value>طُبق الإصدار المحدد على هذا النشر.</value>
+  </data>
+  <data name="Adapters.VersionInUse" xml:space="preserve">
+    <value>انقل عمليات النشر إلى إصدار آخر أولًا وأوقف أي عامل ما زال قيد التشغيل.</value>
+  </data>
+  <data name="Adapters.UninstallTitle" xml:space="preserve">
+    <value>هل تريد إلغاء تثبيت {0} {1}؟</value>
+  </data>
+  <data name="Adapters.UninstallEffect" xml:space="preserve">
+    <value>ستُزال الحزمة المثبّتة {0}. تبقى الإصدارات الأخرى والملفات البعيدة في مكانها.</value>
+  </data>
+  <data name="Adapters.UninstallComplete" xml:space="preserve">
+    <value>أُلغي تثبيت إصدار المهايئ.</value>
+  </data>
+  <data name="Adapters.StopBeforeDelete" xml:space="preserve">
+    <value>أوقف المزامنة قبل حذف هذا النشر.</value>
+  </data>
+  <data name="Adapters.DeleteTitle" xml:space="preserve">
+    <value>هل تريد حذف {0}؟</value>
+  </data>
+  <data name="Adapters.DeleteEffect" xml:space="preserve">
+    <value>ستُزال الإعدادات وبيانات الاعتماد. يبقى المجلد {0} دون اتصال ويظل اسمه محجوزًا. لن تتاح الملفات المتوفرة عبر الإنترنت فقط. تبقى البيانات البعيدة وعمليات النشر الأخرى كما هي.</value>
+  </data>
+  <data name="Adapters.DeleteDeployment" xml:space="preserve">
+    <value>حذف النشر</value>
+  </data>
+  <data name="Adapters.DeleteComplete" xml:space="preserve">
+    <value>أُزيل النشر وبقيت الملفات المحلية محفوظة دون اتصال.</value>
+  </data>
+  <data name="Adapters.UpdateInstalled" xml:space="preserve">
+    <value>الإصدار {0} مثبّت. اختره لتبديل إصدار هذا النشر.</value>
+  </data>
+  <data name="Adapters.UpdateCurrent" xml:space="preserve">
+    <value>الإصدار {0} هو الأحدث.</value>
+  </data>
+  <data name="Adapters.UpdateOffline" xml:space="preserve">
+    <value>شغّل المزامنة قبل التحقق من التحديثات.</value>
+  </data>
+  <data name="Adapters.UpdateUnsupported" xml:space="preserve">
+    <value>لا يوفر هذا المهايئ التحقق من التحديثات.</value>
+  </data>
+  <data name="Adapters.UpdateTitle" xml:space="preserve">
+    <value>هل تريد تثبيت الإصدار {0} من المهايئ؟</value>
+  </data>
+  <data name="Adapters.UpdateEffect" xml:space="preserve">
+    <value>المصدر: {0}&#10;بعد التثبيت، اختر الإصدار الجديد لتبديل إصدار هذا النشر.</value>
+  </data>
+  <data name="Adapters.CheckUpdate" xml:space="preserve">
+    <value>التحقق من التحديثات</value>
+  </data>
 </root>

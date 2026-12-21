@@ -1,3 +1,4 @@
+using MirrorPulse.Adapter.Sdk;
 using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Control.Contracts;
@@ -35,5 +36,11 @@ public static class ControlMessageText
             _ => "Error.General",
         };
         return text.Get(key);
+    }
+
+    public static string DescribeAdapterHealth(AdapterHealthReason reason, ProductText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Strings.GetValueOrDefault("Health." + reason) ?? text.Get("Health.WorkerFailure");
     }
 }

@@ -750,4 +750,145 @@
   <data name="Startup.BackupComplete" xml:space="preserve">
     <value>Une copie vérifiée du catalogue se trouve dans le dossier d’état privé de cette édition. Gardez-la confidentielle. Elle ne contient pas le contenu des fichiers et sera supprimée lors de la désinstallation.</value>
   </data>
+  <data name="Cli.StatusSummary" xml:space="preserve">
+    <value>Téléversements en attente : {0} · conflits distants : {1} · opérations bloquées : {2} · conflits de téléversement : {3} · déploiements : {4} · à vérifier : {5}</value>
+  </data>
+  <data name="Cli.TopologySummary" xml:space="preserve">
+    <value>Installations : {0} · déploiements : {1} · racines : {2}</value>
+  </data>
+  <data name="Cli.DeploymentSummary" xml:space="preserve">
+    <value>{0} · État demandé {1} ({2}) · {3}{4}{5}</value>
+  </data>
+  <data name="Cli.RemoteScan" xml:space="preserve">
+    <value>{0} ({1}) · Analyse distante : {2}</value>
+  </data>
+  <data name="Cli.NextRemoteScan" xml:space="preserve">
+    <value>Prochaine tentative : {0}</value>
+  </data>
+  <data name="Cli.SettingsSummary" xml:space="preserve">
+    <value>Langue des adaptateurs : {0} · thème : {1} (rouvrez l’application après une modification en ligne de commande) · budget de téléversement : {2} octets · réserve disque : {3} octets · démarrage avec Windows : {4} ({5})</value>
+  </data>
+  <data name="Cli.SettingsRegistration" xml:space="preserve">
+    <value>. Inscription : {0}. Utilisez {1} pour vérifier et vous reconnecter.</value>
+  </data>
+  <data name="Cli.BlockedTotal" xml:space="preserve">
+    <value>Opérations bloquées : {0}</value>
+  </data>
+  <data name="Cli.NextCursor" xml:space="preserve">
+    <value>Curseur suivant : {0}</value>
+  </data>
+  <data name="Cli.AdapterInstalled" xml:space="preserve">
+    <value>Paquet d’adaptateur installé : {0}</value>
+  </data>
+  <data name="Cli.AdapterUpdated" xml:space="preserve">
+    <value>Paquet d’adaptateur mis à jour : {0}</value>
+  </data>
+  <data name="Cli.AdapterRemoved" xml:space="preserve">
+    <value>Installation d’adaptateur supprimée : {0}</value>
+  </data>
+  <data name="Adapters.NoMatches" xml:space="preserve">
+    <value>Aucun résultat. Essayez un autre nom, une autre version ou un autre dossier.</value>
+  </data>
+  <data name="Adapters.NewVersionLabel" xml:space="preserve">
+    <value>Version du nouveau déploiement</value>
+  </data>
+  <data name="Adapters.NewDeployment" xml:space="preserve">
+    <value>Nouveau déploiement</value>
+  </data>
+  <data name="Adapters.Uninstall" xml:space="preserve">
+    <value>Désinstaller</value>
+  </data>
+  <data name="Adapters.GroupSummary" xml:space="preserve">
+    <value>{0}  |  {1}  |  Déploiements : {2:N0}</value>
+  </data>
+  <data name="Adapters.Configure" xml:space="preserve">
+    <value>Configurer</value>
+  </data>
+  <data name="Adapters.Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Adapters.DeploymentSummary" xml:space="preserve">
+    <value>{0}  |  Version sélectionnée {1}  |  {2}{3}</value>
+  </data>
+  <data name="Adapters.HealthConfig" xml:space="preserve">
+    <value>Configuration à vérifier</value>
+  </data>
+  <data name="Adapters.Health" xml:space="preserve">
+    <value>État de l’adaptateur</value>
+  </data>
+  <data name="Adapters.SyncOn" xml:space="preserve">
+    <value>Synchronisation activée</value>
+  </data>
+  <data name="Adapters.SyncOff" xml:space="preserve">
+    <value>Synchronisation désactivée</value>
+  </data>
+  <data name="Adapters.SyncLabel" xml:space="preserve">
+    <value>Synchroniser {0}</value>
+  </data>
+  <data name="Adapters.SyncPaused" xml:space="preserve">
+    <value>La synchronisation est suspendue. Les fichiers locaux sont conservés.</value>
+  </data>
+  <data name="Adapters.RetryWorker" xml:space="preserve">
+    <value>Relancer le Worker</value>
+  </data>
+  <data name="Adapters.RetryRequested" xml:space="preserve">
+    <value>Relance du Worker demandée.</value>
+  </data>
+  <data name="Adapters.DeployedVersionLabel" xml:space="preserve">
+    <value>Version de {0}</value>
+  </data>
+  <data name="Adapters.SwitchVersion" xml:space="preserve">
+    <value>Changer de version</value>
+  </data>
+  <data name="Adapters.SwitchComplete" xml:space="preserve">
+    <value>La version sélectionnée a été appliquée à ce déploiement.</value>
+  </data>
+  <data name="Adapters.VersionInUse" xml:space="preserve">
+    <value>Basculez d’abord les déploiements vers une autre version et arrêtez les Workers encore en cours.</value>
+  </data>
+  <data name="Adapters.UninstallTitle" xml:space="preserve">
+    <value>Désinstaller {0} {1} ?</value>
+  </data>
+  <data name="Adapters.UninstallEffect" xml:space="preserve">
+    <value>L’installation {0} sera supprimée. Les autres versions et les fichiers distants resteront en place.</value>
+  </data>
+  <data name="Adapters.UninstallComplete" xml:space="preserve">
+    <value>Version de l’adaptateur désinstallée.</value>
+  </data>
+  <data name="Adapters.StopBeforeDelete" xml:space="preserve">
+    <value>Désactivez la synchronisation avant de supprimer ce déploiement.</value>
+  </data>
+  <data name="Adapters.DeleteTitle" xml:space="preserve">
+    <value>Supprimer {0} ?</value>
+  </data>
+  <data name="Adapters.DeleteEffect" xml:space="preserve">
+    <value>Les paramètres et identifiants seront supprimés. Le dossier {0} restera hors connexion et son nom restera réservé. Les fichiers disponibles uniquement en ligne seront inaccessibles. Les données distantes et les autres déploiements sont conservés.</value>
+  </data>
+  <data name="Adapters.DeleteDeployment" xml:space="preserve">
+    <value>Supprimer le déploiement</value>
+  </data>
+  <data name="Adapters.DeleteComplete" xml:space="preserve">
+    <value>Déploiement supprimé. Les fichiers locaux ont été conservés hors connexion.</value>
+  </data>
+  <data name="Adapters.UpdateInstalled" xml:space="preserve">
+    <value>La version {0} est installée. Sélectionnez-la pour basculer ce déploiement.</value>
+  </data>
+  <data name="Adapters.UpdateCurrent" xml:space="preserve">
+    <value>La version {0} est à jour.</value>
+  </data>
+  <data name="Adapters.UpdateOffline" xml:space="preserve">
+    <value>Démarrez la synchronisation avant de rechercher des mises à jour.</value>
+  </data>
+  <data name="Adapters.UpdateUnsupported" xml:space="preserve">
+    <value>Cet adaptateur ne propose pas de vérification des mises à jour.</value>
+  </data>
+  <data name="Adapters.UpdateTitle" xml:space="preserve">
+    <value>Installer la version {0} de l’adaptateur ?</value>
+  </data>
+  <data name="Adapters.UpdateEffect" xml:space="preserve">
+    <value>Source : {0}&#10;Après l’installation, sélectionnez la nouvelle version pour basculer ce déploiement.</value>
+  </data>
+  <data name="Adapters.CheckUpdate" xml:space="preserve">
+    <value>Rechercher des mises à jour</value>
+  </data>
 </root>

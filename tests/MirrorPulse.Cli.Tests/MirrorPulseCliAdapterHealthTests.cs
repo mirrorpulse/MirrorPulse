@@ -13,7 +13,9 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliAdapterHealthTests
 {
     [TestMethod]
-    public async Task InstanceListExposesTheSameMaintenanceReasonToScriptsAndPeople()
+    [DataRow("en-US", "A credential expired. Replace it or authorize again.")]
+    [DataRow("zh-CN", "凭据已过期。请更换凭据或重新授权。")]
+    public async Task InstanceListLocalizesMaintenanceTextAndRetainsItsMachineReason(string language, string expected)
     {
         string id = Guid.NewGuid().ToString("D");
         string pipe = "MirrorPulse-cli-health-" + Guid.NewGuid().ToString("N");
@@ -34,13 +36,13 @@ public sealed class MirrorPulseCliAdapterHealthTests
         {
             using var output = new StringWriter();
             using var error = new StringWriter();
-            int exit = await MirrorPulseCliApplication.RunAsync(["--no-start", "instance", "list"], output, error,
+            int exit = await MirrorPulseCliApplication.RunAsync(["--no-start", "--language", language, "instance", "list"], output, error,
                 hostOperations: operations, isPlatformSupported: () => true);
             Assert.AreEqual(0, exit);
-            StringAssert.Contains(output.ToString(), $"Documents ({id}) · ExpiredCredential [token]");
+            StringAssert.Contains(output.ToString(), $"Documents ({id}) · {expected} [token]");
 
             output.GetStringBuilder().Clear();
-            exit = await MirrorPulseCliApplication.RunAsync(["--no-start", "--json", "instance", "list"], output, error,
+            exit = await MirrorPulseCliApplication.RunAsync(["--no-start", "--language", language, "--json", "instance", "list"], output, error,
                 hostOperations: operations, isPlatformSupported: () => true);
             Assert.AreEqual(0, exit);
             using JsonDocument json = JsonDocument.Parse(output.ToString());

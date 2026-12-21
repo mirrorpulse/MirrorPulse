@@ -750,4 +750,145 @@
   <data name="Startup.BackupComplete" xml:space="preserve">
     <value>A verified catalog copy is in this edition’s private state folder. Keep it private. The copy contains no file contents and will be removed if this edition is uninstalled.</value>
   </data>
+  <data name="Cli.StatusSummary" xml:space="preserve">
+    <value>Pending uploads: {0}; remote conflicts: {1}; blocked operations: {2}; upload conflicts: {3}; instances: {4}; needs attention: {5}</value>
+  </data>
+  <data name="Cli.TopologySummary" xml:space="preserve">
+    <value>Installations: {0}; instances: {1}; roots: {2}</value>
+  </data>
+  <data name="Cli.DeploymentSummary" xml:space="preserve">
+    <value>{0} · Requested {1} ({2}) · {3}{4}{5}</value>
+  </data>
+  <data name="Cli.RemoteScan" xml:space="preserve">
+    <value>{0} ({1}) · Remote scan: {2}</value>
+  </data>
+  <data name="Cli.NextRemoteScan" xml:space="preserve">
+    <value>Next attempt: {0}</value>
+  </data>
+  <data name="Cli.SettingsSummary" xml:space="preserve">
+    <value>Adapter language: {0}, theme: {1} (reopen the app after CLI changes), upload budget: {2} bytes, disk reserve: {3} bytes, start with Windows: {4} ({5})</value>
+  </data>
+  <data name="Cli.SettingsRegistration" xml:space="preserve">
+    <value>. Registration: {0}. Use {1} to verify and reconnect.</value>
+  </data>
+  <data name="Cli.BlockedTotal" xml:space="preserve">
+    <value>Blocked operations: {0}</value>
+  </data>
+  <data name="Cli.NextCursor" xml:space="preserve">
+    <value>Next cursor: {0}</value>
+  </data>
+  <data name="Cli.AdapterInstalled" xml:space="preserve">
+    <value>Adapter package installed: {0}</value>
+  </data>
+  <data name="Cli.AdapterUpdated" xml:space="preserve">
+    <value>Adapter package updated: {0}</value>
+  </data>
+  <data name="Cli.AdapterRemoved" xml:space="preserve">
+    <value>Adapter installation removed: {0}</value>
+  </data>
+  <data name="Adapters.NoMatches" xml:space="preserve">
+    <value>No matches. Try another name, version or folder.</value>
+  </data>
+  <data name="Adapters.NewVersionLabel" xml:space="preserve">
+    <value>Version for new deployment</value>
+  </data>
+  <data name="Adapters.NewDeployment" xml:space="preserve">
+    <value>New deployment</value>
+  </data>
+  <data name="Adapters.Uninstall" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="Adapters.GroupSummary" xml:space="preserve">
+    <value>{0}  |  {1}  |  Deployments: {2:N0}</value>
+  </data>
+  <data name="Adapters.Configure" xml:space="preserve">
+    <value>Configure</value>
+  </data>
+  <data name="Adapters.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Adapters.DeploymentSummary" xml:space="preserve">
+    <value>{0}  |  Selected {1}  |  {2}{3}</value>
+  </data>
+  <data name="Adapters.HealthConfig" xml:space="preserve">
+    <value>Configuration needs attention</value>
+  </data>
+  <data name="Adapters.Health" xml:space="preserve">
+    <value>Adapter health</value>
+  </data>
+  <data name="Adapters.SyncOn" xml:space="preserve">
+    <value>Sync on</value>
+  </data>
+  <data name="Adapters.SyncOff" xml:space="preserve">
+    <value>Sync off</value>
+  </data>
+  <data name="Adapters.SyncLabel" xml:space="preserve">
+    <value>Synchronize {0}</value>
+  </data>
+  <data name="Adapters.SyncPaused" xml:space="preserve">
+    <value>Synchronization paused. Local files are retained.</value>
+  </data>
+  <data name="Adapters.RetryWorker" xml:space="preserve">
+    <value>Retry Worker</value>
+  </data>
+  <data name="Adapters.RetryRequested" xml:space="preserve">
+    <value>Worker retry requested.</value>
+  </data>
+  <data name="Adapters.DeployedVersionLabel" xml:space="preserve">
+    <value>Version for {0}</value>
+  </data>
+  <data name="Adapters.SwitchVersion" xml:space="preserve">
+    <value>Switch version</value>
+  </data>
+  <data name="Adapters.SwitchComplete" xml:space="preserve">
+    <value>The selected version was applied to this deployment.</value>
+  </data>
+  <data name="Adapters.VersionInUse" xml:space="preserve">
+    <value>Move deployments to another version and stop any remaining Workers first.</value>
+  </data>
+  <data name="Adapters.UninstallTitle" xml:space="preserve">
+    <value>Uninstall {0} {1}?</value>
+  </data>
+  <data name="Adapters.UninstallEffect" xml:space="preserve">
+    <value>Installation {0} will be removed. Other versions and remote files will stay in place.</value>
+  </data>
+  <data name="Adapters.UninstallComplete" xml:space="preserve">
+    <value>Adapter version uninstalled.</value>
+  </data>
+  <data name="Adapters.StopBeforeDelete" xml:space="preserve">
+    <value>Turn off synchronization before deleting this deployment.</value>
+  </data>
+  <data name="Adapters.DeleteTitle" xml:space="preserve">
+    <value>Delete {0}?</value>
+  </data>
+  <data name="Adapters.DeleteEffect" xml:space="preserve">
+    <value>Settings and credentials will be removed. The folder {0} will remain offline and its name stays reserved. Online-only files will be unavailable. Remote data and other deployments are unchanged.</value>
+  </data>
+  <data name="Adapters.DeleteDeployment" xml:space="preserve">
+    <value>Delete deployment</value>
+  </data>
+  <data name="Adapters.DeleteComplete" xml:space="preserve">
+    <value>Deployment removed. Local files were retained offline.</value>
+  </data>
+  <data name="Adapters.UpdateInstalled" xml:space="preserve">
+    <value>Version {0} is installed. Select it to switch this deployment.</value>
+  </data>
+  <data name="Adapters.UpdateCurrent" xml:space="preserve">
+    <value>Version {0} is current.</value>
+  </data>
+  <data name="Adapters.UpdateOffline" xml:space="preserve">
+    <value>Start synchronization before checking for updates.</value>
+  </data>
+  <data name="Adapters.UpdateUnsupported" xml:space="preserve">
+    <value>This Adapter does not offer update checks.</value>
+  </data>
+  <data name="Adapters.UpdateTitle" xml:space="preserve">
+    <value>Install Adapter version {0}?</value>
+  </data>
+  <data name="Adapters.UpdateEffect" xml:space="preserve">
+    <value>Source: {0}&#10;After installation, select the new version to switch this deployment.</value>
+  </data>
+  <data name="Adapters.CheckUpdate" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
 </root>
