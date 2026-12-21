@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using MirrorPulse.Control.Client;
@@ -37,6 +38,7 @@ public sealed partial class InstanceConfigurationPage
             {
                 case AdapterPackageFormKind.Heading:
                     element = new TextBlock { Text = label, FontSize = 20, TextWrapping = TextWrapping.Wrap };
+                    AutomationProperties.SetHeadingLevel(element, AutomationHeadingLevel.Level2);
                     break;
                 case AdapterPackageFormKind.Paragraph:
                     element = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
@@ -83,6 +85,7 @@ public sealed partial class InstanceConfigurationPage
         var check = new Button { Content = AppLanguage.Get("Authorization.Check"), Visibility = Visibility.Collapsed };
         var cancel = new Button { Content = AppLanguage.Get("Authorization.Cancel"), Visibility = Visibility.Collapsed };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         AutomationProperties.SetAutomationId(start, $"AdapterCallback.{key}.Start");
         AutomationProperties.SetAutomationId(check, $"AdapterCallback.{key}.Check");
         AutomationProperties.SetAutomationId(cancel, $"AdapterCallback.{key}.Cancel");
@@ -136,6 +139,7 @@ public sealed partial class InstanceConfigurationPage
                 AdapterAuthorizationPhase.Expired => "Authorization.Expired",
                 _ => "Authorization.Failed",
             });
+            LiveRegion.Announce(status);
         }
 
         async Task ExecuteAsync(Func<Task> operation)

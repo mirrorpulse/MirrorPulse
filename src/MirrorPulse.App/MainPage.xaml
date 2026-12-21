@@ -11,7 +11,7 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="880" Spacing="16" Padding="24,28">
-            <TextBlock x:Name="Welcome" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="Welcome" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
             <ProgressBar x:Name="HomeProgress" IsIndeterminate="True" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Home.Reading')}" />
             <TextBlock x:Name="StartupStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <StackPanel Spacing="8">

@@ -203,6 +203,7 @@ public sealed partial class InstanceConfigurationPage : Page
                 ConfigurationStatusBar.Message = AppLanguage.Get("Form.Renamed");
                 AutomationProperties.SetName(ConfigurationStatusBar, ConfigurationStatusBar.Message);
                 ConfigurationStatusBar.IsOpen = true;
+                LiveRegion.Announce(ConfigurationStatusBar);
             }
             catch (Exception error) when (error is not OutOfMemoryException) { ShowError(DescribeFormError(error)); }
             finally { IsEnabled = true; }
@@ -410,6 +411,7 @@ public sealed partial class InstanceConfigurationPage : Page
         ConfigurationStatusBar.Message = message;
         AutomationProperties.SetName(ConfigurationStatusBar, message);
         ConfigurationStatusBar.IsOpen = true;
+        LiveRegion.Announce(ConfigurationStatusBar);
         ConfigurationStatusBar.StartBringIntoView();
     }
 }

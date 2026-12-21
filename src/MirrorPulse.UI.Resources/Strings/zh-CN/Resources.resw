@@ -1272,4 +1272,7 @@
   <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
     <value>Worker 已隔离。请到 Adapter 管理重试。</value>
   </data>
+  <data name="Home.ConfigureDeployment" xml:space="preserve">
+    <value>配置「{0}」，{1}</value>
+  </data>
 </root>

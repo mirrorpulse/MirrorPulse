@@ -10,7 +10,8 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Title')}" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Title')}" Style="{StaticResource TitleTextBlockStyle}"
+                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
             <StackPanel x:Name="AdapterPresentationPanel" Spacing="8" Visibility="Collapsed" />
             <TextBlock x:Name="AdapterNameText" TextWrapping="Wrap" />
             <TextBox x:Name="AdapterLabelTextBox" Header="{x:Bind text:AppLanguage.Get('Form.Name')}" AutomationProperties.AutomationId="AdapterInstanceName" />
@@ -32,7 +33,7 @@
                         AutomationProperties.AutomationId="AdapterInstanceSave" />
                 <Button Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelButton_Click" AutomationProperties.AutomationId="AdapterInstanceCancel" />
             </StackPanel>
-            <InfoBar x:Name="ConfigurationStatusBar" IsOpen="False" Severity="Informational" />
+            <InfoBar x:Name="ConfigurationStatusBar" IsOpen="False" Severity="Informational" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
     </ScrollViewer>
 </Page>

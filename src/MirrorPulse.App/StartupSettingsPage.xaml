@@ -10,7 +10,8 @@
 
     <ScrollViewer>
         <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Title')}" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Title')}" Style="{StaticResource TitleTextBlockStyle}"
+                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
             <ComboBox x:Name="DisplayLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.DisplayLanguage')}"
                       AutomationProperties.AutomationId="DisplayLanguage" SelectionChanged="DisplayLanguage_Changed" />
             <TextBlock x:Name="DisplayLanguageNotice" Text="{x:Bind text:AppLanguage.Get('Settings.LanguageRestart')}"
@@ -29,7 +30,8 @@
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Edition')}" FontWeight="SemiBold" />
             <TextBlock x:Name="SyncRootNameText" Text="{x:Bind text:AppLanguage.Get('Common.Loading')}" />
             <InfoBar x:Name="StartupStatusBar" IsOpen="False" Severity="Informational" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Cache')}" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Cache')}" Style="{StaticResource SubtitleTextBlockStyle}"
+                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
             <TextBlock x:Name="CacheSummary" TextWrapping="Wrap" />
             <Button Content="{x:Bind text:AppLanguage.Get('Settings.OfflineFiles')}" Click="Sync_Click" />
             <Button Content="{x:Bind text:AppLanguage.Get('Settings.Trust')}" Click="Trust_Click" />
@@ -37,7 +39,8 @@
                     AutomationProperties.AutomationId="SettingsInstallAdapter" />
             <Button Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="QuickStart_Click"
                     AutomationProperties.AutomationId="OpenQuickStart" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Maintenance')}" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Maintenance')}" Style="{StaticResource SubtitleTextBlockStyle}"
+                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
             <Button Content="{x:Bind text:AppLanguage.Get('Settings.Reset')}" Click="Reset_Click" />
             <Button x:Name="PreviewRemoval" Content="{x:Bind text:AppLanguage.Get('Settings.InspectRemoval')}" Click="PreviewRemoval_Click"
                     AutomationProperties.AutomationId="PreviewPlaceholderRemoval" />

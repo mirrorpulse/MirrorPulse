@@ -1272,4 +1272,7 @@
   <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
     <value>Worker quarantined. Retry from Adapter management.</value>
   </data>
+  <data name="Home.ConfigureDeployment" xml:space="preserve">
+    <value>Configure {0}, {1}</value>
+  </data>
 </root>

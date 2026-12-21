@@ -1272,4 +1272,7 @@
   <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
     <value>Processus de l’adaptateur mis en quarantaine. Réessayez depuis la gestion des adaptateurs.</value>
   </data>
+  <data name="Home.ConfigureDeployment" xml:space="preserve">
+    <value>Configurer « {0} », {1}</value>
+  </data>
 </root>

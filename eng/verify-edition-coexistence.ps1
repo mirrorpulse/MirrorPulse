@@ -346,10 +346,13 @@ function Verify-EditionDisplayLanguages($Edition) {
         $Edition.HostId = Get-EditionHost $Edition
         if (!$check) { break }
         $direction = if ($current -ceq 'ar-SA') { 'rtl' } else { 'ltr' }
-        if (@($result).Count -ne 1 -or [string]$result -cne "$current|$direction") {
+        $expected = if ($current -ceq 'ar-SA') { "$current|$direction|live-region" } else { "$current|$direction" }
+        if (@($result).Count -ne 1 -or [string]$result -cne $expected) {
             throw 'The installed locale did not report the verified layout direction.'
         }
-        $evidence.displayLanguages += @{ locale=$current; direction=$direction; appProcessId=$Edition.WindowId; hostProcessId=$Edition.HostId }
+        $observation = @{ locale=$current; direction=$direction; appProcessId=$Edition.WindowId; hostProcessId=$Edition.HostId }
+        if ($current -ceq 'ar-SA') { $observation.storeLiveRegion = $true }
+        $evidence.displayLanguages += $observation
         Stop-EditionFromWindow $Edition -CurrentLanguage $current
         $Edition.WindowId = Start-EditionWindow $Edition
         $current = $next

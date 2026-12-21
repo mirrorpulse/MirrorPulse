@@ -6,7 +6,8 @@
     xmlns:text="using:MirrorPulse.App">
     <ScrollViewer>
         <StackPanel Padding="32" Spacing="12">
-            <TextBlock x:Name="ProductTitle" AutomationProperties.AutomationId="AboutProduct" FontSize="28" TextWrapping="Wrap" />
+            <TextBlock x:Name="ProductTitle" AutomationProperties.AutomationId="AboutProduct" FontSize="28" TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="AppVersion" IsTextSelectionEnabled="True" />
             <TextBlock Text="MirrorPulse Team" AutomationProperties.AutomationId="AboutTeam" />
             <TextBlock x:Name="PackageIdentity" FlowDirection="LeftToRight" AutomationProperties.AutomationId="AboutPackage"

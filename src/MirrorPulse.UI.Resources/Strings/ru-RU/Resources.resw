@@ -1272,4 +1272,7 @@
   <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
     <value>Процесс адаптера изолирован. Повторите попытку в разделе управления адаптерами.</value>
   </data>
+  <data name="Home.ConfigureDeployment" xml:space="preserve">
+    <value>Настроить «{0}», {1}</value>
+  </data>
 </root>

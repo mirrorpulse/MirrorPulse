@@ -70,11 +70,16 @@ public sealed partial class MainPage : Page
             Attention.Message = AppLanguage.Get(attention > 0 ? "Home.Review" : "Home.Background");
             foreach (var item in ordered) AddDeployment(item);
             Overview.Visibility = Visibility.Visible;
+            LiveRegion.Announce(StartupStatusText);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            if (!request.IsCancellationRequested) StartupStatusText.Text = AppLanguage.Get("QuickStart.Retry");
+            if (!request.IsCancellationRequested)
+            {
+                StartupStatusText.Text = AppLanguage.Get("QuickStart.Retry");
+                LiveRegion.Announce(StartupStatusText);
+            }
         }
         finally
         {
@@ -95,14 +100,16 @@ public sealed partial class MainPage : Page
         var id = InstanceId.Parse(item.InstanceId);
         var content = new StackPanel { Spacing = 4 };
         content.Children.Add(new TextBlock { Text = item.DisplayName, TextWrapping = TextWrapping.Wrap, FontSize = 17 });
-        string phase = item.Enabled ? item.Phase : "Disabled";
-        content.Children.Add(new TextBlock { Text = $"{phase}  ·  Configure", TextWrapping = TextWrapping.Wrap });
+        string phase = item.Enabled
+            ? AppLanguage.Text.Strings.GetValueOrDefault("Deployment." + item.Phase) ?? AppLanguage.Text.LeftToRight(item.Phase)
+            : AppLanguage.Get("Deployment.Disabled");
+        content.Children.Add(new TextBlock { Text = phase, TextWrapping = TextWrapping.Wrap });
         if (NeedsAttention(item))
         {
             string reason = item.HealthIssues is { Count: > 0 } issues
                 ? string.Join(Environment.NewLine, issues.Select(AdapterHealthText.Describe))
                 : item.Deployment?.Reason == MirrorPulseDeploymentStateReason.ConfigurationRequired
-                    ? "Complete the missing settings." : "Worker unavailable. Review this deployment in Adapter management.";
+                    ? AppLanguage.Get("Deployment.ConfigurationRequired") : AppLanguage.Get("Home.Review");
             content.Children.Add(new TextBlock { Text = reason, TextWrapping = TextWrapping.Wrap });
         }
         var button = new Button
@@ -113,7 +120,7 @@ public sealed partial class MainPage : Page
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
         AutomationProperties.SetAutomationId(button, "HomeConfigure." + item.InstanceId);
-        AutomationProperties.SetName(button, $"Configure {item.DisplayName}, {phase}");
+        AutomationProperties.SetName(button, AppLanguage.Format("Home.ConfigureDeployment", item.DisplayName, phase));
         button.Click += (_, _) => Frame.Navigate(typeof(InstanceConfigurationPage), id);
         Deployments.Children.Add(button);
     }

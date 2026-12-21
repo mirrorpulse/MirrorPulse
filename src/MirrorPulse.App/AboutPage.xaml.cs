@@ -38,21 +38,17 @@ public sealed partial class AboutPage : Page
         CancelCheck.Visibility = Visibility.Visible;
         OpenStore.Visibility = Visibility.Collapsed;
         _listing = null;
-        UpdateStatus.Text = AppLanguage.Get("Store.Checking");
-        AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState.Checking");
+        ShowUpdateStatus("Checking");
         try
         {
             var result = await StoreUpdateCheck.CheckAsync(linked.Token);
-            UpdateStatus.Text = AppLanguage.Get("Store." + result.State);
-            AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState." + result.State);
+            ShowUpdateStatus(result.State.ToString());
             _listing = result.Listing;
             OpenStore.Visibility = _listing is null ? Visibility.Collapsed : Visibility.Visible;
         }
         catch (OperationCanceledException)
         {
-            string state = request.IsCancellationRequested ? "Cancelled" : "Failed";
-            UpdateStatus.Text = AppLanguage.Get("Store." + state);
-            AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState." + state);
+            ShowUpdateStatus(request.IsCancellationRequested ? "Cancelled" : "Failed");
         }
         finally
         {
@@ -72,6 +68,14 @@ public sealed partial class AboutPage : Page
             if (await Windows.System.Launcher.LaunchUriAsync(listing)) return;
         }
         catch (System.Runtime.InteropServices.COMException) { }
-        UpdateStatus.Text = AppLanguage.Get("Store.StoreUnavailable");
+        ShowUpdateStatus("StoreUnavailable");
+    }
+
+    private void ShowUpdateStatus(string state)
+    {
+        UpdateStatus.Text = AppLanguage.Get("Store." + state);
+        AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState." + state);
+        AutomationProperties.SetName(UpdateStatus, UpdateStatus.Text);
+        LiveRegion.Announce(UpdateStatus);
     }
 }

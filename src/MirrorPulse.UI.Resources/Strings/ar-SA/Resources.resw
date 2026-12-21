@@ -1272,4 +1272,7 @@
   <data name="Deployment.WorkerRestartLimitReached" xml:space="preserve">
     <value>عُزلت عملية المحوّل. أعد المحاولة من إدارة المحوّلات.</value>
   </data>
+  <data name="Home.ConfigureDeployment" xml:space="preserve">
+    <value>إعداد «{0}»، {1}</value>
+  </data>
 </root>

@@ -77,6 +77,85 @@ try {
         [string]$entry[0].value
     }
 
+    function Wait-StoreOutcome {
+        $outcomes = [System.Windows.Automation.OrCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.NotListed'),
+            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.StoreUnavailable'))
+        $deadline = [DateTime]::UtcNow.AddSeconds(35)
+        do {
+            if ($process.HasExited) { throw 'The app exited during the Store update check.' }
+            $result = $window.FindFirst($tree, $outcomes)
+            if ($result) { return $result.Current.AutomationId.Substring('StoreUpdateState.'.Length) }
+            Start-Sleep -Milliseconds 150
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'The sideloaded edition did not give a Store availability result.'
+    }
+
+    function Test-StoreLiveRegion {
+        $references = @($element.Assembly.Location,[System.Windows.Automation.AutomationElementIdentifiers].Assembly.Location)
+        Add-Type -ReferencedAssemblies $references -TypeDefinition @'
+using System;
+using System.Collections.Concurrent;
+using System.Windows.Automation;
+
+namespace MirrorPulse.Acceptance
+{
+    public sealed class StatusListener : IDisposable
+    {
+        private readonly AutomationElement window;
+        private readonly int processId;
+        private readonly AutomationEventHandler handler;
+        private readonly ConcurrentDictionary<string, string> observed = new ConcurrentDictionary<string, string>();
+
+        public StatusListener(AutomationElement window, int processId)
+        {
+            this.window = window;
+            this.processId = processId;
+            handler = OnChanged;
+            Automation.AddAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent,
+                window, TreeScope.Descendants, handler);
+        }
+
+        private void OnChanged(object sender, AutomationEventArgs args)
+        {
+            var element = sender as AutomationElement;
+            if (element == null) return;
+            try
+            {
+                var current = element.Current;
+                if (current.ProcessId == processId && current.AutomationId.StartsWith("StoreUpdateState.", StringComparison.Ordinal))
+                    observed[current.AutomationId] = current.Name;
+            }
+            catch (ElementNotAvailableException) { }
+        }
+
+        public bool Contains(string id, string expected)
+        {
+            string actual;
+            return observed.TryGetValue(id, out actual) && String.Equals(actual, expected, StringComparison.Ordinal);
+        }
+
+        public void Dispose()
+        {
+            Automation.RemoveAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, window, handler);
+        }
+    }
+}
+'@
+        $listener = [MirrorPulse.Acceptance.StatusListener]::new($window, $ProcessId)
+        try {
+            Invoke-NavigationControl 'StoreUpdateCheck'
+            $state = Wait-StoreOutcome
+            $label = Get-LocalizedLabel "Store.$state"
+            $deadline = [DateTime]::UtcNow.AddSeconds(5)
+            do {
+                if ($listener.Contains("StoreUpdateState.$state", $label)) { return }
+                Start-Sleep -Milliseconds 150
+            } while ([DateTime]::UtcNow -lt $deadline)
+            throw 'The localized Store outcome did not emit its UI Automation live-region event.'
+        } finally { $listener.Dispose() }
+    }
+
     if ($Quit) {
         Invoke-NavigationControl 'ShellSettings'
         Invoke-NavigationControl 'ExitAndStopSync'
@@ -107,7 +186,12 @@ try {
             if (($direction -ceq 'rtl') -ne ($CurrentLanguage -ceq 'ar-SA')) {
                 throw "Installed layout did not mirror as expected for $CurrentLanguage."
             }
-            "$CurrentLanguage|$direction"
+            if ($CurrentLanguage -ceq 'ar-SA') {
+                Test-StoreLiveRegion
+                "$CurrentLanguage|$direction|live-region"
+            } else {
+                "$CurrentLanguage|$direction"
+            }
         }
         if ($SetDisplayLanguage) {
             Invoke-NavigationControl 'ShellSettings'
@@ -193,7 +277,7 @@ try {
     if ($window.FindFirst($tree, $progress)) { throw 'Loading indicator remained after refresh.' }
     $message = (Wait-NavigationControl 'SyncStatusMessageText').Current.Name
     if ($LongList) {
-        if ($message -notlike 'Cursor values*') { throw 'The installed deployment list did not finish loading.' }
+        if ($message -cne (Get-LocalizedLabel 'Sync.FingerprintNote')) { throw 'The installed deployment list did not finish loading.' }
         $list = Wait-NavigationControl 'SyncInstanceStatusList'
         $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
         if (!$scroll.Current.VerticallyScrollable) { throw 'Expected more deployments than the viewport can hold.' }
@@ -207,17 +291,18 @@ try {
         }
         return
     }
-    if ($message -cne 'No Adapter instances are configured.') { throw 'Expected an empty sync status.' }
+    if ($message -cne (Get-LocalizedLabel 'Sync.NoDeployments')) { throw 'Expected an empty sync status.' }
     (Wait-NavigationControl 'AvailabilityPath').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('missing-file.txt')
     Invoke-NavigationControl 'CheckAvailability'
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
-    while ((Wait-NavigationControl 'AvailabilityState').Current.Name -notlike 'Could not check availability.*') {
+    $expectedAvailability = Get-LocalizedLabel 'Sync.AvailabilityFailed'
+    while ((Wait-NavigationControl 'AvailabilityState').Current.Name -cne $expectedAvailability) {
         if ([DateTime]::UtcNow -ge $deadline) { throw 'Missing file feedback was absent.' }
         Start-Sleep -Milliseconds 150
     }
     $null = Wait-NavigationControl 'CheckAvailability'
     Invoke-NavigationControl 'ShellMarket'
-    if ((Wait-NavigationControl 'MarketPreview').Current.Name -cne 'Coming soon') { throw 'Market preview did not load.' }
+    if ((Wait-NavigationControl 'MarketPreview').Current.Name -cne (Get-LocalizedLabel 'Market.Soon')) { throw 'Market preview did not load.' }
     Invoke-NavigationControl 'ShellAbout'
     if ((Wait-NavigationControl 'AboutTeam').Current.Name -cne 'MirrorPulse Team' -or
         (Wait-NavigationControl 'AboutProduct').Current.Name -cne 'MirrorPulse' -or
@@ -225,21 +310,10 @@ try {
         throw 'The About page did not identify the installed standard edition.'
     }
     Invoke-NavigationControl 'StoreUpdateCheck'
-    $storeOutcomes = [System.Windows.Automation.OrCondition]::new(
-        [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.NotListed'),
-        [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.StoreUnavailable'))
-    $deadline = [DateTime]::UtcNow.AddSeconds(35)
-    do {
-        if ($process.HasExited) { throw 'The app exited during the Store update check.' }
-        $result = $window.FindFirst($tree, $storeOutcomes)
-        if ($result) { break }
-        if ([DateTime]::UtcNow -ge $deadline) { throw 'The sideloaded edition did not give a Store availability result.' }
-        Start-Sleep -Milliseconds 150
-    } while ($true)
+    $storeState = Wait-StoreOutcome
     $listing = $window.FindFirst($tree, [System.Windows.Automation.PropertyCondition]::new(
         $element::AutomationIdProperty, 'OpenStoreListing'))
     if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
-    $storeState = $result.Current.AutomationId.Substring('StoreUpdateState.'.Length)
     Invoke-NavigationControl 'ShellSettings'
     $null = Wait-NavigationControl 'ExportDiagnostics'
     $resize.Resize(540, 700)

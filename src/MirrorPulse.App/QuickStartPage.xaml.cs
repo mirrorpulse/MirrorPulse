@@ -25,7 +25,7 @@ public sealed partial class QuickStartPage : Page
     {
         InitializeComponent();
         TitleText.Text = AppLanguage.Format("QuickStart.Welcome", ProductInfo.Name);
-        _firstScan.Tick += async (_, _) => await ReadAsync(reconnect: false);
+        _firstScan.Tick += async (_, _) => await ReadAsync(reconnect: false, automatic: true);
         Loaded += async (_, _) => await ReadAsync(reconnect: false);
         Unloaded += (_, _) =>
         {
@@ -42,15 +42,14 @@ public sealed partial class QuickStartPage : Page
         _instanceId = e.Parameter is InstanceId instance ? instance.ToString() : null;
     }
 
-    private async Task ReadAsync(bool reconnect)
+    private async Task ReadAsync(bool reconnect, bool automatic = false)
     {
         if (_request is not null) return;
         _firstScan.Stop();
         using var request = new CancellationTokenSource();
         _request = request;
         Refresh.IsEnabled = Continue.IsEnabled = OpenFolder.IsEnabled = false;
-        Status.Message = AppLanguage.Get("QuickStart.Checking");
-        Status.Severity = InfoBarSeverity.Informational;
+        if (!automatic) UpdateStatus("QuickStart.Checking");
         _folder = null;
         try
         {
@@ -83,7 +82,7 @@ public sealed partial class QuickStartPage : Page
                     .ToArray();
                 Sources.SelectedIndex = Sources.Items.Count == 0 ? -1 : 0;
                 Continue.IsEnabled = Sources.SelectedIndex >= 0;
-                Status.Message = AppLanguage.Get(Continue.IsEnabled ? "QuickStart.PickSource" : "QuickStart.NoSource");
+                UpdateStatus(Continue.IsEnabled ? "QuickStart.PickSource" : "QuickStart.NoSource");
                 return;
             }
 
@@ -102,29 +101,27 @@ public sealed partial class QuickStartPage : Page
             {
                 _folder = LocationText.Text;
                 OpenFolder.IsEnabled = true;
-                Status.Severity = InfoBarSeverity.Success;
-                Status.Message = AppLanguage.Get("QuickStart.Ready");
+                UpdateStatus("QuickStart.Ready", InfoBarSeverity.Success);
             }
             else
             {
                 string waitMessage = root?.NamespaceRecoveryCode is not null ? "QuickStart.Review" :
                     !instance.Enabled ? "QuickStart.Disabled" : live?.HealthIssues?.Count > 0 ?
                     "QuickStart.CheckSettings" : "QuickStart.SyncPending";
-                Status.Message = AppLanguage.Get(waitMessage);
+                UpdateStatus(waitMessage);
                 if (waitMessage == "QuickStart.SyncPending") _firstScan.Start();
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (MirrorPulseControlException failure)
         {
-            Status.Severity = InfoBarSeverity.Warning;
-            Status.Message = AppLanguage.Get(failure.Error.Code.StartsWith("mp.catalog.", StringComparison.Ordinal)
-                ? "QuickStart.Review" : "QuickStart.Retry");
+            if (!request.IsCancellationRequested)
+                UpdateStatus(failure.Error.Code.StartsWith("mp.catalog.", StringComparison.Ordinal)
+                    ? "QuickStart.Review" : "QuickStart.Retry", InfoBarSeverity.Warning);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            Status.Severity = InfoBarSeverity.Warning;
-            Status.Message = AppLanguage.Get("QuickStart.Retry");
+            if (!request.IsCancellationRequested) UpdateStatus("QuickStart.Retry", InfoBarSeverity.Warning);
         }
         finally
         {
@@ -147,12 +144,22 @@ public sealed partial class QuickStartPage : Page
         try
         {
             if (!await Launcher.LaunchFolderAsync(await StorageFolder.GetFolderFromPathAsync(path)))
-                Status.Message = AppLanguage.Get("QuickStart.ExplorerFailed");
+                UpdateStatus("QuickStart.ExplorerFailed", InfoBarSeverity.Warning);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            Status.Message = AppLanguage.Get("QuickStart.ExplorerFailed");
+            UpdateStatus("QuickStart.ExplorerFailed", InfoBarSeverity.Warning);
         }
+    }
+
+    private void UpdateStatus(string key, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    {
+        string message = AppLanguage.Get(key);
+        if (Status.Message == message && Status.Severity == severity) return;
+        Status.Severity = severity;
+        Status.Message = message;
+        AutomationProperties.SetName(Status, message);
+        LiveRegion.Announce(Status);
     }
 
     private void Later_Click(object sender, RoutedEventArgs args)
