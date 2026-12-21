@@ -250,6 +250,7 @@ function Get-EditionHost($Edition) {
 }
 
 function Start-EditionWindow($Edition) {
+    $attempt = Get-Date
     $activationPid = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
     $activation = Get-Process -Id $activationPid -ErrorAction SilentlyContinue
     $image = Join-Path $Edition.Installed.InstallLocation 'MirrorPulse.App.exe'
@@ -271,6 +272,28 @@ function Start-EditionWindow($Edition) {
             Start-Sleep -Milliseconds 200
         } while ([DateTime]::UtcNow -lt $deadline)
         throw 'The activated edition did not open a window.'
+    } catch {
+        $log = Join-Path $local "Packages/$($Edition.Installed.PackageFamilyName)/LocalState/desktop-startup-failure.txt"
+        if (Test-Path -LiteralPath $log -PathType Leaf) {
+            $diagnostic = Get-Content -LiteralPath $log -Raw
+            if ($diagnostic -cmatch '\A[A-Za-z]+ [A-Za-z0-9_.+]+ [A-F0-9]{8}\z') {
+                $evidence.desktopStartupStage = $diagnostic
+            }
+        }
+        $crashes = Get-WinEvent -FilterHashtable @{ LogName='Application'; Id=1000,1026; StartTime=$attempt } `
+            -MaxEvents 20 -ErrorAction SilentlyContinue
+        $evidence.desktopActivationFailure = @(
+            foreach ($event in $crashes) {
+                if ($event.Message -notmatch '(?i)MirrorPulse\.App\.exe') { continue }
+                $exceptionTypes = @([regex]::Matches($event.Message, '\b(?:System|Microsoft|WinRT)(?:\.[A-Za-z_][A-Za-z0-9_]*)*Exception\b') |
+                    ForEach-Object Value | Select-Object -Unique -First 10)
+                $managedFrames = @([regex]::Matches($event.Message, '(?m)^\s*at\s+((?:MirrorPulse|WinRT|Microsoft\.UI|Microsoft\.Windows|System)\.[A-Za-z_0-9.+<>`]+)\(') |
+                    ForEach-Object { $_.Groups[1].Value } | Select-Object -First 20)
+                $codes = @([regex]::Matches($event.Message, '(?i)\b0x[0-9a-f]{8}\b') | ForEach-Object Value | Select-Object -Unique -First 8)
+                @{ id=$event.Id; exceptionTypes=$exceptionTypes; frames=$managedFrames; codes=$codes }
+            }
+        )
+        throw
     } finally {
         if ($activation) { $activation.Dispose() }
     }

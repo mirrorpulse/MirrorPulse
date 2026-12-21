@@ -21,6 +21,7 @@ public partial class App : Application
     private bool _ready;
     private bool _quitting;
     private bool _exitConfirmed;
+    private bool _windowShown;
     internal MainWindow CurrentWindow => _window ?? throw new InvalidOperationException(
         "The MirrorPulse window has not been created.");
     private DispatcherQueueTimer? _notificationTimer;
@@ -32,10 +33,13 @@ public partial class App : Application
     internal App(AppActivationArguments? initialActivation)
     {
         _initialActivation = initialActivation;
+        DesktopStartupDiagnostics.Stage = "InitializeApplication";
+        UnhandledException += (_, args) => DesktopStartupDiagnostics.Record(args.Exception);
 #if MIRRORPULSE_SHELL_PROBE
         MirrorPulsePackagedShellProbeProgress.RecordFromEnvironment(MirrorPulsePackagedShellProbeStage.AppConstructing);
 #endif
         InitializeComponent();
+        DesktopStartupDiagnostics.Stage = "LoadProductResources";
         foreach (var (key, value) in AppLanguage.Text.Strings)
             Resources[key] = value;
 #if MIRRORPULSE_SHELL_PROBE
@@ -76,7 +80,9 @@ public partial class App : Application
             return;
         }
 #endif
+        DesktopStartupDiagnostics.Stage = "CreateWindow";
         var window = _window = new MainWindow();
+        DesktopStartupDiagnostics.Stage = "RegisterTray";
         var tray = _tray = new NotificationAreaIcon(WinRT.Interop.WindowNative.GetWindowHandle(window),
             () => window.DispatcherQueue.TryEnqueue(ShowWindow));
         window.AppWindow.Closing += (_, closing) =>
@@ -91,6 +97,7 @@ public partial class App : Application
             tray.Dispose();
             Exit();
         };
+        DesktopStartupDiagnostics.Stage = "ShowWindow";
         _pendingActivation ??= _initialActivation;
         if (_pendingActivation?.Kind != ExtendedActivationKind.StartupTask || !tray.IsRegistered)
             ShowWindow();
@@ -98,10 +105,13 @@ public partial class App : Application
         _notificationTimer.Interval = TimeSpan.FromSeconds(2);
         _notificationTimer.Tick += NotificationTimer_Tick;
         _notificationTimer.Start();
+        DesktopStartupDiagnostics.Stage = "StartHost";
         if (!await window.StartAsync()) return;
         _ready = true;
+        DesktopStartupDiagnostics.Stage = "Navigate";
         if (!NavigateFromActivation(_pendingActivation)) window.NavigateHome();
         _pendingActivation = null;
+        DesktopStartupDiagnostics.Stage = "Ready";
     }
 
     internal void HandleActivation(AppActivationArguments activation)
@@ -148,9 +158,13 @@ public partial class App : Application
     private void ShowWindow()
     {
         if (_quitting || _window is null) return;
-        _tray?.RestoreWindow();
-        _window.AppWindow.Show();
+        if (_windowShown)
+        {
+            _tray?.RestoreWindow();
+            _window.AppWindow.Show();
+        }
         _window.Activate();
+        _windowShown = true;
     }
 
     internal async Task StopSyncAndExitAsync()

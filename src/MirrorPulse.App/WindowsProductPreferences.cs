@@ -12,8 +12,11 @@ internal static class WindowsProductPreferences
 
     internal static string? Read(string key)
     {
-        try { return ApplicationData.Current.LocalSettings.Values[key] as string; }
-        catch (Exception error) when (error is KeyNotFoundException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        try
+        {
+            return ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out var value) ? value as string : null;
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
             return null;
         }

@@ -15,11 +15,24 @@ internal static class DesktopEntryPoint
 
     internal static void Run()
     {
+        try { RunDesktop(); }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            DesktopStartupDiagnostics.Record(failure);
+            throw;
+        }
+    }
+
+    private static void RunDesktop()
+    {
+        DesktopStartupDiagnostics.Stage = "InitializeCom";
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        DesktopStartupDiagnostics.Stage = "RegisterInstance";
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
         var owner = AppInstance.FindOrRegisterForKey(ProductInfo.Edition.IdentityPrefix);
         if (!owner.IsCurrent)
         {
+            DesktopStartupDiagnostics.Stage = "RedirectActivation";
             if (activation is not null) Redirect(owner, activation);
             return;
         }
@@ -39,6 +52,7 @@ internal static class DesktopEntryPoint
             pending.Enqueue(next);
             Volatile.Read(ref dispatcher)?.TryEnqueue(Drain);
         };
+        DesktopStartupDiagnostics.Stage = "StartXaml";
         Application.Start(_ =>
         {
             var queue = DispatcherQueue.GetForCurrentThread();
