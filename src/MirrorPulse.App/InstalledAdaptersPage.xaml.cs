@@ -127,7 +127,9 @@ public sealed partial class InstalledAdaptersPage : Page
 
         var toggle = new ToggleSwitch
         {
-            IsOn = item.Enabled, OnContent = AppLanguage.Get("Adapters.SyncOn"), OffContent = AppLanguage.Get("Adapters.SyncOff"),
+            IsOn = item.Enabled,
+            OnContent = AppLanguage.Get("Adapters.SyncOn"),
+            OffContent = AppLanguage.Get("Adapters.SyncOff"),
         };
         AutomationProperties.SetAutomationId(toggle, "AdapterEnableToggle");
         AutomationProperties.SetName(toggle, AppLanguage.Format("Adapters.SyncLabel", item.DisplayName));

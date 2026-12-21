@@ -309,7 +309,17 @@ function Start-EditionWindow($Edition) {
     }
 }
 
+function Show-EditionWindow($Edition) {
+    $previous = $Edition.WindowId
+    $observed = Start-EditionWindow $Edition
+    if ($previous -and $observed -ne $previous) {
+        throw "Activation did not reuse the existing $($Edition.Name) application owner."
+    }
+    $Edition.WindowId = $observed
+}
+
 function Stop-EditionFromWindow($Edition, [string]$CurrentLanguage = 'en-US') {
+    Show-EditionWindow $Edition
     & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') `
         -ProcessId $Edition.WindowId -Quit -CurrentLanguage $CurrentLanguage
     if ($LASTEXITCODE -ne 0) { throw 'The installed quit command did not complete.' }
@@ -590,6 +600,10 @@ $directProfile
             $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $target.Installed.PackageFamilyName -PackagePath $sample
             if ($LASTEXITCODE -ne 0 -or @($fileApp).Count -ne 1) { throw "Windows failed to activate $($target.Name)." }
             Assert-EditionProcess $target ([int]$fileApp) 'MirrorPulse.App.exe'
+            if ($target.WindowId -and $target.WindowId -ne [int]$fileApp) {
+                throw "File activation replaced the existing application owner for $($target.Name)."
+            }
+            $target.WindowId = [int]$fileApp
             $mode = if ($target.Name -ceq $standard.Name) { 'Reject' } else { 'Cancel' }
             & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $fileApp -PackagePath $sample -InstallMode $mode
             if ($LASTEXITCODE -ne 0) { throw "File activation failed for $($target.Name)." }
@@ -626,7 +640,7 @@ $directProfile
             $mediaHashes = @{}
             foreach ($name in $mediaNames) { $mediaHashes[$name] = (Get-FileHash -LiteralPath (Join-Path $source $name)).Hash }
         }
-        $custom.WindowId = Start-EditionWindow $custom
+        Show-EditionWindow $custom
         $directName = 'Direct Local'
         $directLabel = 'Direct Local folder'
         $uiProbe = Join-Path $PSScriptRoot 'verify-direct-edition-ui.ps1'
@@ -871,8 +885,8 @@ $directProfile
     }
 
     $evidence.phase = 'Concurrent application activation'
-    if (!$standard.WindowId) { $standard.WindowId = Start-EditionWindow $standard }
-    if (!$custom.WindowId) { $custom.WindowId = Start-EditionWindow $custom }
+    Show-EditionWindow $standard
+    Show-EditionWindow $custom
     Assert-EditionProcess $custom $custom.WindowId 'MirrorPulse.App.exe'
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
     if ($standard.WindowId -eq $custom.WindowId) { throw 'Both application activations returned the same process.' }
@@ -1115,7 +1129,7 @@ $directProfile
     }
     if ($VerifyDesktopTray) {
         $evidence.phase = 'Verify notification area interaction and Explorer restart'
-        $standard.WindowId = Start-EditionWindow $standard
+        Show-EditionWindow $standard
         $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-tray.ps1') `
             -ProcessId $standard.WindowId -IconGuid $standard.ProviderId -ProductName $standard.Name
         if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed tray verification failed.' }
