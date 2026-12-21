@@ -89,8 +89,8 @@ public partial class App : Application
         window.AppWindow.Closing += (_, closing) =>
         {
             if (_exitConfirmed) return;
-            closing.Cancel = _quitting || tray.IsRegistered;
-            if (closing.Cancel && !_quitting) window.AppWindow.Hide();
+            closing.Cancel = true;
+            if (!_quitting) window.AppWindow.Hide();
         };
         window.Closed += (_, _) =>
         {
@@ -102,6 +102,7 @@ public partial class App : Application
         _pendingActivation ??= _initialActivation;
         if (_pendingActivation?.Kind != ExtendedActivationKind.StartupTask || !tray.IsRegistered)
             ShowWindow();
+        tray.EnsureRegistered();
         _notificationTimer = window.DispatcherQueue.CreateTimer();
         _notificationTimer.Interval = TimeSpan.FromSeconds(2);
         _notificationTimer.Tick += NotificationTimer_Tick;

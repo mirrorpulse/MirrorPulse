@@ -32,7 +32,6 @@ internal sealed class NotificationAreaIcon : IDisposable
         _window = window;
         _activate = activate;
         _callback = OnMessage;
-        _subclassed = SetWindowSubclass(window, _callback, SubclassId, 0);
         EnsureRegistered();
     }
 
@@ -46,7 +45,9 @@ internal sealed class NotificationAreaIcon : IDisposable
 
     public void EnsureRegistered()
     {
-        if (_subclassed && !IsRegistered && !_disposed) ApplyIcon(add: true);
+        if (_disposed || IsRegistered) return;
+        if (!_subclassed) _subclassed = SetWindowSubclass(_window, _callback, SubclassId, 0);
+        if (_subclassed) ApplyIcon(add: true);
     }
 
     private NotifyIconData Identity() => new()

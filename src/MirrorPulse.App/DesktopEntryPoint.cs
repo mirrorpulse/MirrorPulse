@@ -35,7 +35,12 @@ internal static class DesktopEntryPoint
         if (!owner.IsCurrent)
         {
             DesktopStartupDiagnostics.Stage = "RedirectActivation";
-            if (activation is not null) Redirect(owner, activation);
+            if (activation is not null)
+            {
+                // The shell may have given this process permission to foreground a window.
+                AllowSetForegroundWindow(owner.ProcessId);
+                Redirect(owner, activation);
+            }
             return;
         }
 
@@ -49,31 +54,42 @@ internal static class DesktopEntryPoint
                 app!.HandleActivation(next);
         }
 
-        owner.Activated += (_, next) =>
+        void ForwardActivation(object? sender, AppActivationArguments next)
         {
             pending.Enqueue(next);
             Volatile.Read(ref dispatcher)?.TryEnqueue(Drain);
-        };
-        DesktopStartupDiagnostics.Stage = "StartXaml";
-        Application.Start(_ =>
+        }
+
+        owner.Activated += ForwardActivation;
+        try
         {
-            DesktopStartupDiagnostics.Stage = "StartXamlCallback";
-            var queue = DispatcherQueue.GetForCurrentThread();
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
-            app = new App(activation);
-            Volatile.Write(ref dispatcher, queue);
-            queue.TryEnqueue(Drain);
-        });
+            DesktopStartupDiagnostics.Stage = "StartXaml";
+            Application.Start(_ =>
+            {
+                DesktopStartupDiagnostics.Stage = "StartXamlCallback";
+                var queue = DispatcherQueue.GetForCurrentThread();
+                SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
+                app = new App(activation);
+                Volatile.Write(ref dispatcher, queue);
+                queue.TryEnqueue(Drain);
+            });
+        }
+        finally
+        {
+            owner.Activated -= ForwardActivation;
+            owner.UnregisterKey();
+        }
     }
 
     private static void Redirect(AppInstance owner, AppActivationArguments activation)
     {
         // The native entry point must carry STAThread. Keep COM dispatching until
         // the existing window owner accepts the payload.
-        var redirect = Task.Run(async () => await owner.RedirectActivationToAsync(activation));
+        var redirect = Task.Run(() => owner.RedirectActivationToAsync(activation).AsTask());
         var wait = ((IAsyncResult)redirect).AsyncWaitHandle;
         nint handle = wait.SafeWaitHandle.DangerousGetHandle();
-        int result = CoWaitForMultipleObjects(0, 15_000, 1, ref handle, out _);
+        const uint dispatchCallsAndWindowMessages = 0x08 | 0x10;
+        int result = CoWaitForMultipleObjects(dispatchCallsAndWindowMessages, 15_000, 1, ref handle, out _);
         GC.KeepAlive(wait);
         Marshal.ThrowExceptionForHR(result);
         redirect.GetAwaiter().GetResult();
@@ -82,4 +98,8 @@ internal static class DesktopEntryPoint
     [DllImport("ole32.dll", ExactSpelling = true)]
     private static extern int CoWaitForMultipleObjects(uint flags, uint timeout, uint count,
         ref nint handles, out uint index);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(uint processId);
 }
