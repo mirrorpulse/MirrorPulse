@@ -324,18 +324,6 @@
   <data name="Error.General" xml:space="preserve">
     <value>تعذر إكمال العملية.</value>
   </data>
-  <data name="Updates.Title" xml:space="preserve">
-    <value>تحديثات المهايئات</value>
-  </data>
-  <data name="Updates.Explain" xml:space="preserve">
-    <value>حدّث كل مهايئ على حدة مع الاحتفاظ بعمليات النشر المهيأة.</value>
-  </data>
-  <data name="Updates.Installed" xml:space="preserve">
-    <value>الإصدار المثبت</value>
-  </data>
-  <data name="Updates.Latest" xml:space="preserve">
-    <value>أحدث إصدار</value>
-  </data>
   <data name="Common.Update" xml:space="preserve">
     <value>تحديث الإصدار</value>
   </data>
@@ -396,14 +384,8 @@
   <data name="Form.Required" xml:space="preserve">
     <value>أدخل قيمة لهذا الحقل.</value>
   </data>
-  <data name="Trust.Title" xml:space="preserve">
-    <value>وضع المطوّر</value>
-  </data>
   <data name="Trust.Policy" xml:space="preserve">
     <value>يتحقق هذا الإصدار من توقيعات حزم المهايئات.</value>
-  </data>
-  <data name="Trust.UnsignedAllow" xml:space="preserve">
-    <value>السماح بالحزم غير الموقّعة</value>
   </data>
   <data name="Trust.Unsigned" xml:space="preserve">
     <value>مهايئات غير موقّعة</value>
@@ -1346,5 +1328,14 @@
   </data>
   <data name="Form.NoSelection" xml:space="preserve">
     <value>بلا اختيار</value>
+  </data>
+  <data name="Operation.CompletionUnconfirmed" xml:space="preserve">
+    <value>تعذّر تأكيد الاكتمال. تحقّق من العملية {0}.</value>
+  </data>
+  <data name="Operation.CancelUnconfirmed" xml:space="preserve">
+    <value>تعذّر تأكيد الإلغاء.</value>
+  </data>
+  <data name="Trust.UnsignedHelp" xml:space="preserve">
+    <value>لا يمكن تثبيت حزم .mpadapter غير الموقّعة. تحقّق من الناشر قبل تثبيت المحوّل.</value>
   </data>
 </root>

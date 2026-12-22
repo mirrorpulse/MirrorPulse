@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window
                 MarketPage => MarketRoute,
                 AboutPage => AboutRoute,
                 StartupSettingsPage or DeveloperModePage => SettingsRoute,
-                InstalledAdaptersPage or InstanceConfigurationPage or AdapterInstallPage or AdapterUpdatesPage
+                InstalledAdaptersPage or InstanceConfigurationPage or AdapterInstallPage
                     when ProductInfo.Edition.DirectAdapterId is null => AdaptersRoute,
                 _ => HomeRoute
             };
@@ -194,7 +194,7 @@ public sealed partial class MainWindow : Window
         if (_operation.HasValue) throw new InvalidOperationException("Another operation is being observed.");
         _operation = request.OperationId;
         OperationBar.Title = title;
-        OperationBar.Message = request.OperationId.ToString("D");
+        OperationBar.Message = AppLanguage.Text.LeftToRight(request.OperationId.ToString("D"));
         OperationBar.Severity = InfoBarSeverity.Informational;
         OperationBar.IsClosable = false;
         OperationBar.IsOpen = true;
@@ -206,15 +206,17 @@ public sealed partial class MainWindow : Window
             var receipt = await AppControl.Client.StartOperationAsync(request, token);
             CancelOperation.IsEnabled = true;
             receipt = await AppControl.Client.WaitForOperationAsync(receipt,
-                item => OperationBar.Message = $"{item.State} · {item.OperationId}", token);
-            OperationBar.Message = $"{receipt.State} · {receipt.ResultReference ?? receipt.OperationId}";
-            OperationBar.Severity = receipt.State == "completed" ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
+                item => ShowOperationState(item.State, item.OperationId), token);
+            OperationBar.Severity = receipt.State is "completed" or "resolved" ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
+            ShowOperationState(receipt.State, receipt.OperationId,
+                receipt.ResultReference is { } result ? AppLanguage.Text.LeftToRight(result) : null);
             return receipt;
         }
         catch
         {
             OperationBar.Severity = InfoBarSeverity.Warning;
-            OperationBar.Message = $"Could not confirm completion. Check operation {request.OperationId:D}.";
+            SetOperationMessage(AppLanguage.Format("Operation.CompletionUnconfirmed",
+                AppLanguage.Text.LeftToRight(request.OperationId.ToString("D"))));
             throw;
         }
         finally
@@ -232,14 +234,37 @@ public sealed partial class MainWindow : Window
         try
         {
             var result = await AppControl.Client.CancelOperationAsync(id.ToString("D"), _windowLifetime);
-            if (_operation == id) OperationBar.Message = $"{result.Cancellation ?? result.State} · {id:D}";
+            if (_operation == id)
+            {
+                ShowOperationState(result.State, id.ToString("D"), result.Cancellation switch
+                {
+                    "too-late" => AppLanguage.Get("Operation.CancelTooLate"),
+                    { } code => AppLanguage.Text.LeftToRight(code),
+                    _ => null,
+                });
+            }
         }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
             if (_operation != id) return;
-            OperationBar.Message = "Cancellation could not be confirmed.";
+            SetOperationMessage(AppLanguage.Get("Operation.CancelUnconfirmed"));
             CancelOperation.IsEnabled = true;
         }
+    }
+
+    private void ShowOperationState(string state, string id, string? detail = null)
+    {
+        var text = AppLanguage.Text;
+        string display = text.Format("Operation.Summary", text.LeftToRight(id), ControlMessageText.DescribeOperationState(state, text));
+        if (detail is not null) display += " · " + detail;
+        SetOperationMessage(display);
+    }
+
+    private void SetOperationMessage(string display)
+    {
+        if (OperationBar.Message == display) return;
+        OperationBar.Message = display;
+        LiveRegion.Announce(OperationBar);
     }
 
     public void NavigateToAdapterInstall(string packagePath)

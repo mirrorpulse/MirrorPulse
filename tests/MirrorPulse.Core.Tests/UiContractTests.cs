@@ -14,8 +14,7 @@ public sealed class UiContractTests
             ["AdapterInstallPage.xaml"] = [".mpadapter", "InstallButton"],
             ["InstanceConfigurationPage.xaml"] = ["SourcePathTextBox", "RootLabelsPanel", "SecretBox"],
             ["StartupSettingsPage.xaml"] = ["StartWithWindowsToggle", "SyncRootNameText"],
-            ["AdapterUpdatesPage.xaml"] = ["InstalledVersionText", "UpdateButton"],
-            ["DeveloperModePage.xaml"] = ["DeveloperModeToggle", "UnsignedPackageWarning"]
+            ["DeveloperModePage.xaml"] = ["Trust.Policy", "UnsignedPackageWarning"]
         };
 
         foreach (var page in pages)

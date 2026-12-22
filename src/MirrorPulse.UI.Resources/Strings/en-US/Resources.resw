@@ -324,18 +324,6 @@
   <data name="Error.General" xml:space="preserve">
     <value>The operation could not be completed.</value>
   </data>
-  <data name="Updates.Title" xml:space="preserve">
-    <value>Adapter updates</value>
-  </data>
-  <data name="Updates.Explain" xml:space="preserve">
-    <value>Update each installed Adapter independently while preserving its configured instances.</value>
-  </data>
-  <data name="Updates.Installed" xml:space="preserve">
-    <value>Installed version</value>
-  </data>
-  <data name="Updates.Latest" xml:space="preserve">
-    <value>Latest version</value>
-  </data>
   <data name="Common.Update" xml:space="preserve">
     <value>Update</value>
   </data>
@@ -396,14 +384,8 @@
   <data name="Form.Required" xml:space="preserve">
     <value>Enter a value for this field.</value>
   </data>
-  <data name="Trust.Title" xml:space="preserve">
-    <value>Developer mode</value>
-  </data>
   <data name="Trust.Policy" xml:space="preserve">
     <value>This edition verifies Adapter package signatures.</value>
-  </data>
-  <data name="Trust.UnsignedAllow" xml:space="preserve">
-    <value>Allow unsigned packages</value>
   </data>
   <data name="Trust.Unsigned" xml:space="preserve">
     <value>Unsigned Adapters</value>
@@ -1346,5 +1328,14 @@
   </data>
   <data name="Form.NoSelection" xml:space="preserve">
     <value>None</value>
+  </data>
+  <data name="Operation.CompletionUnconfirmed" xml:space="preserve">
+    <value>Could not confirm completion. Check operation {0}.</value>
+  </data>
+  <data name="Operation.CancelUnconfirmed" xml:space="preserve">
+    <value>Cancellation could not be confirmed.</value>
+  </data>
+  <data name="Trust.UnsignedHelp" xml:space="preserve">
+    <value>Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter.</value>
   </data>
 </root>

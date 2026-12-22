@@ -8,11 +8,13 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel Spacing="16" Padding="32" MaxWidth="760">
-        <TextBlock Text="{x:Bind text:AppLanguage.Get('Trust.Title')}" Style="{StaticResource TitleTextBlockStyle}" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="16" Padding="32" MaxWidth="760">
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Trust')}" Style="{StaticResource TitleTextBlockStyle}"
+                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Trust.Policy')}" TextWrapping="Wrap" />
-        <ToggleSwitch x:Name="DeveloperModeToggle" Header="{x:Bind text:AppLanguage.Get('Trust.UnsignedAllow')}" IsEnabled="False" />
-        <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" Severity="Warning" Title="{x:Bind text:AppLanguage.Get('Trust.Unsigned')}" Message="Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter." />
-        <TextBlock x:Name="DeveloperModeStatusText" TextWrapping="Wrap" />
-    </StackPanel>
+            <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" IsClosable="False" Severity="Warning"
+                     Title="{x:Bind text:AppLanguage.Get('Trust.Unsigned')}" Message="{x:Bind text:AppLanguage.Get('Trust.UnsignedHelp')}" />
+        </StackPanel>
+    </ScrollViewer>
 </Page>

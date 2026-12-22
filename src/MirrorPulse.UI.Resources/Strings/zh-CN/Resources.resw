@@ -324,18 +324,6 @@
   <data name="Error.General" xml:space="preserve">
     <value>无法完成此操作。</value>
   </data>
-  <data name="Updates.Title" xml:space="preserve">
-    <value>适配器更新</value>
-  </data>
-  <data name="Updates.Explain" xml:space="preserve">
-    <value>可单独更新每个已安装的适配器并保留现有部署。</value>
-  </data>
-  <data name="Updates.Installed" xml:space="preserve">
-    <value>已安装版本</value>
-  </data>
-  <data name="Updates.Latest" xml:space="preserve">
-    <value>最新版本</value>
-  </data>
   <data name="Common.Update" xml:space="preserve">
     <value>更新</value>
   </data>
@@ -396,14 +384,8 @@
   <data name="Form.Required" xml:space="preserve">
     <value>请填写此字段。</value>
   </data>
-  <data name="Trust.Title" xml:space="preserve">
-    <value>开发者模式</value>
-  </data>
   <data name="Trust.Policy" xml:space="preserve">
     <value>此版本会检查适配器包签名。</value>
-  </data>
-  <data name="Trust.UnsignedAllow" xml:space="preserve">
-    <value>允许无签名包</value>
   </data>
   <data name="Trust.Unsigned" xml:space="preserve">
     <value>无签名适配器</value>
@@ -1346,5 +1328,14 @@
   </data>
   <data name="Form.NoSelection" xml:space="preserve">
     <value>不选择</value>
+  </data>
+  <data name="Operation.CompletionUnconfirmed" xml:space="preserve">
+    <value>无法确认完成。请检查操作 {0}。</value>
+  </data>
+  <data name="Operation.CancelUnconfirmed" xml:space="preserve">
+    <value>无法确认取消结果。</value>
+  </data>
+  <data name="Trust.UnsignedHelp" xml:space="preserve">
+    <value>无法安装未签名的 .mpadapter 包。请核验发布者后再安装 Adapter。</value>
   </data>
 </root>

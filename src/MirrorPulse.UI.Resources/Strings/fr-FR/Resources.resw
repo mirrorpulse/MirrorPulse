@@ -324,18 +324,6 @@
   <data name="Error.General" xml:space="preserve">
     <value>L’opération n’a pas pu aboutir.</value>
   </data>
-  <data name="Updates.Title" xml:space="preserve">
-    <value>Mises à jour des adaptateurs</value>
-  </data>
-  <data name="Updates.Explain" xml:space="preserve">
-    <value>Mettez à jour chaque adaptateur séparément en conservant ses déploiements configurés.</value>
-  </data>
-  <data name="Updates.Installed" xml:space="preserve">
-    <value>Version installée</value>
-  </data>
-  <data name="Updates.Latest" xml:space="preserve">
-    <value>Dernière version</value>
-  </data>
   <data name="Common.Update" xml:space="preserve">
     <value>Mettre à jour</value>
   </data>
@@ -396,14 +384,8 @@
   <data name="Form.Required" xml:space="preserve">
     <value>Saisissez une valeur pour ce champ.</value>
   </data>
-  <data name="Trust.Title" xml:space="preserve">
-    <value>Mode développeur</value>
-  </data>
   <data name="Trust.Policy" xml:space="preserve">
     <value>Cette édition vérifie les signatures des paquets d’adaptateurs.</value>
-  </data>
-  <data name="Trust.UnsignedAllow" xml:space="preserve">
-    <value>Autoriser les paquets non signés</value>
   </data>
   <data name="Trust.Unsigned" xml:space="preserve">
     <value>Adaptateurs non signés</value>
@@ -1346,5 +1328,14 @@
   </data>
   <data name="Form.NoSelection" xml:space="preserve">
     <value>Aucun choix</value>
+  </data>
+  <data name="Operation.CompletionUnconfirmed" xml:space="preserve">
+    <value>Impossible de confirmer la fin. Vérifiez l’opération {0}.</value>
+  </data>
+  <data name="Operation.CancelUnconfirmed" xml:space="preserve">
+    <value>Impossible de confirmer l’annulation.</value>
+  </data>
+  <data name="Trust.UnsignedHelp" xml:space="preserve">
+    <value>Les paquets .mpadapter non signés ne peuvent pas être installés. Vérifiez l’éditeur avant d’installer un adaptateur.</value>
   </data>
 </root>

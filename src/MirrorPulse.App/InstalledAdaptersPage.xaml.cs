@@ -60,8 +60,13 @@ public sealed partial class InstalledAdaptersPage : Page
         if (_topology is null || _busy) return;
         var groups = AdapterDeploymentGroup.Read(_topology, Search.Text, (AdapterGroupSort)Sort.SelectedIndex);
         InstalledAdaptersList.Children.Clear();
-        EmptyStateText.Visibility = groups.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyStateText.Text = AppLanguage.Get(_topology.Installations.Count == 0 ? "Adapters.Empty" : "Adapters.NoMatches");
+        string emptyMessage = AppLanguage.Get(_topology.Installations.Count == 0 ? "Adapters.Empty" : "Adapters.NoMatches");
+        bool showEmpty = groups.Length == 0;
+        bool announceEmpty = showEmpty && (EmptyStateText.Visibility != Visibility.Visible || EmptyStateText.Text != emptyMessage);
+        EmptyStateText.Text = emptyMessage;
+        AutomationProperties.SetName(EmptyStateText, emptyMessage);
+        EmptyStateText.Visibility = showEmpty ? Visibility.Visible : Visibility.Collapsed;
+        if (announceEmpty) LiveRegion.Announce(EmptyStateText);
         foreach (var group in groups)
         {
             var content = new StackPanel { Spacing = 14 };

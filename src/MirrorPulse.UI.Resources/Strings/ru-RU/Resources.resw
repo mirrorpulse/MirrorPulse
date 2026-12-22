@@ -324,18 +324,6 @@
   <data name="Error.General" xml:space="preserve">
     <value>Не удалось выполнить операцию.</value>
   </data>
-  <data name="Updates.Title" xml:space="preserve">
-    <value>Обновления адаптеров</value>
-  </data>
-  <data name="Updates.Explain" xml:space="preserve">
-    <value>Обновляйте адаптеры по отдельности, сохраняя их настроенные развёртывания.</value>
-  </data>
-  <data name="Updates.Installed" xml:space="preserve">
-    <value>Установленная версия</value>
-  </data>
-  <data name="Updates.Latest" xml:space="preserve">
-    <value>Последняя версия</value>
-  </data>
   <data name="Common.Update" xml:space="preserve">
     <value>Установить обновление</value>
   </data>
@@ -396,14 +384,8 @@
   <data name="Form.Required" xml:space="preserve">
     <value>Введите значение для этого поля.</value>
   </data>
-  <data name="Trust.Title" xml:space="preserve">
-    <value>Режим разработчика</value>
-  </data>
   <data name="Trust.Policy" xml:space="preserve">
     <value>Эта редакция проверяет подписи пакетов адаптеров.</value>
-  </data>
-  <data name="Trust.UnsignedAllow" xml:space="preserve">
-    <value>Разрешить неподписанные пакеты</value>
   </data>
   <data name="Trust.Unsigned" xml:space="preserve">
     <value>Неподписанные адаптеры</value>
@@ -1346,5 +1328,14 @@
   </data>
   <data name="Form.NoSelection" xml:space="preserve">
     <value>Без выбора</value>
+  </data>
+  <data name="Operation.CompletionUnconfirmed" xml:space="preserve">
+    <value>Не удалось подтвердить завершение. Проверьте операцию {0}.</value>
+  </data>
+  <data name="Operation.CancelUnconfirmed" xml:space="preserve">
+    <value>Не удалось подтвердить отмену.</value>
+  </data>
+  <data name="Trust.UnsignedHelp" xml:space="preserve">
+    <value>Не удаётся установить неподписанные пакеты .mpadapter. Проверьте издателя перед установкой адаптера.</value>
   </data>
 </root>
