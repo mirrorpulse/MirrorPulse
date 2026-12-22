@@ -40,7 +40,13 @@ try {
     }
 
     function Invoke-Control([string]$Id) {
-        (Find-Control $Id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $target = Find-Control $Id
+        $pattern = $null
+        if ($target.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)) {
+            $pattern.Invoke()
+        } else {
+            $target.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        }
     }
 
     function Read-ValuePattern([string]$Id) {
@@ -53,7 +59,7 @@ try {
 
     $account = 'Synthetic desktop account'
     if ($Action -ceq 'Create') {
-        Invoke-Control 'GetStarted'
+        Invoke-Control 'ShellAdapters'
         $search = Read-ValuePattern 'AdapterSearch'
         $search.SetValue('no-such-adapter')
         Wait-Status 'No matches. Try another name, version or folder.'

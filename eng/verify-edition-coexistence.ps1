@@ -80,7 +80,7 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 try { $sid = $identity.User.Value } finally { $identity.Dispose() }
 $standard = @{
     Prefix='MirrorPulse'; PackageName='0B72358D-6DC9-479D-8C28-F0232B42A0B3'; Alias='mp.exe'
-    Name='MirrorPulse'; EnvironmentPrefix='MIRRORPULSE_'; Fixture='standard'
+    ProviderId='d194eacd-c38c-49df-a238-49871f9c8d1b'; Name='MirrorPulse'; EnvironmentPrefix='MIRRORPULSE_'; Fixture='standard'
 }
 $custom = @{
     Prefix='MirrorPulse.sample-drive'; PackageName='MirrorPulse.SampleDrive'; Alias='sample-drive.exe'
@@ -952,24 +952,34 @@ $directProfile
             -ProcessId $standard.WindowId -SourcePath $origin -RootKey $localEntry.form.rootDefinitions[0].key `
             -RootLabel $label -InstanceName 'First Local' -StandardSyncPath $firstPath
         if ($LASTEXITCODE -ne 0) { throw 'Standard first-use UI did not complete.' }
+        $evidence.standardFirstUse = @{ signedBundles=3; emptyBeforeSetup=$true; pathPreviewed=$true; explorerOpened=$true
+            setupCreatedOneDeployment=$false; originalBytesRead=$false; editedBytesReachedLocalSource=$false
+            signInStartupOptIn=$true; customStillRunning=$false }
         $final = Invoke-EditionCli $standard @('--no-start','adapter','list')
         if (@($final.instances).Count -ne 1 -or @($final.roots).Count -ne 1 -or
             $final.instances[0].installId -cne $localEntry.installId -or $final.roots[0].label -cne $label) {
             throw 'The first-use flow did not create a single deployment under the expected root.'
         }
+        $evidence.standardFirstUse.setupCreatedOneDeployment = $true
         $firstFile = Join-Path $firstPath 'first-file.txt'
         if ([IO.File]::ReadAllText($firstFile) -cne 'Original Local source') { throw 'The first hydration returned unexpected bytes.' }
+        $evidence.standardFirstUse.originalBytesRead = $true
+        $evidence.phase = 'Standard edition first direct file edit'
         [IO.File]::WriteAllText($firstFile, 'Edited from the standard sync folder')
         $until = [DateTime]::UtcNow.AddSeconds(90)
         while ([IO.File]::ReadAllText($originalFile) -cne 'Edited from the standard sync folder') {
-            if ([DateTime]::UtcNow -ge $until) { throw 'The first local edit did not reach the Local source.' }
+            if ([DateTime]::UtcNow -ge $until) {
+                . (Join-Path $PSScriptRoot 'cli-transfer-failure-observations.ps1')
+                $observation = @{ CliPath=$standard.AliasPath; SourceSha=$sourceSha; RunId=$env:GITHUB_RUN_ID
+                    Phase='Standard edition first direct file edit'; RootIds=@($final.roots[0].rootId) }
+                $evidence.standardFirstUse.editObservation = Get-CliTransferFailureObservations @observation
+                throw 'The first local edit did not reach the Local source.'
+            }
             Start-Sleep -Milliseconds 300
         }
+        $evidence.standardFirstUse.editedBytesReachedLocalSource = $true
         if ((Get-EditionHost $custom) -ne $custom.HostId) { throw 'The standard setup disturbed the custom edition.' }
-        $evidence.standardFirstUse = @{
-            signedBundles=3; emptyBeforeSetup=$true; setupCreatedOneDeployment=$true; originalBytesRead=$true
-            editedBytesReachedLocalSource=$true; signInStartupOptIn=$true; customStillRunning=$true
-        }
+        $evidence.standardFirstUse.customStillRunning = $true
     }
 
     if ($directPackage) {

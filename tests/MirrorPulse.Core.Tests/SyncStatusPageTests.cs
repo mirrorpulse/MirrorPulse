@@ -1,3 +1,5 @@
+using MirrorPulse.Core.Localization;
+
 namespace MirrorPulse.Core.Tests;
 
 [TestClass]
@@ -11,8 +13,11 @@ public sealed class SyncStatusPageTests
         string code = File.ReadAllText(Path.Combine(repository, "src", "MirrorPulse.App", "SyncStatusPage.xaml.cs"));
 
         StringAssert.Contains(markup, "OfflineNotice");
-        StringAssert.Contains(code, "remain visible locally");
+        StringAssert.Contains(code, "Sync.OfflineCount");
+        StringAssert.Contains(ProductText.Select("en-US", []).Format("Sync.OfflineCount", 2), "files remain visible locally");
         StringAssert.Contains(code, "TransferProgress");
+        StringAssert.Contains(code, "Sync.BytesTransferred");
+        StringAssert.Contains(code, "Sync.BytesTotal");
     }
 
     private static string FindRepositoryRoot()
