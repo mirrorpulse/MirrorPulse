@@ -22,6 +22,7 @@ public partial class App : Application
     private bool _quitting;
     private bool _exitConfirmed;
     private bool _windowShown;
+    private bool _manualLaunchPending;
     internal MainWindow CurrentWindow => _window ?? throw new InvalidOperationException(
         "The MirrorPulse window has not been created.");
     private DispatcherQueueTimer? _notificationTimer;
@@ -100,8 +101,9 @@ public partial class App : Application
         };
         DesktopStartupDiagnostics.Stage = "ShowWindow";
         _pendingActivation ??= _initialActivation;
-        if (_pendingActivation?.Kind != ExtendedActivationKind.StartupTask || !tray.IsRegistered)
+        if (_manualLaunchPending || _pendingActivation?.Kind != ExtendedActivationKind.StartupTask || !tray.IsRegistered)
             ShowWindow();
+        _manualLaunchPending = false;
         tray.EnsureRegistered();
         _notificationTimer = window.DispatcherQueue.CreateTimer();
         _notificationTimer.Interval = TimeSpan.FromSeconds(2);
@@ -133,6 +135,14 @@ public partial class App : Application
             return;
         }
         NavigateFromActivation(activation);
+    }
+
+    internal void HandleLaunchRequest()
+    {
+        if (_quitting) return;
+        _manualLaunchPending = _window is null;
+        if (_unsupportedWindow is { } unsupported) unsupported.Activate();
+        else ShowWindow();
     }
 
     private bool NavigateFromActivation(AppActivationArguments? activation)

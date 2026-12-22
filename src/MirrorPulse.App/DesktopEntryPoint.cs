@@ -8,6 +8,8 @@ namespace MirrorPulse.App;
 
 internal static class DesktopEntryPoint
 {
+    private static readonly NamedWaitHandleOptions WindowWakeScope = new() { CurrentUserOnly = true, CurrentSessionOnly = true };
+
 #if !MIRRORPULSE_SHELL_PROBE
     [STAThread]
     private static void Main() => Run();
@@ -34,22 +36,30 @@ internal static class DesktopEntryPoint
         var owner = AppInstance.FindOrRegisterForKey(ProductInfo.Edition.IdentityPrefix);
         if (!owner.IsCurrent)
         {
-            DesktopStartupDiagnostics.Stage = "RedirectActivation";
-            if (activation is not null)
+            if (activation is null || activation.Kind == ExtendedActivationKind.StartupTask) return;
+            // The shell may have given this process permission to foreground a window.
+            AllowSetForegroundWindow(owner.ProcessId);
+            if (activation.Kind == ExtendedActivationKind.Launch)
             {
-                // The shell may have given this process permission to foreground a window.
-                AllowSetForegroundWindow(owner.ProcessId);
-                Redirect(owner, activation);
+                DesktopStartupDiagnostics.Stage = "WakeWindow";
+                WakeWindow(owner.ProcessId);
+                return;
             }
+
+            DesktopStartupDiagnostics.Stage = "RedirectActivation";
+            Redirect(owner, activation);
             return;
         }
 
         // Receipt of a redirected activation can precede XAML startup.
         var pending = new System.Collections.Concurrent.ConcurrentQueue<AppActivationArguments>();
+        int wakeRequested = 0;
         DispatcherQueue? dispatcher = null;
         App? app = null;
         void Drain()
         {
+            if (Interlocked.Exchange(ref wakeRequested, 0) != 0)
+                app!.HandleLaunchRequest();
             while (pending.TryDequeue(out var next))
                 app!.HandleActivation(next);
         }
@@ -61,8 +71,16 @@ internal static class DesktopEntryPoint
         }
 
         owner.Activated += ForwardActivation;
+        RegisteredWaitHandle? wake = null;
         try
         {
+            DesktopStartupDiagnostics.Stage = "ListenForWindowWake";
+            using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName(owner.ProcessId), WindowWakeScope);
+            wake = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>
+            {
+                Interlocked.Exchange(ref wakeRequested, 1);
+                Volatile.Read(ref dispatcher)?.TryEnqueue(Drain);
+            }, null, Timeout.Infinite, executeOnlyOnce: false);
             DesktopStartupDiagnostics.Stage = "StartXaml";
             Application.Start(_ =>
             {
@@ -76,9 +94,33 @@ internal static class DesktopEntryPoint
         }
         finally
         {
+            wake?.Unregister(null);
             owner.Activated -= ForwardActivation;
             owner.UnregisterKey();
         }
+    }
+
+    private static string WakeName(uint processId) => $"{ProductInfo.Edition.IdentityPrefix}-window-v1-{processId}";
+
+    private static void WakeWindow(uint processId)
+    {
+        // The first launcher can claim its AppInstance key before publishing the event.
+        string name = WakeName(processId);
+        long deadline = Environment.TickCount64 + 5_000;
+        do
+        {
+            if (EventWaitHandle.TryOpenExisting(name, WindowWakeScope, out var signal))
+            {
+                using (signal)
+                {
+                    if (!signal.Set()) break;
+                }
+                DesktopStartupDiagnostics.Stage = "WindowWakeSent";
+                return;
+            }
+            Thread.Sleep(25);
+        } while (Environment.TickCount64 < deadline);
+        throw new TimeoutException("The existing MirrorPulse process did not publish its window signal.");
     }
 
     private static void Redirect(AppInstance owner, AppActivationArguments activation)
