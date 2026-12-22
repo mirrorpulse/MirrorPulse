@@ -1,4 +1,5 @@
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
@@ -11,7 +12,8 @@ internal static class MirrorPulseRemoteUpdateCliArguments
         return id;
     }
 
-    internal static string Format(MirrorPulseControlRemoteUpdateStatus value) =>
-        $"Remote update {value.Stage} · {value.OperationId:D} · product outcome: {value.Outcome ?? "unknown"} · " +
-        $"evidence: {value.EvidenceSource ?? "unavailable"}";
+    internal static string Format(MirrorPulseControlRemoteUpdateStatus value, ProductText text) =>
+        text.Format("Cli.RemoteUpdateStatus", text.LeftToRight(value.Stage), text.LeftToRight(value.OperationId.ToString("D")),
+            value.Outcome is { } outcome ? text.LeftToRight(outcome) : text.Get("Cli.Unknown"),
+            value.EvidenceSource is { } evidence ? text.LeftToRight(evidence) : text.Get("Cli.Unavailable"));
 }

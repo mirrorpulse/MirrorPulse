@@ -1,5 +1,6 @@
 using System.Globalization;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
@@ -24,10 +25,11 @@ internal static class MirrorPulseRemoteRetirementCliArguments
         return new(root, after, limit);
     }
 
-    internal static string FormatStatus(MirrorPulseControlRemoteRetirementStatus status)
+    internal static string FormatStatus(MirrorPulseControlRemoteRetirementStatus status, ProductText text)
     {
-        string deletion = status.RootNativeDeleted is { } deleted ? deleted ? "yes" : "no" : "unknown";
-        return $"Remote directory {status.Stage} · {status.OperationId:D} · {status.SettledMembers}/{status.MemberCount} settled · root deleted: {deletion}" +
-            (status.ConflictId is { } conflict ? $" · conflict {conflict:D}" : string.Empty);
+        string deletion = text.Get(status.RootNativeDeleted is { } deleted ? deleted ? "Cli.Yes" : "Cli.No" : "Cli.Unknown");
+        return text.Format("Cli.RemoteRetirementStatus", text.LeftToRight(status.Stage), text.LeftToRight(status.OperationId.ToString("D")),
+            status.SettledMembers, status.MemberCount, deletion) +
+            (status.ConflictId is { } conflict ? " · " + text.Format("Cli.ConflictReference", text.LeftToRight(conflict.ToString("D"))) : string.Empty);
     }
 }

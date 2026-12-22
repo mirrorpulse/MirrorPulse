@@ -1443,4 +1443,151 @@
   <data name="Conflict.Status.Dismissed" xml:space="preserve">
     <value>已忽略</value>
   </data>
+  <data name="Cli.True" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Cli.False" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Cli.Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Cli.No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Cli.Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Cli.Unavailable" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="Cli.TransferStatus" xml:space="preserve">
+    <value>传输 {0} · {1} · 已完成 {2} · 日志已确认 {3} · 同步根已限制 {4}</value>
+  </data>
+  <data name="Cli.TransferTargetPending" xml:space="preserve">
+    <value>目标绑定待处理 {0}</value>
+  </data>
+  <data name="Cli.RemoteDeleteStatus" xml:space="preserve">
+    <value>显式删除 {0} · {1} · 已处理 {2}/{3} · SDK 结果 {4} · 命令完成 {5}</value>
+  </data>
+  <data name="Cli.RemoteUpdateStatus" xml:space="preserve">
+    <value>远端更新 {0} · {1} · 产品结果 {2} · 证据 {3}</value>
+  </data>
+  <data name="Cli.RemoteRetirementStatus" xml:space="preserve">
+    <value>远端目录 {0} · {1} · 已处理 {2}/{3} · 根目录已删除 {4}</value>
+  </data>
+  <data name="Cli.ConflictReference" xml:space="preserve">
+    <value>冲突 {0}</value>
+  </data>
+  <data name="Cli.MemberInspection" xml:space="preserve">
+    <value>成员 {0} · {1} · 父成员 {2} · {3} · {4}</value>
+  </data>
+  <data name="Cli.MemberSubtree" xml:space="preserve">
+    <value>成员子树 · 条目数 {0}</value>
+  </data>
+  <data name="Cli.MemberMovePrepared" xml:space="preserve">
+    <value>成员移动已准备 · {0} · {1} → {2}</value>
+  </data>
+  <data name="Cli.MemberMoveCommitted" xml:space="preserve">
+    <value>成员移动已提交 · {0} · {1}</value>
+  </data>
+  <data name="Cli.SubtreePending" xml:space="preserve">
+    <value>子树待协调</value>
+  </data>
+  <data name="Cli.NoTransfers" xml:space="preserve">
+    <value>没有待处理的传输。</value>
+  </data>
+  <data name="Cli.NoRemoteUpdates" xml:space="preserve">
+    <value>没有待处理的原始远端更新。</value>
+  </data>
+  <data name="Cli.NoRemoteDeletes" xml:space="preserve">
+    <value>没有待处理的显式删除命令。</value>
+  </data>
+  <data name="Cli.NextCommand" xml:space="preserve">
+    <value>下一条命令 {0}</value>
+  </data>
+  <data name="Cli.NoRemoteRetirements" xml:space="preserve">
+    <value>没有远端目录移除记录。</value>
+  </data>
+  <data name="Cli.NextOperation" xml:space="preserve">
+    <value>下一项操作 {0}</value>
+  </data>
+  <data name="Cli.MemberMoveStatus" xml:space="preserve">
+    <value>成员移动 {0} · {1} · {2} → {3}</value>
+  </data>
+  <data name="Cli.LocalMemberCreated" xml:space="preserve">
+    <value>已创建本地成员 · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementPrepared" xml:space="preserve">
+    <value>成员移除已准备 · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementStatus" xml:space="preserve">
+    <value>成员移除 {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImportPrepared" xml:space="preserve">
+    <value>本地导入已准备 · {0} · {1} · {2} 字节</value>
+  </data>
+  <data name="Cli.LocalReplacePrepared" xml:space="preserve">
+    <value>本地替换已准备 · {0} · {1} · {2} 字节</value>
+  </data>
+  <data name="Cli.NoCaptures" xml:space="preserve">
+    <value>本页没有保留的权限快照。</value>
+  </data>
+  <data name="Cli.NoInitializations" xml:space="preserve">
+    <value>本页没有保留的初始化尝试。</value>
+  </data>
+  <data name="Cli.InitializationEntry" xml:space="preserve">
+    <value>{0} · {1} · 同步根数量 {2}</value>
+  </data>
+  <data name="Cli.RootRecovery" xml:space="preserve">
+    <value>同步根 {0} 恢复</value>
+  </data>
+  <data name="Cli.NamespaceRecovery" xml:space="preserve">
+    <value>当前命名空间恢复</value>
+  </data>
+  <data name="Cli.OriginalInitialization" xml:space="preserve">
+    <value>原始命名空间初始化</value>
+  </data>
+  <data name="Cli.MemberCount" xml:space="preserve">
+    <value>成员数量 {0}</value>
+  </data>
+  <data name="Cli.MemberCountPending" xml:space="preserve">
+    <value>成员数量待定</value>
+  </data>
+  <data name="Cli.InitializationStatus" xml:space="preserve">
+    <value>命名空间初始化 {0} · {1}</value>
+  </data>
+  <data name="Cli.OriginalCapture" xml:space="preserve">
+    <value>原始快照 {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceStatus" xml:space="preserve">
+    <value>本地替换 {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceCompleted" xml:space="preserve">
+    <value>本地替换已完成 · {0} · {1} · 已请求重新扫描</value>
+  </data>
+  <data name="Cli.LocalImportStatus" xml:space="preserve">
+    <value>本地导入 {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImported" xml:space="preserve">
+    <value>本地文件已导入 · {0} · {1}</value>
+  </data>
+  <data name="Cli.BirthRecovery" xml:space="preserve">
+    <value>暂存创建恢复 {0} · {1} · 验证已记录 {2}</value>
+  </data>
+  <data name="Cli.RootLabelStatus" xml:space="preserve">
+    <value>同步根显示名称 {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.RootRenameStatus" xml:space="preserve">
+    <value>同步根重命名 {0} · {1}</value>
+  </data>
+  <data name="Cli.ConflictVersionRefreshed" xml:space="preserve">
+    <value>冲突版本已刷新 {0}</value>
+  </data>
+  <data name="Cli.ConflictVersionPending" xml:space="preserve">
+    <value>冲突版本待刷新 {0} · 操作 {1}</value>
+  </data>
+  <data name="Cli.HostProcess" xml:space="preserve">
+    <value>{0}（进程 ID {1}，命名管道 {2}）</value>
+  </data>
 </root>

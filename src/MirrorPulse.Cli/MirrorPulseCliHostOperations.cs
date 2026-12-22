@@ -91,11 +91,14 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         try
         {
+            ProductText text = (output as LocalizedOutput)?.Text ?? EnglishText;
             if (action.Equals("backup", StringComparison.OrdinalIgnoreCase))
             {
                 await _startup.BackupCatalogAsync(cancellationToken).ConfigureAwait(false);
                 await MirrorPulseCliOutputFormatter.WriteDataAsync(new { CatalogBackupVerified = true },
-                    MirrorPulseHostStartupCoordinator.BackupComplete, json, output, cancellationToken).ConfigureAwait(false);
+                    text.Locale.Value == "en-US" ? MirrorPulseHostStartupCoordinator.BackupComplete :
+                        text.Get("Startup.BackupComplete") + " " + text.LeftToRight("product.db.recovery-*.backup"),
+                    json, output, cancellationToken).ConfigureAwait(false);
                 return MirrorPulseControlExitCodes.Success;
             }
             MirrorPulseHostStatus status = action.ToLowerInvariant() switch
@@ -112,8 +115,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                 await MirrorPulseHostExit.WaitAsync(status.ProcessId, _exitTimeout, cancellationToken).ConfigureAwait(false);
             }
 
-            string human =
-                $"{status.State} (pid {status.ProcessId}, pipe {status.ControlPipeName})";
+            string human = text.Format("Cli.HostProcess", text.LeftToRight(status.State.ToString()), status.ProcessId, text.LeftToRight(status.ControlPipeName));
             await MirrorPulseCliOutputFormatter.WriteDataAsync(
                 status, human, json, output, cancellationToken).ConfigureAwait(false);
             return MirrorPulseControlExitCodes.Success;
@@ -257,7 +259,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var inspection = await _client.InspectNamespaceMemberAsync(command.Arguments[0],
                         command.Arguments.Count == 2, cancellationToken).ConfigureAwait(false);
                     result = inspection;
-                    human = $"Member {inspection.MemberId:D} · {inspection.RelativePath} · parent {inspection.ActualParentMemberId:D} · {inspection.ContentAvailability} · {inspection.PinState}";
+                    human = text.Format("Cli.MemberInspection", text.LeftToRight(inspection.MemberId.ToString("D")),
+                        text.LeftToRight(inspection.RelativePath), text.LeftToRight(inspection.ActualParentMemberId?.ToString("D") ?? ""),
+                        text.LeftToRight(inspection.ContentAvailability ?? ""), text.LeftToRight(inspection.PinState ?? ""));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("tree", StringComparison.OrdinalIgnoreCase):
@@ -265,7 +269,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("namespace member tree requires one non-empty member ID.");
                     var tree = await _client.GetNamespaceMemberTreeAsync(treeMember, cancellationToken).ConfigureAwait(false);
                     result = tree;
-                    human = $"Member subtree {tree.Count} entr{(tree.Count == 1 ? "y" : "ies")}";
+                    human = text.Format("Cli.MemberSubtree", tree.Count);
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("prepare-move", StringComparison.OrdinalIgnoreCase):
@@ -282,7 +286,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var preparation = await _client.PrepareNamespaceMemberMoveAsync(prepareOperation, sourceMember,
                         targetParent, command.Arguments[2], cancellationToken).ConfigureAwait(false);
                     result = preparation;
-                    human = $"Member move prepared · {preparation.OperationId:D} · {preparation.SourceRelativePath} -> {preparation.TargetRelativePath}";
+                    human = text.Format("Cli.MemberMovePrepared", text.LeftToRight(preparation.OperationId.ToString("D")),
+                        text.LeftToRight(preparation.SourceRelativePath), text.LeftToRight(preparation.TargetRelativePath));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("move", StringComparison.OrdinalIgnoreCase):
@@ -291,8 +296,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     MirrorPulseControlNamespaceMemberMoveResult move = await _client.ExecuteNamespaceMemberMoveAsync(
                         moveOperation, cancellationToken).ConfigureAwait(false);
                     result = move;
-                    human = $"Member move committed · {move.OperationId:D} · {move.RelativePath}" +
-                        (move.RequiresSubtreeReconciliation ? " · subtree reconciliation pending" : string.Empty);
+                    human = text.Format("Cli.MemberMoveCommitted", text.LeftToRight(move.OperationId.ToString("D")), text.LeftToRight(move.RelativePath)) +
+                        (move.RequiresSubtreeReconciliation ? " · " + text.Get("Cli.SubtreePending") : string.Empty);
                     break;
                 case ("namespace", "transfer") when command.Path.Count > 2 &&
                     (command.Path[2].Equals("prepare", StringComparison.OrdinalIgnoreCase) || command.Path[2].Equals("move", StringComparison.OrdinalIgnoreCase)):
@@ -300,23 +305,23 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var placement = await (command.Path[2].Equals("prepare", StringComparison.OrdinalIgnoreCase)
                         ? _client.PrepareNamespaceTransferAsync(transferId, transferSource, transferParent, transferName, cancellationToken)
                         : _client.MoveNamespaceTransferAsync(transferId, transferSource, transferParent, transferName, cancellationToken)).ConfigureAwait(false);
-                    result = placement; human = MirrorPulseTransferCliArguments.Format(placement);
+                    result = placement; human = MirrorPulseTransferCliArguments.Format(placement, text);
                     break;
                 case ("namespace", "transfer") when command.Path.Count > 2 && command.Path[2].Equals("resume", StringComparison.OrdinalIgnoreCase):
                     var resumedTransfer = await _client.ResumeNamespaceTransferAsync(MirrorPulseTransferCliArguments.ParseId(command.Arguments, "operation"),
                         cancellationToken).ConfigureAwait(false);
-                    result = resumedTransfer; human = MirrorPulseTransferCliArguments.Format(resumedTransfer);
+                    result = resumedTransfer; human = MirrorPulseTransferCliArguments.Format(resumedTransfer, text);
                     break;
                 case ("namespace", "transfer") when command.Path.Count > 2 && command.Path[2].Equals("status", StringComparison.OrdinalIgnoreCase):
                     Guid transferOperation = MirrorPulseTransferCliArguments.ParseId(command.Arguments, "operation");
                     var transferStatus = await _client.GetNamespaceTransferStatusAsync(transferOperation, cancellationToken).ConfigureAwait(false);
-                    result = transferStatus; human = MirrorPulseTransferCliArguments.Format(transferStatus);
+                    result = transferStatus; human = MirrorPulseTransferCliArguments.Format(transferStatus, text);
                     break;
                 case ("namespace", "transfer") when command.Path.Count > 2 && command.Path[2].Equals("list", StringComparison.OrdinalIgnoreCase):
                     Guid transferRoot = MirrorPulseTransferCliArguments.ParseId(command.Arguments, "root");
                     var transfers = await _client.GetNamespaceTransfersAsync(transferRoot, cancellationToken).ConfigureAwait(false);
-                    result = transfers; human = transfers.Entries.Count == 0 ? "No pending transfers." :
-                        string.Join(Environment.NewLine, transfers.Entries.Select(MirrorPulseTransferCliArguments.Format));
+                    result = transfers; human = transfers.Entries.Count == 0 ? text.Get("Cli.NoTransfers") :
+                        string.Join(Environment.NewLine, transfers.Entries.Select(entry => MirrorPulseTransferCliArguments.Format(entry, text)));
                     break;
                 case ("namespace", "remote") when command.Path.Count > 2 &&
                     (command.Path[2].Equals("delete-status", StringComparison.OrdinalIgnoreCase) ||
@@ -325,7 +330,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var deleteStatus = command.Path[2].Equals("recover-delete", StringComparison.OrdinalIgnoreCase)
                         ? await _client.RecoverNamespaceRemoteDeleteAsync(deleteCommand, cancellationToken).ConfigureAwait(false)
                         : await _client.GetNamespaceRemoteDeleteStatusAsync(deleteCommand, cancellationToken).ConfigureAwait(false);
-                    result = deleteStatus; human = MirrorPulseRemoteDeleteCliArguments.Format(deleteStatus);
+                    result = deleteStatus; human = MirrorPulseRemoteDeleteCliArguments.Format(deleteStatus, text);
                     break;
                 case ("namespace", "remote") when command.Path.Count > 2 &&
                     (command.Path[2].Equals("update-status", StringComparison.OrdinalIgnoreCase) ||
@@ -334,28 +339,28 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var updateStatus = command.Path[2].Equals("recover-update", StringComparison.OrdinalIgnoreCase)
                         ? await _client.RecoverNamespaceRemoteUpdateAsync(updateOperation, cancellationToken).ConfigureAwait(false)
                         : await _client.GetNamespaceRemoteUpdateStatusAsync(updateOperation, cancellationToken).ConfigureAwait(false);
-                    result = updateStatus; human = MirrorPulseRemoteUpdateCliArguments.Format(updateStatus); break;
+                    result = updateStatus; human = MirrorPulseRemoteUpdateCliArguments.Format(updateStatus, text); break;
                 case ("namespace", "remote") when command.Path.Count > 2 && command.Path[2].Equals("updates", StringComparison.OrdinalIgnoreCase):
                     Guid updateRoot = MirrorPulseRemoteUpdateCliArguments.ParseId(command.Arguments, "root");
                     var updates = await _client.GetNamespaceRemoteUpdatesAsync(updateRoot, cancellationToken).ConfigureAwait(false);
-                    result = updates; human = updates.Entries.Count == 0 ? "No pending original remote updates." :
-                        string.Join(Environment.NewLine, updates.Entries.Select(MirrorPulseRemoteUpdateCliArguments.Format));
+                    result = updates; human = updates.Entries.Count == 0 ? text.Get("Cli.NoRemoteUpdates") :
+                        string.Join(Environment.NewLine, updates.Entries.Select(entry => MirrorPulseRemoteUpdateCliArguments.Format(entry, text)));
                     break;
                 case ("namespace", "remote") when command.Path.Count > 2 &&
                     command.Path[2].Equals("deletes", StringComparison.OrdinalIgnoreCase):
                     var deletePageArguments = MirrorPulseRemoteDeleteCliArguments.ParsePage(command.Arguments);
                     var deletePage = await _client.GetNamespaceRemoteDeletesAsync(deletePageArguments.RootId, deletePageArguments.AfterCommandId,
                         deletePageArguments.Limit, cancellationToken).ConfigureAwait(false);
-                    result = deletePage; human = deletePage.Entries.Count == 0 ? "No pending explicit Delete commands." :
-                        string.Join(Environment.NewLine, deletePage.Entries.Select(MirrorPulseRemoteDeleteCliArguments.Format));
-                    if (deletePage.NextCommandId is { } nextDelete) human += Environment.NewLine + $"Next command: {nextDelete:D}";
+                    result = deletePage; human = deletePage.Entries.Count == 0 ? text.Get("Cli.NoRemoteDeletes") :
+                        string.Join(Environment.NewLine, deletePage.Entries.Select(entry => MirrorPulseRemoteDeleteCliArguments.Format(entry, text)));
+                    if (deletePage.NextCommandId is { } nextDelete) human += Environment.NewLine + text.Format("Cli.NextCommand", text.LeftToRight(nextDelete.ToString("D")));
                     break;
                 case ("namespace", "remote") when command.Path.Count > 2 &&
                     command.Path[2].Equals("retirement-status", StringComparison.OrdinalIgnoreCase):
                     if (command.Arguments.Count != 1 || !Guid.TryParse(command.Arguments[0], out Guid remoteStatusOperation) || remoteStatusOperation == Guid.Empty)
                         throw new ArgumentException("namespace remote retirement-status requires one non-empty operation ID.");
                     var remoteStatus = await _client.GetNamespaceRemoteRetirementStatusAsync(remoteStatusOperation, cancellationToken).ConfigureAwait(false);
-                    result = remoteStatus; human = MirrorPulseRemoteRetirementCliArguments.FormatStatus(remoteStatus);
+                    result = remoteStatus; human = MirrorPulseRemoteRetirementCliArguments.FormatStatus(remoteStatus, text);
                     break;
                 case ("namespace", "remote") when command.Path.Count > 2 &&
                     command.Path[2].Equals("retirements", StringComparison.OrdinalIgnoreCase):
@@ -363,9 +368,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var remotePage = await _client.GetNamespaceRemoteRetirementsAsync(remotePageArguments.RootId,
                         remotePageArguments.AfterOperationId, remotePageArguments.Limit, cancellationToken).ConfigureAwait(false);
                     result = remotePage;
-                    human = remotePage.Entries.Count == 0 ? "No remote directory retirements." :
-                        string.Join(Environment.NewLine, remotePage.Entries.Select(MirrorPulseRemoteRetirementCliArguments.FormatStatus));
-                    if (remotePage.NextOperationId is { } continuation) human += Environment.NewLine + $"Next operation: {continuation:D}";
+                    human = remotePage.Entries.Count == 0 ? text.Get("Cli.NoRemoteRetirements") :
+                        string.Join(Environment.NewLine, remotePage.Entries.Select(entry => MirrorPulseRemoteRetirementCliArguments.FormatStatus(entry, text)));
+                    if (remotePage.NextOperationId is { } continuation) human += Environment.NewLine + text.Format("Cli.NextOperation", text.LeftToRight(continuation.ToString("D")));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("move-status", StringComparison.OrdinalIgnoreCase):
@@ -373,7 +378,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("namespace member move-status requires one non-empty operation ID.");
                     var moveStatus = await _client.GetNamespaceMemberMoveStatusAsync(moveStatusOperation, cancellationToken).ConfigureAwait(false);
                     result = moveStatus;
-                    human = $"Member move {moveStatus.Phase} · {moveStatus.OperationId:D} · {moveStatus.SourceRelativePath} -> {moveStatus.TargetRelativePath}";
+                    human = text.Format("Cli.MemberMoveStatus", text.LeftToRight(moveStatus.Phase), text.LeftToRight(moveStatus.OperationId.ToString("D")),
+                        text.LeftToRight(moveStatus.SourceRelativePath), text.LeftToRight(moveStatus.TargetRelativePath));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("create", StringComparison.OrdinalIgnoreCase):
@@ -394,7 +400,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var creation = await _client.CreateNamespaceMemberAsync(createOperation, createParent, command.Arguments[1],
                         createDirectory, cancellationToken).ConfigureAwait(false);
                     result = creation;
-                    human = $"Local member created · {creation.OperationId:D} · {creation.RelativePath}";
+                    human = text.Format("Cli.LocalMemberCreated", text.LeftToRight(creation.OperationId.ToString("D")), text.LeftToRight(creation.RelativePath));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("prepare-retire", StringComparison.OrdinalIgnoreCase):
@@ -402,7 +408,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var retirementPreparation = await _client.PrepareNamespaceMemberRetirementAsync(retireOptions.OperationId,
                         retireOptions.Id, retireOptions.Recursive, cancellationToken).ConfigureAwait(false);
                     result = retirementPreparation;
-                    human = $"Member retirement prepared · {retirementPreparation.OperationId:D} · {retirementPreparation.RelativePath}";
+                    human = text.Format("Cli.MemberRetirementPrepared", text.LeftToRight(retirementPreparation.OperationId.ToString("D")), text.LeftToRight(retirementPreparation.RelativePath));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("retire", StringComparison.OrdinalIgnoreCase):
@@ -410,7 +416,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var retirement = await _client.ExecuteNamespaceMemberRetirementAsync(retireExecution.Id,
                         retireExecution.Recursive, cancellationToken).ConfigureAwait(false);
                     result = retirement;
-                    human = $"Member retirement {retirement.Phase} · {retirement.OperationId:D} · {retirement.RelativePath}";
+                    human = text.Format("Cli.MemberRetirementStatus", text.LeftToRight(retirement.Phase), text.LeftToRight(retirement.OperationId.ToString("D")), text.LeftToRight(retirement.RelativePath));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("retirement-status", StringComparison.OrdinalIgnoreCase):
@@ -418,7 +424,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var retirementReceipt = await _client.GetNamespaceMemberRetirementAsync(retirementStatus.Id,
                         retirementStatus.Recursive, cancellationToken).ConfigureAwait(false);
                     result = retirementReceipt;
-                    human = $"Member retirement {retirementReceipt.Phase} · {retirementReceipt.OperationId:D} · {retirementReceipt.RelativePath}";
+                    human = text.Format("Cli.MemberRetirementStatus", text.LeftToRight(retirementReceipt.Phase), text.LeftToRight(retirementReceipt.OperationId.ToString("D")), text.LeftToRight(retirementReceipt.RelativePath));
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("prepare-import", StringComparison.OrdinalIgnoreCase):
@@ -434,7 +440,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var import = await _client.PrepareNamespaceImportAsync(importOperation, importParent, command.Arguments[1],
                         Path.GetFullPath(command.Arguments[2]), cancellationToken).ConfigureAwait(false);
                     result = import;
-                    human = $"Local import prepared · {import.OperationId:D} · {import.Name} · {import.Length} bytes";
+                    human = text.Format("Cli.LocalImportPrepared", text.LeftToRight(import.OperationId.ToString("D")), text.LeftToRight(import.Name), import.Length);
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("prepare-replace", StringComparison.OrdinalIgnoreCase):
@@ -448,7 +454,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var replacement = await _client.PrepareNamespaceReplacementAsync(replaceOperation, replaceMember,
                         Path.GetFullPath(command.Arguments[1]), cancellationToken).ConfigureAwait(false);
                     result = replacement;
-                    human = $"Local replacement prepared · {replacement.OperationId:D} · {replacement.RelativePath} · {replacement.Length} bytes";
+                    human = text.Format("Cli.LocalReplacePrepared", text.LeftToRight(replacement.OperationId.ToString("D")), text.LeftToRight(replacement.RelativePath), replacement.Length);
                     break;
                 case ("namespace", "protection") when command.Path.Count > 2 &&
                     command.Path[2].Equals("captures", StringComparison.OrdinalIgnoreCase):
@@ -464,8 +470,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     }
                     var captures = await _client.GetNamespacePermissionCapturesAsync(captureRoot, afterCapture, cancellationToken: cancellationToken).ConfigureAwait(false);
                     result = captures;
-                    human = captures.Count == 0 ? "No retained permission captures in this page." : string.Join(Environment.NewLine,
-                        captures.Select(tree => $"{tree.ManifestId:D} · {tree.Phase} · {tree.CapturedMembers}/{tree.ExpectedMembers}"));
+                    human = captures.Count == 0 ? text.Get("Cli.NoCaptures") : string.Join(Environment.NewLine,
+                        captures.Select(tree => $"{text.LeftToRight(tree.ManifestId.ToString("D"))} · {text.LeftToRight(tree.Phase)} · {tree.CapturedMembers}/{tree.ExpectedMembers}"));
                     break;
                 case ("namespace", "protection") when command.Path.Count > 2 &&
                     command.Path[2].Equals("initializations", StringComparison.OrdinalIgnoreCase):
@@ -479,8 +485,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     }
                     var initializations = await _client.GetNamespaceInitializationsAsync(afterInitialization, cancellationToken: cancellationToken).ConfigureAwait(false);
                     result = initializations;
-                    human = initializations.Count == 0 ? "No retained initialization attempts in this page." : string.Join(Environment.NewLine,
-                        initializations.Select(attempt => $"{attempt.OperationId:D} · {attempt.Phase} · {attempt.RootIds.Count} roots"));
+                    human = initializations.Count == 0 ? text.Get("Cli.NoInitializations") : string.Join(Environment.NewLine,
+                        initializations.Select(attempt => text.Format("Cli.InitializationEntry", text.LeftToRight(attempt.OperationId.ToString("D")),
+                            text.LeftToRight(attempt.Phase), attempt.RootIds.Count)));
                     break;
                 case ("namespace", "protection") when command.Path.Count > 2 &&
                     (command.Path[2].Equals("initialize", StringComparison.OrdinalIgnoreCase) || command.Path[2].Equals("recover-current", StringComparison.OrdinalIgnoreCase) ||
@@ -512,8 +519,10 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                             problem.Retryable, problem.DiagnosticId), exception.RequestId);
                     }
                     result = initialized;
-                    human = $"{(scopedInventory ? $"Root {recoveryRoot:D} recovery" : currentInventory ? "Current namespace recovery" : "Original namespace initialization")} {initialized.Phase} · {initialized.OperationId:D} · " +
-                        (initialized.MemberCount is { } auditedCount ? $"{auditedCount} members" : "member count pending");
+                    string initializationLabel = scopedInventory ? text.Format("Cli.RootRecovery", text.LeftToRight(recoveryRoot.ToString("D"))) :
+                        text.Get(currentInventory ? "Cli.NamespaceRecovery" : "Cli.OriginalInitialization");
+                    string memberCount = initialized.MemberCount is { } auditedCount ? text.Format("Cli.MemberCount", auditedCount) : text.Get("Cli.MemberCountPending");
+                    human = $"{initializationLabel} {text.LeftToRight(initialized.Phase)} · {text.LeftToRight(initialized.OperationId.ToString("D"))} · {memberCount}";
                     exitCode = initialized.Phase == "Completed" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("namespace", "protection") when command.Path.Count > 2 &&
@@ -522,7 +531,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("Namespace initialization status requires one operation ID.");
                     var initializationStatus = await _client.GetNamespaceInitializationStatusAsync(initializationStatusId, cancellationToken).ConfigureAwait(false);
                     result = initializationStatus;
-                    human = $"Namespace initialization {initializationStatus.Phase} · {initializationStatus.OperationId:D}";
+                    human = text.Format("Cli.InitializationStatus", text.LeftToRight(initializationStatus.Phase), text.LeftToRight(initializationStatus.OperationId.ToString("D")));
                     exitCode = initializationStatus.Phase == "Completed" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("namespace", "protection") when command.Path.Count > 2 &&
@@ -531,7 +540,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("namespace protection recover-tree requires one sealed original manifest ID.");
                     var restoredTree = await _client.RecoverNamespaceOriginalTreeAsync(manifestId, cancellationToken).ConfigureAwait(false);
                     result = restoredTree;
-                    human = $"Original capture {restoredTree.Outcome} · {restoredTree.ManifestId:D} · {restoredTree.CompletedMembers} members";
+                    human = text.Format("Cli.OriginalCapture", text.LeftToRight(restoredTree.Outcome), text.LeftToRight(restoredTree.ManifestId.ToString("D")),
+                        text.Format("Cli.MemberCount", restoredTree.CompletedMembers));
                     exitCode = restoredTree.Outcome == "Verified" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
@@ -543,14 +553,14 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     {
                         var status = await _client.GetNamespaceReplacementStatusAsync(replaceId, cancellationToken).ConfigureAwait(false);
                         result = status;
-                        human = $"Local replacement {status.Phase} · {status.OperationId:D} · {status.RelativePath}";
+                        human = text.Format("Cli.LocalReplaceStatus", text.LeftToRight(status.Phase), text.LeftToRight(status.OperationId.ToString("D")), text.LeftToRight(status.RelativePath));
                         exitCode = status.RequiresRecovery ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Success;
                     }
                     else
                     {
                         var saved = await _client.ExecuteNamespaceReplacementAsync(replaceId, cancellationToken).ConfigureAwait(false);
                         result = saved;
-                        human = $"Local replacement completed · {saved.OperationId:D} · {saved.RelativePath} · rescan requested";
+                        human = text.Format("Cli.LocalReplaceCompleted", text.LeftToRight(saved.OperationId.ToString("D")), text.LeftToRight(saved.RelativePath));
                     }
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
@@ -561,14 +571,14 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     {
                         var status = await _client.GetNamespaceImportStatusAsync(importId, cancellationToken).ConfigureAwait(false);
                         result = status;
-                        human = $"Local import {status.Phase} · {status.OperationId:D} · {status.RelativePath}";
+                        human = text.Format("Cli.LocalImportStatus", text.LeftToRight(status.Phase), text.LeftToRight(status.OperationId.ToString("D")), text.LeftToRight(status.RelativePath));
                         exitCode = status.RequiresRecovery ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Success;
                     }
                     else
                     {
                         var imported = await _client.ExecuteNamespaceImportAsync(importId, cancellationToken).ConfigureAwait(false);
                         result = imported;
-                        human = $"Local file imported · {imported.OperationId:D} · {imported.RelativePath}";
+                        human = text.Format("Cli.LocalImported", text.LeftToRight(imported.OperationId.ToString("D")), text.LeftToRight(imported.RelativePath));
                     }
                     break;
                 case ("namespace", "birth") when command.Path.Count > 2 &&
@@ -577,7 +587,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("namespace birth recover requires one non-empty recovery action ID.");
                     var birthRecovery = await _client.ExecuteNamespaceBirthRecoveryAsync(birthRecoveryId, cancellationToken).ConfigureAwait(false);
                     result = birthRecovery;
-                    human = $"Staged birth recovery {birthRecovery.Outcome} · {birthRecovery.RecoveryId:D} · verification recorded: {birthRecovery.VerificationRecorded}";
+                    human = text.Format("Cli.BirthRecovery", text.LeftToRight(birthRecovery.Outcome), text.LeftToRight(birthRecovery.RecoveryId.ToString("D")),
+                        text.Get(birthRecovery.VerificationRecorded ? "Cli.True" : "Cli.False"));
                     exitCode = birthRecovery.VerificationRecorded ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("root", "execute-rename"):
@@ -585,7 +596,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("root execute-rename requires one non-empty root rename operation ID.");
                     var execution = await _client.ExecuteRootRenameAsync(executeRootOperation, cancellationToken).ConfigureAwait(false);
                     result = execution;
-                    human = $"Root Label {execution.Phase} · {execution.OperationId:D} · {execution.CurrentDirectoryName}";
+                    human = text.Format("Cli.RootLabelStatus", text.LeftToRight(execution.Phase), text.LeftToRight(execution.OperationId.ToString("D")), execution.CurrentDirectoryName);
                     exitCode = execution.Phase == "Completed" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("root", "cancel-rename"):
@@ -593,7 +604,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("root cancel-rename requires one non-empty original root rename operation ID.");
                     var cancellation = await _client.CancelRootRenameAsync(cancelRootOperation, cancellationToken).ConfigureAwait(false);
                     result = cancellation;
-                    human = $"Root Label {cancellation.Phase} · {cancellation.OperationId:D} · {cancellation.CurrentDirectoryName}";
+                    human = text.Format("Cli.RootLabelStatus", text.LeftToRight(cancellation.Phase), text.LeftToRight(cancellation.OperationId.ToString("D")), cancellation.CurrentDirectoryName);
                     exitCode = cancellation.Phase == "Cancelled" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("root", "recover"):
@@ -606,8 +617,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     }
                     MirrorPulseControlRootRecovery recovery = await _client.RecoverRootRenameAsync(renameOperation, cancellationToken).ConfigureAwait(false);
                     result = recovery;
-                    human = $"Root rename {recovery.Phase} · {recovery.OperationId:D}" +
-                        (recovery.Outcome is { } renameOutcome ? $" · {renameOutcome} ({recovery.Stage})" : string.Empty);
+                    human = text.Format("Cli.RootRenameStatus", text.LeftToRight(recovery.Phase), text.LeftToRight(recovery.OperationId.ToString("D"))) +
+                        (recovery.Outcome is { } renameOutcome ? $" · {text.LeftToRight(renameOutcome)} ({text.LeftToRight(recovery.Stage ?? "")})" : string.Empty);
                     exitCode = recovery.Phase switch
                     {
                         "Completed" => MirrorPulseControlExitCodes.Success,
@@ -801,8 +812,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     var refreshed = await _client.RefreshConflictVersionAsync(refresh.CommandId, refresh.ConflictId, cancellationToken).ConfigureAwait(false);
                     ValidateConflictRefreshOutcome(refresh, refreshed);
                     result = refreshed;
-                    human = refreshed.State == "resolved" ? $"Conflict version refreshed: {refreshed.ConflictId:D}" :
-                        $"Conflict version refresh pending: {refreshed.ConflictId:D}; operation {refreshed.CommandId:D}";
+                    human = refreshed.State == "resolved"
+                        ? text.Format("Cli.ConflictVersionRefreshed", text.LeftToRight(refreshed.ConflictId.ToString("D")))
+                        : text.Format("Cli.ConflictVersionPending", text.LeftToRight(refreshed.ConflictId.ToString("D")), text.LeftToRight(refreshed.CommandId.ToString("D")));
                     exitCode = refreshed.State == "resolved" ? MirrorPulseControlExitCodes.Success : MirrorPulseControlExitCodes.Pending;
                     break;
                 case ("conflict", "resolve"):

@@ -102,6 +102,6 @@ public sealed class MirrorPulseCliRemoteDeleteTests
 
     private static Task<int> RunAsync(MirrorPulseCliHostOperations operations, bool json, string verb, string[] arguments,
         TextWriter output, TextWriter error) => MirrorPulseCliApplication.RunAsync(
-            ["--no-start", .. (json ? JsonOptions : Array.Empty<string>()), "namespace", "remote", verb, .. arguments], output, error,
+            ["--no-start", "--language", "en-US", .. (json ? JsonOptions : Array.Empty<string>()), "namespace", "remote", verb, .. arguments], output, error,
             hostOperations: operations, isPlatformSupported: () => true);
 }

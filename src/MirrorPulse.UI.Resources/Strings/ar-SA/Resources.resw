@@ -1443,4 +1443,151 @@
   <data name="Conflict.Status.Dismissed" xml:space="preserve">
     <value>مستبعد</value>
   </data>
+  <data name="Cli.True" xml:space="preserve">
+    <value>صحيح</value>
+  </data>
+  <data name="Cli.False" xml:space="preserve">
+    <value>خطأ</value>
+  </data>
+  <data name="Cli.Yes" xml:space="preserve">
+    <value>نعم</value>
+  </data>
+  <data name="Cli.No" xml:space="preserve">
+    <value>لا</value>
+  </data>
+  <data name="Cli.Unknown" xml:space="preserve">
+    <value>غير معروف</value>
+  </data>
+  <data name="Cli.Unavailable" xml:space="preserve">
+    <value>غير متاح</value>
+  </data>
+  <data name="Cli.TransferStatus" xml:space="preserve">
+    <value>النقل {0} · {1} · مكتمل: {2} · تأكيد السجل: {3} · الجذور مقيدة: {4}</value>
+  </data>
+  <data name="Cli.TransferTargetPending" xml:space="preserve">
+    <value>ربط الوجهة معلق: {0}</value>
+  </data>
+  <data name="Cli.RemoteDeleteStatus" xml:space="preserve">
+    <value>الحذف الصريح {0} · {1} · تمت معالجة {2}/{3} · نتيجة SDK: {4} · الأمر مكتمل: {5}</value>
+  </data>
+  <data name="Cli.RemoteUpdateStatus" xml:space="preserve">
+    <value>التحديث البعيد {0} · {1} · نتيجة التطبيق: {2} · الدليل: {3}</value>
+  </data>
+  <data name="Cli.RemoteRetirementStatus" xml:space="preserve">
+    <value>المجلد البعيد {0} · {1} · تمت معالجة {2}/{3} · الجذر محذوف: {4}</value>
+  </data>
+  <data name="Cli.ConflictReference" xml:space="preserve">
+    <value>التعارض {0}</value>
+  </data>
+  <data name="Cli.MemberInspection" xml:space="preserve">
+    <value>العنصر {0} · {1} · الأصل {2} · {3} · {4}</value>
+  </data>
+  <data name="Cli.MemberSubtree" xml:space="preserve">
+    <value>الشجرة الفرعية للعنصر · عدد العناصر: {0}</value>
+  </data>
+  <data name="Cli.MemberMovePrepared" xml:space="preserve">
+    <value>تم إعداد نقل العنصر · {0} · من {1} إلى {2}</value>
+  </data>
+  <data name="Cli.MemberMoveCommitted" xml:space="preserve">
+    <value>تم اعتماد نقل العنصر · {0} · {1}</value>
+  </data>
+  <data name="Cli.SubtreePending" xml:space="preserve">
+    <value>تسوية الشجرة الفرعية معلقة</value>
+  </data>
+  <data name="Cli.NoTransfers" xml:space="preserve">
+    <value>لا توجد عمليات نقل معلقة.</value>
+  </data>
+  <data name="Cli.NoRemoteUpdates" xml:space="preserve">
+    <value>لا توجد تحديثات بعيدة أصلية معلقة.</value>
+  </data>
+  <data name="Cli.NoRemoteDeletes" xml:space="preserve">
+    <value>لا توجد أوامر حذف صريح معلقة.</value>
+  </data>
+  <data name="Cli.NextCommand" xml:space="preserve">
+    <value>الأمر التالي: {0}</value>
+  </data>
+  <data name="Cli.NoRemoteRetirements" xml:space="preserve">
+    <value>لا توجد عمليات استبعاد لمجلدات بعيدة.</value>
+  </data>
+  <data name="Cli.NextOperation" xml:space="preserve">
+    <value>العملية التالية: {0}</value>
+  </data>
+  <data name="Cli.MemberMoveStatus" xml:space="preserve">
+    <value>نقل العنصر {0} · {1} · من {2} إلى {3}</value>
+  </data>
+  <data name="Cli.LocalMemberCreated" xml:space="preserve">
+    <value>تم إنشاء العنصر المحلي · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementPrepared" xml:space="preserve">
+    <value>تم إعداد استبعاد العنصر · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementStatus" xml:space="preserve">
+    <value>استبعاد العنصر {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImportPrepared" xml:space="preserve">
+    <value>تم إعداد الاستيراد المحلي · {0} · {1} · {2} بايت</value>
+  </data>
+  <data name="Cli.LocalReplacePrepared" xml:space="preserve">
+    <value>تم إعداد الاستبدال المحلي · {0} · {1} · {2} بايت</value>
+  </data>
+  <data name="Cli.NoCaptures" xml:space="preserve">
+    <value>لا توجد لقطات أذونات محفوظة في هذه الصفحة.</value>
+  </data>
+  <data name="Cli.NoInitializations" xml:space="preserve">
+    <value>لا توجد محاولات تهيئة محفوظة في هذه الصفحة.</value>
+  </data>
+  <data name="Cli.InitializationEntry" xml:space="preserve">
+    <value>{0} · {1} · عدد الجذور: {2}</value>
+  </data>
+  <data name="Cli.RootRecovery" xml:space="preserve">
+    <value>استرداد الجذر {0}</value>
+  </data>
+  <data name="Cli.NamespaceRecovery" xml:space="preserve">
+    <value>استرداد مساحة الأسماء الحالية</value>
+  </data>
+  <data name="Cli.OriginalInitialization" xml:space="preserve">
+    <value>تهيئة مساحة الأسماء الأصلية</value>
+  </data>
+  <data name="Cli.MemberCount" xml:space="preserve">
+    <value>عدد العناصر: {0}</value>
+  </data>
+  <data name="Cli.MemberCountPending" xml:space="preserve">
+    <value>عدد العناصر قيد التحديد</value>
+  </data>
+  <data name="Cli.InitializationStatus" xml:space="preserve">
+    <value>تهيئة مساحة الأسماء {0} · {1}</value>
+  </data>
+  <data name="Cli.OriginalCapture" xml:space="preserve">
+    <value>اللقطة الأصلية {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceStatus" xml:space="preserve">
+    <value>الاستبدال المحلي {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceCompleted" xml:space="preserve">
+    <value>اكتمل الاستبدال المحلي · {0} · {1} · طُلب إعادة الفحص</value>
+  </data>
+  <data name="Cli.LocalImportStatus" xml:space="preserve">
+    <value>الاستيراد المحلي {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImported" xml:space="preserve">
+    <value>تم استيراد الملف المحلي · {0} · {1}</value>
+  </data>
+  <data name="Cli.BirthRecovery" xml:space="preserve">
+    <value>استرداد الإنشاء المرحلي {0} · {1} · تسجيل التحقق: {2}</value>
+  </data>
+  <data name="Cli.RootLabelStatus" xml:space="preserve">
+    <value>اسم عرض الجذر {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.RootRenameStatus" xml:space="preserve">
+    <value>إعادة تسمية الجذر {0} · {1}</value>
+  </data>
+  <data name="Cli.ConflictVersionRefreshed" xml:space="preserve">
+    <value>تم تحديث إصدار التعارض: {0}</value>
+  </data>
+  <data name="Cli.ConflictVersionPending" xml:space="preserve">
+    <value>تحديث إصدار التعارض معلق: {0} · العملية {1}</value>
+  </data>
+  <data name="Cli.HostProcess" xml:space="preserve">
+    <value>{0} (معرّف العملية {1}، الأنبوب {2})</value>
+  </data>
 </root>

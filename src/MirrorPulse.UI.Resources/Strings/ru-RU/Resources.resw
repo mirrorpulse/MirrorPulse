@@ -1443,4 +1443,151 @@
   <data name="Conflict.Status.Dismissed" xml:space="preserve">
     <value>Отклонён</value>
   </data>
+  <data name="Cli.True" xml:space="preserve">
+    <value>Да</value>
+  </data>
+  <data name="Cli.False" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Cli.Yes" xml:space="preserve">
+    <value>да</value>
+  </data>
+  <data name="Cli.No" xml:space="preserve">
+    <value>нет</value>
+  </data>
+  <data name="Cli.Unknown" xml:space="preserve">
+    <value>неизвестно</value>
+  </data>
+  <data name="Cli.Unavailable" xml:space="preserve">
+    <value>недоступно</value>
+  </data>
+  <data name="Cli.TransferStatus" xml:space="preserve">
+    <value>Перенос {0} · {1} · завершён: {2} · журнал подтверждён: {3} · корни заблокированы: {4}</value>
+  </data>
+  <data name="Cli.TransferTargetPending" xml:space="preserve">
+    <value>ожидается привязка назначения: {0}</value>
+  </data>
+  <data name="Cli.RemoteDeleteStatus" xml:space="preserve">
+    <value>Явное удаление {0} · {1} · обработано {2}/{3} · результат SDK: {4} · команда завершена: {5}</value>
+  </data>
+  <data name="Cli.RemoteUpdateStatus" xml:space="preserve">
+    <value>Удалённое обновление {0} · {1} · результат приложения: {2} · подтверждение: {3}</value>
+  </data>
+  <data name="Cli.RemoteRetirementStatus" xml:space="preserve">
+    <value>Удалённый каталог {0} · {1} · обработано {2}/{3} · корень удалён: {4}</value>
+  </data>
+  <data name="Cli.ConflictReference" xml:space="preserve">
+    <value>конфликт {0}</value>
+  </data>
+  <data name="Cli.MemberInspection" xml:space="preserve">
+    <value>Элемент {0} · {1} · родитель {2} · {3} · {4}</value>
+  </data>
+  <data name="Cli.MemberSubtree" xml:space="preserve">
+    <value>Поддерево элемента · число записей: {0}</value>
+  </data>
+  <data name="Cli.MemberMovePrepared" xml:space="preserve">
+    <value>Перемещение подготовлено · {0} · из {1} в {2}</value>
+  </data>
+  <data name="Cli.MemberMoveCommitted" xml:space="preserve">
+    <value>Перемещение зафиксировано · {0} · {1}</value>
+  </data>
+  <data name="Cli.SubtreePending" xml:space="preserve">
+    <value>ожидается согласование поддерева</value>
+  </data>
+  <data name="Cli.NoTransfers" xml:space="preserve">
+    <value>Нет ожидающих переносов.</value>
+  </data>
+  <data name="Cli.NoRemoteUpdates" xml:space="preserve">
+    <value>Нет ожидающих исходных удалённых обновлений.</value>
+  </data>
+  <data name="Cli.NoRemoteDeletes" xml:space="preserve">
+    <value>Нет ожидающих команд явного удаления.</value>
+  </data>
+  <data name="Cli.NextCommand" xml:space="preserve">
+    <value>Следующая команда: {0}</value>
+  </data>
+  <data name="Cli.NoRemoteRetirements" xml:space="preserve">
+    <value>Нет операций вывода удалённых каталогов из синхронизации.</value>
+  </data>
+  <data name="Cli.NextOperation" xml:space="preserve">
+    <value>Следующая операция: {0}</value>
+  </data>
+  <data name="Cli.MemberMoveStatus" xml:space="preserve">
+    <value>Перемещение {0} · {1} · из {2} в {3}</value>
+  </data>
+  <data name="Cli.LocalMemberCreated" xml:space="preserve">
+    <value>Локальный элемент создан · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementPrepared" xml:space="preserve">
+    <value>Вывод элемента из синхронизации подготовлен · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementStatus" xml:space="preserve">
+    <value>Вывод элемента из синхронизации {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImportPrepared" xml:space="preserve">
+    <value>Локальный импорт подготовлен · {0} · {1} · байт: {2}</value>
+  </data>
+  <data name="Cli.LocalReplacePrepared" xml:space="preserve">
+    <value>Локальная замена подготовлена · {0} · {1} · байт: {2}</value>
+  </data>
+  <data name="Cli.NoCaptures" xml:space="preserve">
+    <value>На этой странице нет сохранённых снимков разрешений.</value>
+  </data>
+  <data name="Cli.NoInitializations" xml:space="preserve">
+    <value>На этой странице нет сохранённых попыток инициализации.</value>
+  </data>
+  <data name="Cli.InitializationEntry" xml:space="preserve">
+    <value>{0} · {1} · число корней: {2}</value>
+  </data>
+  <data name="Cli.RootRecovery" xml:space="preserve">
+    <value>Восстановление корня {0}</value>
+  </data>
+  <data name="Cli.NamespaceRecovery" xml:space="preserve">
+    <value>Восстановление текущего пространства имён</value>
+  </data>
+  <data name="Cli.OriginalInitialization" xml:space="preserve">
+    <value>Инициализация исходного пространства имён</value>
+  </data>
+  <data name="Cli.MemberCount" xml:space="preserve">
+    <value>Число элементов: {0}</value>
+  </data>
+  <data name="Cli.MemberCountPending" xml:space="preserve">
+    <value>ожидается подсчёт элементов</value>
+  </data>
+  <data name="Cli.InitializationStatus" xml:space="preserve">
+    <value>Инициализация пространства имён {0} · {1}</value>
+  </data>
+  <data name="Cli.OriginalCapture" xml:space="preserve">
+    <value>Исходный снимок {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceStatus" xml:space="preserve">
+    <value>Локальная замена {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceCompleted" xml:space="preserve">
+    <value>Локальная замена завершена · {0} · {1} · запрошено повторное сканирование</value>
+  </data>
+  <data name="Cli.LocalImportStatus" xml:space="preserve">
+    <value>Локальный импорт {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImported" xml:space="preserve">
+    <value>Локальный файл импортирован · {0} · {1}</value>
+  </data>
+  <data name="Cli.BirthRecovery" xml:space="preserve">
+    <value>Восстановление отложенного создания {0} · {1} · проверка записана: {2}</value>
+  </data>
+  <data name="Cli.RootLabelStatus" xml:space="preserve">
+    <value>Имя корня {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.RootRenameStatus" xml:space="preserve">
+    <value>Переименование корня {0} · {1}</value>
+  </data>
+  <data name="Cli.ConflictVersionRefreshed" xml:space="preserve">
+    <value>Версия конфликта обновлена: {0}</value>
+  </data>
+  <data name="Cli.ConflictVersionPending" xml:space="preserve">
+    <value>Ожидается обновление версии конфликта: {0} · операция {1}</value>
+  </data>
+  <data name="Cli.HostProcess" xml:space="preserve">
+    <value>{0} (PID {1}, именованный канал {2})</value>
+  </data>
 </root>

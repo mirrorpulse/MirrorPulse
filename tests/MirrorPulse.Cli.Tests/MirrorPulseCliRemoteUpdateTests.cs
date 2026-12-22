@@ -86,12 +86,18 @@ public sealed class MirrorPulseCliRemoteUpdateTests
             using var human = new StringWriter();
             Assert.AreEqual(0, await RunAsync(operations, false, "updates", [root.ToString("D")], human, error));
             StringAssert.Contains(human.ToString(), pending ? "product outcome: unknown" : "No pending original remote updates.");
+            using var arabic = new StringWriter();
+            Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(
+                ["--no-start", "--language", "ar-SA", "namespace", "remote", "updates", root.ToString("D")], arabic, error,
+                hostOperations: operations, isPlatformSupported: () => true));
+            StringAssert.Contains(arabic.ToString(), pending ? "نتيجة التطبيق: غير معروف" : "لا توجد تحديثات بعيدة أصلية معلقة.");
+            if (pending) StringAssert.Contains(arabic.ToString(), "\u2066InvocationMayHaveBegun\u2069");
             foreach (string[] invalid in InvalidIds(root))
             {
                 using var invalidOutput = new StringWriter(); using var invalidError = new StringWriter();
                 Assert.AreEqual(2, await RunAsync(operations, true, "updates", invalid, invalidOutput, invalidError));
             }
-            Assert.AreEqual(2, calls);
+            Assert.AreEqual(3, calls);
             Assert.IsFalse(MirrorPulseControlCommands.Catalog.Single(item => item.Name == MirrorPulseControlCommands.NamespaceRemoteUpdates).Mutating);
         }
         finally { shutdown.Cancel(); await serve; }
@@ -109,6 +115,6 @@ public sealed class MirrorPulseCliRemoteUpdateTests
 
     private static Task<int> RunAsync(MirrorPulseCliHostOperations operations, bool json, string verb, string[] arguments,
         TextWriter output, TextWriter error) => MirrorPulseCliApplication.RunAsync(
-            ["--no-start", .. (json ? JsonOptions : Array.Empty<string>()), "namespace", "remote", verb, .. arguments], output, error,
+            ["--no-start", "--language", "en-US", .. (json ? JsonOptions : Array.Empty<string>()), "namespace", "remote", verb, .. arguments], output, error,
             hostOperations: operations, isPlatformSupported: () => true);
 }

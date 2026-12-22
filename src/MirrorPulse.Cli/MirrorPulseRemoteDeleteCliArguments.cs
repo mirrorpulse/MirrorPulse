@@ -1,5 +1,6 @@
 using System.Globalization;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
@@ -31,7 +32,8 @@ internal static class MirrorPulseRemoteDeleteCliArguments
         return new(root, after, limit);
     }
 
-    internal static string Format(MirrorPulseControlRemoteDeleteStatus value) =>
-        $"Explicit Delete {value.Stage} · {value.CommandId:D} · {value.SettledMembers}/{value.MemberCount} settled · " +
-        $"SDK outcome: {value.Outcome ?? "unknown"} · command complete: {(value.CommandCompleted ? "yes" : "no")}";
+    internal static string Format(MirrorPulseControlRemoteDeleteStatus value, ProductText text) =>
+        text.Format("Cli.RemoteDeleteStatus", text.LeftToRight(value.Stage), text.LeftToRight(value.CommandId.ToString("D")),
+            value.SettledMembers, value.MemberCount, value.Outcome is { } outcome ? text.LeftToRight(outcome) : text.Get("Cli.Unknown"),
+            text.Get(value.CommandCompleted ? "Cli.Yes" : "Cli.No"));
 }

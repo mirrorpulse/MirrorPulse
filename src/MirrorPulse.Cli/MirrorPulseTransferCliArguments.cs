@@ -1,4 +1,5 @@
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli;
 
@@ -22,8 +23,9 @@ internal static class MirrorPulseTransferCliArguments
         return id;
     }
 
-    internal static string Format(MirrorPulseControlTransferStatus value) =>
-        $"Transfer {value.Stage} · {value.OperationId:D} · completed: {value.Completed} · " +
-        $"journal acknowledged: {value.JournalAcknowledged} · roots fenced: {value.RootsFenced}" +
-        (value.PendingTargetBinding is { } pending ? $" · target binding pending: {pending.BirthOperationId:D}" : string.Empty);
+    internal static string Format(MirrorPulseControlTransferStatus value, ProductText text) =>
+        text.Format("Cli.TransferStatus", text.LeftToRight(value.Stage), text.LeftToRight(value.OperationId.ToString("D")),
+            text.Get(value.Completed ? "Cli.True" : "Cli.False"), text.Get(value.JournalAcknowledged ? "Cli.True" : "Cli.False"),
+            text.Get(value.RootsFenced ? "Cli.True" : "Cli.False")) +
+        (value.PendingTargetBinding is { } pending ? " · " + text.Format("Cli.TransferTargetPending", text.LeftToRight(pending.BirthOperationId.ToString("D"))) : string.Empty);
 }

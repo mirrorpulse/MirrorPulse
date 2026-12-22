@@ -38,7 +38,7 @@ public sealed class FirstRunPageTests
                 Assert.IsFalse(string.IsNullOrWhiteSpace(translated), $"{locale} {entry.Key}");
                 CollectionAssert.AreEquivalent(Parameters(entry.Value), Parameters(translated), $"{locale} {entry.Key}");
                 bool sharedSpelling = (locale.Value, entry.Key) is
-                    ("fr-FR", "Store.Version" or "Conflict.Action") or ("es-ES", "Conflict.Side.Local");
+                    ("fr-FR", "Store.Version" or "Conflict.Action") or ("es-ES", "Conflict.Side.Local" or "Cli.No");
                 if (locale.Value != "en-US" && !identicalAllowed.Contains(entry.Key) && !sharedSpelling)
                     Assert.AreNotEqual(entry.Value, translated, $"{locale} {entry.Key}");
             }

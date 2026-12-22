@@ -1443,4 +1443,151 @@
   <data name="Conflict.Status.Dismissed" xml:space="preserve">
     <value>Ignoré</value>
   </data>
+  <data name="Cli.True" xml:space="preserve">
+    <value>Vrai</value>
+  </data>
+  <data name="Cli.False" xml:space="preserve">
+    <value>Faux</value>
+  </data>
+  <data name="Cli.Yes" xml:space="preserve">
+    <value>oui</value>
+  </data>
+  <data name="Cli.No" xml:space="preserve">
+    <value>non</value>
+  </data>
+  <data name="Cli.Unknown" xml:space="preserve">
+    <value>inconnu</value>
+  </data>
+  <data name="Cli.Unavailable" xml:space="preserve">
+    <value>indisponible</value>
+  </data>
+  <data name="Cli.TransferStatus" xml:space="preserve">
+    <value>Transfert {0} · {1} · terminé : {2} · journal acquitté : {3} · racines verrouillées : {4}</value>
+  </data>
+  <data name="Cli.TransferTargetPending" xml:space="preserve">
+    <value>liaison de destination en attente : {0}</value>
+  </data>
+  <data name="Cli.RemoteDeleteStatus" xml:space="preserve">
+    <value>Suppression explicite {0} · {1} · {2}/{3} traités · résultat SDK : {4} · commande terminée : {5}</value>
+  </data>
+  <data name="Cli.RemoteUpdateStatus" xml:space="preserve">
+    <value>Mise à jour distante {0} · {1} · résultat de l’application : {2} · preuve : {3}</value>
+  </data>
+  <data name="Cli.RemoteRetirementStatus" xml:space="preserve">
+    <value>Dossier distant {0} · {1} · {2}/{3} traités · racine supprimée : {4}</value>
+  </data>
+  <data name="Cli.ConflictReference" xml:space="preserve">
+    <value>conflit {0}</value>
+  </data>
+  <data name="Cli.MemberInspection" xml:space="preserve">
+    <value>Élément {0} · {1} · parent {2} · {3} · {4}</value>
+  </data>
+  <data name="Cli.MemberSubtree" xml:space="preserve">
+    <value>Sous-arborescence · Nombre d’éléments : {0}</value>
+  </data>
+  <data name="Cli.MemberMovePrepared" xml:space="preserve">
+    <value>Déplacement préparé · {0} · de {1} vers {2}</value>
+  </data>
+  <data name="Cli.MemberMoveCommitted" xml:space="preserve">
+    <value>Déplacement validé · {0} · {1}</value>
+  </data>
+  <data name="Cli.SubtreePending" xml:space="preserve">
+    <value>réconciliation de la sous-arborescence en attente</value>
+  </data>
+  <data name="Cli.NoTransfers" xml:space="preserve">
+    <value>Aucun transfert en attente.</value>
+  </data>
+  <data name="Cli.NoRemoteUpdates" xml:space="preserve">
+    <value>Aucune mise à jour distante d’origine en attente.</value>
+  </data>
+  <data name="Cli.NoRemoteDeletes" xml:space="preserve">
+    <value>Aucune commande de suppression explicite en attente.</value>
+  </data>
+  <data name="Cli.NextCommand" xml:space="preserve">
+    <value>Commande suivante : {0}</value>
+  </data>
+  <data name="Cli.NoRemoteRetirements" xml:space="preserve">
+    <value>Aucun retrait de dossier distant.</value>
+  </data>
+  <data name="Cli.NextOperation" xml:space="preserve">
+    <value>Opération suivante : {0}</value>
+  </data>
+  <data name="Cli.MemberMoveStatus" xml:space="preserve">
+    <value>Déplacement {0} · {1} · de {2} vers {3}</value>
+  </data>
+  <data name="Cli.LocalMemberCreated" xml:space="preserve">
+    <value>Élément local créé · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementPrepared" xml:space="preserve">
+    <value>Retrait de l’élément préparé · {0} · {1}</value>
+  </data>
+  <data name="Cli.MemberRetirementStatus" xml:space="preserve">
+    <value>Retrait de l’élément {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImportPrepared" xml:space="preserve">
+    <value>Importation locale préparée · {0} · {1} · {2} octets</value>
+  </data>
+  <data name="Cli.LocalReplacePrepared" xml:space="preserve">
+    <value>Remplacement local préparé · {0} · {1} · {2} octets</value>
+  </data>
+  <data name="Cli.NoCaptures" xml:space="preserve">
+    <value>Aucune capture d’autorisations conservée sur cette page.</value>
+  </data>
+  <data name="Cli.NoInitializations" xml:space="preserve">
+    <value>Aucune tentative d’initialisation conservée sur cette page.</value>
+  </data>
+  <data name="Cli.InitializationEntry" xml:space="preserve">
+    <value>{0} · {1} · Nombre de racines : {2}</value>
+  </data>
+  <data name="Cli.RootRecovery" xml:space="preserve">
+    <value>Récupération de la racine {0}</value>
+  </data>
+  <data name="Cli.NamespaceRecovery" xml:space="preserve">
+    <value>Récupération de l’espace de noms actuel</value>
+  </data>
+  <data name="Cli.OriginalInitialization" xml:space="preserve">
+    <value>Initialisation de l’espace de noms d’origine</value>
+  </data>
+  <data name="Cli.MemberCount" xml:space="preserve">
+    <value>Nombre d’éléments : {0}</value>
+  </data>
+  <data name="Cli.MemberCountPending" xml:space="preserve">
+    <value>nombre d’éléments en attente</value>
+  </data>
+  <data name="Cli.InitializationStatus" xml:space="preserve">
+    <value>Initialisation de l’espace de noms {0} · {1}</value>
+  </data>
+  <data name="Cli.OriginalCapture" xml:space="preserve">
+    <value>Capture d’origine {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceStatus" xml:space="preserve">
+    <value>Remplacement local {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalReplaceCompleted" xml:space="preserve">
+    <value>Remplacement local terminé · {0} · {1} · nouvelle analyse demandée</value>
+  </data>
+  <data name="Cli.LocalImportStatus" xml:space="preserve">
+    <value>Importation locale {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.LocalImported" xml:space="preserve">
+    <value>Fichier local importé · {0} · {1}</value>
+  </data>
+  <data name="Cli.BirthRecovery" xml:space="preserve">
+    <value>Récupération de la création intermédiaire {0} · {1} · vérification enregistrée : {2}</value>
+  </data>
+  <data name="Cli.RootLabelStatus" xml:space="preserve">
+    <value>Nom de la racine {0} · {1} · {2}</value>
+  </data>
+  <data name="Cli.RootRenameStatus" xml:space="preserve">
+    <value>Renommage de la racine {0} · {1}</value>
+  </data>
+  <data name="Cli.ConflictVersionRefreshed" xml:space="preserve">
+    <value>Version du conflit actualisée : {0}</value>
+  </data>
+  <data name="Cli.ConflictVersionPending" xml:space="preserve">
+    <value>Actualisation de la version du conflit en attente : {0} · opération {1}</value>
+  </data>
+  <data name="Cli.HostProcess" xml:space="preserve">
+    <value>{0} (PID {1}, canal {2})</value>
+  </data>
 </root>
