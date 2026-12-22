@@ -10,7 +10,8 @@ param(
     [switch]$VerifyInstalledAuthorization,
     [switch]$VerifyDesktopLanguages,
     [switch]$VerifyDesktopTray,
-    [switch]$VerifyDisplayScale
+    [switch]$VerifyDisplayScale,
+    [switch]$VerifyDesktopAccessibility
 )
 
 $ErrorActionPreference = 'Stop'
@@ -1208,6 +1209,19 @@ $directProfile
         $evidence.tray = $tray
     }
     if ($VerifyDesktopLanguages) { Verify-EditionDisplayLanguages $standard }
+    if ($VerifyDesktopAccessibility) {
+        $evidence.phase = 'Verify Windows accessibility preferences'
+        Show-EditionWindow $standard
+        $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-accessibility.ps1') -ProcessId $standard.WindowId
+        if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed accessibility verification failed.' }
+        $accessibility = $report | ConvertFrom-Json
+        if ($accessibility.processId -ne $standard.WindowId -or $accessibility.highContrast -ne $true -or
+            $accessibility.reducedMotion -ne $true -or $accessibility.narrowNavigation -ne $true -or
+            $accessibility.restored -ne $true -or (Get-EditionHost $standard) -ne $standard.HostId) {
+            throw 'The installed owners did not survive the accessibility preference matrix.'
+        }
+        $evidence.accessibility = $accessibility
+    }
     if ($VerifyDisplayScale) {
         $evidence.phase = 'Verify Windows display scale changes'
         Show-EditionWindow $standard
