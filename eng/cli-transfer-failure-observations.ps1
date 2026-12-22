@@ -49,7 +49,8 @@ function Get-CliTransferFailureObservations {
                 })
                 $knownReasons = @('RootReconciliationRequired','UnregisteredPath','CrossRootMove','InvalidMove',
                     'UnsupportedDirectoryCreate','UnsupportedMetadataChange','UnsupportedChangeKind','RequestIdentityMismatch',
-                    'IncompleteLocalContent','UnsupportedRescanDirectoryDeletion','MissingUploadBinding')
+                    'IncompleteLocalContent','UnsupportedRescanDirectoryDeletion','MissingUploadBinding',
+                    'UnsupportedDurableDirectoryMove','LocalDeletionReviewRequired','NamespaceIdentityReviewRequired')
                 $blocked = @($status.blockedLocalOperations | Where-Object { $null -ne $_ })
                 $result.sync.blockedUnavailable = $null -eq $status.blockedLocalOperations
                 $result.sync.blockedCount = $(if ($result.sync.blockedUnavailable) { $null } else { $blocked.Count })

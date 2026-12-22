@@ -11,7 +11,9 @@ public sealed class InstalledAdaptersPageTests
 
         StringAssert.Contains(content, "x:Class=\"MirrorPulse.App.InstalledAdaptersPage\"");
         StringAssert.Contains(content, "InstalledAdaptersList");
-        StringAssert.Contains(content, "Text=\"{x:Bind text:AppLanguage.Get('Adapters.Empty')}\"");
+        var code = File.ReadAllText(path + ".cs");
+        StringAssert.Contains(code, "Adapters.Empty");
+        StringAssert.Contains(content, "AdapterSearchEmpty");
         Assert.AreEqual("No Adapters are installed yet.",
             MirrorPulse.Core.Localization.ProductText.Select("en-US", []).Get("Adapters.Empty"));
     }

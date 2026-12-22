@@ -968,6 +968,14 @@ $directProfile
         $firstFile = Join-Path $firstPath 'first-file.txt'
         if ([IO.File]::ReadAllText($firstFile) -cne 'Original Local source') { throw 'The first hydration returned unexpected bytes.' }
         $evidence.standardFirstUse.originalBytesRead = $true
+        $memberPath = "$label/first-file.txt"
+        $before = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
+        if ($before.rootId -cne $final.roots[0].rootId -or $before.contentAvailability -cne 'FullyAvailable' -or
+            $before.memberId -cnotmatch '^[a-fA-F0-9-]{36}$') {
+            throw 'The freshly hydrated file did not have registered, fully resident namespace membership.'
+        }
+        $evidence.standardFirstUse.memberBeforeWrite = @{ memberId=$before.memberId; rootId=$before.rootId
+            nativeItemId=$before.nativeItemId; contentAvailability=$before.contentAvailability }
         $evidence.phase = 'Standard edition first direct file edit'
         [IO.File]::WriteAllText($firstFile, 'Edited from the standard sync folder')
         $until = [DateTime]::UtcNow.AddSeconds(90)
@@ -977,6 +985,26 @@ $directProfile
                 $observation = @{ CliPath=$standard.AliasPath; SourceSha=$sourceSha; RunId=$env:GITHUB_RUN_ID
                     Phase='Standard edition first direct file edit'; RootIds=@($final.roots[0].rootId) }
                 $evidence.standardFirstUse.editObservation = Get-CliTransferFailureObservations @observation -Installed
+                try {
+                    $after = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
+                    $evidence.standardFirstUse.memberAfterWrite = @{ memberId=$after.memberId; rootId=$after.rootId
+                        nativeItemId=$after.nativeItemId; contentAvailability=$after.contentAvailability }
+                } catch {
+                    $evidence.standardFirstUse.memberAfterWrite = @{ observationUnavailable=$true }
+                }
+                $evidence.standardFirstUse.identityReview = @(
+                    foreach ($dataRoot in Get-EditionDataRoots $standard) {
+                        $log = [IO.FileInfo]::new((Join-Path $dataRoot 'logs/mirrorpulse.log'))
+                        if (!$log.Exists -or $log.Length -gt 4MB -or $log.LinkTarget -or $log.Directory.LinkTarget) { continue }
+                        foreach ($line in Get-Content -LiteralPath $log.FullName -Tail 300) {
+                            try { $entry = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+                            if ($entry.Code -cne 'JournalDispatchBoundary' -or $entry.Category -cne 'CloudFiles.Upload' -or
+                                $entry.Fields.operationId -cnotmatch '^[a-f0-9-]{36}$' -or
+                                $entry.Fields.dispatchPhase -cnotmatch '^[A-Za-z][A-Za-z0-9]{0,63}$') { continue }
+                            @{ operationId=$entry.Fields.operationId; phase=$entry.Fields.dispatchPhase; hasItemReference=$entry.Fields.hasItemReference }
+                        }
+                    }
+                ) | Select-Object -Last 20
                 throw 'The first local edit did not reach the Local source.'
             }
             Start-Sleep -Milliseconds 300
@@ -1151,7 +1179,7 @@ $directProfile
         $evidence.phase = 'Verify notification area interaction and Explorer restart'
         Show-EditionWindow $standard
         $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-tray.ps1') `
-            -ProcessId $standard.WindowId -IconGuid $standard.ProviderId -ProductName $standard.Name
+            -ProcessId $standard.WindowId -ProductName $standard.Name
         if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) {
             $trayMarker = Join-Path $local "Packages/$($standard.Installed.PackageFamilyName)/LocalState/desktop-tray-status.txt"
             if (Test-Path -LiteralPath $trayMarker -PathType Leaf) {

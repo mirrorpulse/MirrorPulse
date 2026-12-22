@@ -210,9 +210,9 @@ namespace MirrorPulse.Acceptance
     if ($SetDisplayLanguage -or $VerifyDisplayLanguage) {
         Resize-Window 1100 740
         if ($VerifyDisplayLanguage) {
-            $home = Wait-NavigationControl 'ShellHome'
+            $homeControl = Wait-NavigationControl 'ShellHome'
             $about = Wait-NavigationControl 'ShellAbout'
-            if ($home.Current.Name -cne (Get-LocalizedLabel 'Navigation.Home') -or
+            if ($homeControl.Current.Name -cne (Get-LocalizedLabel 'Navigation.Home') -or
                 $about.Current.Name -cne (Get-LocalizedLabel 'Navigation.About')) {
                 throw "Installed navigation did not use $CurrentLanguage."
             }
@@ -224,7 +224,7 @@ namespace MirrorPulse.Acceptance
                 throw 'The localized About page lost its label or exact package identity.'
             }
             $product = Wait-NavigationControl 'AboutProduct'
-            $direction = if ($home.Current.BoundingRectangle.Left -gt $product.Current.BoundingRectangle.Left) { 'rtl' } else { 'ltr' }
+            $direction = if ($homeControl.Current.BoundingRectangle.Left -gt $product.Current.BoundingRectangle.Left) { 'rtl' } else { 'ltr' }
             if (($direction -ceq 'rtl') -ne ($CurrentLanguage -ceq 'ar-SA')) {
                 throw "Installed layout did not mirror as expected for $CurrentLanguage."
             }

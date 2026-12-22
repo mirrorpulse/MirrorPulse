@@ -44,7 +44,7 @@
         <InfoBar Grid.Row="2" x:Name="Notice" IsOpen="False" IsClosable="True" />
         <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="10">
-                <TextBlock x:Name="EmptyStateText" Text="{x:Bind text:AppLanguage.Get('Adapters.Empty')}" TextWrapping="Wrap" Visibility="Collapsed"
+                <TextBlock x:Name="EmptyStateText" TextWrapping="Wrap" Visibility="Collapsed"
                            AutomationProperties.AutomationId="AdapterSearchEmpty" AutomationProperties.LiveSetting="Polite" />
                 <StackPanel x:Name="InstalledAdaptersList" Spacing="10" AutomationProperties.AutomationId="AdapterInstallations" />
             </StackPanel>

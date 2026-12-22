@@ -60,13 +60,15 @@ try {
     $account = 'Synthetic desktop account'
     if ($Action -ceq 'Create') {
         Invoke-Control 'ShellAdapters'
+        $null = Find-Control 'AdapterPackage.example.desktop-authorization'
         $search = Read-ValuePattern 'AdapterSearch'
         $search.SetValue('no-such-adapter')
         $deadline = [DateTime]::UtcNow.AddSeconds(15)
         $emptyCondition = [System.Windows.Automation.PropertyCondition]::new($elementType::AutomationIdProperty,'AdapterSearchEmpty')
         do {
             $empty = $window.FindFirst($descendants,$emptyCondition)
-            if ($empty -and !$empty.Current.IsOffscreen -and $empty.Current.Name -ceq 'No matches. Try another name, version or folder.') { break }
+            if ($empty -and !$empty.Current.IsOffscreen -and $empty.Current.Name -ceq 'No matches. Try another name, version or folder.' -and
+                $search.Current.Value -ceq 'no-such-adapter') { break }
             if ([DateTime]::UtcNow -ge $deadline) { throw 'The installed search did not report the empty result for the signed catalog.' }
             Start-Sleep -Milliseconds 150
         } while ($true)
