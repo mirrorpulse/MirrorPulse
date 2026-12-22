@@ -1338,4 +1338,109 @@
   <data name="Trust.UnsignedHelp" xml:space="preserve">
     <value>Les paquets .mpadapter non signés ne peuvent pas être installés. Vérifiez l’éditeur avant d’installer un adaptateur.</value>
   </data>
+  <data name="Cli.CredentialUpdated" xml:space="preserve">
+    <value>L’identifiant a été mis à jour.</value>
+  </data>
+  <data name="Cli.CredentialRemoved" xml:space="preserve">
+    <value>L’identifiant a été supprimé.</value>
+  </data>
+  <data name="Cli.InstanceCreated" xml:space="preserve">
+    <value>Déploiement d’adaptateur créé : {0}</value>
+  </data>
+  <data name="Cli.InstanceConfigured" xml:space="preserve">
+    <value>Déploiement d’adaptateur configuré : {0}</value>
+  </data>
+  <data name="Cli.AuthorizationDetail" xml:space="preserve">
+    <value>{0} · ID d’autorisation {1} · ID du déploiement {2}</value>
+  </data>
+  <data name="Cli.RemovalEligible" xml:space="preserve">
+    <value>Les vérifications de suppression ont réussi. Les fichiers locaux restent hors connexion, les fichiers uniquement en ligne deviennent indisponibles et les données distantes sont conservées.</value>
+  </data>
+  <data name="Cli.UpdateAvailable" xml:space="preserve">
+    <value>La version {0} est disponible depuis {1}. Installez-la avec {2}.</value>
+  </data>
+  <data name="Cli.UpdateSelectCommand" xml:space="preserve">
+    <value>Utilisez {0} pour changer la version de ce déploiement.</value>
+  </data>
+  <data name="Cli.NoRoots" xml:space="preserve">
+    <value>Aucune racine gérée n’est configurée.</value>
+  </data>
+  <data name="Cli.ConflictCount" xml:space="preserve">
+    <value>Conflits : {0:N0}</value>
+  </data>
+  <data name="Cli.ConflictDetail" xml:space="preserve">
+    <value>Conflit {0} : {1} ({2})</value>
+  </data>
+  <data name="Cli.ConflictAvailableActions" xml:space="preserve">
+    <value>Actions disponibles : {0}</value>
+  </data>
+  <data name="Cli.ConflictSnapshot" xml:space="preserve">
+    <value>Instantané : {0}</value>
+  </data>
+  <data name="Cli.ConflictArchiveTrees" xml:space="preserve">
+    <value>KeepBoth archive les deux arborescences dans un fichier ZIP. Le conflit reste ouvert pour examen.</value>
+  </data>
+  <data name="Cli.ConflictArchiveSide" xml:space="preserve">
+    <value>Côté archivé par KeepBoth : {0}</value>
+  </data>
+  <data name="Cli.ConflictSnoozed" xml:space="preserve">
+    <value>Conflit mis en attente : {0}</value>
+  </data>
+  <data name="Cli.ConflictActionAccepted" xml:space="preserve">
+    <value>Action de conflit acceptée, achèvement non confirmé : {0}</value>
+  </data>
+  <data name="Cli.ConflictResolved" xml:space="preserve">
+    <value>Conflit résolu : {0} (opération {1})</value>
+  </data>
+  <data name="Cli.ConflictOutcome" xml:space="preserve">
+    <value>Action de conflit {0} : {1} (commande {2})</value>
+  </data>
+  <data name="Cli.RootRenamePrepared" xml:space="preserve">
+    <value>Renommage de la racine préparé · {0} · {1} → {2}</value>
+  </data>
+  <data name="Conflict.Source.Upload" xml:space="preserve">
+    <value>Envoi</value>
+  </data>
+  <data name="Conflict.Source.Protocol" xml:space="preserve">
+    <value>Protocole de l’adaptateur</value>
+  </data>
+  <data name="Conflict.Source.CfSharpRemote" xml:space="preserve">
+    <value>Synchronisation distante</value>
+  </data>
+  <data name="Conflict.Kind.Content" xml:space="preserve">
+    <value>Contenu du fichier</value>
+  </data>
+  <data name="Conflict.Kind.Metadata" xml:space="preserve">
+    <value>Métadonnées du fichier</value>
+  </data>
+  <data name="Conflict.Kind.Move" xml:space="preserve">
+    <value>Déplacement ou renommage</value>
+  </data>
+  <data name="Conflict.Kind.Delete" xml:space="preserve">
+    <value>Suppression du fichier</value>
+  </data>
+  <data name="Conflict.Kind.PathCollision" xml:space="preserve">
+    <value>Collision de chemins</value>
+  </data>
+  <data name="Conflict.Kind.StaleRemoteRevision" xml:space="preserve">
+    <value>Révision distante modifiée</value>
+  </data>
+  <data name="Conflict.Kind.MissingItem" xml:space="preserve">
+    <value>Élément manquant</value>
+  </data>
+  <data name="Conflict.Kind.Unknown" xml:space="preserve">
+    <value>Cause inconnue</value>
+  </data>
+  <data name="Conflict.Kind.LocalDeleteReconciliationRequired" xml:space="preserve">
+    <value>La suppression locale nécessite un examen</value>
+  </data>
+  <data name="Conflict.Status.Pending" xml:space="preserve">
+    <value>En attente d’examen</value>
+  </data>
+  <data name="Conflict.Status.Resolved" xml:space="preserve">
+    <value>Résolu</value>
+  </data>
+  <data name="Conflict.Status.Dismissed" xml:space="preserve">
+    <value>Ignoré</value>
+  </data>
 </root>

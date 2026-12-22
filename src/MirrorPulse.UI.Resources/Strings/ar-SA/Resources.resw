@@ -1338,4 +1338,109 @@
   <data name="Trust.UnsignedHelp" xml:space="preserve">
     <value>لا يمكن تثبيت حزم .mpadapter غير الموقّعة. تحقّق من الناشر قبل تثبيت المحوّل.</value>
   </data>
+  <data name="Cli.CredentialUpdated" xml:space="preserve">
+    <value>حُدّثت بيانات الاعتماد.</value>
+  </data>
+  <data name="Cli.CredentialRemoved" xml:space="preserve">
+    <value>أُزيلت بيانات الاعتماد.</value>
+  </data>
+  <data name="Cli.InstanceCreated" xml:space="preserve">
+    <value>أُنشئ نشر المحوّل: {0}</value>
+  </data>
+  <data name="Cli.InstanceConfigured" xml:space="preserve">
+    <value>ضُبط نشر المحوّل: {0}</value>
+  </data>
+  <data name="Cli.AuthorizationDetail" xml:space="preserve">
+    <value>{0} · معرّف التفويض {1} · معرّف النشر {2}</value>
+  </data>
+  <data name="Cli.RemovalEligible" xml:space="preserve">
+    <value>نجحت فحوص الإزالة. ستبقى الملفات المحلية متاحة دون اتصال، وتصبح الملفات المتاحة عبر الإنترنت فقط غير متاحة، وتُحفظ البيانات البعيدة.</value>
+  </data>
+  <data name="Cli.UpdateAvailable" xml:space="preserve">
+    <value>الإصدار {0} متاح من {1}. ثبّته باستخدام {2}.</value>
+  </data>
+  <data name="Cli.UpdateSelectCommand" xml:space="preserve">
+    <value>استخدم {0} لتبديل هذا النشر.</value>
+  </data>
+  <data name="Cli.NoRoots" xml:space="preserve">
+    <value>لم تُضبط أي مجلدات جذر مُدارة.</value>
+  </data>
+  <data name="Cli.ConflictCount" xml:space="preserve">
+    <value>التعارضات: {0:N0}</value>
+  </data>
+  <data name="Cli.ConflictDetail" xml:space="preserve">
+    <value>التعارض {0}: {1} ({2})</value>
+  </data>
+  <data name="Cli.ConflictAvailableActions" xml:space="preserve">
+    <value>الإجراءات المتاحة: {0}</value>
+  </data>
+  <data name="Cli.ConflictSnapshot" xml:space="preserve">
+    <value>اللقطة: {0}</value>
+  </data>
+  <data name="Cli.ConflictArchiveTrees" xml:space="preserve">
+    <value>يجمع KeepBoth شجرتي المجلدات في ملف ZIP واحد. يبقى التعارض مفتوحًا للمراجعة.</value>
+  </data>
+  <data name="Cli.ConflictArchiveSide" xml:space="preserve">
+    <value>الجانب المحفوظ بواسطة KeepBoth: {0}</value>
+  </data>
+  <data name="Cli.ConflictSnoozed" xml:space="preserve">
+    <value>أُجّل التعارض: {0}</value>
+  </data>
+  <data name="Cli.ConflictActionAccepted" xml:space="preserve">
+    <value>قُبل إجراء التعارض ولم يُؤكّد اكتماله: {0}</value>
+  </data>
+  <data name="Cli.ConflictResolved" xml:space="preserve">
+    <value>حُلّ التعارض: {0} (العملية {1})</value>
+  </data>
+  <data name="Cli.ConflictOutcome" xml:space="preserve">
+    <value>إجراء التعارض {0}: {1}، الأمر {2}</value>
+  </data>
+  <data name="Cli.RootRenamePrepared" xml:space="preserve">
+    <value>جُهّز تغيير اسم المجلد الجذر · {0} · {1} ← {2}</value>
+  </data>
+  <data name="Conflict.Source.Upload" xml:space="preserve">
+    <value>الرفع</value>
+  </data>
+  <data name="Conflict.Source.Protocol" xml:space="preserve">
+    <value>بروتوكول المحوّل</value>
+  </data>
+  <data name="Conflict.Source.CfSharpRemote" xml:space="preserve">
+    <value>المزامنة البعيدة</value>
+  </data>
+  <data name="Conflict.Kind.Content" xml:space="preserve">
+    <value>محتوى الملف</value>
+  </data>
+  <data name="Conflict.Kind.Metadata" xml:space="preserve">
+    <value>البيانات الوصفية للملف</value>
+  </data>
+  <data name="Conflict.Kind.Move" xml:space="preserve">
+    <value>نقل أو إعادة تسمية</value>
+  </data>
+  <data name="Conflict.Kind.Delete" xml:space="preserve">
+    <value>حذف الملف</value>
+  </data>
+  <data name="Conflict.Kind.PathCollision" xml:space="preserve">
+    <value>تعارض المسارات</value>
+  </data>
+  <data name="Conflict.Kind.StaleRemoteRevision" xml:space="preserve">
+    <value>تغيّر الإصدار البعيد</value>
+  </data>
+  <data name="Conflict.Kind.MissingItem" xml:space="preserve">
+    <value>عنصر مفقود</value>
+  </data>
+  <data name="Conflict.Kind.Unknown" xml:space="preserve">
+    <value>سبب غير معروف</value>
+  </data>
+  <data name="Conflict.Kind.LocalDeleteReconciliationRequired" xml:space="preserve">
+    <value>يتطلب الحذف المحلي مراجعة</value>
+  </data>
+  <data name="Conflict.Status.Pending" xml:space="preserve">
+    <value>بانتظار المراجعة</value>
+  </data>
+  <data name="Conflict.Status.Resolved" xml:space="preserve">
+    <value>محلول</value>
+  </data>
+  <data name="Conflict.Status.Dismissed" xml:space="preserve">
+    <value>مستبعد</value>
+  </data>
 </root>

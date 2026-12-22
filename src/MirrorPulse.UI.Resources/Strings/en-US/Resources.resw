@@ -1338,4 +1338,109 @@
   <data name="Trust.UnsignedHelp" xml:space="preserve">
     <value>Unsigned .mpadapter packages cannot be installed. Verify the publisher before installing an Adapter.</value>
   </data>
+  <data name="Cli.CredentialUpdated" xml:space="preserve">
+    <value>Credential updated.</value>
+  </data>
+  <data name="Cli.CredentialRemoved" xml:space="preserve">
+    <value>Credential removed.</value>
+  </data>
+  <data name="Cli.InstanceCreated" xml:space="preserve">
+    <value>Adapter instance created: {0}</value>
+  </data>
+  <data name="Cli.InstanceConfigured" xml:space="preserve">
+    <value>Adapter instance configured: {0}</value>
+  </data>
+  <data name="Cli.AuthorizationDetail" xml:space="preserve">
+    <value>{0} · Authorization ID {1} · Deployment ID {2}</value>
+  </data>
+  <data name="Cli.RemovalEligible" xml:space="preserve">
+    <value>Removal checks passed. Local files stay offline, online-only files become unavailable and remote data is retained.</value>
+  </data>
+  <data name="Cli.UpdateAvailable" xml:space="preserve">
+    <value>Version {0} is available from {1}. Install with {2}.</value>
+  </data>
+  <data name="Cli.UpdateSelectCommand" xml:space="preserve">
+    <value>Use {0} to switch this deployment.</value>
+  </data>
+  <data name="Cli.NoRoots" xml:space="preserve">
+    <value>No managed roots are configured.</value>
+  </data>
+  <data name="Cli.ConflictCount" xml:space="preserve">
+    <value>Conflicts: {0:N0}</value>
+  </data>
+  <data name="Cli.ConflictDetail" xml:space="preserve">
+    <value>Conflict {0}: {1} ({2})</value>
+  </data>
+  <data name="Cli.ConflictAvailableActions" xml:space="preserve">
+    <value>Available actions: {0}</value>
+  </data>
+  <data name="Cli.ConflictSnapshot" xml:space="preserve">
+    <value>Snapshot: {0}</value>
+  </data>
+  <data name="Cli.ConflictArchiveTrees" xml:space="preserve">
+    <value>KeepBoth archives both directory trees in one ZIP. The conflict remains open for review.</value>
+  </data>
+  <data name="Cli.ConflictArchiveSide" xml:space="preserve">
+    <value>KeepBoth archive side: {0}</value>
+  </data>
+  <data name="Cli.ConflictSnoozed" xml:space="preserve">
+    <value>Conflict snoozed: {0}</value>
+  </data>
+  <data name="Cli.ConflictActionAccepted" xml:space="preserve">
+    <value>Conflict action accepted; completion is unknown: {0}</value>
+  </data>
+  <data name="Cli.ConflictResolved" xml:space="preserve">
+    <value>Conflict resolved: {0} (operation {1})</value>
+  </data>
+  <data name="Cli.ConflictOutcome" xml:space="preserve">
+    <value>Conflict action {0}: {1}; command {2}</value>
+  </data>
+  <data name="Cli.RootRenamePrepared" xml:space="preserve">
+    <value>Root Label rename prepared · {0} · {1} → {2}</value>
+  </data>
+  <data name="Conflict.Source.Upload" xml:space="preserve">
+    <value>Upload</value>
+  </data>
+  <data name="Conflict.Source.Protocol" xml:space="preserve">
+    <value>Adapter protocol</value>
+  </data>
+  <data name="Conflict.Source.CfSharpRemote" xml:space="preserve">
+    <value>Remote synchronization</value>
+  </data>
+  <data name="Conflict.Kind.Content" xml:space="preserve">
+    <value>File content</value>
+  </data>
+  <data name="Conflict.Kind.Metadata" xml:space="preserve">
+    <value>File metadata</value>
+  </data>
+  <data name="Conflict.Kind.Move" xml:space="preserve">
+    <value>Move or rename</value>
+  </data>
+  <data name="Conflict.Kind.Delete" xml:space="preserve">
+    <value>File deletion</value>
+  </data>
+  <data name="Conflict.Kind.PathCollision" xml:space="preserve">
+    <value>Path collision</value>
+  </data>
+  <data name="Conflict.Kind.StaleRemoteRevision" xml:space="preserve">
+    <value>Remote revision changed</value>
+  </data>
+  <data name="Conflict.Kind.MissingItem" xml:space="preserve">
+    <value>Missing item</value>
+  </data>
+  <data name="Conflict.Kind.Unknown" xml:space="preserve">
+    <value>Unknown reason</value>
+  </data>
+  <data name="Conflict.Kind.LocalDeleteReconciliationRequired" xml:space="preserve">
+    <value>Local deletion needs review</value>
+  </data>
+  <data name="Conflict.Status.Pending" xml:space="preserve">
+    <value>Pending review</value>
+  </data>
+  <data name="Conflict.Status.Resolved" xml:space="preserve">
+    <value>Resolved</value>
+  </data>
+  <data name="Conflict.Status.Dismissed" xml:space="preserve">
+    <value>Dismissed</value>
+  </data>
 </root>

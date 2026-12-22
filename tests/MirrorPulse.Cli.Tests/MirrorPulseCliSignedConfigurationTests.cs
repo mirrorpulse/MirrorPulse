@@ -239,9 +239,9 @@ public sealed class MirrorPulseCliSignedConfigurationTests
                 "--instance-id", instanceId], output, error, hostOperations: operations, isPlatformSupported: () => true));
             StringAssert.Contains(output.ToString(), offerId.ToString("D"));
             Assert.AreEqual(0, Volatile.Read(ref installs));
-            Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(["--no-start", "instance", "install-update", offerId.ToString("D")],
+            Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(["--no-start", "--language", "en-US", "instance", "install-update", offerId.ToString("D")],
                 output, error, hostOperations: operations, isPlatformSupported: () => true));
-            StringAssert.Contains(output.ToString(), "Installed version 1.1.0");
+            StringAssert.Contains(output.ToString(), "Version 1.1.0 is installed.");
             Assert.AreEqual(1, Volatile.Read(ref installs));
             Assert.AreEqual(string.Empty, error.ToString());
         }
@@ -298,10 +298,10 @@ public sealed class MirrorPulseCliSignedConfigurationTests
         {
             await RunAsync(11, "https://example.test/authorize", "auth-start", "--install-id", installId, "--callback", "sign-in",
                 "--config", "source=https://example.test/");
-            await RunAsync(0, "ReadyToSave", "auth-poll", authorizationId.ToString("D"));
+            await RunAsync(0, "Authorization is ready. Save to apply it.", "auth-poll", authorizationId.ToString("D"));
             await RunAsync(0, deploymentId, "create", "--install-id", installId, "--name", "Source",
                 "--authorization", authorizationId.ToString("D"));
-            await RunAsync(MirrorPulseControlExitCodes.Cancelled, "Cancelled", "auth-cancel", authorizationId.ToString("D"));
+            await RunAsync(MirrorPulseControlExitCodes.Cancelled, "Authorization cancelled.", "auth-cancel", authorizationId.ToString("D"));
         }
         finally
         {
@@ -313,7 +313,7 @@ public sealed class MirrorPulseCliSignedConfigurationTests
         {
             using var output = new StringWriter();
             using var error = new StringWriter();
-            int exit = await MirrorPulseCliApplication.RunAsync(["--no-start", "instance", .. arguments], output,
+            int exit = await MirrorPulseCliApplication.RunAsync(["--no-start", "--language", "en-US", "instance", .. arguments], output,
                 error, hostOperations: operations, isPlatformSupported: () => true);
             Assert.AreEqual(expectedExit, exit);
             StringAssert.Contains(output.ToString(), expectedText);

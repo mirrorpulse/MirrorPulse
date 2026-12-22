@@ -1338,4 +1338,109 @@
   <data name="Trust.UnsignedHelp" xml:space="preserve">
     <value>无法安装未签名的 .mpadapter 包。请核验发布者后再安装 Adapter。</value>
   </data>
+  <data name="Cli.CredentialUpdated" xml:space="preserve">
+    <value>凭据已更新。</value>
+  </data>
+  <data name="Cli.CredentialRemoved" xml:space="preserve">
+    <value>凭据已移除。</value>
+  </data>
+  <data name="Cli.InstanceCreated" xml:space="preserve">
+    <value>已创建 Adapter 部署：{0}</value>
+  </data>
+  <data name="Cli.InstanceConfigured" xml:space="preserve">
+    <value>已配置 Adapter 部署：{0}</value>
+  </data>
+  <data name="Cli.AuthorizationDetail" xml:space="preserve">
+    <value>{0} · 授权 ID {1} · 部署 ID {2}</value>
+  </data>
+  <data name="Cli.RemovalEligible" xml:space="preserve">
+    <value>删除检查已通过。本地文件将保留为离线文件，仅联机文件将无法访问，远端数据保留。</value>
+  </data>
+  <data name="Cli.UpdateAvailable" xml:space="preserve">
+    <value>版本 {0} 可从 {1} 获取。使用 {2} 安装。</value>
+  </data>
+  <data name="Cli.UpdateSelectCommand" xml:space="preserve">
+    <value>使用 {0} 切换此部署。</value>
+  </data>
+  <data name="Cli.NoRoots" xml:space="preserve">
+    <value>尚未配置受管理的根目录。</value>
+  </data>
+  <data name="Cli.ConflictCount" xml:space="preserve">
+    <value>冲突：{0:N0}</value>
+  </data>
+  <data name="Cli.ConflictDetail" xml:space="preserve">
+    <value>冲突 {0}：{1}（{2}）</value>
+  </data>
+  <data name="Cli.ConflictAvailableActions" xml:space="preserve">
+    <value>可用操作：{0}</value>
+  </data>
+  <data name="Cli.ConflictSnapshot" xml:space="preserve">
+    <value>快照：{0}</value>
+  </data>
+  <data name="Cli.ConflictArchiveTrees" xml:space="preserve">
+    <value>KeepBoth 将两个目录树归档到同一 ZIP。冲突保持待处理。</value>
+  </data>
+  <data name="Cli.ConflictArchiveSide" xml:space="preserve">
+    <value>KeepBoth 归档端：{0}</value>
+  </data>
+  <data name="Cli.ConflictSnoozed" xml:space="preserve">
+    <value>已暂时隐藏冲突：{0}</value>
+  </data>
+  <data name="Cli.ConflictActionAccepted" xml:space="preserve">
+    <value>冲突操作已受理，尚未确认完成：{0}</value>
+  </data>
+  <data name="Cli.ConflictResolved" xml:space="preserve">
+    <value>冲突已解决：{0}（操作 {1}）</value>
+  </data>
+  <data name="Cli.ConflictOutcome" xml:space="preserve">
+    <value>冲突操作 {0}：{1}；命令 {2}</value>
+  </data>
+  <data name="Cli.RootRenamePrepared" xml:space="preserve">
+    <value>根目录重命名已准备 · {0} · {1} → {2}</value>
+  </data>
+  <data name="Conflict.Source.Upload" xml:space="preserve">
+    <value>上传</value>
+  </data>
+  <data name="Conflict.Source.Protocol" xml:space="preserve">
+    <value>Adapter 协议</value>
+  </data>
+  <data name="Conflict.Source.CfSharpRemote" xml:space="preserve">
+    <value>远端同步</value>
+  </data>
+  <data name="Conflict.Kind.Content" xml:space="preserve">
+    <value>文件内容</value>
+  </data>
+  <data name="Conflict.Kind.Metadata" xml:space="preserve">
+    <value>文件元数据</value>
+  </data>
+  <data name="Conflict.Kind.Move" xml:space="preserve">
+    <value>移动或重命名</value>
+  </data>
+  <data name="Conflict.Kind.Delete" xml:space="preserve">
+    <value>文件删除</value>
+  </data>
+  <data name="Conflict.Kind.PathCollision" xml:space="preserve">
+    <value>路径冲突</value>
+  </data>
+  <data name="Conflict.Kind.StaleRemoteRevision" xml:space="preserve">
+    <value>远端版本已变化</value>
+  </data>
+  <data name="Conflict.Kind.MissingItem" xml:space="preserve">
+    <value>项目缺失</value>
+  </data>
+  <data name="Conflict.Kind.Unknown" xml:space="preserve">
+    <value>原因未知</value>
+  </data>
+  <data name="Conflict.Kind.LocalDeleteReconciliationRequired" xml:space="preserve">
+    <value>本地删除需要确认</value>
+  </data>
+  <data name="Conflict.Status.Pending" xml:space="preserve">
+    <value>待确认</value>
+  </data>
+  <data name="Conflict.Status.Resolved" xml:space="preserve">
+    <value>已解决</value>
+  </data>
+  <data name="Conflict.Status.Dismissed" xml:space="preserve">
+    <value>已忽略</value>
+  </data>
 </root>

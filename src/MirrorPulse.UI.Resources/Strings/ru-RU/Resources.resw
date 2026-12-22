@@ -1338,4 +1338,109 @@
   <data name="Trust.UnsignedHelp" xml:space="preserve">
     <value>Не удаётся установить неподписанные пакеты .mpadapter. Проверьте издателя перед установкой адаптера.</value>
   </data>
+  <data name="Cli.CredentialUpdated" xml:space="preserve">
+    <value>Учётные данные обновлены.</value>
+  </data>
+  <data name="Cli.CredentialRemoved" xml:space="preserve">
+    <value>Учётные данные удалены.</value>
+  </data>
+  <data name="Cli.InstanceCreated" xml:space="preserve">
+    <value>Создано развёртывание адаптера: {0}</value>
+  </data>
+  <data name="Cli.InstanceConfigured" xml:space="preserve">
+    <value>Развёртывание адаптера настроено: {0}</value>
+  </data>
+  <data name="Cli.AuthorizationDetail" xml:space="preserve">
+    <value>{0} · Идентификатор авторизации {1} · Идентификатор развёртывания {2}</value>
+  </data>
+  <data name="Cli.RemovalEligible" xml:space="preserve">
+    <value>Проверки перед удалением пройдены. Локальные файлы сохранятся автономно, сетевые файлы станут недоступны, а удалённые данные будут сохранены.</value>
+  </data>
+  <data name="Cli.UpdateAvailable" xml:space="preserve">
+    <value>Версия {0} доступна из {1}. Для установки выполните {2}.</value>
+  </data>
+  <data name="Cli.UpdateSelectCommand" xml:space="preserve">
+    <value>Используйте {0}, чтобы переключить версию этого развёртывания.</value>
+  </data>
+  <data name="Cli.NoRoots" xml:space="preserve">
+    <value>Управляемые корни не настроены.</value>
+  </data>
+  <data name="Cli.ConflictCount" xml:space="preserve">
+    <value>Конфликты: {0:N0}</value>
+  </data>
+  <data name="Cli.ConflictDetail" xml:space="preserve">
+    <value>Конфликт {0}: {1} ({2})</value>
+  </data>
+  <data name="Cli.ConflictAvailableActions" xml:space="preserve">
+    <value>Доступные действия: {0}</value>
+  </data>
+  <data name="Cli.ConflictSnapshot" xml:space="preserve">
+    <value>Снимок: {0}</value>
+  </data>
+  <data name="Cli.ConflictArchiveTrees" xml:space="preserve">
+    <value>KeepBoth сохраняет оба дерева папок в одном ZIP-архиве. Конфликт остаётся открытым для проверки.</value>
+  </data>
+  <data name="Cli.ConflictArchiveSide" xml:space="preserve">
+    <value>Сторона, сохранённая командой KeepBoth: {0}</value>
+  </data>
+  <data name="Cli.ConflictSnoozed" xml:space="preserve">
+    <value>Конфликт отложен: {0}</value>
+  </data>
+  <data name="Cli.ConflictActionAccepted" xml:space="preserve">
+    <value>Действие по конфликту принято, завершение не подтверждено: {0}</value>
+  </data>
+  <data name="Cli.ConflictResolved" xml:space="preserve">
+    <value>Конфликт разрешён: {0} (операция {1})</value>
+  </data>
+  <data name="Cli.ConflictOutcome" xml:space="preserve">
+    <value>Действие по конфликту — {0}: {1}, команда {2}</value>
+  </data>
+  <data name="Cli.RootRenamePrepared" xml:space="preserve">
+    <value>Подготовлено переименование корня · {0} · {1} → {2}</value>
+  </data>
+  <data name="Conflict.Source.Upload" xml:space="preserve">
+    <value>Отправка</value>
+  </data>
+  <data name="Conflict.Source.Protocol" xml:space="preserve">
+    <value>Протокол адаптера</value>
+  </data>
+  <data name="Conflict.Source.CfSharpRemote" xml:space="preserve">
+    <value>Удалённая синхронизация</value>
+  </data>
+  <data name="Conflict.Kind.Content" xml:space="preserve">
+    <value>Содержимое файла</value>
+  </data>
+  <data name="Conflict.Kind.Metadata" xml:space="preserve">
+    <value>Метаданные файла</value>
+  </data>
+  <data name="Conflict.Kind.Move" xml:space="preserve">
+    <value>Перемещение или переименование</value>
+  </data>
+  <data name="Conflict.Kind.Delete" xml:space="preserve">
+    <value>Удаление файла</value>
+  </data>
+  <data name="Conflict.Kind.PathCollision" xml:space="preserve">
+    <value>Совпадение путей</value>
+  </data>
+  <data name="Conflict.Kind.StaleRemoteRevision" xml:space="preserve">
+    <value>Удалённая версия изменилась</value>
+  </data>
+  <data name="Conflict.Kind.MissingItem" xml:space="preserve">
+    <value>Отсутствующий элемент</value>
+  </data>
+  <data name="Conflict.Kind.Unknown" xml:space="preserve">
+    <value>Неизвестная причина</value>
+  </data>
+  <data name="Conflict.Kind.LocalDeleteReconciliationRequired" xml:space="preserve">
+    <value>Требуется проверить локальное удаление</value>
+  </data>
+  <data name="Conflict.Status.Pending" xml:space="preserve">
+    <value>Ожидает проверки</value>
+  </data>
+  <data name="Conflict.Status.Resolved" xml:space="preserve">
+    <value>Разрешён</value>
+  </data>
+  <data name="Conflict.Status.Dismissed" xml:space="preserve">
+    <value>Отклонён</value>
+  </data>
 </root>

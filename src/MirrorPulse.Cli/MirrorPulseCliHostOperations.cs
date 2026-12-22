@@ -235,7 +235,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     if (command.Arguments.Count != 0) throw new ArgumentException("root list does not accept command arguments.");
                     IReadOnlyList<MirrorPulseControlRootStatus> roots = await _client.GetRootsAsync(cancellationToken).ConfigureAwait(false);
                     result = roots;
-                    human = roots.Count == 0 ? "No managed roots are configured." : string.Join(Environment.NewLine,
+                    human = roots.Count == 0 ? text.Get("Cli.NoRoots") : string.Join(Environment.NewLine,
                         roots.Select(root => $"{root.Root.Label} · {root.SyncState} · {root.Root.RootId}" +
                             (root.PendingRename is { } pending ? $" · {pending.SourceName} -> {pending.TargetName} ({pending.Phase}) · {pending.OperationId}" : string.Empty) +
                             (root.NamespaceReady == false ? $" · {root.NamespaceRecoveryCode ?? "NamespaceRecoveryRequired"}" +
@@ -246,7 +246,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         throw new ArgumentException("root prepare-rename requires a root ID and one Label.");
                     var rootRename = await _client.PrepareRootRenameAsync(rootId, command.Arguments[1], cancellationToken).ConfigureAwait(false);
                     result = rootRename;
-                    human = $"Root Label rename prepared · {rootRename.OperationId} · {rootRename.SourceName} -> {rootRename.TargetName}";
+                    human = text.Format("Cli.RootRenamePrepared", text.LeftToRight(rootRename.OperationId.ToString()),
+                        rootRename.SourceName, rootRename.TargetName);
                     break;
                 case ("namespace", "member") when command.Path.Count > 2 &&
                     command.Path[2].Equals("inspect", StringComparison.OrdinalIgnoreCase):
@@ -626,7 +627,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         new Dictionary<string, string>(), new Dictionary<string, string>(), rotation.Secret,
                         remove && rotation.Fields is null, rotation.Fields, ParseConfigurationRevision(command.Arguments),
                         InputReference: rotation.Reference), cancellationToken).ConfigureAwait(false);
-                    human = remove ? "Credential removed." : "Credential updated.";
+                    human = text.Get(remove ? "Cli.CredentialRemoved" : "Cli.CredentialUpdated");
                     break;
                 case ("instance", "create"):
                     var creationInput = await ReadCredentialAsync(command.Arguments, false, false, cancellationToken).ConfigureAwait(false);
@@ -641,8 +642,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         ParseAuthorizationIds(command.Arguments), creationInput.Reference,
                         FirstDeploymentOnly: HasFlag(command.Arguments, "first-deployment-only")), cancellationToken)
                         .ConfigureAwait(false);
-                    human = "Adapter instance created: " +
-                        ((MirrorPulse.Core.Host.MirrorPulseAppStatusResponse)result).CreatedInstanceId;
+                    human = text.Format("Cli.InstanceCreated",
+                        text.LeftToRight(((MirrorPulseAppStatusResponse)result).CreatedInstanceId ?? ""));
                     break;
                 case ("instance", "configure"):
                     var editInput = await ReadCredentialAsync(command.Arguments, true, false, cancellationToken).ConfigureAwait(false);
@@ -657,15 +658,25 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         editInput.Fields,
                         ParseConfigurationRevision(command.Arguments), ParseAuthorizationIds(command.Arguments), editInput.Reference), cancellationToken)
                         .ConfigureAwait(false);
-                    human = "Adapter instance configured: " + instanceId;
+                    human = text.Format("Cli.InstanceConfigured", text.LeftToRight(instanceId));
                     break;
                 case ("instance", "auth-start"):
                 case ("instance", "auth-poll"):
                 case ("instance", "auth-cancel"):
                     AdapterAuthorizationStatus authorization = await RunAuthorizationCommandAsync(command, cancellationToken).ConfigureAwait(false);
                     result = authorization;
-                    human = $"{authorization.Phase} · {authorization.AuthorizationId:D} · deployment {authorization.DeploymentId}";
-                    if (authorization.InteractionUri is not null) human += $"{Environment.NewLine}{authorization.InteractionUri.AbsoluteUri}";
+                    string authorizationState = text.Get(authorization.Phase switch
+                    {
+                        AdapterAuthorizationPhase.Pending => "Authorization.Pending",
+                        AdapterAuthorizationPhase.ReadyToSave => "Authorization.Ready",
+                        AdapterAuthorizationPhase.Cancelled => "Authorization.Cancelled",
+                        AdapterAuthorizationPhase.Expired => "Authorization.Expired",
+                        _ => "Authorization.Failed",
+                    });
+                    human = text.Format("Cli.AuthorizationDetail", authorizationState,
+                        text.LeftToRight(authorization.AuthorizationId.ToString("D")), text.LeftToRight(authorization.DeploymentId));
+                    if (authorization.InteractionUri is not null)
+                        human += Environment.NewLine + text.LeftToRight(authorization.InteractionUri.AbsoluteUri);
                     exitCode = authorization.Phase switch
                     {
                         AdapterAuthorizationPhase.Pending => MirrorPulseControlExitCodes.Pending,
@@ -686,16 +697,16 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     {
                         await _client.PreviewInstanceRemovalAsync(removal, cancellationToken).ConfigureAwait(false);
                         result = new { instanceId, removal.InstallId, eligible = true, localFilesRetained = true, onlineOnlyUnavailable = true };
-                        human = "Removal checks passed. Local files stay offline, online-only files become unavailable and remote data stays unchanged.";
+                        human = text.Get("Cli.RemovalEligible");
                         break;
                     }
                     result = await _client.RemoveInstanceAsync(removal, true, cancellationToken).ConfigureAwait(false);
-                    human = $"Removed deployment {instanceId}. Local files are retained offline.";
+                    human = text.Get("Adapters.DeleteComplete") + " · " + text.LeftToRight(instanceId);
                     break;
                 case ("instance", "retry"):
                     instanceId = GetRequiredOption(command.Arguments, "instance-id");
                     result = await _client.RetryInstanceAsync(instanceId, cancellationToken).ConfigureAwait(false);
-                    human = $"Worker retry requested for {instanceId}";
+                    human = text.Get("Adapters.RetryRequested") + " · " + text.LeftToRight(instanceId);
                     break;
                 case ("instance", "enable"):
                 case ("instance", "disable"):
@@ -703,7 +714,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     bool enabled = command.Path[1].Equals("enable", StringComparison.OrdinalIgnoreCase);
                     result = await _client.SetInstanceEnabledAsync(instanceId, enabled, cancellationToken)
                         .ConfigureAwait(false);
-                    human = $"Adapter instance {(enabled ? "enabled" : "disabled")}: {instanceId}";
+                    human = text.Get(enabled ? "Adapters.SyncOn" : "Adapters.SyncOff") + " · " + text.LeftToRight(instanceId);
                     break;
                 case ("instance", "check-update"):
                     AdapterUpdateCheck update = await _client.CheckInstanceUpdateAsync(
@@ -711,13 +722,13 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     result = update;
                     human = update.Availability switch
                     {
-                        AdapterUpdateAvailability.Available => $"Version {update.AvailableVersion} is available from {update.Source}. " +
-                            $"Install with instance install-update {update.OfferId:D}.",
-                        AdapterUpdateAvailability.AlreadyInstalled => $"Version {update.AvailableVersion} is already installed. " +
-                            "Use instance select-version to switch this deployment.",
-                        AdapterUpdateAvailability.Current => $"Version {update.CurrentVersion} is current.",
-                        AdapterUpdateAvailability.Offline => "Start the Adapter deployment before checking for updates.",
-                        _ => "This Adapter does not offer update checks.",
+                        AdapterUpdateAvailability.Available => text.Format("Cli.UpdateAvailable", text.LeftToRight(update.AvailableVersion ?? ""),
+                            text.LeftToRight(update.Source ?? ""), text.LeftToRight($"instance install-update {update.OfferId:D}")),
+                        AdapterUpdateAvailability.AlreadyInstalled => text.Format("Adapters.UpdateInstalled", text.LeftToRight(update.AvailableVersion ?? "")) +
+                            " " + text.Format("Cli.UpdateSelectCommand", text.LeftToRight("instance select-version")),
+                        AdapterUpdateAvailability.Current => text.Format("Adapters.UpdateCurrent", text.LeftToRight(update.CurrentVersion)),
+                        AdapterUpdateAvailability.Offline => text.Get("Adapters.UpdateOffline"),
+                        _ => text.Get("Adapters.UpdateUnsupported"),
                     };
                     break;
                 case ("instance", "install-update"):
@@ -726,53 +737,64 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     AdapterUpdateInstallation updateInstallation = await _client.InstallInstanceUpdateAsync(offerId,
                         cancellationToken).ConfigureAwait(false);
                     result = updateInstallation;
-                    human = $"Installed version {updateInstallation.Version} · {updateInstallation.InstallId}. " +
-                        "Use instance select-version to switch a deployment.";
+                    human = text.Format("Adapters.UpdateInstalled", text.LeftToRight(updateInstallation.Version)) + " · " +
+                        text.LeftToRight(updateInstallation.InstallId) + Environment.NewLine +
+                        text.Format("Cli.UpdateSelectCommand", text.LeftToRight("instance select-version"));
                     break;
                 case ("instance", "select-version"):
                     instanceId = GetRequiredOption(command.Arguments, "instance-id");
                     string installId = GetRequiredOption(command.Arguments, "install-id");
                     result = await _client.SelectInstallationAsync(instanceId, installId, cancellationToken)
                         .ConfigureAwait(false);
-                    human = $"Adapter instance version selected: {installId}";
+                    human = text.Get("Adapters.SwitchComplete") + " · " + text.LeftToRight(installId);
                     break;
                 case ("conflict", "list"):
                     var conflictPage = ParseConflictListArguments(command.Arguments);
                     result = await _client.QueryConflictsAsync(conflictPage, cancellationToken).ConfigureAwait(false);
-                    human = $"Conflicts: {((MirrorPulseControlConflictList)result).Items.Count}";
+                    human = text.Format("Cli.ConflictCount", ((MirrorPulseControlConflictList)result).Items.Count);
                     foreach (var row in ((MirrorPulseControlConflictList)result).Items)
-                        human += $"\n{row.ConflictId}  {row.RootLabel ?? row.InstanceId}  {row.RelativePath}  {row.Source}  {row.Reason}" +
-                            (row.Operation is { } op ? $"  {op.CommandId:D}  {row.OperationAction}  {row.Status}" : "");
-                    if (((MirrorPulseControlConflictList)result).NextCursor is { } nextConflictCursor) human += $"; next cursor: {nextConflictCursor}";
+                        human += $"\n{text.LeftToRight(row.ConflictId)}  {row.RootLabel ?? text.LeftToRight(row.InstanceId)}  {text.LeftToRight(row.RelativePath)}  " +
+                            $"{ConflictChoiceText.DescribeSource(row.Source, text)}  {ConflictChoiceText.DescribeKind(row.Reason, text)}" +
+                            (row.Operation is { } op ? $"  {text.LeftToRight(op.CommandId.ToString("D"))}  {text.LeftToRight(row.OperationAction ?? "")}  {ConflictChoiceText.DescribeStatus(row.Status, text)}" : "");
+                    if (((MirrorPulseControlConflictList)result).NextCursor is { } nextConflictCursor)
+                        human += Environment.NewLine + text.Format("Cli.NextCursor", text.LeftToRight(nextConflictCursor));
                     break;
                 case ("conflict", "show"):
                     string conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     MirrorPulseControlConflict selected = await FindConflictAsync(conflictId, cancellationToken, GetOptionalOption(command.Arguments, "operation-id")).ConfigureAwait(false);
                     result = selected;
-                    human = $"Conflict {selected.ConflictId}: {selected.RelativePath} ({selected.Source})\n" +
-                        $"{selected.InstanceId}  {selected.RootLabel}  {selected.RootId}  {selected.Status}  {selected.Reason}\n" +
-                        $"Local {selected.LocalRevision ?? "unknown"}  Remote {selected.RemoteRevision ?? "unknown"}\n" +
-                        $"Available actions: {string.Join(", ", selected.Actions ?? [])}";
-                    if (selected.Snapshot is { } snapshot) human += $"\nSnapshot: {snapshot}";
+                    string unknownRevision = text.Get("Conflict.UnknownRevision");
+                    human = text.Format("Cli.ConflictDetail", text.LeftToRight(selected.ConflictId), text.LeftToRight(selected.RelativePath),
+                        ConflictChoiceText.DescribeSource(selected.Source, text)) + Environment.NewLine +
+                        $"{text.LeftToRight(selected.InstanceId)}  {selected.RootLabel}  {text.LeftToRight(selected.RootId ?? "")}  " +
+                        $"{ConflictChoiceText.DescribeStatus(selected.Status, text)}  {ConflictChoiceText.DescribeKind(selected.Reason, text)}\n" +
+                        text.Format("Conflict.LocalRevision", selected.LocalRevision is { } localRevision ? text.LeftToRight(localRevision) : unknownRevision) + Environment.NewLine +
+                        text.Format("Conflict.RemoteRevision", selected.RemoteRevision is { } remoteRevision ? text.LeftToRight(remoteRevision) : unknownRevision) + Environment.NewLine +
+                        text.Format("Cli.ConflictAvailableActions", string.Join(", ", (selected.Actions ?? []).Select(text.LeftToRight)));
+                    if (selected.Snapshot is { } snapshot) human += Environment.NewLine + text.Format("Cli.ConflictSnapshot", text.LeftToRight(snapshot));
                     foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected, text))
                         human += $"\n{reason}";
                     if (selected.DirectoryArchive)
-                        human += "\nKeepBoth archives both directory trees in one ZIP. The conflict stays open for review.";
+                        human += Environment.NewLine + text.Get("Cli.ConflictArchiveTrees");
                     else if (selected.PreservedSides is { Length: > 0 } sides)
-                        human += $"\nKeepBoth archive side: {string.Join(", ", sides)}";
+                        human += Environment.NewLine + text.Format("Cli.ConflictArchiveSide", string.Join(", ", sides.Select(text.LeftToRight)));
                     if (selected.Operation is { } decision)
                     {
-                        human += $"\nOperation {decision.CommandId:D}  {decision.State}  {decision.PreservedPath}";
+                        human += Environment.NewLine + text.Format("Operation.Summary", text.LeftToRight(decision.CommandId.ToString("D")),
+                            ControlMessageText.DescribeOperationState(decision.State, text));
+                        if (decision.PreservedPath is { } preserved)
+                            human += Environment.NewLine + text.Format("Conflict.SavedTo", text.LeftToRight(preserved));
                         if (decision.ErrorCode is { } reasonCode) human += $"\n{ConflictChoiceText.Explain(reasonCode, text)}";
                     }
                     foreach (var copy in selected.Copies ?? [])
-                        human += $"\n{copy.Side}  {copy.Path}  {copy.Length} bytes  SHA-256 {copy.Sha256}";
+                        human += Environment.NewLine + text.Format("Conflict.CopyDetails",
+                            text.LeftToRight(copy.Side), text.LeftToRight(copy.Path), copy.Length, text.LeftToRight(copy.Sha256));
                     break;
                 case ("conflict", "snooze"):
                     conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     result = await _client.SnoozeConflictAsync(Guid.Parse(conflictId), cancellationToken)
                         .ConfigureAwait(false);
-                    human = $"Conflict snoozed: {conflictId}";
+                    human = text.Format("Cli.ConflictSnoozed", text.LeftToRight(conflictId));
                     break;
                 case ("conflict", "refresh-version"):
                     var refresh = ParseConflictRefreshArguments(command.Arguments);
@@ -843,14 +865,16 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     }
                     if (outcome is null)
                     {
-                        human = $"Conflict action accepted; completion is unknown: {conflictId}";
+                        human = text.Format("Cli.ConflictActionAccepted", text.LeftToRight(conflictId));
                         exitCode = MirrorPulseControlExitCodes.Pending;
                     }
                     else
                     {
-                        human = outcome.State == "resolved" ? $"Conflict resolved: {conflictId} (operation {outcome.CommandId:D})" :
-                            $"Conflict action {outcome.State}: {conflictId}; command {outcome.CommandId:D}";
-                        if (outcome.PreservedPath is not null) human += $"\nSaved to {outcome.PreservedPath}";
+                        human = outcome.State == "resolved"
+                            ? text.Format("Cli.ConflictResolved", text.LeftToRight(conflictId), text.LeftToRight(outcome.CommandId.ToString("D")))
+                            : text.Format("Cli.ConflictOutcome", ControlMessageText.DescribeOperationState(outcome.State, text),
+                                text.LeftToRight(conflictId), text.LeftToRight(outcome.CommandId.ToString("D")));
+                        if (outcome.PreservedPath is not null) human += Environment.NewLine + text.Format("Conflict.SavedTo", text.LeftToRight(outcome.PreservedPath));
                         if (outcome.ErrorCode is { } outcomeCode) human += $"\n{ConflictChoiceText.Explain(outcomeCode, text)}";
                         exitCode = outcome.State == "resolved" ? MirrorPulseControlExitCodes.Success :
                             outcome.State == "pending" ? MirrorPulseControlExitCodes.Pending : MirrorPulseControlExitCodes.Conflict;

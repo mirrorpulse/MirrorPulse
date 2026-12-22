@@ -109,8 +109,9 @@ public sealed partial class NotificationsPage : Page
         _visible = _page.Where(row => $"{row.RelativePath} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
             .Contains(Filter.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
         NotificationsList.ItemsSource = _visible.Select(row =>
-            $"{MachineText(row.RelativePath)}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   {row.Source}   |   {row.Reason}" +
-            (row.Operation is null ? "" : $"   |   {row.OperationAction}   {row.Status}")).ToArray();
+            $"{MachineText(row.RelativePath)}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   " +
+            $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   |   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}" +
+            (row.Operation is null ? "" : $"   |   {ActionLabel(row.OperationAction ?? "")}   {ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}")).ToArray();
         CountText.Text = AppLanguage.Format("Conflict.Count", _visible.Length, _page.Count);
         if (_target is null)
         {
@@ -150,7 +151,9 @@ public sealed partial class NotificationsPage : Page
             }
             _selected = row;
             SelectionTitle.Text = MachineText(row.RelativePath);
-            Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n{row.Source}   {row.Reason}   {row.Status}\n" + Revisions(row);
+            Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n" +
+                $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}   " +
+                $"{ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}\n" + Revisions(row);
             foreach (string reason in ConflictChoiceText.DescribeUnavailable(row, AppLanguage.Text))
                 Detail.Text += $"\n{reason}";
             foreach (var copy in row.Copies ?? [])
@@ -158,7 +161,8 @@ public sealed partial class NotificationsPage : Page
                     MachineText(copy.Path), copy.Length, MachineText(copy.Sha256));
             if (row.Operation is { } command)
             {
-                Detail.Text += $"\n{row.OperationAction}   {command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "")}";
+                Detail.Text += $"\n{ActionLabel(row.OperationAction ?? "")}   {MachineText(command.CommandId.ToString("D"))}   " +
+                    $"{ControlMessageText.DescribeOperationState(command.State, AppLanguage.Text)}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "")}";
                 if (command.PreservedPath is not null) Detail.Text += "\n" +
                     AppLanguage.Format("Conflict.SavedTo", MachineText(command.PreservedPath));
                 if (command.CommandId == _unconfirmed?.CommandId) _unconfirmed = null;
@@ -220,7 +224,8 @@ public sealed partial class NotificationsPage : Page
             var result = await AppControl.Client.ResolveConflictAsync(request);
             if (result.ConflictCommand is not { } command || command.CommandId != request.CommandId || command.ConflictId != id)
                 throw new InvalidDataException();
-            Message.Text = $"{command.CommandId:D}   {command.State}   {(command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "")}";
+            Message.Text = $"{MachineText(command.CommandId.ToString("D"))}   {ControlMessageText.DescribeOperationState(command.State, AppLanguage.Text)}   " +
+                (command.ErrorCode is { } code ? ConflictChoiceText.Explain(code, AppLanguage.Text) : "");
             _unconfirmed = null;
         });
     }
@@ -275,7 +280,7 @@ public sealed partial class NotificationsPage : Page
     }
 
     private static string ActionLabel(string code) =>
-        AppLanguage.Text.Strings.GetValueOrDefault("Conflict.Action." + code, MachineText(code));
+        ConflictChoiceText.DescribeAction(code, AppLanguage.Text);
 
     private static string SideLabel(string code) =>
         Enum.TryParse<MirrorPulseConflictPreservedSide>(code, ignoreCase: true, out var side) &&
