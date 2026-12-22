@@ -1344,4 +1344,7 @@
   <data name="Operation.State.interrupted" xml:space="preserve">
     <value>متوقفة</value>
   </data>
+  <data name="Form.NoSelection" xml:space="preserve">
+    <value>بلا اختيار</value>
+  </data>
 </root>

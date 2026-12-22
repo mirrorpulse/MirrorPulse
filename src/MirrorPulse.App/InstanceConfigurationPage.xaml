@@ -28,7 +28,7 @@
                      AcceptsReturn="True" MinHeight="80" />
             <ToggleSwitch x:Name="StartWithMirrorPulseToggle" Header="{x:Bind text:AppLanguage.Get('Form.Enabled')}" IsOn="True" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Scope')}" TextWrapping="Wrap" Opacity="0.75" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
+            <StackPanel Spacing="8">
                 <Button x:Name="CreateButton" Content="{x:Bind text:AppLanguage.Get('Form.Create')}" Click="CreateButton_Click"
                         AutomationProperties.AutomationId="AdapterInstanceSave" />
                 <Button Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelButton_Click" AutomationProperties.AutomationId="AdapterInstanceCancel" />

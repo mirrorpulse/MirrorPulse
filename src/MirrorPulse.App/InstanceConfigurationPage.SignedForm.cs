@@ -225,7 +225,7 @@ public sealed partial class InstanceConfigurationPage
                 return check;
             case AdapterPackageFormKind.SingleChoice:
                 var radios = new RadioButtons { Header = label };
-                if (!control.Required) radios.Items.Add(new RadioButton { Content = "None" });
+                if (!control.Required) radios.Items.Add(new RadioButton { Content = AppLanguage.Get("Form.NoSelection") });
                 foreach (AdapterPackageFormOption option in control.Options!)
                 {
                     var radio = new RadioButton { Tag = option.Id, Content = option.Label };
