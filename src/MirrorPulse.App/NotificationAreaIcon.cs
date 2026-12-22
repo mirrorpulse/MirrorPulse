@@ -26,6 +26,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     private bool _subclassed;
     private bool _disposed;
+    private string? _reportedRegistration;
 
     public NotificationAreaIcon(nint window, Action activate)
     {
@@ -48,6 +49,7 @@ internal sealed class NotificationAreaIcon : IDisposable
         if (_disposed || IsRegistered) return;
         if (!_subclassed) _subclassed = SetWindowSubclass(_window, _callback, SubclassId, 0);
         if (_subclassed) ApplyIcon(add: true);
+        else ReportRegistration("SubclassFailed");
     }
 
     private NotifyIconData Identity() => new()
@@ -67,7 +69,11 @@ internal sealed class NotificationAreaIcon : IDisposable
         int height = GetSystemMetricsForDpi(50, dpi);
         nint icon = LoadImage(0, Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"),
             1, width, height, 0x10);
-        if (icon == 0) return;
+        if (icon == 0)
+        {
+            ReportRegistration("IconLoadFailed");
+            return;
+        }
         try
         {
             var data = Identity();
@@ -76,6 +82,7 @@ internal sealed class NotificationAreaIcon : IDisposable
             data.Icon = icon;
             data.Tip = ProductInfo.Name.Length <= 127 ? ProductInfo.Name : ProductInfo.Name[..127];
             IsRegistered = ShellNotifyIcon(add ? TaskbarAdd : TaskbarModify, ref data);
+            ReportRegistration(IsRegistered ? "Registered" : add ? "AddFailed" : "ModifyFailed");
             if (add && IsRegistered)
             {
                 data.Version = 4;
@@ -83,6 +90,13 @@ internal sealed class NotificationAreaIcon : IDisposable
             }
         }
         finally { DestroyIcon(icon); }
+    }
+
+    private void ReportRegistration(string result)
+    {
+        if (_reportedRegistration == result) return;
+        _reportedRegistration = result;
+        DesktopStartupDiagnostics.RecordTray(result);
     }
 
     private nint OnMessage(nint window, uint message, nuint wParam, nint lParam, nuint id, nuint data)

@@ -45,6 +45,13 @@ try {
         }
     }
 
+    function Open-LocalSetupForm {
+        $menu = (Find-Control 'SetupSource').GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $menu.Expand()
+        Invoke-Control 'SetupAdapter.com.mirrorpulse.adapter.local'
+        Invoke-Control 'SetupConfigure'
+    }
+
     $fields = [ordered]@{
         'AdapterField.sourceDirectory' = $SourcePath
         'AdapterInstanceName' = $InstanceName
@@ -57,11 +64,25 @@ try {
             $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize(1100, 740)
             Invoke-Control 'ShellSettings'
             Invoke-Control 'OpenQuickStart'
-            $menu = (Find-Control 'SetupSource').GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-            $menu.Expand()
-            Invoke-Control 'SetupAdapter.com.mirrorpulse.adapter.local'
+            Invoke-Control 'SetupLater'
+            $null = Find-Control 'HomeCounts'
+            Invoke-Control 'ShellSettings'
+            Invoke-Control 'OpenQuickStart'
+            Open-LocalSetupForm
+            (Read-ValuePattern 'AdapterField.sourceDirectory').SetValue('')
+            Invoke-Control 'AdapterInstanceSave'
+            $deadline = [DateTime]::UtcNow.AddSeconds(10)
+            do {
+                $source = Find-Control 'AdapterField.sourceDirectory'
+                if ($source.Current.HasKeyboardFocus -and ![string]::IsNullOrWhiteSpace($source.Current.HelpText)) { break }
+                if ([DateTime]::UtcNow -ge $deadline) { throw 'Required-source feedback did not reach the input field.' }
+                Start-Sleep -Milliseconds 150
+            } while ($true)
+            Invoke-Control 'AdapterInstanceCancel'
+            Open-LocalSetupForm
+        } else {
+            Invoke-Control 'SetupConfigure'
         }
-        Invoke-Control 'SetupConfigure'
         foreach ($field in $fields.GetEnumerator()) {
             (Read-ValuePattern $field.Key).SetValue($field.Value)
         }
@@ -88,6 +109,14 @@ try {
                 Start-Sleep -Milliseconds 350
             } while ([DateTime]::UtcNow -lt $until)
             Invoke-Control 'SetupExplorer'
+            Invoke-Control 'SetupLater'
+            $null = Find-Control 'HomeCounts'
+            Invoke-Control 'ShellSettings'
+            Invoke-Control 'OpenQuickStart'
+            $null = Find-Control 'SetupExplorer'
+            $setup = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SetupConfigure'))
+            if ($setup -and !$setup.Current.IsOffscreen) { throw 'Quick Start offered a second first deployment.' }
             Invoke-Control 'SetupLater'
             $null = Find-Control 'HomeCounts'
             return

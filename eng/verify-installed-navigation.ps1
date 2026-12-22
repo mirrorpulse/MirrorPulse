@@ -5,6 +5,7 @@ param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$Long
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System')][string]$SetDisplayLanguage,
     [switch]$VerifyDisplayLanguage,
+    [switch]$VerifyNarrow,
     [ValidatePattern('\A[0-9]+,[0-9]+,[0-9]+\z')][string]$ExpectedHomeCounts = '0,0,0')
 
 $ErrorActionPreference = 'Stop'
@@ -75,6 +76,48 @@ try {
         $entry = @($resources.root.data | Where-Object name -CEQ $Key)
         if ($entry.Count -ne 1) { throw 'The expected product label is missing from the test input.' }
         [string]$entry[0].value
+    }
+
+    function Get-WindowDpi {
+        if (!('MirrorPulse.Acceptance.NavigationDesktop' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+namespace MirrorPulse.Acceptance
+{
+    public static class NavigationDesktop
+    {
+        [DllImport("user32.dll", ExactSpelling = true)]
+        public static extern uint GetDpiForWindow(IntPtr window);
+    }
+}
+'@
+        }
+        $value = [MirrorPulse.Acceptance.NavigationDesktop]::GetDpiForWindow($process.MainWindowHandle)
+        if ($value -eq 0) { throw 'Windows did not report DPI for the installed window.' }
+        return $value
+    }
+
+    function Resize-Window([double]$WidthDip, [double]$HeightDip) {
+        $scale = (Get-WindowDpi) / 96.0
+        $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+        $transform.Resize(($WidthDip * $scale), ($HeightDip * $scale))
+    }
+
+    function Set-NarrowWindow {
+        Resize-Window 540 700
+        $until = [DateTime]::UtcNow.AddSeconds(10)
+        $dpi = Get-WindowDpi
+        $limitPixels = 640 * $dpi / 96.0
+        do {
+            $width = $window.Current.BoundingRectangle.Width
+            if ($width -gt 0 -and $width -le $limitPixels) {
+                return @{ dpi=$dpi; widthDip=[math]::Round($width * 96.0 / $dpi) }
+            }
+            Start-Sleep -Milliseconds 100
+        } while ([DateTime]::UtcNow -lt $until)
+        throw 'Narrow navigation was not exercised.'
     }
 
     function Wait-StoreOutcome {
@@ -165,8 +208,7 @@ namespace MirrorPulse.Acceptance
     }
 
     if ($SetDisplayLanguage -or $VerifyDisplayLanguage) {
-        $resize = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
-        $resize.Resize(1100, 740)
+        Resize-Window 1100 740
         if ($VerifyDisplayLanguage) {
             $home = Wait-NavigationControl 'ShellHome'
             $about = Wait-NavigationControl 'ShellAbout'
@@ -185,6 +227,17 @@ namespace MirrorPulse.Acceptance
             $direction = if ($home.Current.BoundingRectangle.Left -gt $product.Current.BoundingRectangle.Left) { 'rtl' } else { 'ltr' }
             if (($direction -ceq 'rtl') -ne ($CurrentLanguage -ceq 'ar-SA')) {
                 throw "Installed layout did not mirror as expected for $CurrentLanguage."
+            }
+            if ($VerifyNarrow) {
+                Invoke-NavigationControl 'ShellSettings'
+                $null = Set-NarrowWindow
+                $settings = (Wait-NavigationControl 'DisplayLanguage').Current
+                $bounds = $window.Current.BoundingRectangle
+                if ($settings.IsOffscreen -or $settings.BoundingRectangle.Width -le 0 -or
+                    $settings.BoundingRectangle.Left -lt $bounds.Left -or $settings.BoundingRectangle.Right -gt $bounds.Right) {
+                    throw 'The display language control was outside the compact settings window.'
+                }
+                return "$CurrentLanguage|$direction|narrow"
             }
             if ($CurrentLanguage -ceq 'ar-SA') {
                 Test-StoreLiveRegion
@@ -258,8 +311,7 @@ namespace MirrorPulse.Acceptance
         return
     }
 
-    $resize = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
-    $resize.Resize(1100, 740)
+    Resize-Window 1100 740
     $null = Wait-NavigationControl 'ShellAdapters'
     Invoke-NavigationControl 'ShellHome'
     $setup = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'SetupLater')
@@ -316,12 +368,7 @@ namespace MirrorPulse.Acceptance
     if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
     Invoke-NavigationControl 'ShellSettings'
     $null = Wait-NavigationControl 'ExportDiagnostics'
-    $resize.Resize(540, 700)
-    $until = [DateTime]::UtcNow.AddSeconds(10)
-    while ($window.Current.BoundingRectangle.Width -gt 640 -and [DateTime]::UtcNow -lt $until) {
-        Start-Sleep -Milliseconds 100
-    }
-    if ($window.Current.BoundingRectangle.Width -gt 640) { throw 'Narrow navigation was not exercised.' }
+    $narrow = Set-NarrowWindow
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms
     function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut) {
@@ -358,8 +405,9 @@ namespace MirrorPulse.Acceptance
             if ($item.Current.AutomationId -cmatch '^ExportResult\.completed\.([0-9a-f-]{36})$') {
                 $id = [guid]::ParseExact($Matches[1], 'D')
                 if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
-                $resize.Resize(1100, 740)
-                return (@{ operationId=$id.ToString('D'); storeState=$storeState; homeCounts=$expectedCounts } | ConvertTo-Json -Compress)
+                Resize-Window 1100 740
+                return (@{ operationId=$id.ToString('D'); storeState=$storeState; homeCounts=$expectedCounts
+                    dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
             }
         }
         Start-Sleep -Milliseconds 250

@@ -6,11 +6,14 @@ function Get-CliTransferFailureObservations {
         [Parameter(Mandatory)][ValidatePattern('\A[0-9a-f]{40}\z')][string]$SourceSha,
         [AllowEmptyString()][string]$RunId,
         [Parameter(Mandatory)][string]$Phase,
-        [string[]]$RootIds = @()
+        [string[]]$RootIds = @(),
+        [switch]$Installed
     )
     $result = [ordered]@{schemaVersion=1;sourceSha=$SourceSha;runId=$RunId;phase=$Phase
         observedAt=[DateTimeOffset]::UtcNow.ToString('O');failureOnly=$true;commandsAreReadOnly=$true
         sync=[ordered]@{observationUnavailable=$true};roots=[ordered]@{observationUnavailable=$true}}
+    $connection = @('--json','--no-start','--timeout','5')
+    if (!$Installed) { $connection += '--developer-mode' }
     function Convert-ObservationGuid {
         param($Value)
         $parsed = [guid]::Empty
@@ -24,7 +27,7 @@ function Get-CliTransferFailureObservations {
         return $null
     }
     try {
-        $raw = (& $CliPath --json --developer-mode --no-start --timeout 5 sync status 2>$null | Out-String).Trim()
+        $raw = (& $CliPath @connection sync status 2>$null | Out-String).Trim()
         $result.sync.exitCode = $LASTEXITCODE
         if ($LASTEXITCODE -eq 0 -and $raw.Length -le 1048576 -and -not [string]::IsNullOrWhiteSpace($raw)) {
             $envelope = $raw | ConvertFrom-Json
@@ -66,7 +69,7 @@ function Get-CliTransferFailureObservations {
         $result.roots.requestedIds = $requested
         $result.roots.requestedTruncated = $RootIds.Count -gt 8
         if ($requested.Count -gt 0) {
-            $raw = (& $CliPath --json --developer-mode --no-start --timeout 5 root list 2>$null | Out-String).Trim()
+            $raw = (& $CliPath @connection root list 2>$null | Out-String).Trim()
             $result.roots.exitCode = $LASTEXITCODE
             if ($LASTEXITCODE -eq 0 -and $raw.Length -le 1048576 -and -not [string]::IsNullOrWhiteSpace($raw)) {
                 $envelope = $raw | ConvertFrom-Json
@@ -90,6 +93,6 @@ function Get-CliTransferFailureObservations {
         }
     } catch { $result.roots.failureHResult = $_.Exception.HResult.ToString('X8') }
     . (Join-Path $PSScriptRoot 'cli-transfer-conflict-observations.ps1')
-    $result.conflicts = Get-CliTransferConflictObservations -CliPath $CliPath
+    $result.conflicts = Get-CliTransferConflictObservations -CliPath $CliPath -Installed:$Installed
     return $result
 }

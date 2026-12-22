@@ -62,7 +62,14 @@ try {
         Invoke-Control 'ShellAdapters'
         $search = Read-ValuePattern 'AdapterSearch'
         $search.SetValue('no-such-adapter')
-        Wait-Status 'No matches. Try another name, version or folder.'
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        $emptyCondition = [System.Windows.Automation.PropertyCondition]::new($elementType::AutomationIdProperty,'AdapterSearchEmpty')
+        do {
+            $empty = $window.FindFirst($descendants,$emptyCondition)
+            if ($empty -and !$empty.Current.IsOffscreen -and $empty.Current.Name -ceq 'No matches. Try another name, version or folder.') { break }
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'The installed search did not report the empty result for the signed catalog.' }
+            Start-Sleep -Milliseconds 150
+        } while ($true)
         $search.SetValue('Desktop authorization')
         $package = Find-Control 'AdapterPackage.example.desktop-authorization'
         $expander = $package.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)

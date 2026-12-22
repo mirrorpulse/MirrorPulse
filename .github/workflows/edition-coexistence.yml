@@ -24,6 +24,9 @@ on:
       verify_desktop_tray:
         type: boolean
         default: false
+      verify_display_scale:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       verify_signed_direct_local:
@@ -46,6 +49,10 @@ on:
         description: Verify both tray buttons and reopen the same window after restarting Explorer
         type: boolean
         default: false
+      verify_display_scale:
+        description: Verify actual 100, 150 and 200 percent Windows display scale in the same app
+        type: boolean
+        default: false
   push:
     branches: [develop]
     paths:
@@ -57,6 +64,7 @@ on:
       - eng/verify-conflict-link.ps1
       - eng/verify-installed-navigation.ps1
       - eng/verify-installed-tray.ps1
+      - eng/verify-installed-display-scale.ps1
       - src/MirrorPulse.App/NotificationsPage.xaml*
       - src/MirrorPulse.Core/Conflicts/ConflictNavigation.cs
       - eng/verify-direct-edition-ui.ps1
@@ -125,6 +133,7 @@ jobs:
           VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use }}
           VERIFY_DESKTOP_LANGUAGES: ${{ inputs.verify_desktop_languages }}
           VERIFY_DESKTOP_TRAY: ${{ inputs.verify_desktop_tray }}
+          VERIFY_DISPLAY_SCALE: ${{ inputs.verify_display_scale }}
         run: |
           $arguments = @{ ExpectedArchitecture = 'Arm64'; EvidencePath = 'artifacts/edition-coexistence.json' }
           if ($env:VERIFY_SIGNED_DIRECT_LOCAL -ceq 'true') {
@@ -144,6 +153,7 @@ jobs:
           }
           if ($env:VERIFY_DESKTOP_LANGUAGES -ceq 'true') { $arguments.VerifyDesktopLanguages = $true }
           if ($env:VERIFY_DESKTOP_TRAY -ceq 'true') { $arguments.VerifyDesktopTray = $true }
+          if ($env:VERIFY_DISPLAY_SCALE -ceq 'true') { $arguments.VerifyDisplayScale = $true }
           if ($env:RUN_INSTALLED_SOAK -ceq 'true') { $arguments.RunInstalledSoak = $true }
           if ($env:REMOVAL_SCENARIO) { $arguments.RemovalScenario = $env:REMOVAL_SCENARIO }
           ./eng/verify-edition-coexistence.ps1 @arguments

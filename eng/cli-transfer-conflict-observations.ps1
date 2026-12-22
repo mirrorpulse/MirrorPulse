@@ -1,10 +1,12 @@
 # One bounded public query after a synthetic transfer failure; never retain paths,
 # version strings, messages or credentials, and never resolve or repair conflicts.
 function Get-CliTransferConflictObservations {
-    param([Parameter(Mandatory)][string]$CliPath)
+    param([Parameter(Mandatory)][string]$CliPath, [switch]$Installed)
     $result=[ordered]@{observationUnavailable=$true;exitCode=$null;count=$null;truncated=$null;moreAvailable=$null;items=@()}
+    $connection = @('--json','--no-start','--timeout','5')
+    if (!$Installed) { $connection += '--developer-mode' }
     try {
-        $raw=(& $CliPath --json --developer-mode --no-start --timeout 5 conflict list 2>$null|Out-String).Trim()
+        $raw=(& $CliPath @connection conflict list 2>$null|Out-String).Trim()
         $result.exitCode=$LASTEXITCODE
         if ($LASTEXITCODE -ne 0 -or $raw.Length -gt 1048576 -or [string]::IsNullOrWhiteSpace($raw)) { return [pscustomobject]$result }
         $envelope=$raw|ConvertFrom-Json

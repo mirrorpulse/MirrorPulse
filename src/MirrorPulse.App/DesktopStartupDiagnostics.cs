@@ -25,6 +25,17 @@ internal static class DesktopStartupDiagnostics
         Write($"{_stage} {type} {code}");
     }
 
+    internal static void RecordTray(string status)
+    {
+        try
+        {
+            if (StatusPath.Value is { } path)
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(path)!, "desktop-tray-status.txt"),
+                    Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + " " + status);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { }
+    }
+
     private static void Write(string observation)
     {
         try

@@ -9,7 +9,8 @@ param(
     [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization,
     [switch]$VerifyDesktopLanguages,
-    [switch]$VerifyDesktopTray
+    [switch]$VerifyDesktopTray,
+    [switch]$VerifyDisplayScale
 )
 
 $ErrorActionPreference = 'Stop'
@@ -906,7 +907,8 @@ $directProfile
         if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed navigation verification failed.' }
         $navigation = $report | ConvertFrom-Json
         if ($navigation.storeState -cnotin @('NotListed','StoreUnavailable') -or
-            ($navigation.homeCounts -join ',') -cne ($expectedCounts -join ',')) {
+            ($navigation.homeCounts -join ',') -cne ($expectedCounts -join ',') -or
+            $navigation.dpi -le 0 -or $navigation.narrowWidthDip -le 0 -or $navigation.narrowWidthDip -gt 640) {
             throw 'Installed navigation did not report the CLI counters and the observed Store state.'
         }
         $exportId = [guid]::ParseExact($navigation.operationId, 'D').ToString('D')
@@ -920,7 +922,8 @@ $directProfile
             $receipt.state -cne 'completed' -or $exports.Count -ne 1 -or [IO.Path]::GetFileName($receipt.resultReference) -cne $expectedName) {
             throw 'The CLI could not confirm the exact WinUI export.'
         }
-        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state; narrowWidth=540
+        $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state
+            dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
             emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; storeState=$navigation.storeState }
     }
 
@@ -953,6 +956,7 @@ $directProfile
             -RootLabel $label -InstanceName 'First Local' -StandardSyncPath $firstPath
         if ($LASTEXITCODE -ne 0) { throw 'Standard first-use UI did not complete.' }
         $evidence.standardFirstUse = @{ signedBundles=3; emptyBeforeSetup=$true; pathPreviewed=$true; explorerOpened=$true
+            skipAndReopen=$true; requiredSourceFocused=$true; requirementCanBeRetried=$true; configuredQuickStartCanReopen=$true
             setupCreatedOneDeployment=$false; originalBytesRead=$false; editedBytesReachedLocalSource=$false
             signInStartupOptIn=$true; customStillRunning=$false }
         $final = Invoke-EditionCli $standard @('--no-start','adapter','list')
@@ -972,7 +976,7 @@ $directProfile
                 . (Join-Path $PSScriptRoot 'cli-transfer-failure-observations.ps1')
                 $observation = @{ CliPath=$standard.AliasPath; SourceSha=$sourceSha; RunId=$env:GITHUB_RUN_ID
                     Phase='Standard edition first direct file edit'; RootIds=@($final.roots[0].rootId) }
-                $evidence.standardFirstUse.editObservation = Get-CliTransferFailureObservations @observation
+                $evidence.standardFirstUse.editObservation = Get-CliTransferFailureObservations @observation -Installed
                 throw 'The first local edit did not reach the Local source.'
             }
             Start-Sleep -Milliseconds 300
@@ -1148,7 +1152,16 @@ $directProfile
         Show-EditionWindow $standard
         $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-tray.ps1') `
             -ProcessId $standard.WindowId -IconGuid $standard.ProviderId -ProductName $standard.Name
-        if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed tray verification failed.' }
+        if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) {
+            $trayMarker = Join-Path $local "Packages/$($standard.Installed.PackageFamilyName)/LocalState/desktop-tray-status.txt"
+            if (Test-Path -LiteralPath $trayMarker -PathType Leaf) {
+                $observation = Get-Content -LiteralPath $trayMarker -Raw
+                if ($observation -cmatch "\A$($standard.WindowId) (Registered|SubclassFailed|IconLoadFailed|AddFailed|ModifyFailed)\z") {
+                    $evidence.trayRegistration = $Matches[1]
+                }
+            }
+            throw 'Installed tray verification failed.'
+        }
         $tray = $report | ConvertFrom-Json
         if ($tray.processId -ne $standard.WindowId -or $tray.left -ne $true -or $tray.right -ne $true -or
             $tray.explorerRestarted -ne $true -or $tray.dpi -le 0 -or (Get-EditionHost $standard) -ne $standard.HostId) {
@@ -1157,6 +1170,19 @@ $directProfile
         $evidence.tray = $tray
     }
     if ($VerifyDesktopLanguages) { Verify-EditionDisplayLanguages $standard }
+    if ($VerifyDisplayScale) {
+        $evidence.phase = 'Verify Windows display scale changes'
+        Show-EditionWindow $standard
+        $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-display-scale.ps1') -ProcessId $standard.WindowId
+        if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed display scale verification failed.' }
+        $scale = $report | ConvertFrom-Json
+        if ($scale.processId -ne $standard.WindowId -or $scale.initialDpi -ne $scale.restoredDpi -or
+            ($scale.observations.dpi -join ',') -cne '96,144,192' -or @($scale.observations | Where-Object narrow -ne $true).Count -or
+            (Get-EditionHost $standard) -ne $standard.HostId) {
+            throw 'The installed window did not complete and restore the actual Windows DPI matrix.'
+        }
+        $evidence.displayScale = $scale
+    }
     $evidence.packages = @($editions | ForEach-Object { @{ identity=$_.PackageName; alias=$_.Alias; sha256=$_.Sha256 } })
     $evidence.phase = 'Complete'
     $evidence.verified = $true
