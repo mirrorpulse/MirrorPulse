@@ -1,11 +1,20 @@
+using MirrorPulse.Core.Localization;
+
 namespace MirrorPulse.Core.Contracts;
 
 /// <summary>Localized presentation verified as part of an installed Adapter package.</summary>
 public sealed record AdapterPackagePresentation(string LogoPath,
     IReadOnlyDictionary<string, AdapterPackageLocale> Locales)
 {
-    public AdapterPackageLocale Resolve(string? locale) =>
-        locale is not null && Locales.TryGetValue(locale.ToLowerInvariant(), out var selected) ? selected : Locales["en-us"];
+    public AdapterPackageLocale Resolve(string? locale)
+    {
+        if (locale is not null && Locales.TryGetValue(locale.ToLowerInvariant(), out var exact)) return exact;
+        if (!LocaleCode.TryParse(locale, out var requested)) return Locales["en-us"];
+        var candidates = Locales.Keys.Select(key => LocaleCode.TryParse(key, out var known) ? (LocaleCode?)known : null)
+            .OfType<LocaleCode>();
+        var match = LocaleFallbackResolver.Resolve(requested, candidates, LocaleCode.EnglishUnitedStates);
+        return Locales[match.Value.ToLowerInvariant()];
+    }
 }
 
 public sealed record AdapterPackageLocale(string Title, string Description,

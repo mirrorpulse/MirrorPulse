@@ -48,7 +48,21 @@ public sealed class SignedTemplateWorkerProcessTests
                 Assert.AreEqual("assets/logo.png", presentation.LogoPath);
                 AdapterPackageLocale english = presentation.Resolve("en-US");
                 Assert.AreEqual("Sample storage Adapter", english.Title);
-                Assert.AreEqual(english.Title, presentation.Resolve("es-ES").Title);
+                Assert.AreEqual(english.Title, presentation.Resolve("de-DE").Title);
+                if (presentation.Locales.TryGetValue("es-es", out var spanish))
+                {
+                    Assert.AreNotEqual(english.Title, spanish.Title);
+                    Assert.AreEqual(spanish, presentation.Resolve("es-ES"));
+                    Assert.AreEqual(spanish, presentation.Resolve("es-MX"));
+                }
+                else
+                    Assert.AreEqual(english.Title, presentation.Resolve("es-ES").Title);
+                foreach (var locale in presentation.Locales)
+                {
+                    Assert.AreEqual(locale.Value, presentation.Resolve(locale.Key));
+                    Assert.HasCount(english.Controls.Count, locale.Value.Controls);
+                    if (locale.Key is not "en-us") Assert.AreNotEqual(english.Title, locale.Value.Title);
+                }
                 Assert.AreEqual(AdapterPackageFormKind.Heading, english.Controls[0].Kind);
             }
 

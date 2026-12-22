@@ -13,7 +13,22 @@ public sealed class AdapterLocaleMetadataTests
         var catalog = new AdapterLocaleCatalog([english, chinese]);
 
         Assert.AreEqual(chinese, catalog.Resolve("zh-CN"));
+        Assert.AreEqual(chinese, catalog.Resolve("zh-TW"));
         Assert.AreEqual(english, catalog.Resolve("fr-FR"));
+    }
+
+    [TestMethod]
+    public void PackagePresentationUsesExactLanguageAndEnglishFallbacks()
+    {
+        var english = new AdapterPackageLocale("Sample", "Sample storage", []);
+        var spanish = new AdapterPackageLocale("Ejemplo", "Almacenamiento", []);
+        var presentation = new AdapterPackagePresentation("assets/logo.png",
+            new Dictionary<string, AdapterPackageLocale> { ["en-us"] = english, ["es-es"] = spanish });
+
+        Assert.AreSame(spanish, presentation.Resolve("es-ES"));
+        Assert.AreSame(spanish, presentation.Resolve("es-MX"));
+        Assert.AreSame(english, presentation.Resolve("de-DE"));
+        Assert.AreSame(english, presentation.Resolve(null));
     }
 
     [TestMethod]

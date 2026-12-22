@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Core.Contracts;
 
@@ -60,6 +61,13 @@ public sealed class AdapterLocaleCatalog
         if (!string.IsNullOrWhiteSpace(requestedLocale) && _metadata.TryGetValue(requestedLocale, out var requested))
         {
             return requested;
+        }
+
+        if (LocaleCode.TryParse(requestedLocale, out var locale) && LocaleCode.TryParse(FallbackLocale, out var fallback))
+        {
+            var available = _metadata.Keys.Select(key => LocaleCode.TryParse(key, out var known) ? (LocaleCode?)known : null)
+                .OfType<LocaleCode>();
+            return _metadata[LocaleFallbackResolver.Resolve(locale, available, fallback).Value];
         }
 
         return _metadata[FallbackLocale];
