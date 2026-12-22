@@ -13,11 +13,11 @@ namespace MirrorPulse.App;
     Justification = "The tray belongs to the window and is released by the window's Closed event.")]
 public partial class App : Application
 {
-    private readonly AppActivationArguments? _initialActivation;
+    private readonly DesktopActivation? _initialActivation;
     private MainWindow? _window;
     private Window? _unsupportedWindow;
     private NotificationAreaIcon? _tray;
-    private AppActivationArguments? _pendingActivation;
+    private DesktopActivation? _pendingActivation;
     private bool _ready;
     private bool _quitting;
     private bool _exitConfirmed;
@@ -31,7 +31,7 @@ public partial class App : Application
 
     public App() : this(null) { }
 
-    internal App(AppActivationArguments? initialActivation)
+    internal App(DesktopActivation? initialActivation)
     {
         _initialActivation = initialActivation;
         DesktopStartupDiagnostics.Stage = "InitializeApplication";
@@ -101,7 +101,7 @@ public partial class App : Application
         };
         DesktopStartupDiagnostics.Stage = "ShowWindow";
         _pendingActivation ??= _initialActivation;
-        if (_manualLaunchPending || _pendingActivation?.Kind != ExtendedActivationKind.StartupTask || !tray.IsRegistered)
+        if (_manualLaunchPending || _pendingActivation?.Startup != true || !tray.IsRegistered)
             ShowWindow();
         _manualLaunchPending = false;
         tray.EnsureRegistered();
@@ -118,9 +118,9 @@ public partial class App : Application
         DesktopStartupDiagnostics.Stage = "Ready";
     }
 
-    internal void HandleActivation(AppActivationArguments activation)
+    internal void HandleActivation(DesktopActivation activation)
     {
-        if (_quitting || activation.Kind == ExtendedActivationKind.StartupTask) return;
+        if (_quitting || activation.Startup) return;
         if (_unsupportedWindow is { } unsupported)
         {
             unsupported.Activate();
@@ -129,8 +129,8 @@ public partial class App : Application
         ShowWindow();
         if (!_ready)
         {
-            if (_pendingActivation is null || activation.Kind is ExtendedActivationKind.File or ExtendedActivationKind.Protocol
-                || _pendingActivation.Kind == ExtendedActivationKind.StartupTask)
+            if (_pendingActivation is null || activation.PackagePath is not null || activation.ConflictId is not null ||
+                _pendingActivation.Startup)
                 _pendingActivation = activation;
             return;
         }
@@ -145,24 +145,18 @@ public partial class App : Application
         else ShowWindow();
     }
 
-    private bool NavigateFromActivation(AppActivationArguments? activation)
+    private bool NavigateFromActivation(DesktopActivation? activation)
     {
-        if (activation?.Kind == ExtendedActivationKind.Protocol &&
-            activation.Data is IProtocolActivatedEventArgs protocol && ConflictNavigation.TryRead(protocol.Uri, out var id))
+        if (activation?.ConflictId is Guid id)
         {
             _shownNotifications.Add(id.ToString("D"));
             CurrentWindow.NavigateToConflict(id);
             return true;
         }
-        if (activation?.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
+        if (activation?.PackagePath is { } path)
         {
-            string? path = files.Files.Select(file => file.Path).FirstOrDefault(path =>
-                string.Equals(Path.GetExtension(path), ".mpadapter", StringComparison.OrdinalIgnoreCase));
-            if (path is not null)
-            {
-                CurrentWindow.NavigateToAdapterInstall(path);
-                return true;
-            }
+            CurrentWindow.NavigateToAdapterInstall(path);
+            return true;
         }
         return false;
     }
@@ -225,5 +219,23 @@ public partial class App : Application
             // The Host may be offline while WinUI remains open; the next tick retries.
         }
         finally { _checkingNotifications = false; }
+    }
+}
+
+internal sealed record DesktopActivation(bool Startup = false, Guid? ConflictId = null, string? PackagePath = null)
+{
+    internal static DesktopActivation Capture(AppActivationArguments? activation)
+    {
+        if (activation?.Kind == ExtendedActivationKind.StartupTask) return new(Startup: true);
+        if (activation?.Kind == ExtendedActivationKind.Protocol &&
+            activation.Data is IProtocolActivatedEventArgs protocol && ConflictNavigation.TryRead(protocol.Uri, out var id))
+            return new(ConflictId: id);
+        if (activation?.Kind == ExtendedActivationKind.File && activation.Data is IFileActivatedEventArgs files)
+        {
+            string? path = files.Files.Select(file => file.Path).FirstOrDefault(path =>
+                string.Equals(Path.GetExtension(path), ".mpadapter", StringComparison.OrdinalIgnoreCase));
+            if (path is not null) return new(PackagePath: path);
+        }
+        return new();
     }
 }

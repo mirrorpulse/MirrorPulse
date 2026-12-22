@@ -52,7 +52,8 @@ internal static class DesktopEntryPoint
         }
 
         // Receipt of a redirected activation can precede XAML startup.
-        var pending = new System.Collections.Concurrent.ConcurrentQueue<AppActivationArguments>();
+        var initial = DesktopActivation.Capture(activation);
+        var pending = new System.Collections.Concurrent.ConcurrentQueue<DesktopActivation>();
         int wakeRequested = 0;
         DispatcherQueue? dispatcher = null;
         App? app = null;
@@ -66,7 +67,9 @@ internal static class DesktopEntryPoint
 
         void ForwardActivation(object? sender, AppActivationArguments next)
         {
-            pending.Enqueue(next);
+            // WinRT argument objects belong to the activation callback. Copy the
+            // selected immutable data before returning and before dispatching to XAML.
+            pending.Enqueue(DesktopActivation.Capture(next));
             Volatile.Read(ref dispatcher)?.TryEnqueue(Drain);
         }
 
@@ -87,7 +90,7 @@ internal static class DesktopEntryPoint
                 DesktopStartupDiagnostics.Stage = "StartXamlCallback";
                 var queue = DispatcherQueue.GetForCurrentThread();
                 SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
-                app = new App(activation);
+                app = new App(initial);
                 Volatile.Write(ref dispatcher, queue);
                 queue.TryEnqueue(Drain);
             });

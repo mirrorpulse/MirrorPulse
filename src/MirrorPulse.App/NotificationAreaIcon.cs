@@ -10,7 +10,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const uint TaskbarModify = 1;
     private const uint TaskbarDelete = 2;
     private const uint TaskbarSetVersion = 4;
-    private const uint UseIdentity = 0x20;
+    private const uint IconId = 1;
     private const uint UseMessageIconTip = 0x07;
     private const uint ShowTip = 0x80;
     private const uint SubclassId = 1;
@@ -56,9 +56,9 @@ internal sealed class NotificationAreaIcon : IDisposable
     {
         Size = (uint)Marshal.SizeOf<NotifyIconData>(),
         Window = _window,
-        Id = 1,
-        Flags = UseIdentity,
-        Guid = ProductInfo.Edition.ProviderId,
+        // MSIX upgrades change the executable path. Shell GUID registrations
+        // can retain the old path, so use the live edition window and icon ID.
+        Id = IconId,
     };
 
     private void ApplyIcon(bool add)
@@ -165,7 +165,8 @@ internal sealed class NotificationAreaIcon : IDisposable
     private static extern bool RemoveWindowSubclass(nint window, SubclassProcedure procedure, nuint id);
     [DllImport("comctl32.dll", ExactSpelling = true)]
     private static extern nint DefSubclassProc(nint window, uint message, nuint wParam, nint lParam);
-    [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]
+    [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ShellNotifyIcon(uint message, ref NotifyIconData data);
     [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessage(string name);

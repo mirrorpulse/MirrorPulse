@@ -1,7 +1,6 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][int]$ProcessId,
-    [Parameter(Mandatory)][guid]$IconGuid,
     [Parameter(Mandatory)][string]$ProductName
 )
 
@@ -55,8 +54,8 @@ namespace MirrorPulse.Testing {
         [DllImport("user32.dll", ExactSpelling = true)]
         private static extern uint SendInput(uint count, Input[] input, int size);
 
-        public static int FindIcon(IntPtr window, Guid guid, out Point point) {
-            var icon = new IconIdentity { Size = (uint)Marshal.SizeOf(typeof(IconIdentity)), Window = window, Id = 1, Guid = guid };
+        public static int FindIcon(IntPtr window, out Point point) {
+            var icon = new IconIdentity { Size = (uint)Marshal.SizeOf(typeof(IconIdentity)), Window = window, Id = 1, Guid = Guid.Empty };
             Rect rect;
             int error = Shell_NotifyIconGetRect(ref icon, out rect);
             point = new Point { X = (rect.Left + rect.Right) / 2, Y = (rect.Top + rect.Bottom) / 2 };
@@ -118,7 +117,7 @@ function Open-EditionFromTray($Taskbar, [bool]$RightButton) {
     $until = [DateTime]::UtcNow.AddSeconds(16)
     $openedOverflow = $false
     do {
-        $status = $native::FindIcon($window,$IconGuid,[ref]$point)
+        $status = $native::FindIcon($window,[ref]$point)
         if ($status -eq 0 -and (Test-TrayTarget $point $Taskbar)) {
             if (!$native::Click($point,$RightButton)) { throw 'The desktop did not accept the tray button input.' }
             $activationDeadline = [DateTime]::UtcNow.AddSeconds(12)
