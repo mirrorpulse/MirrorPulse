@@ -225,7 +225,7 @@ public static class SafeDiagnosticPolicy
                 "mutationState" => Enum.TryParse(value, out MirrorPulseMutationState state) && Enum.IsDefined(state) ? state.ToString() : null,
                 "acknowledgementPhase" => value is "ReadIntent" or "ReadMetadata" or "ValidateMetadata" or "SaveProof" or "ConfirmContent" or "SaveReceipt" or "AcknowledgeFeed" or "ProjectProduct" ? value : null,
                 "dispatchPhase" => value is "MemberUnavailable" or "MemberBindingMismatch" or "MemberParentMismatch" or
-                    "MemberLocationMismatch" or "MemberItemMismatch" or "MemberNativeAbsent" or "MemberJournalMismatch" or
+                    "MemberLocationMismatch" or "MemberItemMismatch" or "MemberNativeAbsent" or "MemberOrdinaryUnbound" or "MemberJournalMismatch" or
                     "MemberFileIndexMismatch" or "MemberOrdinaryUnverified" or "MemberRemoteMismatch" or "MemberMoveUnverified" or
                     "CoalescedExecution" or "ResolvePath" or "RecoverIntent" or "ResolveRevision" or "OpenContent" or "InspectBinding" or "HashContent" or "ExecuteRemote" or "MissingLocalContent" or "AcknowledgeObservedContent" ? value : null,
                 "nativeApplied" or "nativeVerified" or "projectionCommitted" or "proofPresent" or "hasItemReference" => bool.TryParse(value, out bool flag) ? flag.ToString() : null,

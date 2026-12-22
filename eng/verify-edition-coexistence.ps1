@@ -555,10 +555,17 @@ $directProfile
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
     Wait-EditionRegistration $standard $deadline
     do {
-        $starting = Invoke-EditionCli $standard @('--no-start', 'host', 'status')
-        if ($starting.state -cne 'Starting') { break }
+        $responseText = & $standard.AliasPath --json --no-start host status 2>&1
+        $hostStatusExit = $LASTEXITCODE
+        $startingResponse = $responseText | Out-String | ConvertFrom-Json
+        if ($hostStatusExit -eq 0 -and $startingResponse.kind -ceq 'result') {
+            if ($startingResponse.data.state -cne 'Starting') { break }
+        } elseif ($startingResponse.code -cnotin @('mp.control.hostUnavailable','mp.control.requestTimeout')) {
+            throw 'The reactivated Host returned a non-transient control error.'
+        }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'The reactivated Host did not become available after registration.' }
         Start-Sleep -Milliseconds 250
-    } while ([DateTime]::UtcNow -lt $deadline)
+    } while ($true)
     $standard.HostId = Get-EditionHost $standard
     $evidence.phase = 'Close WinUI while keeping sync'
     $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
@@ -1000,11 +1007,14 @@ $directProfile
                             try { $entry = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
                             if ($entry.Code -cne 'JournalDispatchBoundary' -or $entry.Category -cne 'CloudFiles.Upload' -or
                                 $entry.Fields.operationId -cnotmatch '^[a-f0-9-]{36}$' -or
-                                $entry.Fields.dispatchPhase -cnotmatch '^[A-Za-z][A-Za-z0-9]{0,63}$') { continue }
-                            @{ operationId=$entry.Fields.operationId; phase=$entry.Fields.dispatchPhase; hasItemReference=$entry.Fields.hasItemReference }
+                                $entry.Fields.dispatchPhase -cnotmatch '^[A-Za-z][A-Za-z0-9]{0,63}$' -or
+                                $entry.Fields.kind -cnotin @('Create','ContentUpdate','MetadataUpdate','Move','Delete') -or
+                                $entry.Fields.hasItemReference -cnotin @('True','False')) { continue }
+                            @{ operationId=$entry.Fields.operationId; phase=$entry.Fields.dispatchPhase
+                                kind=$entry.Fields.kind; hasItemReference=$entry.Fields.hasItemReference }
                         }
                     }
-                ) | Select-Object -Last 20
+                ) | Group-Object operationId,phase,kind,hasItemReference | Select-Object -Last 20 | ForEach-Object { $_.Group[0] }
                 throw 'The first local edit did not reach the Local source.'
             }
             Start-Sleep -Milliseconds 300

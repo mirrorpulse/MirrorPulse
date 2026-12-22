@@ -59,6 +59,9 @@ internal sealed class NotificationAreaIcon : IDisposable
         // MSIX upgrades change the executable path. Shell GUID registrations
         // can retain the old path, so use the live edition window and icon ID.
         Id = IconId,
+        Tip = string.Empty,
+        Info = string.Empty,
+        InfoTitle = string.Empty,
     };
 
     private void ApplyIcon(bool add)
@@ -77,7 +80,7 @@ internal sealed class NotificationAreaIcon : IDisposable
         try
         {
             var data = Identity();
-            data.Flags |= UseMessageIconTip | ShowTip;
+            data.Flags = UseMessageIconTip | (add ? 0u : ShowTip);
             data.Callback = CallbackMessage;
             data.Icon = icon;
             data.Tip = ProductInfo.Name.Length <= 127 ? ProductInfo.Name : ProductInfo.Name[..127];
@@ -86,7 +89,11 @@ internal sealed class NotificationAreaIcon : IDisposable
             if (add && IsRegistered)
             {
                 data.Version = 4;
-                ShellNotifyIcon(TaskbarSetVersion, ref data);
+                if (ShellNotifyIcon(TaskbarSetVersion, ref data))
+                {
+                    data.Flags |= ShowTip;
+                    ShellNotifyIcon(TaskbarModify, ref data);
+                }
             }
         }
         finally { DestroyIcon(icon); }

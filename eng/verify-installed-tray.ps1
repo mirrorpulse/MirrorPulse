@@ -10,7 +10,7 @@ if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hos
     throw 'Tray interaction and Explorer restart require the isolated hosted ARM64 desktop.'
 }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -18,6 +18,17 @@ namespace MirrorPulse.Testing {
     public static class TrayDesktop {
         [StructLayout(LayoutKind.Sequential)]
         private struct IconIdentity { public uint Size; public IntPtr Window; public uint Id; public Guid Guid; }
+        [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+        private struct NotifyIconData {
+            public uint Size; public IntPtr Window; public uint Id, Flags, Callback;
+            public IntPtr Icon;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string Tip;
+            public uint State, StateMask;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst=256)] public string Info;
+            public uint Version;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst=64)] public string InfoTitle;
+            public uint InfoFlags; public Guid Guid; public IntPtr BalloonIcon;
+        }
         [StructLayout(LayoutKind.Sequential)]
         private struct Rect { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)]
@@ -33,6 +44,11 @@ namespace MirrorPulse.Testing {
 
         [DllImport("shell32.dll", ExactSpelling = true)]
         private static extern int Shell_NotifyIconGetRect(ref IconIdentity icon, out Rect rect);
+        [DllImport("shell32.dll", EntryPoint="Shell_NotifyIconW", CharSet=CharSet.Unicode, ExactSpelling=true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ShellNotifyIcon(uint message, ref NotifyIconData data);
+        [DllImport("user32.dll", EntryPoint="LoadIconW", ExactSpelling=true)]
+        private static extern IntPtr LoadIcon(IntPtr instance, IntPtr icon);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "FindWindowW", ExactSpelling = true)]
         public static extern IntPtr FindWindow(string cls, string name);
         [DllImport("user32.dll", ExactSpelling = true)]
@@ -60,6 +76,19 @@ namespace MirrorPulse.Testing {
             int error = Shell_NotifyIconGetRect(ref icon, out rect);
             point = new Point { X = (rect.Left + rect.Right) / 2, Y = (rect.Top + rect.Bottom) / 2 };
             return error;
+        }
+
+        // Observe whether a separate reference icon can be registered in this
+        // disposable desktop. The real installed application's click test remains required.
+        public static bool ProbeShellRegistration(IntPtr window) {
+            var data = new NotifyIconData { Size = (uint)Marshal.SizeOf(typeof(NotifyIconData)),
+                Window = window, Id = 1, Flags = 7, Callback = 0x8001,
+                Icon = LoadIcon(IntPtr.Zero, new IntPtr(32512)), Tip = "MirrorPulse acceptance control",
+                Info = "", InfoTitle = "" };
+            if (data.Icon == IntPtr.Zero) return false;
+            bool added = ShellNotifyIcon(0, ref data);
+            if (added) ShellNotifyIcon(2, ref data);
+            return added;
         }
 
         public static bool Click(Point point, bool right) {
@@ -141,6 +170,14 @@ function Open-EditionFromTray($Taskbar, [bool]$RightButton) {
         }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $until)
+    $control = [System.Windows.Forms.NativeWindow]::new()
+    try {
+        $control.CreateHandle([System.Windows.Forms.CreateParams]::new())
+        $referenceAdded = $native::ProbeShellRegistration($control.Handle)
+        Write-Host "Independent notification registration: $referenceAdded"
+    } catch {
+        Write-Host "Independent notification registration unavailable: $($_.Exception.GetType().Name)"
+    } finally { $control.DestroyHandle() }
     throw "The registered notification icon was not found in the taskbar or its overflow (HRESULT $($status.ToString('X8')))."
 }
 

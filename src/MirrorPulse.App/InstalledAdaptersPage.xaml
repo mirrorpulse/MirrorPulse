@@ -37,6 +37,7 @@
                 <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Home.Attention')}" />
             </ComboBox>
             <Button Grid.Column="2" Click="Refresh_Click" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.Refresh')}"
+                    AutomationProperties.AutomationId="AdapterCatalogRefresh"
                     ToolTipService.ToolTip="{x:Bind text:AppLanguage.Get('Adapters.Refresh')}">
                 <SymbolIcon Symbol="Refresh" />
             </Button>

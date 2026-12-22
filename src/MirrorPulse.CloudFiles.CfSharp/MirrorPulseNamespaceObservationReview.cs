@@ -14,6 +14,7 @@ internal enum NamespaceReviewResult
     MemberLocationMismatch,
     MemberItemMismatch,
     MemberNativeAbsent,
+    MemberOrdinaryUnbound,
     MemberJournalMismatch,
     MemberFileIndexMismatch,
     MemberOrdinaryUnverified,
@@ -93,6 +94,9 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             var location = await catalog.ReadNamespaceMemberLocationAsync(observed.MemberId, token).ConfigureAwait(false);
             var identity = await catalog.ReadNamespaceMemberIdentityAsync(observed.MemberId, token).ConfigureAwait(false);
             var result = Compare(observed, root, path, directory, location, identity);
+            if (result == NamespaceReviewResult.MemberNativeAbsent && observed.OrdinaryFileId is not null &&
+                update is { ItemId: null })
+                return NamespaceReviewResult.MemberOrdinaryUnbound;
             // An in-place save can turn a registered placeholder into an ordinary file.
             // Never infer this transition from a path, a fresh creation, or a missing journal item.
             if (result == NamespaceReviewResult.MemberNativeAbsent && observed.OrdinaryFileId is not null &&

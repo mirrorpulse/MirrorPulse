@@ -60,6 +60,8 @@ try {
     $account = 'Synthetic desktop account'
     if ($Action -ceq 'Create') {
         Invoke-Control 'ShellAdapters'
+        $null = Find-Control 'AdapterSearch'
+        Invoke-Control 'AdapterCatalogRefresh'
         $null = Find-Control 'AdapterPackage.example.desktop-authorization'
         $search = Read-ValuePattern 'AdapterSearch'
         $search.SetValue('no-such-adapter')

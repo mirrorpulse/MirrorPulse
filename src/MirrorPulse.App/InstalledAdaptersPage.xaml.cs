@@ -97,6 +97,7 @@ public sealed partial class InstalledAdaptersPage : Page
                 IsExpanded = groups.Length == 1 || _expanded.Contains(group.AdapterId) || !string.IsNullOrWhiteSpace(Search.Text),
             };
             AutomationProperties.SetAutomationId(package, "AdapterPackage." + group.AdapterId);
+            AutomationProperties.SetName(package, group.Title);
             package.Expanding += (_, _) => _expanded.Add(group.AdapterId);
             package.Collapsed += (_, _) => _expanded.Remove(group.AdapterId);
             InstalledAdaptersList.Children.Add(package);

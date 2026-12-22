@@ -62,11 +62,30 @@ function Set-Scale([int]$Percent) {
     $control = Get-ScaleSettings
     $expand = $control.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $expand.Expand()
-    $itemType = [System.Windows.Automation.PropertyCondition]::new($ui::ControlTypeProperty,[System.Windows.Automation.ControlType]::ListItem)
+    $itemType = [System.Windows.Automation.PropertyCondition]::new($ui::IsSelectionItemPatternAvailableProperty,$true)
     $label = '^' + $Percent + '\s*%(?:\s+\(.+\))?$'
     $deadline = [DateTime]::UtcNow.AddSeconds(8)
     do {
         $choices = @($control.FindAll($tree,$itemType) | Where-Object { $_.Current.Name -match $label -and $_.Current.IsEnabled })
+        if ($choices.Count -eq 0) {
+            # Settings can expose the open ComboBox popup as a sibling window in
+            # the automation tree. Inspect only windows owned by that Settings process.
+            $ownerId = $control.Current.ProcessId
+            $ownedWindow = [System.Windows.Automation.PropertyCondition]::new($ui::ProcessIdProperty,$ownerId)
+            $settingsWindows = @($ui::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,$ownedWindow))
+            $ancestor = $control
+            $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+            for ($parent = $walker.GetParent($ancestor); $parent -and !$parent.Equals($ui::RootElement); $parent = $walker.GetParent($ancestor)) {
+                $ancestor = $parent
+            }
+            if ($ancestor -and !($settingsWindows | Where-Object { $_.Equals($ancestor) })) { $settingsWindows += $ancestor }
+            $choices = @(foreach ($settingsWindow in $settingsWindows) {
+                $settingsWindow.FindAll($tree,$itemType) | Where-Object {
+                    $_.Current.ProcessId -eq $ownerId -and $_.Current.Name -match $label -and
+                    $_.Current.IsEnabled -and !$_.Current.IsOffscreen
+                }
+            })
+        }
         if ($choices.Count -eq 1) {
             $choices[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
             break
