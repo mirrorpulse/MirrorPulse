@@ -70,7 +70,7 @@
     <value>欢迎使用 {0}</value>
   </data>
   <data name="QuickStart.DataFlow" xml:space="preserve">
-    <value>MirrorPulse 在文件资源管理器的独立文件夹中显示来源。打开仅在线文件时会下载。受支持的编辑通过适配器同步。</value>
+    <value>{0} 在文件资源管理器的独立文件夹中显示来源。打开仅在线文件时会下载。受支持的编辑通过适配器同步。</value>
   </data>
   <data name="QuickStart.PathLabel" xml:space="preserve">
     <value>文件资源管理器中的位置</value>

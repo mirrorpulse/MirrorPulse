@@ -32,6 +32,13 @@ public sealed class FirstRunPageTests
         {
             var text = ProductText.Select(locale.Value, []);
             Assert.AreEqual(locale, text.Locale);
+            string edition = text.LeftToRight("Sample Drive");
+            foreach (string key in new[] { "QuickStart.Welcome", "QuickStart.DataFlow", "Market.Description", "Error.Platform" })
+            {
+                string message = text.Format(key, edition);
+                StringAssert.Contains(message, edition);
+                Assert.IsFalse(message.Contains("MirrorPulse", StringComparison.Ordinal), $"{locale} {key}");
+            }
             Assert.IsTrue(PseudoLocalizationValidator.Validate(text.Strings).IsValid, locale.Value);
             CollectionAssert.AreEquivalent(english.Keys.ToArray(), text.Strings.Keys.ToArray());
             foreach (var entry in english)

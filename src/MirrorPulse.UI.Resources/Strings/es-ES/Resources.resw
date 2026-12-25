@@ -70,7 +70,7 @@
     <value>Te damos la bienvenida a {0}</value>
   </data>
   <data name="QuickStart.DataFlow" xml:space="preserve">
-    <value>MirrorPulse muestra el origen en una carpeta independiente del Explorador. Al abrir un archivo en línea, se descarga. El adaptador elegido sincroniza los cambios compatibles.</value>
+    <value>{0} muestra el origen en una carpeta independiente del Explorador. Al abrir un archivo en línea, se descarga. El adaptador elegido sincroniza los cambios compatibles.</value>
   </data>
   <data name="QuickStart.PathLabel" xml:space="preserve">
     <value>Ubicación en el Explorador de archivos</value>

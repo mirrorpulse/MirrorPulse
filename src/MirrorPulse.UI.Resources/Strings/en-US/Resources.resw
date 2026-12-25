@@ -70,7 +70,7 @@
     <value>Welcome to {0}</value>
   </data>
   <data name="QuickStart.DataFlow" xml:space="preserve">
-    <value>MirrorPulse shows your source in a separate folder in File Explorer. Opening an online file downloads it. Supported edits sync through the selected Adapter.</value>
+    <value>{0} shows your source in a separate folder in File Explorer. Opening an online file downloads it. Supported edits sync through the selected Adapter.</value>
   </data>
   <data name="QuickStart.PathLabel" xml:space="preserve">
     <value>Location in File Explorer</value>

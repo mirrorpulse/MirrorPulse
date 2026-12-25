@@ -253,6 +253,13 @@ namespace MirrorPulse.Acceptance
             if ((Wait-NavigationControl 'MarketDescription').Current.Name -cne ((Get-LocalizedLabel 'Market.Description') -f $brand)) {
                 throw "Market description did not use $CurrentLanguage."
             }
+            Invoke-NavigationControl 'ShellSettings'
+            Invoke-NavigationControl 'OpenQuickStart'
+            if ((Wait-NavigationControl 'SetupDataFlow').Current.Name -cne ((Get-LocalizedLabel 'QuickStart.DataFlow') -f $brand)) {
+                throw "The setup explanation did not identify the edition in $CurrentLanguage."
+            }
+            Invoke-NavigationControl 'SetupLater'
+            $null = Wait-NavigationControl 'HomeCounts'
             if ($CurrentLanguage -ceq 'ar-SA') { "$CurrentLanguage|$direction|live-region" } else { "$CurrentLanguage|$direction" }
         }
         if ($SetDisplayLanguage) {

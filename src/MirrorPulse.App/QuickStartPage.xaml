@@ -7,7 +7,7 @@
         <StackPanel Spacing="16" Padding="24,28" MaxWidth="760">
             <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
                        AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('QuickStart.DataFlow')}" TextWrapping="Wrap" />
+            <TextBlock x:Name="DataFlow" AutomationProperties.AutomationId="SetupDataFlow" TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('QuickStart.PathLabel')}" FontWeight="SemiBold" />
             <TextBlock x:Name="LocationText" FlowDirection="LeftToRight" IsTextSelectionEnabled="True"
                        TextWrapping="Wrap" AutomationProperties.AutomationId="SetupSyncPath" />

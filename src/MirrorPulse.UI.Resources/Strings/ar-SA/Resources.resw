@@ -70,7 +70,7 @@
     <value>مرحبًا بك في {0}</value>
   </data>
   <data name="QuickStart.DataFlow" xml:space="preserve">
-    <value>يعرض MirrorPulse المصدر في مجلد مستقل في مستكشف الملفات. يؤدي فتح ملف متصل بالإنترنت إلى تنزيله. تُزامَن التعديلات المدعومة عبر المهايئ المحدد.</value>
+    <value>يعرض {0} المصدر في مجلد مستقل في مستكشف الملفات. يؤدي فتح ملف متصل بالإنترنت إلى تنزيله. تُزامَن التعديلات المدعومة عبر المهايئ المحدد.</value>
   </data>
   <data name="QuickStart.PathLabel" xml:space="preserve">
     <value>الموقع في مستكشف الملفات</value>

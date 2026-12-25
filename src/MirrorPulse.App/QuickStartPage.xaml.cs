@@ -24,7 +24,9 @@ public sealed partial class QuickStartPage : Page
     public QuickStartPage()
     {
         InitializeComponent();
-        TitleText.Text = AppLanguage.Format("QuickStart.Welcome", ProductInfo.Name);
+        string product = AppLanguage.Text.LeftToRight(ProductInfo.Name);
+        TitleText.Text = AppLanguage.Format("QuickStart.Welcome", product);
+        DataFlow.Text = AppLanguage.Format("QuickStart.DataFlow", product);
         _firstScan.Tick += async (_, _) => await ReadAsync(reconnect: false, automatic: true);
         Loaded += async (_, _) => await ReadAsync(reconnect: false);
         Unloaded += (_, _) =>
