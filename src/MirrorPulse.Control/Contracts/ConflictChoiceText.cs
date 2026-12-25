@@ -15,6 +15,24 @@ public static class ConflictChoiceText
 
     public static string DescribeAction(string action, ProductText text) => Label("Conflict.Action.", action, text);
 
+    public static string? UploadConsequence(string action, ProductText text) => action switch
+    {
+        "DeleteLocal" => text.Get("Conflict.ConfirmDeleteLocal"),
+        "DeleteRemote" => text.Get("Conflict.ConfirmDeleteRemote"),
+        "Retry" => text.Get("Conflict.ConfirmRetry"),
+        _ => null,
+    };
+
+    public static IEnumerable<string> DescribeUploadChoices(MirrorPulseControlConflict conflict, ProductText text)
+    {
+        foreach (string action in conflict.Actions ?? [])
+        {
+            if (conflict.BlockedActions?.ContainsKey(action) == true) continue;
+            if (UploadConsequence(action, text) is { } consequence)
+                yield return $"{text.LeftToRight(action)} · {DescribeAction(action, text)} — {consequence}";
+        }
+    }
+
     private static string Label(string prefix, string code, ProductText text) =>
         text.Strings.GetValueOrDefault(prefix + code) ?? text.LeftToRight(code);
 

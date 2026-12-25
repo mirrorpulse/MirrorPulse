@@ -354,6 +354,13 @@ function Verify-EditionDisplayLanguages($Edition) {
         }
         $observation = @{ locale=$current; direction=$direction; appProcessId=$Edition.WindowId; hostProcessId=$Edition.HostId }
         if ($current -ceq 'ar-SA') { $observation.storeLiveRegion = $true }
+        $linkId = [guid]::NewGuid()
+        $linkOwner = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
+            -Family $Edition.Installed.PackageFamilyName -Edition standard -ConflictId $linkId -CurrentLanguage $current
+        if ($LASTEXITCODE -ne 0 -or @($linkOwner).Count -ne 1 -or [int]$linkOwner -ne $Edition.WindowId) {
+            throw "Conflict navigation failed in the current owner for $current."
+        }
+        $observation.localizedMissingConflict = $true
         $evidence.displayLanguages += $observation
         Stop-EditionFromWindow $Edition -CurrentLanguage $current
         $Edition.WindowId = Start-EditionWindow $Edition
@@ -893,6 +900,7 @@ $directProfile
             $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
                 -Family $target.Installed.PackageFamilyName -Edition $name -ConflictId $conflict
             if ($LASTEXITCODE -ne 0 -or @($result).Count -ne 1) { throw "Conflict navigation failed for $name." }
+            if ($target.WindowId -and $target.WindowId -ne [int]$result) { throw 'Conflict activation replaced the application owner.' }
             $target.WindowId = [int]$result
             Assert-EditionProcess $target $target.WindowId 'MirrorPulse.App.exe'
             $evidence.conflictLinks += @{ edition=$name; conflictId=$conflict; exactDetail=$true; processId=$target.WindowId }

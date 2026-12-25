@@ -8,6 +8,7 @@ using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.Localization;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
 
@@ -52,6 +53,21 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
         var directory = await Read(new(true, true, false, true));
         CollectionAssert.AreEquivalent(DirectoryActions, directory.Actions!.ToArray());
         Assert.AreEqual("ConflictDirectoryUnsupported", directory.BlockedActions!["DeleteRemote"]);
+        foreach (var locale in ProductText.Languages)
+        {
+            var text = ProductText.Select(locale.Value, []);
+            string[] choices = ConflictChoiceText.DescribeUploadChoices(file, text).ToArray();
+            Assert.HasCount(3, choices);
+            foreach (string action in new[] { "Retry", "DeleteLocal", "DeleteRemote" })
+            {
+                string line = choices.Single(value => value.StartsWith(text.LeftToRight(action), StringComparison.Ordinal));
+                StringAssert.Contains(line, text.Strings["Conflict.Action." + action]);
+                StringAssert.Contains(line, text.Strings["Conflict.Confirm" + action]);
+            }
+            Assert.IsEmpty(ConflictChoiceText.DescribeUploadChoices(missing, text));
+            foreach (var restricted in new[] { unbound, directory })
+                StringAssert.Contains(ConflictChoiceText.DescribeUploadChoices(restricted, text).Single(), text.Strings["Conflict.ConfirmRetry"]);
+        }
         Assert.IsEmpty((await Read(default)).Actions!);
     }
 

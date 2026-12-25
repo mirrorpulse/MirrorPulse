@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$Family,
     [Parameter(Mandatory)][ValidateSet('standard', 'sample-drive')][string]$Edition,
-    [Parameter(Mandatory)][guid]$ConflictId
+    [Parameter(Mandatory)][guid]$ConflictId,
+    [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,12 @@ $uri = [uri]("mirrorpulse-$Edition" + '://conflict/' + $ConflictId.ToString('D')
 $installed = Get-AppxPackage | Where-Object PackageFamilyName -CEQ $Family
 if (@($installed).Count -ne 1) { throw 'Expected one installed edition for conflict activation.' }
 $expectedImage = Join-Path $installed.InstallLocation 'MirrorPulse.App.exe'
+$resources = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$CurrentLanguage/Resources.resw"))
+$missing = @($resources.root.data | Where-Object name -CEQ 'Conflict.Missing')
+if ($missing.Count -ne 1 -or !$missing[0].value) { throw 'Missing localized conflict status.' }
+$expectedDetail = $ConflictId.ToString('D')
+if ($CurrentLanguage -ceq 'ar-SA') { $expectedDetail = [string][char]0x2066 + $expectedDetail + [char]0x2069 }
+$stage = 'No matching window'
 $launch = [Windows.System.Launcher]::LaunchUriAsync($uri, $options)
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -ceq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and
@@ -40,11 +47,12 @@ do {
         $detail = Find-ConflictControl $window 'ConflictDetail'
         $title = Find-ConflictControl $window 'ConflictTitle'
         $history = Find-ConflictControl $window 'ConflictHistory'
-        if ($title -and $title.Current.Name -ceq 'Conflict unavailable' -and $history -and
-            $detail -and $detail.Current.Name -ceq $ConflictId.ToString('D')) {
+        $stage = "title=$([bool]$title) history=$([bool]$history) detail=$([bool]$detail) exactId=$($detail -and $detail.Current.Name -ceq $expectedDetail)"
+        if ($title -and $title.Current.Name -ceq $missing[0].value -and $history -and
+            $detail -and $detail.Current.Name -ceq $expectedDetail) {
             return $app.Id
         }
     }
     Start-Sleep -Milliseconds 250
 } while ([DateTime]::UtcNow -lt $deadline)
-throw 'The installed edition did not show the selected conflict ID in its conflict center.'
+throw "The installed edition did not show the selected conflict ID in its conflict center ($CurrentLanguage, $stage)."

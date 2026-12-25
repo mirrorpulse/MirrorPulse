@@ -259,11 +259,8 @@ public sealed partial class NotificationsPage : Page
     }
 
     private static string ConfirmationText(MirrorPulseConflictAction action, MirrorPulseControlConflict row,
-        ConflictResolveArguments request) => action switch
+        ConflictResolveArguments request) => ConflictChoiceText.UploadConsequence(action.ToString(), AppLanguage.Text) ?? action switch
         {
-            MirrorPulseConflictAction.DeleteLocal => AppLanguage.Get("Conflict.ConfirmDeleteLocal"),
-            MirrorPulseConflictAction.DeleteRemote => AppLanguage.Get("Conflict.ConfirmDeleteRemote"),
-            MirrorPulseConflictAction.Retry => AppLanguage.Get("Conflict.ConfirmRetry"),
             MirrorPulseConflictAction.KeepBoth when row.DirectoryArchive => AppLanguage.Get("Conflict.ConfirmArchiveDirectory"),
             MirrorPulseConflictAction.KeepBoth when request.PreservedSide is { } side =>
                 AppLanguage.Format("Conflict.ConfirmArchiveSide", SideLabel(side.ToString())),

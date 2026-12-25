@@ -44,7 +44,7 @@ namespace MirrorPulse.Testing {
 
         [DllImport("shell32.dll", ExactSpelling = true)]
         private static extern int Shell_NotifyIconGetRect(ref IconIdentity icon, out Rect rect);
-        [DllImport("shell32.dll", EntryPoint="Shell_NotifyIconW", CharSet=CharSet.Unicode, ExactSpelling=true)]
+        [DllImport("shell32.dll", EntryPoint="Shell_NotifyIconW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool ShellNotifyIcon(uint message, ref NotifyIconData data);
         [DllImport("user32.dll", EntryPoint="LoadIconW", ExactSpelling=true)]
@@ -85,11 +85,13 @@ namespace MirrorPulse.Testing {
                 Window = window, Id = 1, Flags = 7, Callback = 0x8001,
                 Icon = LoadIcon(IntPtr.Zero, new IntPtr(32512)), Tip = "MirrorPulse acceptance control",
                 Info = "", InfoTitle = "" };
-            if (data.Icon == IntPtr.Zero) return false;
+            if (data.Icon == IntPtr.Zero) throw new InvalidOperationException("Missing reference icon.");
             bool added = ShellNotifyIcon(0, ref data);
+            LastRegistrationError = added ? 0 : Marshal.GetLastWin32Error();
             if (added) ShellNotifyIcon(2, ref data);
             return added;
         }
+        public static int LastRegistrationError { get; private set; }
 
         public static bool Click(Point point, bool right) {
             if (!SetPhysicalCursorPos(point.X, point.Y)) return false;
@@ -211,11 +213,20 @@ try {
     $taskbar = Get-ExplorerTaskbar
     $initialRegistration = Test-NotificationRegistration
     if (!$initialRegistration) {
+        $taskbarRoot = $ui::FromHandle($taskbar.Window)
+        $buttons = $taskbarRoot.FindAll($scope, [System.Windows.Automation.PropertyCondition]::new(
+            $ui::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
+        $policy = foreach ($hive in 'HKCU:', 'HKLM:') {
+            $path = "$hive\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"
+            $hidden = Get-ItemPropertyValue -LiteralPath $path -Name NoTrayItemsDisplay -ErrorAction SilentlyContinue
+            [bool]$hidden
+        }
+        [Console]::Error.WriteLine("Shell probe: code=$($native::LastRegistrationError) taskbarButtons=$($buttons.Count) hiddenByPolicy=$($policy -join ',') OS=$([Environment]::OSVersion.Version)")
         [Console]::Error.WriteLine('The independent notification probe failed before interaction. Restarting the hosted taskbar.')
         $taskbar = Restart-TestTaskbar $taskbar
         $deadline = [DateTime]::UtcNow.AddSeconds(20)
         while (!(Test-NotificationRegistration)) {
-            if ([DateTime]::UtcNow -ge $deadline) { throw 'The replacement taskbar refused independent notification registration.' }
+            if ([DateTime]::UtcNow -ge $deadline) { throw "The replacement taskbar refused independent notification registration (code $($native::LastRegistrationError))." }
             Start-Sleep -Milliseconds 500
         }
     }

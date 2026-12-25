@@ -791,6 +791,8 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                         text.Format("Conflict.RemoteRevision", selected.RemoteRevision is { } remoteRevision ? text.LeftToRight(remoteRevision) : unknownRevision) + Environment.NewLine +
                         text.Format("Cli.ConflictAvailableActions", string.Join(", ", (selected.Actions ?? []).Select(text.LeftToRight)));
                     if (selected.Snapshot is { } snapshot) human += Environment.NewLine + text.Format("Cli.ConflictSnapshot", text.LeftToRight(snapshot));
+                    foreach (string choice in ConflictChoiceText.DescribeUploadChoices(selected, text))
+                        human += Environment.NewLine + choice;
                     foreach (string reason in ConflictChoiceText.DescribeUnavailable(selected, text))
                         human += $"\n{reason}";
                     if (selected.DirectoryArchive)
