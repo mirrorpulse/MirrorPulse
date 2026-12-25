@@ -141,6 +141,29 @@ function Test-TrayTarget($Point, $Taskbar) {
     return $false
 }
 
+function Restart-TestTaskbar($Taskbar) {
+    $shell = [Diagnostics.Process]::GetProcessById($Taskbar.ProcessId)
+    try {
+        if ($shell.SessionId -ne $process.SessionId -or $shell.Path -ine (Join-Path $env:windir 'explorer.exe')) {
+            throw 'Unexpected taskbar owner.'
+        }
+        Stop-Process -InputObject $shell -ErrorAction Stop
+        if (!$shell.WaitForExit(10000)) { throw 'The original Explorer instance did not stop.' }
+    } finally { $shell.Dispose() }
+    if ($native::FindWindow('Shell_TrayWnd',$null) -eq [IntPtr]::Zero) {
+        Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -WindowStyle Hidden
+    }
+    Get-ExplorerTaskbar -Previous $Taskbar.ProcessId
+}
+
+function Test-NotificationRegistration {
+    $control = [System.Windows.Forms.NativeWindow]::new()
+    try {
+        $control.CreateHandle([System.Windows.Forms.CreateParams]::new())
+        $native::ProbeShellRegistration($control.Handle)
+    } finally { $control.DestroyHandle() }
+}
+
 function Open-EditionFromTray($Taskbar, [bool]$RightButton) {
     $point = [MirrorPulse.Testing.TrayDesktop+Point]::new()
     $until = [DateTime]::UtcNow.AddSeconds(16)
@@ -186,6 +209,16 @@ try {
     if ($process.ProcessName -cne 'MirrorPulse.App' -or $native::GetWindowThreadProcessId($window,[ref]$windowOwner) -eq 0 -or
         $windowOwner -ne $ProcessId) { throw 'The tray check does not own the expected application window.' }
     $taskbar = Get-ExplorerTaskbar
+    $initialRegistration = Test-NotificationRegistration
+    if (!$initialRegistration) {
+        [Console]::Error.WriteLine('The independent notification probe failed before interaction. Restarting the hosted taskbar.')
+        $taskbar = Restart-TestTaskbar $taskbar
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        while (!(Test-NotificationRegistration)) {
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'The replacement taskbar refused independent notification registration.' }
+            Start-Sleep -Milliseconds 500
+        }
+    }
     if (!$process.CloseMainWindow()) { throw 'The test could not close the app window.' }
     $until = [DateTime]::UtcNow.AddSeconds(10)
     while ($native::IsWindowVisible($window) -and !$process.HasExited -and [DateTime]::UtcNow -lt $until) {
@@ -197,18 +230,10 @@ try {
     if (!$native::IsIconic($window)) { throw 'Minimization did not reach the app window.' }
     Open-EditionFromTray $taskbar $true
 
-    $shell = [Diagnostics.Process]::GetProcessById($taskbar.ProcessId)
-    try {
-        Stop-Process -InputObject $shell -ErrorAction Stop
-        if (!$shell.WaitForExit(10000)) { throw 'The original Explorer instance did not stop.' }
-    } finally { $shell.Dispose() }
-    if ($native::FindWindow('Shell_TrayWnd',$null) -eq [IntPtr]::Zero) {
-        Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -WindowStyle Hidden
-    }
-    $restarted = Get-ExplorerTaskbar -Previous $taskbar.ProcessId
+    $restarted = Restart-TestTaskbar $taskbar
     [void]$native::ShowWindow($window,6)
     Open-EditionFromTray $restarted $false
-    [ordered]@{left=$true;right=$true;explorerRestarted=$true;processId=$ProcessId;dpi=$native::GetDpiForWindow($window)} |
+    [ordered]@{left=$true;right=$true;initialRegistration=$initialRegistration;explorerRestarted=$true;processId=$ProcessId;dpi=$native::GetDpiForWindow($window)} |
         ConvertTo-Json -Compress
 } finally {
     if ($rememberedPointer) { [void]$native::SetPhysicalCursorPos($initialPointer.X,$initialPointer.Y) }

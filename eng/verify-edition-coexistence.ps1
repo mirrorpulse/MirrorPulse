@@ -987,7 +987,19 @@ $directProfile
         $evidence.phase = 'Standard edition first direct file edit'
         [IO.File]::WriteAllText($firstFile, 'Edited from the standard sync folder')
         $until = [DateTime]::UtcNow.AddSeconds(90)
-        while ([IO.File]::ReadAllText($originalFile) -cne 'Edited from the standard sync folder') {
+        # Local stages the previous file for recovery before renaming the candidate.
+        # Allow both renames while sampling and still require exact bytes by the deadline.
+        while ($true) {
+            try {
+                $stream = [IO.File]::Open($originalFile, 'Open', 'Read', [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
+                try {
+                    $reader = [IO.StreamReader]::new($stream)
+                    try { $observedBytes = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($observedBytes -ceq 'Edited from the standard sync folder') { break }
+            } catch [IO.IOException] {
+                if (($_.Exception.HResult -band 0xffff) -notin @(2,32,33)) { throw }
+            }
             if ([DateTime]::UtcNow -ge $until) {
                 . (Join-Path $PSScriptRoot 'cli-transfer-failure-observations.ps1')
                 $observation = @{ CliPath=$standard.AliasPath; SourceSha=$sourceSha; RunId=$env:GITHUB_RUN_ID
