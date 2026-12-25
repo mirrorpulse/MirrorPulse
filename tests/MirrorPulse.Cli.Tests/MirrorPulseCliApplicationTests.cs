@@ -207,6 +207,24 @@ public sealed class MirrorPulseCliApplicationTests
     }
 
     [TestMethod]
+    [DataRow("en-US", "requires")]
+    [DataRow("ar-SA", "يتطلب")]
+    [DataRow("zh-CN", "桌面版")]
+    [DataRow("fr-FR", "nécessite")]
+    [DataRow("es-ES", "requiere")]
+    [DataRow("ru-RU", "настольная")]
+    public async Task PlatformErrorPreservesRequirementsInEachLanguage(string language, string expected)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exitCode = await MirrorPulseCliApplication.RunAsync(
+            ["--language", language, "status"], output, error, new FakeHostOperations(), () => false);
+        Assert.AreEqual(8, exitCode);
+        foreach (string part in new[] { expected, Core.ProductInfo.Name, "24H2", "26100", "ARM64", "x64" })
+            StringAssert.Contains(error.ToString(), part);
+    }
+
+    [TestMethod]
     public async Task BuildMetadataRemainsReadableOnUnsupportedPlatforms()
     {
         foreach (string command in new[] { "--help", "--version", "help", "version" })

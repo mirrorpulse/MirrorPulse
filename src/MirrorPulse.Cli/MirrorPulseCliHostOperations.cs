@@ -514,6 +514,14 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     catch (MirrorPulseControlException exception)
                     {
                         var problem = exception.Error;
+                        if (!json)
+                        {
+                            string id = text.LeftToRight(initializationId.ToString("D"));
+                            string reason = ControlMessageText.Describe(problem.Code, text);
+                            await errorWriter.WriteLineAsync($"{reason} {text.Format("Operation.CompletionUnconfirmed", id)}")
+                                .ConfigureAwait(false);
+                            return MirrorPulseCliExitCodeMapper.From(problem);
+                        }
                         throw new MirrorPulseControlException(new(problem.Code,
                             $"{problem.Message} Initialization operation: {initializationId:D}.", problem.Category,
                             problem.Retryable, problem.DiagnosticId), exception.RequestId);

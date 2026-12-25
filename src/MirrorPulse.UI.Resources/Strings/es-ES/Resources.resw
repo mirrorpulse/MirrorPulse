@@ -321,6 +321,12 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>Revisa los cambios pendientes y el registro de la carpeta antes de reintentar.</value>
   </data>
+  <data name="Error.Platform" xml:space="preserve">
+    <value>{0} requiere una versión de escritorio de Windows 11 con soporte de Microsoft, 24H2 (compilación 26100) o posterior, en x64 o ARM64. No se admiten Windows 10 ni Windows Server.</value>
+  </data>
+  <data name="Error.InvalidResponse" xml:space="preserve">
+    <value>Host devolvió una respuesta no válida.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>No se pudo completar la operación.</value>
   </data>

@@ -97,7 +97,8 @@ public static class MirrorPulseCliOutputFormatter
             return;
         }
 
-        string human = error is LocalizedOutput { Text.Locale.Value: not "en-US" } selected
+        string human = error is LocalizedOutput selected &&
+            (selected.Text.Locale.Value != "en-US" || code is "mp.platform.unsupported" or "mp.control.invalidResponse")
             ? ControlMessageText.Describe(code, selected.Text) : message;
         await error.WriteLineAsync(human).ConfigureAwait(false);
     }

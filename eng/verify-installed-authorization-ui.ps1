@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][int]$ProcessId,
+    [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
     [Parameter(Mandatory)][ValidateSet('Create', 'Renew')][string]$Action
 )
 
@@ -53,12 +54,19 @@ try {
         (Find-Control $Id).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
     }
 
-    function Wait-Status([string]$Name) {
-        $null = Wait-Control ($elementType::NameProperty) $Name
+    $path = Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$CurrentLanguage/Resources.resw"
+    $resources = [xml][IO.File]::ReadAllText((Resolve-Path -LiteralPath $path).Path)
+    function Get-AuthorizationLabel([string]$Key) {
+        $entry = @($resources.root.data | Where-Object name -CEQ $Key)
+        if ($entry.Count -ne 1 -or !$entry[0].value) { throw "Missing $Key for $CurrentLanguage." }
+        [string]$entry[0].value
+    }
+    function Wait-Status([string]$Key) {
+        $null = Wait-Control ($elementType::NameProperty) (Get-AuthorizationLabel $Key)
     }
 
     $account = 'Synthetic desktop account'
-    if ($Action -ceq 'Create') {
+    if ($Action -ceq 'Create' -or $CurrentLanguage -cne 'en-US') {
         Invoke-Control 'ShellAdapters'
         $null = Find-Control 'AdapterSearch'
         Invoke-Control 'AdapterCatalogRefresh'
@@ -69,7 +77,7 @@ try {
         $emptyCondition = [System.Windows.Automation.PropertyCondition]::new($elementType::AutomationIdProperty,'AdapterSearchEmpty')
         do {
             $empty = $window.FindFirst($descendants,$emptyCondition)
-            if ($empty -and !$empty.Current.IsOffscreen -and $empty.Current.Name -ceq 'No matches. Try another name, version or folder.' -and
+            if ($empty -and !$empty.Current.IsOffscreen -and $empty.Current.Name -ceq (Get-AuthorizationLabel 'Adapters.NoMatches') -and
                 $search.Current.Value -ceq 'no-such-adapter') { break }
             if ([DateTime]::UtcNow -ge $deadline) { throw 'The installed search did not report the empty result for the signed catalog.' }
             Start-Sleep -Milliseconds 150
@@ -79,6 +87,8 @@ try {
         $expander = $package.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
         $expander.Collapse()
         $expander.Expand()
+    }
+    if ($Action -ceq 'Create') {
         Invoke-Control 'AdapterInstanceCreate'
         (Read-ValuePattern 'AdapterField.account').SetValue($account)
         (Read-ValuePattern 'AdapterInstanceName').SetValue('Authorization desktop fixture')
@@ -86,9 +96,9 @@ try {
         Invoke-Control 'AdapterCallback.desktop-authorize.Start'
         $null = Find-Control 'AdapterCallback.desktop-authorize.Cancel'
         Invoke-Control 'AdapterInstanceSave'
-        Wait-Status 'Finish or cancel the pending authorization before saving.'
+        Wait-Status 'Authorization.FinishBeforeSaving'
         Invoke-Control 'AdapterCallback.desktop-authorize.Cancel'
-        Wait-Status 'Authorization cancelled.'
+        Wait-Status 'Authorization.Cancelled'
     } else {
         Invoke-Control 'AdapterInstanceConfigure'
         if ((Read-ValuePattern 'AdapterField.account').Current.Value -cne $account) {
@@ -98,7 +108,7 @@ try {
 
     Invoke-Control 'AdapterCallback.desktop-authorize.Start'
     Invoke-Control 'AdapterCallback.desktop-authorize.Check'
-    Wait-Status 'Authorization is ready. Save to apply it.'
+    Wait-Status 'Authorization.Ready'
     Invoke-Control 'AdapterInstanceSave'
     $null = Find-Control 'AdapterInstanceConfigure'
     Write-Output "Verified $Action through the installed authorization form."

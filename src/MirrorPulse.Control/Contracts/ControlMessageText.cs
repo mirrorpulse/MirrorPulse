@@ -1,4 +1,5 @@
 using MirrorPulse.Adapter.Sdk;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Localization;
 
@@ -11,8 +12,11 @@ public static class ControlMessageText
     {
         ArgumentNullException.ThrowIfNull(code);
         ArgumentNullException.ThrowIfNull(text);
+        if (code == "mp.platform.unsupported")
+            return text.Format("Error.Platform", text.LeftToRight(ProductInfo.Name));
         string key = code switch
         {
+            "mp.control.invalidResponse" => "Error.InvalidResponse",
             MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists => "Error.FirstDeployment",
             MirrorPulseControlErrorCodes.StaleAdapterConfiguration => "Error.Stale",
             MirrorPulseControlErrorCodes.ProtectedRootRenameRequired => "Error.ProtectedRename",

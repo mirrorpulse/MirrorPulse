@@ -979,7 +979,7 @@ $directProfile
         $memberPath = "$label/first-file.txt"
         $before = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
         if ($before.rootId -cne $final.roots[0].rootId -or $before.contentAvailability -cne 'FullyAvailable' -or
-            $before.memberId -cnotmatch '^[a-fA-F0-9-]{36}$') {
+            $before.memberId -cnotmatch '^[a-fA-F0-9-]{36}$' -or !$before.nativeItemId) {
             throw 'The freshly hydrated file did not have registered, fully resident namespace membership.'
         }
         $evidence.standardFirstUse.memberBeforeWrite = @{ memberId=$before.memberId; rootId=$before.rootId
@@ -1021,6 +1021,27 @@ $directProfile
             Start-Sleep -Milliseconds 300
         }
         $evidence.standardFirstUse.editedBytesReachedLocalSource = $true
+        $evidence.phase = 'Verify the first edit retained the original file and deployment'
+        $until = [DateTime]::UtcNow.AddSeconds(45)
+        do {
+            $after = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
+            $evidence.standardFirstUse.memberAfterWrite = @{ memberId=$after.memberId; rootId=$after.rootId
+                nativeItemId=$after.nativeItemId; contentAvailability=$after.contentAvailability }
+            if ($after.memberId -cne $before.memberId -or $after.rootId -cne $before.rootId -or
+                ($after.nativeItemId -and $after.nativeItemId -cne $before.nativeItemId)) {
+                throw 'The first edit changed the registered file identity.'
+            }
+            if ($after.nativeItemId -and $after.contentAvailability -ceq 'FullyAvailable') { break }
+            if ([DateTime]::UtcNow -ge $until) { throw 'The edited file did not regain its resident placeholder identity.' }
+            Start-Sleep -Milliseconds 500
+        } while ($true)
+        $rechecked = Invoke-EditionCli $standard @('--no-start','adapter','list')
+        if (@($rechecked.instances).Count -ne 1 -or @($rechecked.roots).Count -ne 1 -or
+            $rechecked.instances[0].installId -cne $localEntry.installId -or $rechecked.roots[0].rootId -cne $before.rootId -or
+            [IO.File]::ReadAllText($firstFile) -cne 'Edited from the standard sync folder') {
+            throw 'The edited bytes or the original deployment did not survive confirmation.'
+        }
+        $evidence.standardFirstUse.confirmedEditReadBack = $true
         if ((Get-EditionHost $custom) -ne $custom.HostId) { throw 'The standard setup disturbed the custom edition.' }
         $evidence.standardFirstUse.customStillRunning = $true
     }

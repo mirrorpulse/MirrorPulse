@@ -321,6 +321,12 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>Перед повтором проверьте ожидающие изменения и регистрацию папки.</value>
   </data>
+  <data name="Error.Platform" xml:space="preserve">
+    <value>Для работы {0} нужна поддерживаемая Microsoft настольная версия Windows 11 24H2 (сборка 26100) или новее для x64 или ARM64. Windows 10 и Windows Server не поддерживаются.</value>
+  </data>
+  <data name="Error.InvalidResponse" xml:space="preserve">
+    <value>Host вернул недопустимый ответ.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>Не удалось выполнить операцию.</value>
   </data>

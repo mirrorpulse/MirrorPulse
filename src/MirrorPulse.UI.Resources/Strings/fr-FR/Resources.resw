@@ -321,6 +321,12 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>Vérifiez les modifications en attente et l’inscription du dossier avant de réessayer.</value>
   </data>
+  <data name="Error.Platform" xml:space="preserve">
+    <value>{0} nécessite une édition de bureau de Windows 11 prise en charge par Microsoft, version 24H2 (build 26100) ou ultérieure, sur x64 ou ARM64. Windows 10 et Windows Server ne sont pas pris en charge.</value>
+  </data>
+  <data name="Error.InvalidResponse" xml:space="preserve">
+    <value>La réponse de Host est incorrecte.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>L’opération n’a pas pu aboutir.</value>
   </data>

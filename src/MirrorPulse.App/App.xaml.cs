@@ -2,6 +2,8 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
+using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Host;
@@ -59,12 +61,14 @@ public partial class App : Application
             var close = new Button { Content = AppLanguage.Get("Common.Close") };
             var unsupported = _unsupportedWindow = new Window
             {
-                Title = "MirrorPulse",
+                Title = ProductInfo.Name,
                 Content = new StackPanel
                 {
+                    Language = AppLanguage.Text.Locale.Value,
+                    FlowDirection = AppLanguage.Text.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
                     Padding = new Thickness(32),
                     Spacing = 16,
-                    Children = { new TextBlock { Text = MirrorPulsePlatform.Requirement,
+                    Children = { new TextBlock { Text = ControlMessageText.Describe("mp.platform.unsupported", AppLanguage.Text),
                         TextWrapping = TextWrapping.Wrap }, close },
                 },
             };

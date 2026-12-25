@@ -124,13 +124,34 @@ function Invoke-InstalledAuthorization($Edition) {
             throw 'The created authorization did not survive Host restart intact.'
         }
         $evidence.authorization.reopened = $true
-        $evidence.authorization.phase = 'Reauthorize'
-        & powershell.exe -NoLogo -NoProfile -NonInteractive -File $ui -ProcessId $Edition.WindowId -Action Renew | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'The installed callback did not complete reauthorization.' }
-        $renewed = Read-AuthorizedDeployment
-        if ($renewed.id -cne $original.id -or $renewed.rootId -cne $original.rootId -or
-            $renewed.revision -ceq $original.revision -or $renewed.credential -ceq $original.credential) {
-            throw 'Reauthorization changed the deployment or did not advance its credential revision.'
+        $current = 'en-US'
+        $navigation = Join-Path $PSScriptRoot 'verify-installed-navigation.ps1'
+        $evidence.authorization.renewalLanguages = @()
+        foreach ($next in 'zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System') {
+            $evidence.authorization.phase = "Reauthorize in $current"
+            $previous = Read-AuthorizedDeployment
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $ui -ProcessId $Edition.WindowId -Action Renew -CurrentLanguage $current | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'The installed callback did not complete reauthorization.' }
+            $renewed = Read-AuthorizedDeployment
+            if ($renewed.id -cne $original.id -or $renewed.rootId -cne $original.rootId -or
+                $renewed.revision -ceq $previous.revision -or $renewed.credential -ceq $previous.credential) {
+                throw 'Reauthorization changed the deployment or did not advance its credential revision.'
+            }
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId -CurrentLanguage $current -SetDisplayLanguage $next
+            if ($LASTEXITCODE -ne 0) { throw 'Could not switch authorization language.' }
+            Stop-EditionFromWindow $Edition -CurrentLanguage $current
+            & dotnet $probeAssembly --desktop-authorization-finish $syncRoot $dataRoot $receipt.installId $previous.credential | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'Credential rotation left an obsolete credential or lost the new one.' }
+            $null = Invoke-EditionCli $Edition @('status')
+            Wait-AuthorizationHost
+            $Edition.WindowId = Start-EditionWindow $Edition
+            $restored = Read-AuthorizedDeployment
+            if ($restored.id -cne $renewed.id -or $restored.rootId -cne $renewed.rootId -or
+                $restored.revision -cne $renewed.revision -or $restored.credential -cne $renewed.credential) {
+                throw 'The renewed deployment did not survive a language restart.'
+            }
+            $evidence.authorization.renewalLanguages += $current
+            $current = $next
         }
         $evidence.authorization.phase = 'Verify protected edition storage'
         Stop-AuthorizationHost

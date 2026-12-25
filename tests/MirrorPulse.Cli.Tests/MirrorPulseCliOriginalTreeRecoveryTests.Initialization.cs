@@ -76,7 +76,10 @@ public sealed partial class MirrorPulseCliOriginalTreeRecoveryTests
     }
 
     [TestMethod]
-    public async Task AFailedInitializationResponseStillReportsTheGeneratedRetryHandle()
+    [DataRow("--json")]
+    [DataRow("ar-SA")]
+    [DataRow("en-US")]
+    public async Task AFailedInitializationResponseStillReportsTheGeneratedRetryHandle(string mode)
     {
         Guid? received = null; var dispatcher = new MirrorPulseControlDispatcher();
         dispatcher.Register<NamespaceProtectionInitializeArguments, MirrorPulseControlNamespaceInitialization>(
@@ -88,9 +91,13 @@ public sealed partial class MirrorPulseCliOriginalTreeRecoveryTests
         await WithPipeAsync(dispatcher, async operations =>
         {
             using var output = new StringWriter(); using var error = new StringWriter();
-            Assert.AreNotEqual(0, await RunAsync(operations, "initialize", [], output, error));
+            string[] options = mode == "--json" ? ["--json"] : ["--language", mode];
+            Assert.AreNotEqual(0, await MirrorPulseCliApplication.RunAsync(
+                ["--no-start", .. options, "namespace", "protection", "initialize"], output, error, operations, () => true));
             Guid retryId = received ?? throw new AssertFailedException("The Host did not receive an operation ID.");
             StringAssert.Contains(error.ToString(), retryId.ToString("D"));
+            if (mode == "ar-SA")
+                StringAssert.Contains(error.ToString(), $"\u2066{retryId:D}\u2069");
             Assert.AreEqual(string.Empty, output.ToString());
         });
     }
