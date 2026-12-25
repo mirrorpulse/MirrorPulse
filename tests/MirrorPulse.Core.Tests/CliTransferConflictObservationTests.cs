@@ -7,6 +7,7 @@ public sealed class CliTransferConflictObservationTests
 {
     [TestMethod]
     [DataRow("valid")]
+    [DataRow("installed")]
     [DataRow("mixed")]
     [DataRow("bounded")]
     [DataRow("invalid")]
@@ -54,10 +55,12 @@ public sealed class CliTransferConflictObservationTests
                 if($Scenario -ceq 'oversized'){$value='x'*1048577}
                 [IO.File]::WriteAllText($input,$value)
                 if($Scenario -ceq 'failed'){[IO.File]::WriteAllText((Join-Path $Directory 'fail'),'')}
-                $result=Get-CliTransferConflictObservations -CliPath $cli
+                $installed=$Scenario -ceq 'installed'
+                $result=Get-CliTransferConflictObservations -CliPath $cli -Installed:$installed
                 if([IO.File]::ReadAllText((Join-Path $Directory 'calls.txt')) -cne '1'){throw 'Exactly one public read-only query is allowed.'}
                 $arguments=@(Get-Content $capture -Raw|ConvertFrom-Json)
-                if([string]::Join('|',$arguments) -cne '--json|--developer-mode|--no-start|--timeout|5|conflict|list'){throw 'Only the bounded non-starting conflict list query is allowed.'}
+                $expected=if($installed){'--json|--no-start|--timeout|5|conflict|list'}else{'--json|--developer-mode|--no-start|--timeout|5|conflict|list'}
+                if([string]::Join('|',$arguments) -cne $expected){throw 'Only the bounded non-starting conflict list query is allowed.'}
                 $json=$result|ConvertTo-Json -Depth 6 -Compress
                 if($json.Contains('PRIVATE_TEST_SENTINEL') -or $json.Contains($Directory)){throw 'Private path, revision, message or cursor escaped.'}
                 if($Scenario -cin @('invalid','oversized','failed')){

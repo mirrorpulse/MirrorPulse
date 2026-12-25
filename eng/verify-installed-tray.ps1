@@ -174,9 +174,9 @@ function Open-EditionFromTray($Taskbar, [bool]$RightButton) {
     try {
         $control.CreateHandle([System.Windows.Forms.CreateParams]::new())
         $referenceAdded = $native::ProbeShellRegistration($control.Handle)
-        Write-Host "Independent notification registration: $referenceAdded"
+        [Console]::Error.WriteLine("Independent notification registration: $referenceAdded")
     } catch {
-        Write-Host "Independent notification registration unavailable: $($_.Exception.GetType().Name)"
+        [Console]::Error.WriteLine("Independent notification registration unavailable: $($_.Exception.GetType().Name)")
     } finally { $control.DestroyHandle() }
     throw "The registered notification icon was not found in the taskbar or its overflow (HRESULT $($status.ToString('X8')))."
 }

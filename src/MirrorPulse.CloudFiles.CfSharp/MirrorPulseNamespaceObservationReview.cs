@@ -56,8 +56,19 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             ? NamespaceReviewResult.MemberRemoteMismatch : NamespaceReviewResult.MemberVerified;
     }
 
-    internal async ValueTask<bool> IsRegisteredAsync(RootId root, string path, bool directory, string? previous, CancellationToken token) =>
-        await ReviewAsync(root, path, directory, previous, token).ConfigureAwait(false) == NamespaceReviewResult.MemberVerified;
+    internal async ValueTask<bool> IsRegisteredForRescanAsync(RootId root, string path, bool directory,
+        CloudItemState? baseline, CloudLocalFileBinding? discovered, CancellationToken token) =>
+        await ReviewAsync(root, path, directory, null, token, rescanBaseline: baseline, discovered: discovered)
+            .ConfigureAwait(false) == NamespaceReviewResult.MemberVerified;
+
+    // A full inventory has its own current-object proof. A notification with no
+    // item association cannot authorize an upload or supply a revision.
+    internal static bool MatchesOrdinaryRescan(MirrorPulseNamespaceMemberInspection observed,
+        MirrorPulseNamespaceMemberIdentity identity, CloudItemState baseline, CloudLocalFileBinding discovered) =>
+        observed.MemberId == identity.MemberId && observed.RegisteredBinding is { } registered &&
+        registered.VolumeSerialNumber == discovered.VolumeSerialNumber &&
+        registered.SyncRootFileId == discovered.SyncRootFileId && registered.LocalFileId == discovered.LocalFileId &&
+        MatchesOrdinaryUpdate(observed, identity, baseline, baseline.ItemId);
 
     // CfSharp creation and conversion rows may omit the scalar local index.
     // The inspector independently matched the complete registered volume/root/file
@@ -84,7 +95,8 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
 
     internal async ValueTask<NamespaceReviewResult> ReviewAsync(RootId root, string path, bool directory, string? previous,
         CancellationToken token, MirrorPulseWorkerChangeCommand? update = null, ICloudStateStore? store = null,
-        IReadOnlyList<MirrorPulseWorkerChangeCommand>? moves = null)
+        IReadOnlyList<MirrorPulseWorkerChangeCommand>? moves = null, CloudItemState? rescanBaseline = null,
+        CloudLocalFileBinding? discovered = null)
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return NamespaceReviewResult.MemberUnavailable;
         try
@@ -94,6 +106,10 @@ internal sealed class MirrorPulseNamespaceObservationReview(CloudFileSystem file
             var location = await catalog.ReadNamespaceMemberLocationAsync(observed.MemberId, token).ConfigureAwait(false);
             var identity = await catalog.ReadNamespaceMemberIdentityAsync(observed.MemberId, token).ConfigureAwait(false);
             var result = Compare(observed, root, path, directory, location, identity);
+            if (result == NamespaceReviewResult.MemberNativeAbsent && update is null && previous is null &&
+                rescanBaseline is not null && discovered is not null &&
+                MatchesOrdinaryRescan(observed, identity, rescanBaseline, discovered))
+                return NamespaceReviewResult.MemberVerified;
             if (result == NamespaceReviewResult.MemberNativeAbsent && observed.OrdinaryFileId is not null &&
                 update is { ItemId: null })
                 return NamespaceReviewResult.MemberOrdinaryUnbound;

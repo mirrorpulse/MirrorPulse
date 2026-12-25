@@ -3,8 +3,9 @@
 function Get-CliTransferConflictObservations {
     param([Parameter(Mandatory)][string]$CliPath, [switch]$Installed)
     $result=[ordered]@{observationUnavailable=$true;exitCode=$null;count=$null;truncated=$null;moreAvailable=$null;items=@()}
-    $connection = @('--json','--no-start','--timeout','5')
+    $connection = @('--json')
     if (!$Installed) { $connection += '--developer-mode' }
+    $connection += @('--no-start','--timeout','5')
     try {
         $raw=(& $CliPath @connection conflict list 2>$null|Out-String).Trim()
         $result.exitCode=$LASTEXITCODE

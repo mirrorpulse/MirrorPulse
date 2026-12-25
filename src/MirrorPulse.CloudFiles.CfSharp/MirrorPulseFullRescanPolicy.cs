@@ -82,13 +82,19 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
         }
         IReadOnlyList<CloudItemState> known;
         HashSet<Guid> pendingMoves = [];
+        HashSet<Guid> ordinaryCandidates = [];
         await using (ICloudStateTransaction transaction = await state.OpenStore.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
             known = await transaction.Items.ListSubtreeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+            if (transaction.Operations is ICloudOperationJournalPaging)
+                ordinaryCandidates = known.Where(item => !item.IsTombstone && item.Kind == CloudItemKind.File &&
+                    !string.IsNullOrWhiteSpace(item.RemoteRevision) && observations.TryGetValue(NormalizePath(item.RelativePath), out var current) &&
+                    !current.Snapshot.IsPlaceholder && current.Snapshot.LocalBinding is not null).Select(item => item.ItemId).ToHashSet();
             var candidates = known.Where(item => !item.IsTombstone && item.Kind == CloudItemKind.File && !string.IsNullOrEmpty(item.RemoteRevision) &&
                 observations.TryGetValue(NormalizePath(item.RelativePath), out var current) && current.Snapshot is
                 { IsPlaceholder: true, SynchronizationState: CloudSynchronizationState.NotInSync } && current.Snapshot.ItemId == item.ItemId)
                 .Select(item => item.ItemId).ToHashSet();
+            candidates.UnionWith(ordinaryCandidates);
             if (candidates.Count > 0 && transaction.Operations is ICloudOperationJournalPaging journal)
             {
                 long through = await journal.GetHighWaterSequenceAsync(cancellationToken).ConfigureAwait(false);
@@ -97,8 +103,12 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 {
                     var page = await journal.ReadPageAsync(after, through, 256, cancellationToken).ConfigureAwait(false);
                     foreach (var row in page.Operations)
+                    {
+                        if (row.ItemId is { } original && row.Kind is CloudStateOperationKind.Move or CloudStateOperationKind.Delete or CloudStateOperationKind.Create)
+                            ordinaryCandidates.Remove(original);
                         if (row.Kind == CloudStateOperationKind.Move && row.ItemId is { } id && candidates.Remove(id))
                             pendingMoves.Add(id);
+                    }
                     if (!page.HasMore) break;
                     if (page.LastScannedSequence <= after || page.LastScannedSequence >= through)
                         throw new InvalidDataException("The pending Move journal scan did not advance within its exact boundary.");
@@ -128,8 +138,10 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             cancellationToken.ThrowIfCancellationRequested();
             MirrorPulseRoutedItem route = router.ResolvePath(path);
             if (blockedDirectories.Any(parent => path.StartsWith(parent, StringComparison.OrdinalIgnoreCase))) continue;
-            if (_review is not null && !await _review.IsRegisteredAsync(router.GetRegistration(route.InstanceId, route.RootKey).RootId,
-                path, observation.Item.Kind == CloudItemKind.Directory, null, cancellationToken).ConfigureAwait(false))
+            previous.TryGetValue(path, out CloudItemState? prior);
+            var ordinaryBaseline = prior is not null && ordinaryCandidates.Contains(prior.ItemId) ? prior : null;
+            if (_review is not null && !await _review.IsRegisteredForRescanAsync(router.GetRegistration(route.InstanceId, route.RootKey).RootId,
+                path, observation.Item.Kind == CloudItemKind.Directory, ordinaryBaseline, observation.Snapshot.LocalBinding, cancellationToken).ConfigureAwait(false))
             {
                 await BlockAsync(route, path, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, cancellationToken).ConfigureAwait(false);
                 if (observation.Item.Kind == CloudItemKind.Directory) blockedDirectories.Add(path + "/");
@@ -204,9 +216,12 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             if (observation.Snapshot.LocalBinding != lockedSnapshot.LocalBinding ||
                 pending is not null && pending.Intent.UploadBinding!.LocalObject != binding.LocalObject)
                 throw new MirrorPulseMutationAmbiguousException("The upload object changed after discovery or historical acceptance.");
+            if (_review is not null && !observation.Snapshot.IsPlaceholder &&
+                (ordinaryBaseline is null || binding.NamespaceIdentity is not { } predecessor ||
+                    predecessor.ItemId != ordinaryBaseline.ItemId || predecessor.RemoteId != ordinaryBaseline.RemoteId))
+                throw new MirrorPulseMutationAmbiguousException("The ordinary file changed identity after inventory.");
             string hash = Convert.ToHexString(await SHA256.HashDataAsync(content, cancellationToken).ConfigureAwait(false));
             content.Position = 0;
-            previous.TryGetValue(path, out CloudItemState? prior);
             string? expected = string.IsNullOrEmpty(prior?.RemoteRevision) ? null : prior.RemoteRevision;
             if (pending is null && expected is not null && prior is not null && pendingMoves.Contains(prior.ItemId) &&
                 lockedSnapshot.ItemId == prior.ItemId && lockedSnapshot.RemoteId == prior.RemoteId &&

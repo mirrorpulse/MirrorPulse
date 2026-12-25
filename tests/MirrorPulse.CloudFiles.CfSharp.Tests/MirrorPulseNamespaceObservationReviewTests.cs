@@ -82,6 +82,32 @@ public sealed class MirrorPulseNamespaceObservationReviewTests
     }
 
     [TestMethod]
+    public void OrdinaryInventoryRequiresTheRegisteredTupleAndAnAcknowledgedLiveObject()
+    {
+        var member = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        var binding = new MirrorPulseLocalFileBinding(4, Guid.NewGuid(), new Guid(98, 0, 0, new byte[8]));
+        var observed = new MirrorPulseNamespaceMemberInspection(member, Guid.NewGuid(), RootId.New(), "Docs/file",
+            false, null, DateTimeOffset.UtcNow)
+        { OrdinaryFileId = 98, RegisteredBinding = binding };
+        var identity = new MirrorPulseNamespaceMemberIdentity(member, item, "remote", null, null, null);
+        var saved = new CloudItemState(item, "remote", @"Docs\file", CloudItemKind.File, "revision", null, false, DateTimeOffset.UtcNow);
+        var discovered = new CloudLocalFileBinding(4, binding.SyncRootFileId, binding.LocalFileId);
+
+        Assert.IsTrue(MirrorPulseNamespaceObservationReview.MatchesOrdinaryRescan(observed, identity, saved, discovered));
+        Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryUpdate(observed, identity, saved, null));
+        Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryRescan(observed, identity with { MemberId = Guid.NewGuid() }, saved, discovered));
+        Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryRescan(observed, identity with { ItemId = Guid.NewGuid() }, saved, discovered));
+        foreach (var other in new[]
+        {
+            new CloudLocalFileBinding(5, binding.SyncRootFileId, binding.LocalFileId),
+            new CloudLocalFileBinding(4, Guid.NewGuid(), binding.LocalFileId),
+            new CloudLocalFileBinding(4, binding.SyncRootFileId, Guid.NewGuid())
+        })
+            Assert.IsFalse(MirrorPulseNamespaceObservationReview.MatchesOrdinaryRescan(observed, identity, saved, other));
+    }
+
+    [TestMethod]
     public void LooseRootChildrenCannotBeReclassifiedByCaseOrEscapeTheirScope()
     {
         Assert.AreEqual(MirrorPulseNamespaceObservationReview.UnassignedNameId("Files"),
