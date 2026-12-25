@@ -9,7 +9,7 @@ public sealed partial class MarketPage : Page
     public MarketPage()
     {
         InitializeComponent();
-        DescriptionText.Text = $"Market will help you discover Adapters for {ProductInfo.Name}.";
+        DescriptionText.Text = AppLanguage.Format("Market.Description", AppLanguage.Text.LeftToRight(ProductInfo.Name));
         if (ProductInfo.Edition.DirectAdapterId is null)
             InstallPackage.Click += (_, _) => Frame.Navigate(typeof(AdapterInstallPage));
         else

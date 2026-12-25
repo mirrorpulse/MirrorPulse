@@ -19,6 +19,11 @@
                        AutomationProperties.AutomationId="StoreUpdateState" />
             <Button x:Name="OpenStore" Content="{x:Bind text:AppLanguage.Get('Store.Open')}" Click="OpenStore_Click" Visibility="Collapsed"
                     AutomationProperties.AutomationId="OpenStoreListing" />
+            <Expander Header="{x:Bind text:AppLanguage.Get('Help.Title')}" AutomationProperties.AutomationId="SyncHelp"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <TextBlock Text="{x:Bind text:AppLanguage.Get('Help.Sync')}" AutomationProperties.AutomationId="SyncHelpText"
+                           TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>

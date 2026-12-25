@@ -49,6 +49,28 @@ public sealed class ProductText
 
     public string Format(string key, params object[] arguments) => string.Format(Culture, Get(key), arguments);
 
+    // Integer cardinal forms for product counters. Zero always has its own empty-state message.
+    public string FormatCount(string key, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        int last = count % 10, pair = count % 100;
+        string form = (Locale.Value, count) switch
+        {
+            (_, 0) => "Zero",
+            ("zh-CN", _) => "Other",
+            (_, 1) => "One",
+            ("ar-SA", 2) => "Two",
+            ("ar-SA", _) when pair is >= 3 and <= 10 => "Few",
+            ("ar-SA", _) when pair >= 11 => "Many",
+            ("ru-RU", _) when last == 1 && pair != 11 => "One",
+            ("ru-RU", _) when last is >= 2 and <= 4 && pair is not (>= 12 and <= 14) => "Few",
+            ("ru-RU", _) => "Many",
+            ("fr-FR" or "es-ES", _) when count % 1_000_000 == 0 => "Many",
+            _ => "Other",
+        };
+        return string.Format(Culture, Strings[$"{key}.{form}"], count);
+    }
+
     // The caller can put a selectable path or command in its own LTR control. When
     // embedding machine data in a sentence, directional isolates keep its order.
     public string LeftToRight(string value) => IsRightToLeft ? "\u2066" + value + "\u2069" : value;

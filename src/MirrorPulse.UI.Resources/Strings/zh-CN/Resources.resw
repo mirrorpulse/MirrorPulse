@@ -231,6 +231,15 @@
   <data name="Notice.Later" xml:space="preserve">
     <value>稍后</value>
   </data>
+  <data name="Market.Description" xml:space="preserve">
+    <value>市场开放后，你可以在这里查找适用于 {0} 的适配器。</value>
+  </data>
+  <data name="Help.Title" xml:space="preserve">
+    <value>同步帮助</value>
+  </data>
+  <data name="Help.Sync" xml:space="preserve">
+    <value>先用测试文件尝试同步。保存修改后，检查来源中的文件。出现冲突时，请先对比两端版本再选择操作。关闭窗口后同步会继续。要停止同步，请在设置中选择“退出并停止同步”。</value>
+  </data>
   <data name="Market.Soon" xml:space="preserve">
     <value>即将推出</value>
   </data>
@@ -1173,8 +1182,23 @@
   <data name="Sync.Refreshing" xml:space="preserve">
     <value>正在刷新存储</value>
   </data>
-  <data name="Sync.UploadCount" xml:space="preserve">
-    <value>待上传：{0:N0}</value>
+  <data name="Sync.UploadCount.Zero" xml:space="preserve">
+    <value>没有待上传项</value>
+  </data>
+  <data name="Sync.UploadCount.One" xml:space="preserve">
+    <value>{0:N0} 项待上传</value>
+  </data>
+  <data name="Sync.UploadCount.Two" xml:space="preserve">
+    <value>{0:N0} 项待上传</value>
+  </data>
+  <data name="Sync.UploadCount.Few" xml:space="preserve">
+    <value>{0:N0} 项待上传</value>
+  </data>
+  <data name="Sync.UploadCount.Many" xml:space="preserve">
+    <value>{0:N0} 项待上传</value>
+  </data>
+  <data name="Sync.UploadCount.Other" xml:space="preserve">
+    <value>{0:N0} 项待上传</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>待处理冲突：远端 {0:N0}，上传 {1:N0}</value>

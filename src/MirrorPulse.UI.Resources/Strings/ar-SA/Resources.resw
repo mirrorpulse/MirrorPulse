@@ -231,6 +231,15 @@
   <data name="Notice.Later" xml:space="preserve">
     <value>لاحقًا</value>
   </data>
+  <data name="Market.Description" xml:space="preserve">
+    <value>عند افتتاح السوق ستتمكن هنا من اكتشاف محوّلات متوافقة مع {0}.</value>
+  </data>
+  <data name="Help.Title" xml:space="preserve">
+    <value>مساعدة المزامنة</value>
+  </data>
+  <data name="Help.Sync" xml:space="preserve">
+    <value>ابدأ بملف تجريبي وتحقّق من المصدر بعد حفظ التعديل. عند حدوث تعارض، قارن النسختين قبل اختيار إجراء. تستمر المزامنة بعد إغلاق النافذة. لإيقافها، افتح الإعدادات واختر الخروج وإيقاف المزامنة.</value>
+  </data>
   <data name="Market.Soon" xml:space="preserve">
     <value>قريبًا</value>
   </data>
@@ -1173,7 +1182,22 @@
   <data name="Sync.Refreshing" xml:space="preserve">
     <value>جارٍ تحديث التخزين</value>
   </data>
-  <data name="Sync.UploadCount" xml:space="preserve">
+  <data name="Sync.UploadCount.Zero" xml:space="preserve">
+    <value>لا توجد عمليات رفع معلّقة</value>
+  </data>
+  <data name="Sync.UploadCount.One" xml:space="preserve">
+    <value>عملية رفع واحدة معلّقة ({0:N0})</value>
+  </data>
+  <data name="Sync.UploadCount.Two" xml:space="preserve">
+    <value>عمليتا رفع معلّقتان ({0:N0})</value>
+  </data>
+  <data name="Sync.UploadCount.Few" xml:space="preserve">
+    <value>{0:N0} عمليات رفع معلّقة</value>
+  </data>
+  <data name="Sync.UploadCount.Many" xml:space="preserve">
+    <value>{0:N0} عملية رفع معلّقة</value>
+  </data>
+  <data name="Sync.UploadCount.Other" xml:space="preserve">
     <value>عمليات الرفع المعلّقة: {0:N0}</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">

@@ -125,7 +125,7 @@ public sealed partial class SyncStatusPage : Page
                 new BlockedOperationItem(row.OperationId, row.RelativePath, row.Reason.ToString())).ToArray() ?? [],
                 status.BlockedOperationCount ?? status.BlockedLocalOperations?.Count ?? 0,
                 status.BlockedOperationCursor));
-            PendingUploadsText.Text = AppLanguage.Format("Sync.UploadCount", status.PendingUploads);
+            PendingUploadsText.Text = AppLanguage.Text.FormatCount("Sync.UploadCount", status.PendingUploads);
             PendingConflictsText.Text = AppLanguage.Format("Sync.ConflictCount", status.PendingRemoteConflicts, status.PendingUploadConflicts);
             int offline = status.Instances.Count(instance => !instance.Enabled);
             OfflineNotice.IsOpen = offline > 0;

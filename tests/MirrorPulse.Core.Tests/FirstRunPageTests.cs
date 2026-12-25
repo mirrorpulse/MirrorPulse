@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Core.Tests;
@@ -31,11 +32,14 @@ public sealed class FirstRunPageTests
         {
             var text = ProductText.Select(locale.Value, []);
             Assert.AreEqual(locale, text.Locale);
+            Assert.IsTrue(PseudoLocalizationValidator.Validate(text.Strings).IsValid, locale.Value);
             CollectionAssert.AreEquivalent(english.Keys.ToArray(), text.Strings.Keys.ToArray());
             foreach (var entry in english)
             {
                 string translated = text.Strings[entry.Key];
                 Assert.IsFalse(string.IsNullOrWhiteSpace(translated), $"{locale} {entry.Key}");
+                _ = System.Text.CompositeFormat.Parse(translated);
+                CollectionAssert.AreEquivalent(Parameters(translated), Parameters(PseudoLocalizationValidator.Expand(translated)));
                 CollectionAssert.AreEquivalent(Parameters(entry.Value), Parameters(translated), $"{locale} {entry.Key}");
                 bool sharedSpelling = (locale.Value, entry.Key) is
                     ("fr-FR", "Store.Version" or "Conflict.Action") or ("es-ES", "Conflict.Side.Local" or "Cli.No");
@@ -56,14 +60,55 @@ public sealed class FirstRunPageTests
         .Select(match => match.Value).ToArray();
 
     [TestMethod]
+    public void UploadCountersPreserveIntegerFormsAndLocalizedNumbers()
+    {
+        foreach (var locale in ProductText.Languages)
+        {
+            var text = ProductText.Select(locale.Value, []);
+            foreach (string form in new[] { "Zero", "One", "Two", "Few", "Many", "Other" })
+                Assert.IsTrue(text.Strings.ContainsKey($"Sync.UploadCount.{form}"));
+            foreach (int count in new[] { 1, 2, 3, 10, 11, 12, 14, 21, 22, 99, 100, 101, 102, 103, 111, 12345, 1000000 })
+                StringAssert.Contains(text.FormatCount("Sync.UploadCount", count), count.ToString("N0", text.Culture));
+            Assert.AreEqual(text.Strings["Sync.UploadCount.Zero"], text.FormatCount("Sync.UploadCount", 0));
+        }
+        var ru = ProductText.Select("ru-RU", []);
+        var ar = ProductText.Select("ar-SA", []);
+        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 21), "файл ");
+        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 22), "файла ");
+        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 112), "файлов ");
+        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 2), "عمليتا");
+        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 103), "عمليات رفع");
+        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 11), "عملية رفع");
+        Assert.Throws<ArgumentOutOfRangeException>(() => ar.FormatCount("Sync.UploadCount", -1));
+    }
+
+    [TestMethod]
     public void PackagedPagesOnlyUseDeclaredLocalizedTextKeys()
     {
         var resources = ProductText.Select("en-US", []).Strings.Keys.ToHashSet(StringComparer.Ordinal);
         string pages = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
         int bindings = 0;
+        foreach (string path in Directory.GetFiles(pages, "*.cs"))
+        {
+            Assert.IsFalse(Regex.IsMatch(File.ReadAllText(path),
+                """\b(?:Text|Content|Header|Title|Description|PlaceholderText|Message)\s*=\s*\$?"\p{L}"""),
+                $"Unlocalized display assignment in {Path.GetFileName(path)}");
+        }
         foreach (string path in Directory.GetFiles(pages, "*.xaml"))
         {
             string markup = File.ReadAllText(path);
+            foreach (var attribute in XDocument.Parse(markup).Descendants().Attributes())
+            {
+                if (attribute.Name.LocalName is not ("Text" or "Content" or "Title" or "Header" or "PlaceholderText" or
+                    "AutomationProperties.Name" or "Description" or "PrimaryButtonText" or "CloseButtonText")) continue;
+                string literal = attribute.Value.Trim();
+                if (literal.StartsWith('{') || !literal.Any(char.IsLetter)) continue;
+                Assert.IsTrue((Path.GetFileName(path), attribute.Name.LocalName, literal) is
+                    ("AboutPage.xaml", "Text", "MirrorPulse Team") or
+                    ("MainWindow.xaml", "Title", "MirrorPulse.App") or
+                    ("AdapterInstallPage.xaml", "PlaceholderText", @"C:\Path\to\Adapter.mpadapter"),
+                    $"Unlocalized {attribute.Name} in {Path.GetFileName(path)}");
+            }
             Assert.IsFalse(Regex.IsMatch(markup, @"\{StaticResource [\w]+\.[\w.]+\}"),
                 $"{Path.GetFileName(path)} expects dynamic product text in the XAML resource dictionary.");
             foreach (Match resource in Regex.Matches(markup, @"\{x:Bind\s+text:AppLanguage\.Get\('([\w.]+)'\)"))

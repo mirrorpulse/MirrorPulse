@@ -231,6 +231,15 @@
   <data name="Notice.Later" xml:space="preserve">
     <value>Later</value>
   </data>
+  <data name="Market.Description" xml:space="preserve">
+    <value>Discover Adapters for {0} here when the market opens.</value>
+  </data>
+  <data name="Help.Title" xml:space="preserve">
+    <value>Help with sync</value>
+  </data>
+  <data name="Help.Sync" xml:space="preserve">
+    <value>Start with a test file. Check the source after saving a change. If a conflict appears, compare both versions before choosing an action. Closing the window keeps sync running. To stop it, open Settings and choose Exit and stop syncing.</value>
+  </data>
   <data name="Market.Soon" xml:space="preserve">
     <value>Coming soon</value>
   </data>
@@ -1173,8 +1182,23 @@
   <data name="Sync.Refreshing" xml:space="preserve">
     <value>Refreshing storage</value>
   </data>
-  <data name="Sync.UploadCount" xml:space="preserve">
-    <value>Pending uploads: {0:N0}</value>
+  <data name="Sync.UploadCount.Zero" xml:space="preserve">
+    <value>No pending uploads</value>
+  </data>
+  <data name="Sync.UploadCount.One" xml:space="preserve">
+    <value>{0:N0} pending upload</value>
+  </data>
+  <data name="Sync.UploadCount.Two" xml:space="preserve">
+    <value>{0:N0} pending uploads</value>
+  </data>
+  <data name="Sync.UploadCount.Few" xml:space="preserve">
+    <value>{0:N0} pending uploads</value>
+  </data>
+  <data name="Sync.UploadCount.Many" xml:space="preserve">
+    <value>{0:N0} pending uploads</value>
+  </data>
+  <data name="Sync.UploadCount.Other" xml:space="preserve">
+    <value>{0:N0} pending uploads</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>Pending conflicts: {0:N0} remote, {1:N0} upload</value>

@@ -241,10 +241,19 @@ namespace MirrorPulse.Acceptance
             }
             if ($CurrentLanguage -ceq 'ar-SA') {
                 Test-StoreLiveRegion
-                "$CurrentLanguage|$direction|live-region"
-            } else {
-                "$CurrentLanguage|$direction"
             }
+            $helpPanel = Wait-NavigationControl 'SyncHelp'
+            $helpPanel.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+            if ((Wait-NavigationControl 'SyncHelpText').Current.Name -cne (Get-LocalizedLabel 'Help.Sync')) {
+                throw "Offline help did not use $CurrentLanguage."
+            }
+            $brand = $product.Current.Name
+            if ($CurrentLanguage -ceq 'ar-SA') { $brand = [string][char]0x2066 + $brand + [char]0x2069 }
+            Invoke-NavigationControl 'ShellMarket'
+            if ((Wait-NavigationControl 'MarketDescription').Current.Name -cne ((Get-LocalizedLabel 'Market.Description') -f $brand)) {
+                throw "Market description did not use $CurrentLanguage."
+            }
+            if ($CurrentLanguage -ceq 'ar-SA') { "$CurrentLanguage|$direction|live-region" } else { "$CurrentLanguage|$direction" }
         }
         if ($SetDisplayLanguage) {
             Invoke-NavigationControl 'ShellSettings'

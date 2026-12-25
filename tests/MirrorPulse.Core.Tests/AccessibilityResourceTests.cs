@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Core.Tests;
 
@@ -16,14 +16,9 @@ public sealed class AccessibilityResourceTests
     [TestMethod]
     public void AccessibilityKeysExistInEverySupportedLocale()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.UI.Resources/Strings"));
-        foreach (var locale in new[] { "en-US", "zh-CN" })
+        foreach (var locale in ProductText.Languages)
         {
-            var document = XDocument.Load(Path.Combine(root, locale, "Resources.resw"));
-            var resources = document.Root!.Elements("data").ToDictionary(
-                element => element.Attribute("name")!.Value,
-                element => element.Element("value")!.Value,
-                StringComparer.Ordinal);
+            var resources = ProductText.Select(locale.Value, []).Strings;
 
             foreach (var key in RequiredKeys)
             {

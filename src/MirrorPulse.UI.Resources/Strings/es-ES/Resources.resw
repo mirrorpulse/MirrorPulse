@@ -231,6 +231,15 @@
   <data name="Notice.Later" xml:space="preserve">
     <value>Más tarde</value>
   </data>
+  <data name="Market.Description" xml:space="preserve">
+    <value>Cuando abra el mercado, podrás encontrar aquí adaptadores para {0}.</value>
+  </data>
+  <data name="Help.Title" xml:space="preserve">
+    <value>Ayuda con la sincronización</value>
+  </data>
+  <data name="Help.Sync" xml:space="preserve">
+    <value>Empieza con un archivo de prueba. Comprueba el origen después de guardar un cambio. Si surge un conflicto, compara ambas versiones antes de elegir una acción. La sincronización continúa al cerrar la ventana. Para detenerla, sal de la aplicación desde Configuración.</value>
+  </data>
   <data name="Market.Soon" xml:space="preserve">
     <value>Próximamente</value>
   </data>
@@ -1173,8 +1182,23 @@
   <data name="Sync.Refreshing" xml:space="preserve">
     <value>Actualizando el almacenamiento</value>
   </data>
-  <data name="Sync.UploadCount" xml:space="preserve">
-    <value>Subidas pendientes: {0:N0}</value>
+  <data name="Sync.UploadCount.Zero" xml:space="preserve">
+    <value>No hay subidas pendientes</value>
+  </data>
+  <data name="Sync.UploadCount.One" xml:space="preserve">
+    <value>{0:N0} subida pendiente</value>
+  </data>
+  <data name="Sync.UploadCount.Two" xml:space="preserve">
+    <value>{0:N0} subidas pendientes</value>
+  </data>
+  <data name="Sync.UploadCount.Few" xml:space="preserve">
+    <value>{0:N0} subidas pendientes</value>
+  </data>
+  <data name="Sync.UploadCount.Many" xml:space="preserve">
+    <value>{0:N0} subidas pendientes</value>
+  </data>
+  <data name="Sync.UploadCount.Other" xml:space="preserve">
+    <value>{0:N0} subidas pendientes</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>Conflictos pendientes: remotos {0:N0}, de subida {1:N0}</value>
