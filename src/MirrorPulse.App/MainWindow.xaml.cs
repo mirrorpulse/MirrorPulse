@@ -279,6 +279,8 @@ public sealed partial class MainWindow : Window
         RootFrame.Navigate(typeof(AdapterInstallPage), packagePath);
     }
 
+    internal bool IsReviewingConflicts => RootFrame.Content is NotificationsPage;
+
     public void NavigateToConflict(Guid id) => RootFrame.Navigate(typeof(NotificationsPage), id.ToString("D"));
 
     public async Task<bool> ShowConflictNotificationAsync(MirrorPulseAppNotification notification)

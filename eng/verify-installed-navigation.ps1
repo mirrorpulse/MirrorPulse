@@ -256,22 +256,35 @@ namespace MirrorPulse.Acceptance
                 Start-Sleep -Milliseconds 150
             }
         }
+        $field = 'Notice.Open'
         Invoke-ButtonByName (Get-LocalizedLabel 'Notice.Open')
+        $field = 'Notice.Dismissed'
         $until = [DateTime]::UtcNow.AddSeconds(20)
-        # The next conflict can already have an identical reminder. Track the
-        # previous dialog's own element instead of searching by caption again.
+        # Track this dialog's own element, not the shared caption.
         while ($true) {
             try { if ($label.Current.IsOffscreen) { break } }
             catch [System.Windows.Automation.ElementNotAvailableException] { break }
             if ([DateTime]::UtcNow -ge $until) { throw 'The opened conflict notice did not close.' }
             Start-Sleep -Milliseconds 75
         }
+        $field = 'ConflictTitle'
         do {
             $title = Wait-NavigationControl 'ConflictTitle'
             if ($title.Current.Name -ceq $pathLabel) { break }
             if ([DateTime]::UtcNow -ge $until) { throw 'The notice did not open the matching conflict.' }
             Start-Sleep -Milliseconds 150
         } while ($true)
+        if ($notice + 1 -lt $NoticeCount) {
+            # Stay for a full notification tick before leaving the center.
+            if ($notice -eq 0) {
+                Start-Sleep -Milliseconds 2300
+                if (Find-WindowElement $condition ([DateTime]::UtcNow.AddSeconds(5))) {
+                    throw 'Another reminder interrupted the active conflict review.'
+                }
+            }
+            $field = 'ShellHome'
+            Invoke-NavigationControl 'ShellHome'
+        }
     }
 
     if ($SetDisplayLanguage -or $VerifyDisplayLanguage) {

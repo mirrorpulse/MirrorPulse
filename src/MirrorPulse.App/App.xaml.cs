@@ -199,7 +199,10 @@ public partial class App : Application
     private async void NotificationTimer_Tick(DispatcherQueueTimer sender, object args)
     {
         _tray?.EnsureRegistered();
-        if (!_ready || _quitting || _checkingNotifications || _window is null || _tray?.IsWindowVisible != true)
+        // Do not cover an active review with another modal. Leave unseen IDs
+        // pending so they can be presented when the user leaves the center.
+        if (!_ready || _quitting || _checkingNotifications || _window is null || _window.IsReviewingConflicts ||
+            _tray?.IsWindowVisible != true)
             return;
 
         _checkingNotifications = true;
@@ -209,7 +212,7 @@ public partial class App : Application
             _shownNotifications.IntersectWith(status.Notifications.Where(item => !item.Snoozed).Select(item => item.ConflictId));
             MirrorPulseAppNotification? next = status.Notifications.FirstOrDefault(item =>
                 !item.Snoozed && !_shownNotifications.Contains(item.ConflictId));
-            if (next is null || _quitting || _tray?.IsWindowVisible != true)
+            if (next is null || _quitting || _window.IsReviewingConflicts || _tray?.IsWindowVisible != true)
                 return;
 
             bool snooze = await _window.ShowConflictNotificationAsync(next);
