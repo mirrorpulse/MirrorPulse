@@ -100,10 +100,16 @@ public sealed partial class MainWindow : Window
     {
         _canBackUpCatalog = errorCode?.StartsWith("mp.catalog.", StringComparison.Ordinal) == true;
         RecoveryBar.Title = _canBackUpCatalog ? AppLanguage.Text.LeftToRight(errorCode!) : AppLanguage.Get("Startup.Problem");
-        RecoveryBar.Message = message;
+        SetRecoveryMessage(message);
         BackupCatalog.Content = AppLanguage.Get(_canBackUpCatalog ? "Startup.Backup" : "Common.Refresh");
         BackupCatalog.IsEnabled = true;
         RecoveryBar.IsOpen = true;
+    }
+
+    private void SetRecoveryMessage(string message)
+    {
+        RecoveryBar.Message = message;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(RecoveryBar, message);
     }
 
     private async void RecoverStartup_Click(object sender, RoutedEventArgs args)
@@ -119,14 +125,14 @@ public sealed partial class MainWindow : Window
         {
             await AppControl.BackupCatalogAsync(_windowLifetime);
             if (!_windowLifetime.IsCancellationRequested)
-                RecoveryBar.Message = AppLanguage.Get("Startup.BackupComplete");
+                SetRecoveryMessage(AppLanguage.Get("Startup.BackupComplete"));
         }
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
         catch (MirrorPulseControlException error)
         {
             if (!_windowLifetime.IsCancellationRequested)
             {
-                RecoveryBar.Message = ControlMessageText.Describe(error.Error.Code, AppLanguage.Text);
+                SetRecoveryMessage(ControlMessageText.Describe(error.Error.Code, AppLanguage.Text));
                 BackupCatalog.IsEnabled = true;
             }
         }

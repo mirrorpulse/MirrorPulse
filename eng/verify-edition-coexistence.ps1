@@ -1074,6 +1074,38 @@ $directProfile
             throw 'The edited bytes or the original deployment did not survive confirmation.'
         }
         $evidence.standardFirstUse.confirmedEditReadBack = $true
+        $evidence.phase = 'Recover a locked settings file without recreating the deployment'
+        Stop-EditionFromWindow $standard
+        $settingsFiles = @(foreach ($dataRoot in Get-EditionDataRoots $standard) {
+            $path = Join-Path $dataRoot 'config.json'
+            if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+        })
+        if ($settingsFiles.Count -ne 1) { throw 'Expected one standard settings file.' }
+        $settingsHash = (Get-FileHash -LiteralPath $settingsFiles[0]).Hash
+        $checkUi = Join-Path $PSScriptRoot 'verify-installed-navigation.ps1'
+        $lease = [IO.File]::Open($settingsFiles[0], 'Open', 'Read', 'None')
+        try {
+            $rejection = & $standard.AliasPath --json status 2>&1
+            if ($LASTEXITCODE -ne 9 -or ($rejection | Out-String | ConvertFrom-Json).code -cne 'mp.configuration.readFailed') {
+                throw 'A locked configuration did not produce the expected storage error.'
+            }
+            $standard.WindowId = Start-EditionWindow $standard
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Observe
+            if ($LASTEXITCODE) { throw 'Could not observe settings recovery in WinUI.' }
+        } finally { $lease.Dispose() }
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Retry
+        if ($LASTEXITCODE) { throw 'WinUI could not resume startup after the settings lock was released.' }
+        $standard.HostId = Get-EditionHost $standard
+        $restored = Invoke-EditionCli $standard @('--no-start','adapter','list')
+        $member = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
+        if ((Get-FileHash -LiteralPath $settingsFiles[0]).Hash -cne $settingsHash -or
+            @($restored.installations).Count -ne 3 -or @($restored.instances).Count -ne 1 -or @($restored.roots).Count -ne 1 -or
+            !$restored.instances[0].instanceId -or $restored.instances[0].instanceId -cne $final.instances[0].instanceId -or
+            $member.rootId -cne $before.rootId -or $member.memberId -cne $before.memberId -or
+            $member.nativeItemId -cne $before.nativeItemId -or [IO.File]::ReadAllText($firstFile) -cne 'Edited from the standard sync folder') {
+            throw 'Configuration recovery changed settings, deployment identity or file content.'
+        }
+        $evidence.standardFirstUse.settingsRecovery = @{ cliRejected=$true; windowRetried=$true; preserved=$true }
         if ((Get-EditionHost $custom) -ne $custom.HostId) { throw 'The standard setup disturbed the custom edition.' }
         $evidence.standardFirstUse.customStillRunning = $true
     }

@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
     [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
+    [ValidateSet('Observe','Retry')][string]$SettingsRecovery,
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System')][string]$SetDisplayLanguage,
     [switch]$VerifyDisplayLanguage,
@@ -199,6 +200,25 @@ namespace MirrorPulse.Acceptance
         } finally { $listener.Dispose() }
     }
 
+    if ($SettingsRecovery) {
+        $banner = Wait-NavigationControl 'CatalogRecovery'
+        $button = Wait-NavigationControl 'StartupRecoveryAction'
+        if ($banner.Current.Name -cne (Get-LocalizedLabel 'Error.ConfigurationRead') -or
+            $button.Current.Name -cne (Get-LocalizedLabel 'Common.Refresh')) {
+            throw 'The settings error did not expose the expected localized recovery action.'
+        }
+        if ($SettingsRecovery -ceq 'Retry') {
+            Invoke-NavigationControl 'StartupRecoveryAction'
+            $deadline = [DateTime]::UtcNow.AddSeconds(60)
+            $errorAction = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StartupRecoveryAction')
+            while ($window.FindFirst($tree,$errorAction)) {
+                if ($process.HasExited -or [DateTime]::UtcNow -ge $deadline) { throw 'Settings retry did not recover the original window.' }
+                Start-Sleep -Milliseconds 200
+            }
+            $null = Wait-NavigationControl 'HomeCounts'
+        }
+        return
+    }
     if ($Quit) {
         Invoke-NavigationControl 'ShellSettings'
         Invoke-NavigationControl 'ExitAndStopSync'
