@@ -252,9 +252,32 @@ namespace MirrorPulse.Acceptance
     }
     for ($notice = 0; $NoticePath -and $notice -lt $NoticeCount; $notice++) {
         $pathLabel = if ($CurrentLanguage -ceq 'ar-SA') { [string][char]0x2066 + $NoticePath + [char]0x2069 } else { $NoticePath }
-        $expected = (Get-LocalizedLabel 'Notice.Body') -f $pathLabel
+        $template = Get-LocalizedLabel 'Notice.Body'
         foreach ($field in 'Notice.Title','Notice.Body','Notice.Later') {
-            $name = if ($field -eq 'Notice.Body') { $expected } else { Get-LocalizedLabel $field }
+            if ($field -eq 'Notice.Body') {
+                $until = [DateTime]::UtcNow.AddSeconds(20)
+                do {
+                    $noticeId = $null
+                    foreach ($candidate in $pending) {
+                        $byId = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, "ConflictNotice.$candidate")
+                        $body = Find-WindowElement $byId $until
+                        if ($body) { $noticeId = $candidate; break }
+                    }
+                    if ($noticeId) { break }
+                    if ([DateTime]::UtcNow -ge $until) { throw 'Missing or repeated conflict notice identity.' }
+                    Start-Sleep -Milliseconds 150
+                } while ($true)
+                $actual = $body.Current.Name
+                # Remote and upload paths can use different separators. Match
+                # the entire localized string, then require that exact title.
+                if ($actual -cne ($template -f $pathLabel)) {
+                    $alternate = if ($pathLabel.Contains('/')) { $pathLabel.Replace('/','\') } else { $pathLabel.Replace('\','/') }
+                    if ($actual -cne ($template -f $alternate)) { throw 'Incorrect localized conflict notice text or path.' }
+                    $pathLabel = $alternate
+                }
+                continue
+            }
+            $name = Get-LocalizedLabel $field
             $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name)
             $until = [DateTime]::UtcNow.AddSeconds(25)
             while (!($label = Find-WindowElement $condition $until)) {
@@ -284,8 +307,7 @@ namespace MirrorPulse.Acceptance
         } while ($true)
         $field = 'ConflictDetail'
         $detail = (Wait-NavigationControl 'ConflictDetail').Current.Name
-        $found = @($pending | Where-Object { $detail.Contains($_) })
-        if ($found.Count -ne 1 -or !$pending.Remove($found[0])) { throw 'The notification opened an unexpected conflict ID.' }
+        if (!$detail.Contains($noticeId) -or !$pending.Remove($noticeId)) { throw 'The notification opened an unexpected conflict ID.' }
         if ($notice + 1 -lt $NoticeCount) {
             # Stay for a full notification tick before leaving the center.
             if ($notice -eq 0) {

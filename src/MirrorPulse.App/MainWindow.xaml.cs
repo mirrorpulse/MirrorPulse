@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using MirrorPulse.Control.Client;
@@ -286,11 +287,18 @@ public sealed partial class MainWindow : Window
     public async Task<bool> ShowConflictNotificationAsync(MirrorPulseAppNotification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
+        var body = new TextBlock
+        {
+            Text = AppLanguage.Format("Notice.Body", AppLanguage.Text.LeftToRight(notification.RelativePath)),
+            TextWrapping = TextWrapping.Wrap
+        };
+        AutomationProperties.SetAutomationId(body, "ConflictNotice." + notification.ConflictId);
+        AutomationProperties.SetName(body, body.Text);
         var dialog = new ContentDialog
         {
             XamlRoot = RootFrame.XamlRoot,
             Title = AppLanguage.Get("Notice.Title"),
-            Content = AppLanguage.Format("Notice.Body", AppLanguage.Text.LeftToRight(notification.RelativePath)),
+            Content = body,
             PrimaryButtonText = AppLanguage.Get("Notice.Open"),
             CloseButtonText = AppLanguage.Get("Notice.Later"),
             DefaultButton = ContentDialogButton.Primary,
