@@ -10,15 +10,10 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const uint TaskbarModify = 1;
     private const uint TaskbarDelete = 2;
     private const uint TaskbarSetVersion = 4;
-    private const uint IconId = 1;
     private const uint UseMessageIconTip = 0x07;
     private const uint ShowTip = 0x80;
     private const uint SubclassId = 1;
-    private const int ContextMenu = 0x7b;
-    private const int LeftButtonUp = 0x202;
-    private const int RightButtonUp = 0x205;
-    private const int IconSelect = 0x400;
-    private const int IconKeySelect = 0x401;
+    private bool _version4;
 
     private readonly nint _window;
     private readonly Action _activate;
@@ -58,13 +53,13 @@ internal sealed class NotificationAreaIcon : IDisposable
         Window = _window,
         // MSIX upgrades change the executable path. Shell GUID registrations
         // can retain the old path, so use the live edition window and icon ID.
-        Id = IconId,
+        Id = TrayProtocol.IconId,
         Tip = string.Empty,
         Info = string.Empty,
         InfoTitle = string.Empty,
     };
 
-    private void ApplyIcon(bool add)
+    private bool ApplyIcon(bool add)
     {
         // A notification-area icon uses the small icon metrics of the primary taskbar.
         uint dpi = GetDpiForSystem();
@@ -75,7 +70,8 @@ internal sealed class NotificationAreaIcon : IDisposable
         if (icon == 0)
         {
             ReportRegistration("IconLoadFailed");
-            return;
+            IsRegistered = false;
+            return false;
         }
         try
         {
@@ -89,7 +85,8 @@ internal sealed class NotificationAreaIcon : IDisposable
             if (add && IsRegistered)
             {
                 data.Version = 4;
-                if (ShellNotifyIcon(TaskbarSetVersion, ref data))
+                _version4 = ShellNotifyIcon(TaskbarSetVersion, ref data);
+                if (_version4)
                 {
                     data.Flags |= ShowTip;
                     ShellNotifyIcon(TaskbarModify, ref data);
@@ -97,6 +94,7 @@ internal sealed class NotificationAreaIcon : IDisposable
             }
         }
         finally { DestroyIcon(icon); }
+        return IsRegistered;
     }
 
     private void ReportRegistration(string result)
@@ -110,18 +108,13 @@ internal sealed class NotificationAreaIcon : IDisposable
     {
         if (message == CallbackMessage)
         {
-            int code = (int)((nuint)lParam & 0xffff);
-            if (code is ContextMenu or LeftButtonUp or RightButtonUp or IconSelect or IconKeySelect)
+            if (!_disposed && IsRegistered && TrayProtocol.OpensWindow(wParam, lParam, _version4))
                 _activate();
             return 0;
         }
         if (message == _taskbarCreated && _taskbarCreated != 0)
         {
-            // Explorer restart also covers primary display DPI changes. Try updating
-            // first because Explorer can broadcast without discarding existing icons.
-            IsRegistered = false;
-            ApplyIcon(add: false);
-            EnsureRegistered();
+            TrayProtocol.TaskbarCreated(_disposed, ApplyIcon);
         }
         if (message == 0x82) Dispose(); // WM_NCDESTROY
         return DefSubclassProc(window, message, wParam, lParam);

@@ -88,6 +88,7 @@ on:
       - src/MirrorPulse.App/QuickStartPage.xaml*
       - src/MirrorPulse.App/DesktopEntryPoint.cs
       - src/MirrorPulse.App/NotificationAreaIcon.cs
+      - src/MirrorPulse.App/TrayProtocol.cs
       - src/MirrorPulse.App/App.xaml.cs
       - src/MirrorPulse.App/AppControl.cs
       - src/MirrorPulse.App/StartupSettingsPage.xaml*

@@ -20,6 +20,7 @@
     <Compile Include="../../src/MirrorPulse.App/MirrorPulsePackagedShellProbeStartup.cs" Link="Probe/MirrorPulsePackagedShellProbeStartup.cs" />
     <Compile Include="../../src/MirrorPulse.App/MirrorPulseShellProbeHostRoot.cs" Link="Probe/MirrorPulseShellProbeHostRoot.cs" />
     <Compile Include="../../src/MirrorPulse.App/StoreUpdateCheck.cs" Link="StoreUpdateCheck.cs" />
+    <Compile Include="../../src/MirrorPulse.App/TrayProtocol.cs" Link="TrayProtocol.cs" />
   </ItemGroup>
 
   <ItemGroup>
