@@ -575,11 +575,14 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
             $observation.noticeOpened = $true
             $observation.noticeCount = $notices.Count
             $observation.cancelledActions = @()
+            # Activate once. Reopening the same link between actions replaces
+            # the page while automation can still see the previous controls.
+            $continueOwner = 0
             foreach ($action in 'Retry','DeleteLocal','DeleteRemote') {
                 $evidence.phase = "Review $action in $current"
                 $owner = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
                     -Family $Edition.Installed.PackageFamilyName -Edition standard -ConflictId $original.conflictId -CurrentLanguage $current `
-                    -ReviewAction $action -ExpectedPath $original.relativePath -ExpectedInstance $original.instanceId
+                    -ReviewAction $action -ExpectedPath $original.relativePath -ExpectedInstance $original.instanceId -ContinueOwner $continueOwner
                 if ($LASTEXITCODE -or @($owner).Count -ne 1 -or [int]$owner -ne $Edition.WindowId) {
                     throw "The $action confirmation was not reviewed in the current window."
                 }
@@ -590,6 +593,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
                     throw 'Cancellation changed a conflict snapshot, submitted an operation or changed file contents.'
                 }
                 $observation.cancelledActions += $action
+                $continueOwner = $Edition.WindowId
             }
             $observation.originalIdentityVerified = Assert-ConflictMember $Edition $Review.member
             $page = Invoke-EditionCli $Edition @('--no-start','conflict','list')

@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Family,
     [Parameter(Mandatory)][ValidateSet('standard', 'sample-drive')][string]$Edition,
     [Parameter(Mandatory)][guid]$ConflictId,
+    [int]$ContinueOwner,
     [ValidateSet('Retry','DeleteLocal','DeleteRemote')][string]$ReviewAction,
     [string]$ExpectedPath,
     [string]$ExpectedInstance,
@@ -25,13 +26,17 @@ if ($missing.Count -ne 1 -or !$missing[0].value) { throw 'Missing localized conf
 $expectedDetail = $ConflictId.ToString('D')
 if ($CurrentLanguage -ceq 'ar-SA') { $expectedDetail = [string][char]0x2066 + $expectedDetail + [char]0x2069 }
 $stage = 'No matching window'
-$launch = [Windows.System.Launcher]::LaunchUriAsync($uri, $options)
-$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -ceq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and
-    $_.GetParameters()[0].ParameterType.Name -ceq 'IAsyncOperation`1'
-} | Select-Object -First 1
-$task = $asTask.MakeGenericMethod([bool]).Invoke($null, @($launch))
-if (!$task.Wait(20000) -or !$task.Result) { throw 'Windows did not activate the edition conflict protocol.' }
+if ($ContinueOwner) {
+    if (!$ReviewAction -or $ContinueOwner -le 0) { throw 'Only an active review can reuse a conflict window.' }
+} else {
+    $launch = [Windows.System.Launcher]::LaunchUriAsync($uri, $options)
+    $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+        $_.Name -ceq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and
+        $_.GetParameters()[0].ParameterType.Name -ceq 'IAsyncOperation`1'
+    } | Select-Object -First 1
+    $task = $asTask.MakeGenericMethod([bool]).Invoke($null, @($launch))
+    if (!$task.Wait(20000) -or !$task.Result) { throw 'Windows did not activate the edition conflict protocol.' }
+}
 
 # A fresh random ID must show the exact missing-conflict detail, never a
 # different pending row. The caller verifies the package identity of this PID.
@@ -95,6 +100,7 @@ function Review-Conflict($Choice, [int]$Owner) {
 }
 do {
     foreach ($app in Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue) {
+        if ($ContinueOwner -and $app.Id -ne $ContinueOwner) { continue }
         if ($app.Path -ine $expectedImage -or $app.MainWindowHandle -eq [IntPtr]::Zero) { continue }
         $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
         if ($window.Current.ProcessId -ne $app.Id) { continue }
@@ -103,8 +109,10 @@ do {
         $history = Find-ConflictControl $window 'ConflictHistory'
         if ($ReviewAction) {
             $choice = Find-ConflictControl $window 'ConflictChoice'
+            $apply = Find-ConflictControl $window 'ConflictApply'
             $stage = 'pending upload detail'
-            if ($choice -and $title -and $detail -and $ExpectedPath -and $ExpectedInstance -and
+            if ($choice -and $choice.Current.IsEnabled -and $apply -and !$apply.Current.IsEnabled -and
+                $title -and $detail -and $ExpectedPath -and $ExpectedInstance -and
                 $title.Current.Name.Contains($ExpectedPath) -and $detail.Current.Name.Contains($ExpectedInstance) -and
                 $detail.Current.Name.Contains($ConflictId.ToString('D'))) {
                 Review-Conflict $choice $app.Id
