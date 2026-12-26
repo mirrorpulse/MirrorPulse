@@ -153,7 +153,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         {
             var configurationStore = new MirrorPulseConfigurationStore(
                 Path.Combine(paths.DataRootPath, "config.json"));
-            MirrorPulseConfiguration configuration = await configurationStore.LoadAsync(cancellationToken)
+            MirrorPulseConfiguration configuration = await configurationStore.LoadForHostAsync(cancellationToken)
                 .ConfigureAwait(false) ?? new MirrorPulseConfiguration(
                     MirrorPulseConfiguration.CurrentSchemaVersion,
                     "en-US", false, false, [], ProductInfo.Name);

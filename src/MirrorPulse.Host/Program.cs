@@ -82,6 +82,7 @@ catch (Exception exception)
             "Anchor protection requires the actual single-link current-user sync-root directory." => "NamespaceAnchorBindingMismatch",
             "The sync-root anchor owner does not match the current Host user." => "NamespaceAnchorOwnerMismatch",
             _ when exception.Message.StartsWith("Shell sync-root registration failed with HRESULT", StringComparison.Ordinal) => "ShellRootRegistrationFailed",
+            _ when exception is ConfigurationReadException => ConfigurationReadException.Code,
             _ when exception is CatalogRecoveryException recovery => recovery.Code,
             _ => "HostStartupFailed",
         };
@@ -99,5 +100,6 @@ catch (Exception exception)
         // Preserve the original startup failure when local diagnostics are unavailable.
     }
     Console.Error.WriteLine($"{ProductInfo.Name} Host failed: {exception.Message}");
+    if (exception is ConfigurationReadException) return ConfigurationReadException.HostExitCode;
     return exception is CatalogRecoveryException catalogFailure ? (int)catalogFailure.Kind : 1;
 }

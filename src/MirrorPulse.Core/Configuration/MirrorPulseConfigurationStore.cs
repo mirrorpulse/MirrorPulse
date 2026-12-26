@@ -62,14 +62,18 @@ public sealed class MirrorPulseConfigurationStore
 
     public async Task<MirrorPulseConfiguration?> LoadAsync(CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(_filePath))
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(_filePath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception missing) when (missing is FileNotFoundException or DirectoryNotFoundException)
         {
             return null;
         }
 
         try
         {
-            var json = await File.ReadAllTextAsync(_filePath, cancellationToken).ConfigureAwait(false);
             var source = JsonNode.Parse(json)?.AsObject()
                 ?? throw new InvalidDataException("The configuration document is empty.");
             var migrated = SchemaMigrator.Migrate(source).Document;
@@ -93,13 +97,22 @@ public sealed class MirrorPulseConfigurationStore
         {
             throw new InvalidDataException("The configuration document is not valid JSON.", exception);
         }
-        catch (ArgumentException exception)
+        catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
         {
             throw new InvalidDataException("The configuration document contains invalid values.", exception);
         }
         catch (InvalidOperationException exception)
         {
             throw new InvalidDataException("The configuration document must be a JSON object.", exception);
+        }
+    }
+
+    public async Task<MirrorPulseConfiguration?> LoadForHostAsync(CancellationToken cancellationToken = default)
+    {
+        try { return await LoadAsync(cancellationToken).ConfigureAwait(false); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ConfigurationReadException(error);
         }
     }
 
@@ -111,4 +124,13 @@ public sealed class MirrorPulseConfigurationStore
         string[] EnabledInstallations,
         string SyncRootDisplayName,
         string Theme = "System");
+}
+
+public sealed class ConfigurationReadException : IOException
+{
+    public const int HostExitCode = 47;
+    public const string Code = "mp.configuration.readFailed";
+    public const string Guidance = "Could not read config.json. Keep the original file, check its contents and permissions, then retry.";
+
+    internal ConfigurationReadException(Exception cause) : base(Guidance, cause) { }
 }

@@ -1,5 +1,6 @@
 using MirrorPulse.Adapter.Sdk;
 using MirrorPulse.Core;
+using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Localization;
 
@@ -17,6 +18,7 @@ public static class ControlMessageText
         string key = code switch
         {
             "mp.control.invalidResponse" => "Error.InvalidResponse",
+            ConfigurationReadException.Code => "Error.ConfigurationRead",
             MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists => "Error.FirstDeployment",
             MirrorPulseControlErrorCodes.StaleAdapterConfiguration => "Error.Stale",
             MirrorPulseControlErrorCodes.ProtectedRootRenameRequired => "Error.ProtectedRename",

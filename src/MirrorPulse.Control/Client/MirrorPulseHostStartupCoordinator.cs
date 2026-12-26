@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Host;
 
 namespace MirrorPulse.Control.Client;
@@ -49,6 +50,9 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
 
     internal static ControlError StartupExit(int exitCode)
     {
+        if (exitCode == ConfigurationReadException.HostExitCode)
+            return new(ConfigurationReadException.Code, ConfigurationReadException.Guidance, Core.Contracts.ErrorCategory.Storage,
+                retryable: true);
         var kind = (CatalogRecoveryKind)exitCode;
         if (Enum.IsDefined(kind))
             return new("mp.catalog." + kind, CatalogRecoveryGuidance.For(kind), Core.Contracts.ErrorCategory.Storage,

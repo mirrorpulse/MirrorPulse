@@ -330,6 +330,9 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>Vérifiez les modifications en attente et l’inscription du dossier avant de réessayer.</value>
   </data>
+  <data name="Error.ConfigurationRead" xml:space="preserve">
+    <value>Lecture de config.json impossible. Conservez le fichier original, vérifiez son contenu et les autorisations, puis réessayez.</value>
+  </data>
   <data name="Error.Platform" xml:space="preserve">
     <value>{0} nécessite une édition de bureau de Windows 11 prise en charge par Microsoft, version 24H2 (build 26100) ou ultérieure, sur x64 ou ARM64. Windows 10 et Windows Server ne sont pas pris en charge.</value>
   </data>

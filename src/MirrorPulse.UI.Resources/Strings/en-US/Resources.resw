@@ -330,6 +330,9 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>Check pending changes and folder registration before retrying.</value>
   </data>
+  <data name="Error.ConfigurationRead" xml:space="preserve">
+    <value>Could not read config.json. Keep the original file, check its contents and permissions, then retry.</value>
+  </data>
   <data name="Error.Platform" xml:space="preserve">
     <value>{0} requires a Microsoft-supported Windows 11 desktop release, version 24H2 (build 26100) or later, on x64 or ARM64. Windows 10 and Windows Server are not supported.</value>
   </data>

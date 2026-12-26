@@ -330,6 +330,9 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>تحقق من التغييرات المعلّقة وتسجيل المجلد قبل المحاولة مجددًا.</value>
   </data>
+  <data name="Error.ConfigurationRead" xml:space="preserve">
+    <value>تعذّرت قراءة ⁦config.json⁩. احتفظ بالملف الأصلي وتحقق من محتواه وأذونات القراءة ثم أعد المحاولة.</value>
+  </data>
   <data name="Error.Platform" xml:space="preserve">
     <value>يتطلب {0} إصدار سطح مكتب تدعمه Microsoft من ⁦Windows 11⁩ بالإصدار ⁦24H2⁩ (النسخة ⁦26100⁩) أو أحدث على ⁦x64⁩ أو ⁦ARM64⁩. لا يدعم ⁦Windows 10⁩ أو ⁦Windows Server⁩.</value>
   </data>

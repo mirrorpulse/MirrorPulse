@@ -330,6 +330,9 @@
   <data name="Error.Registration" xml:space="preserve">
     <value>请检查待处理更改和文件夹注册状态后重试。</value>
   </data>
+  <data name="Error.ConfigurationRead" xml:space="preserve">
+    <value>无法读取 config.json。请保留原文件，检查内容和读取权限后重试。</value>
+  </data>
   <data name="Error.Platform" xml:space="preserve">
     <value>{0} 需要微软仍支持的 Windows 11 桌面版 24H2（内部版本 26100）或更高版本，架构为 x64 或 ARM64。不支持 Windows 10 和 Windows Server。</value>
   </data>
