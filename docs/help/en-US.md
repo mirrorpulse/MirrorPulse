@@ -28,6 +28,12 @@ Choose your display language in **Settings** and reopen the app to apply it.
 In PowerShell, run `mp --help` or `mp status`. Read the
 [CLI reference](../cli.md) for syntax and recovery instructions.
 
+## Install a signed Adapter
+
+Open **Settings → Install Adapter** and select the package. Unsigned packages are rejected. For a new publisher, select its public key and verify the Adapter ID, publisher, purpose and key fingerprint through an independent channel. A Worker can access files and network resources under your Windows account. Grant trust only after verification, then confirm installation separately.
+
+Use the publisher list on this page to revoke trust. This blocks new starts in this edition. Disable any running deployments separately. Installing an update leaves each deployment on its current version until you switch it in **Adapters**.
+
 ## If startup fails
 
 Keep the app installed and leave your files in place. If another program has

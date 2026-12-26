@@ -31,6 +31,12 @@ Selecciona el idioma de la interfaz en los ajustes y vuelve a abrir la
 aplicación. En PowerShell, prueba `mp --language es-ES --help` o `mp status`.
 La [referencia de la línea de comandos](../cli.md) incluye la sintaxis y la recuperación.
 
+## Instalar un adaptador firmado
+
+En **Configuración → Instalar adaptador**, selecciona el paquete. Se rechazan los paquetes sin firma. Para un editor nuevo, selecciona su clave pública y comprueba por un canal independiente el identificador, el editor, la finalidad del adaptador y la huella de la clave. El proceso puede acceder a archivos y a la red con tu cuenta de Windows. Tras verificar los datos, concede tu confianza y confirma la instalación por separado.
+
+Puedes revocar la confianza en la lista de editores. Esto impide nuevos inicios en esta edición. Desactiva por separado las implementaciones en ejecución. Tras instalar una actualización, cada implementación conserva su versión hasta que la cambies en **Adaptadores**.
+
 ## Si la aplicación no se inicia
 
 Conserva la aplicación instalada y deja los archivos en su sitio. Cierra el

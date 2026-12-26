@@ -32,6 +32,12 @@ Choisissez la langue d’affichage dans les paramètres, puis rouvrez l’applic
 Dans PowerShell, essayez `mp --language fr-FR --help` ou `mp status`. La
 [référence de la ligne de commande](../cli.md) décrit la syntaxe et la récupération.
 
+## Installer un adaptateur signé
+
+Dans **Paramètres → Installer un adaptateur**, sélectionnez le paquet. Les paquets non signés sont refusés. Pour un nouvel éditeur, sélectionnez sa clé publique et vérifiez par un canal indépendant l’identifiant, l’éditeur, la fonction de l’adaptateur et l’empreinte de la clé. Son processus peut accéder aux fichiers et au réseau avec votre compte Windows. Après vérification, accordez votre confiance puis confirmez l’installation séparément.
+
+Vous pouvez révoquer cette confiance dans la liste des éditeurs. Les nouveaux démarrages sont bloqués dans cette édition. Désactivez séparément les déploiements en cours. Après une mise à jour, changez la version de chaque déploiement dans **Adaptateurs** quand vous le souhaitez.
+
 ## En cas d’échec du démarrage
 
 Gardez l’application installée et laissez les fichiers en place. Si un autre

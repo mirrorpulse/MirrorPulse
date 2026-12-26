@@ -49,25 +49,73 @@ reset version numbers or reinstall to clear a startup error.
 
 ## Connect an Adapter
 
-Install an official signed `.mpadapter` package, find its installation ID,
-and create an instance. The configuration keys depend on the Adapter. This
-example connects the Local Adapter to a Documents directory.
+The standard edition includes Local, WebDAV and SMB. Find the Local
+installation ID and create an instance. The configuration keys depend on
+the Adapter. This example connects a Documents directory.
 
 ```powershell
-mp adapter install .\YourLocalAdapter.mpadapter
 mp --json adapter list
 mp instance create --install-id INSTALL_ID --name Documents `
   --config 'sourceDirectory=C:\Users\me\Documents'
 mp --json status
 ```
 
-Replace the package path, installation ID, and directory with your own values.
+Replace the installation ID and directory with your own values.
 Pass repeated `--config k=v` options for settings. Use `--root KEY=LABEL`
 to choose the folder name that MirrorPulse displays. For a signed setup form,
 use `--secret-field KEY=VALUE` for a declared password field and
 `--clear-secret-field KEY` to remove it when editing. Legacy packages take a
 single secret through `--secret`. Avoid shell history and log capture when
 entering a credential. A configuration patch preserves omitted fields.
+
+## Verify a third-party Adapter
+
+A Worker runs under your Windows account and can access your files and
+network. Only install code you trust. MirrorPulse rejects unsigned packages.
+Opening an unknown signed package in Explorer cannot grant trust.
+
+Obtain a public key in SubjectPublicKeyInfo PEM format. Confirm the Adapter
+ID, publisher, signer, purpose and public key fingerprint through an
+independently trusted channel. The fingerprint is SHA-256 of the DER-encoded
+public key. A PEM downloaded with the package alone cannot establish trust.
+
+```powershell
+mp --json adapter review --package .\storage.mpadapter --public-key .\publisher.pem
+mp adapter publishers
+```
+
+Compare the response with the independent information. Stop on any mismatch.
+Replace the capitalized placeholders below, using the package SHA-256 from
+the review and the key fingerprint from the independent source.
+
+```powershell
+mp adapter trust --package .\storage.mpadapter --public-key .\publisher.pem `
+  --adapter-id ID --publisher "PUBLISHER" --signer "SIGNER" `
+  --fingerprint KEY_SHA256 --package-sha256 PACKAGE_SHA256 --confirm
+mp adapter install --package .\storage.mpadapter
+```
+
+Trust is scoped to this edition and Adapter ID. To rotate keys, verify the
+new key independently and add `--replace-key OLD_KEY_SHA256` to the trust
+command. To revoke a key, run `mp adapter revoke --adapter-id ID --fingerprint KEY_SHA256 --confirm`.
+Revocation blocks new starts using that key. Disable running deployments
+separately if necessary. Files, existing installations and Windows certificate
+stores are unchanged.
+
+## Choose an update
+
+Run `mp instance check-update --instance-id ID` on an enabled deployment.
+Discovery is optional. If unsupported, obtain the signed file from the
+publisher and use `mp adapter update PACKAGE`. Otherwise inspect the offered
+source and version. To decline, leave the offer unused. Offers expire in
+five minutes and can be used once.
+
+Use `mp instance install-update OFFER_ID` to add the version, then
+`mp instance select-version --instance-id ID --install-id INSTALL_ID`
+to switch one deployment. Select a retained trusted installation to roll back.
+If verification fails, check the source and publisher before trying again.
+For a rejected configuration, check the form and the current deployment
+in `mp --json instance list`. Other deployments keep their selected versions.
 
 ## Commands
 
@@ -88,6 +136,8 @@ Run `mp --help` for the complete syntax.
 | `mp status`, `mp sync status`, `mp sync refresh [--force]` | Inspect work or request a synchronization pass. Use `--force` to retry immediately during backoff. |
 | `mp host status\|start\|stop\|restart` | Inspect or control the current user's Host. |
 | `mp adapter list` | List packages, versions, and instances. |
+| `mp adapter review --package FILE [--public-key PEM]` | Inspect a signed package without installing it or changing trust. |
+| `mp adapter publishers`, `mp adapter trust`, `mp adapter revoke` | [Manage trust for this edition](#verify-a-third-party-adapter). |
 | `mp adapter install PACKAGE`, `mp adapter update PACKAGE` | Install a signed file or add a newer version. |
 | `mp adapter remove --adapter-id ID [--install-id ID]` | Remove one unused installation. Referenced or running versions are refused. If a file is locked after removal, the Host retries cleanup at startup. `uninstall` is an alias. |
 | `mp instance remove --instance-id ID --preview` | Check a paused deployment for unfinished work without changing credentials or files. Repeat with `--confirm` instead of `--preview` to recheck and retire it. The folder is reserved offline, online-only items become unavailable and the remote source stays unchanged. |

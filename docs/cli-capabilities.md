@@ -7,7 +7,7 @@ multiple independent instances.
 
 | Area | Available behavior and limits |
 | --- | --- |
-| Adapters | Install official signed `.mpadapter` packages from a local file. Adapters with update discovery can offer a version from a local path or HTTPS. You confirm installation and choose which deployment uses the version. Adding an instance, changing its configuration, or selecting a package version may require restarting the Host. |
+| Adapters | Install signed `.mpadapter` files from official or explicitly trusted publishers. Adapters with update discovery can offer a version from a local path or HTTPS. Confirm installation and choose which deployment uses the version. |
 | File access and synchronization | Browse directories, read files on demand, and synchronize supported content changes. Disabled sources remain visible and ordinary synchronization stays paused. Local metadata-only changes are outside the content sync policy. |
 | Moves and transfers | Managed commands cover local file and directory moves and transfers between independent instances. Directory transfers require compatible source and destination Adapters. Transfers between roots of the same instance are unavailable. |
 | Conflicts | List, inspect, defer, and submit a resolution. A submitted decision can remain pending. Retry, DeleteLocal and DeleteRemote require original upload evidence. Inspect the current actions and refusal reasons with `conflict show`. |
@@ -32,6 +32,7 @@ has its own folder under that edition’s sync root.
 | Conflicts or a Windows conflict notification | `mp conflict list`, then `mp conflict show --conflict-id ID` | Check both revisions and the available choices. Cancelling a confirmation leaves the conflict pending. A notification opens the affected edition. |
 | Adapters or direct configuration | `mp instance list`, `mp instance configure` | Select the deployment by ID. Each deployment has independent settings. |
 | Settings → install an Adapter | `mp adapter install --package FILE` | Choose a local signed package. The file picker and CLI use the Host’s trust checks. |
+| Settings → install an Adapter → publisher verification | `mp adapter review`, `mp adapter trust`, `mp adapter publishers`, `mp adapter revoke` | [Check the publisher independently](cli.md#verify-a-third-party-adapter). Grant or revoke trust for one Adapter ID in this edition. |
 | Settings → language and appearance | `mp --language fr-FR status`, `mp config --theme Dark` | The app language takes effect on reopening. CLI language applies to one invocation. `mp config --locale` controls Adapter resources separately. |
 | Settings → start at sign-in | `mp startup` | Windows policy can restrict changes. Each edition has a separate startup task. |
 | Settings → placeholder management | `mp config --preview-removal`, `mp config --remount --confirm` | Review the [disconnect procedure](cli.md#disconnect-and-reconnect-a-populated-edition) before changing registration. |
