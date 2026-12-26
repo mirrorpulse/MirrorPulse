@@ -1674,4 +1674,19 @@
   <data name="Install.None" xml:space="preserve">
     <value>لا يوجد ناشر خارجي موثوق.</value>
   </data>
+  <data name="Error.UpdateOfferInvalid" xml:space="preserve">
+    <value>بيانات تحديث المحوّل أو عنوانه غير صالح. ابحث عن التحديثات مجددًا.</value>
+  </data>
+  <data name="Error.UpdatePackageInvalid" xml:space="preserve">
+    <value>حزمة التحديث تالفة أو لا يتطابق الإصدار أو قيم تجزئة الملفات مع القيم المتوقعة.</value>
+  </data>
+  <data name="Error.UpdatePublisherUnverified" xml:space="preserve">
+    <value>تعذّر التحقق من توقيع التحديث. تحقّق من الناشر وبصمة المفتاح في الإعدادات.</value>
+  </data>
+  <data name="Error.UpdateSourceUnavailable" xml:space="preserve">
+    <value>مصدر التحديث غير متاح. تحقّق من الملف أو الاتصال ثم أعد المحاولة.</value>
+  </data>
+  <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
+    <value>تعذّر استخدام هذا التكوين مع الإصدار الجديد. احتفظ النشر بالإصدار السابق.</value>
+  </data>
 </root>

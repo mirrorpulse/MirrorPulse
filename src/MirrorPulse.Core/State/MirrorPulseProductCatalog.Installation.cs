@@ -78,7 +78,7 @@ public sealed partial class MirrorPulseProductCatalog
             installationRoot, runtimeIdentifier, trustedKey, trustedSigner, update: null, cancellationToken);
 
     internal sealed record AdapterUpdateBinding(InstanceId InstanceId, InstallId CurrentInstallId,
-        AdapterPackageIdentity Identity, AdapterInstallSource Source, string SourceReference);
+        AdapterPackageIdentity Identity, AdapterInstallSource Source, string SourceReference, string? PublisherKey = null);
 
     internal Task<InstalledAdapter> InstallSignedAdapterUpdateAsync(
         string packagePath, string installationRoot, string runtimeIdentifier, AdapterUpdateBinding update,

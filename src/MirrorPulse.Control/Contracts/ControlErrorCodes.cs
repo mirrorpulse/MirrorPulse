@@ -9,6 +9,11 @@ public static class MirrorPulseControlErrorCodes
     public const string ConflictChoiceBusy = "mp.control.conflictChoiceBusy";
     public const string InvalidRequest = "mp.control.invalidRequest";
     public const string UnverifiedAdapter = "mp.adapter.unverified";
+    public const string UpdateOfferInvalid = "mp.adapter.updateOfferInvalid";
+    public const string UpdatePackageInvalid = "mp.adapter.updatePackageInvalid";
+    public const string UpdatePublisherUnverified = "mp.adapter.updatePublisherUnverified";
+    public const string UpdateSourceUnavailable = "mp.adapter.updateSourceUnavailable";
+    public const string UpdateConfigurationRejected = "mp.adapter.updateConfigurationRejected";
     public const string StaleAdapterConfiguration = "mp.control.staleAdapterConfiguration";
     public const string FirstDeploymentAlreadyExists = "mp.control.firstDeploymentAlreadyExists";
     public const string UnknownCommand = "mp.control.unknownCommand";
@@ -41,6 +46,11 @@ public static class MirrorPulseControlErrorCodes
         {
             InvalidRequest => "Check the supplied settings and command arguments.",
             UnverifiedAdapter => "The Adapter package or publisher could not be verified.",
+            UpdateOfferInvalid => "The Adapter update offer or location is invalid.",
+            UpdatePackageInvalid => "The Adapter package identity or file inventory did not match.",
+            UpdatePublisherUnverified => "Verify the Adapter signing key and publisher in Settings.",
+            UpdateSourceUnavailable => "The Adapter update source is unavailable.",
+            UpdateConfigurationRejected => "The candidate configuration was rejected. The previous deployment was retained.",
             StaleAdapterConfiguration => "The Adapter configuration changed. Reload it before saving.",
             FirstDeploymentAlreadyExists => "A deployment already exists. Open it from Home.",
             UnknownCommand or ProtocolVersionUnsupported => "The Host does not support this request. Check the installed version.",

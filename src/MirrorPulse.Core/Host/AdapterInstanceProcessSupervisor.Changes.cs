@@ -38,7 +38,10 @@ public sealed partial class AdapterInstanceProcessSupervisor
             var current = await _catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
             var previous = current.Instances.Single(item => item.InstanceId == id);
             if (previous.InstallId != instance.InstallId)
+            {
+                _catalog.PublisherTrust.WhileTrusted(package, static () => true);
                 await SignedProcessAdapterInstaller.VerifyInstalledAsync(package, token).ConfigureAwait(false);
+            }
             if (previous.InstallId == instance.InstallId && previous.ConfigurationRevision == instance.ConfigurationRevision)
                 return;
             await DrainAsync(id).ConfigureAwait(false);

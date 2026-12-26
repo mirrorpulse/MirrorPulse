@@ -81,6 +81,28 @@ public sealed class MirrorPulseControlDispatcher
         }
         catch (Exception exception) when (exception is not StackOverflowException and not OutOfMemoryException)
         {
+            string? code = request.Command switch
+            {
+                MirrorPulseControlCommands.InstanceCheckUpdate or MirrorPulseControlCommands.InstanceInstallUpdate or
+                    MirrorPulseControlCommands.InstanceSelectVersion => exception switch
+                    {
+                        System.Security.Cryptography.CryptographicException => MirrorPulseControlErrorCodes.UpdatePublisherUnverified,
+                        Core.Host.AdapterConfigurationValidationException when request.Command == MirrorPulseControlCommands.InstanceSelectVersion
+                            => MirrorPulseControlErrorCodes.UpdateConfigurationRejected,
+                        InvalidDataException when request.Command == MirrorPulseControlCommands.InstanceCheckUpdate
+                            => MirrorPulseControlErrorCodes.UpdateOfferInvalid,
+                        InvalidDataException or BadImageFormatException or FormatException or KeyNotFoundException
+                            => MirrorPulseControlErrorCodes.UpdatePackageInvalid,
+                        FileNotFoundException or DirectoryNotFoundException or HttpRequestException
+                            when request.Command == MirrorPulseControlCommands.InstanceInstallUpdate
+                            => MirrorPulseControlErrorCodes.UpdateSourceUnavailable,
+                        _ => null,
+                    },
+                _ => null,
+            };
+            if (code is not null)
+                return ControlResponseEnvelope.Failure(request.RequestId,
+                    MirrorPulseControlErrorCodes.ForClient(new ControlError(code, "Adapter update failed.", ErrorCategory.Validation)));
             return ControlResponseEnvelope.Failure(
                 request.RequestId,
                 MirrorPulseControlErrorMapper.FromException(exception));

@@ -114,7 +114,12 @@ if (mode.StartsWith("Update", StringComparison.Ordinal))
         {
             adapterId = mode == "UpdateOtherAdapter" ? "example.other" : "example.protocolfixture",
             version = "1.0.1",
-            location = mode == "UpdateLocal" ? Path.Combine(cache!, "next.mpadapter") : "https://example.invalid/next.mpadapter?access=fixture",
+            location = mode switch
+            {
+                "UpdateLocal" => Path.Combine(cache!, "next.mpadapter"),
+                "UpdateInvalidLocation" => "http://example.invalid/next.mpadapter",
+                _ => "https://example.invalid/next.mpadapter?access=fixture",
+            },
         };
         JsonElement response = mode == "UpdateOfficialLocal"
             ? JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(Path.Combine(cache!, ".mp-update-offer.json")))

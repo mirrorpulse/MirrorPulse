@@ -1674,4 +1674,19 @@
   <data name="Install.None" xml:space="preserve">
     <value>No third-party publishers are trusted.</value>
   </data>
+  <data name="Error.UpdateOfferInvalid" xml:space="preserve">
+    <value>The Adapter update offer or address is invalid. Check for updates again.</value>
+  </data>
+  <data name="Error.UpdatePackageInvalid" xml:space="preserve">
+    <value>The update package is damaged or does not match the expected version or file hashes.</value>
+  </data>
+  <data name="Error.UpdatePublisherUnverified" xml:space="preserve">
+    <value>The update signature could not be verified. Check the publisher and key fingerprint in Settings.</value>
+  </data>
+  <data name="Error.UpdateSourceUnavailable" xml:space="preserve">
+    <value>The update source is unavailable. Check the file or connection and try again.</value>
+  </data>
+  <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
+    <value>The new version could not use this configuration. The deployment kept its previous version.</value>
+  </data>
 </root>

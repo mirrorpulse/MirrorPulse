@@ -1674,4 +1674,19 @@
   <data name="Install.None" xml:space="preserve">
     <value>Нет доверенных сторонних издателей.</value>
   </data>
+  <data name="Error.UpdateOfferInvalid" xml:space="preserve">
+    <value>Неверные сведения об обновлении Adapter или адрес загрузки. Повторите проверку обновлений.</value>
+  </data>
+  <data name="Error.UpdatePackageInvalid" xml:space="preserve">
+    <value>Пакет повреждён либо версия или хеши файлов не совпадают с ожидаемыми.</value>
+  </data>
+  <data name="Error.UpdatePublisherUnverified" xml:space="preserve">
+    <value>Не удалось проверить подпись обновления. Проверьте издателя и отпечаток ключа в настройках.</value>
+  </data>
+  <data name="Error.UpdateSourceUnavailable" xml:space="preserve">
+    <value>Источник обновления недоступен. Проверьте файл или подключение и повторите попытку.</value>
+  </data>
+  <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
+    <value>Новая версия не поддерживает эту конфигурацию. Для развёртывания сохранена предыдущая версия.</value>
+  </data>
 </root>

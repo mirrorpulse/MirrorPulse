@@ -93,7 +93,12 @@ public sealed partial class MirrorPulseProductCatalog
         if (package.Manifest.AdapterId.Value != id)
             throw new InvalidDataException("The signed Adapter ID does not match the selected publisher.");
         var identity = new AdapterPublisher(id, package.Manifest.Publisher, package.Signer, fingerprint);
-        if (!official) AdapterPublisherTrust.ValidateScope(identity);
+        if (!official)
+        {
+            AdapterPublisherTrust.ValidateScope(identity);
+            if (package.Manifest.RootDefinitions.Count != 1)
+                throw new InvalidDataException("A third-party Adapter must declare one root.");
+        }
         bool trusted = official || grant?.Identity == identity;
         if (!trusted && candidate is null)
             throw new CryptographicException("The Adapter publisher does not match the authorized scope.");
@@ -109,6 +114,8 @@ public sealed partial class MirrorPulseProductCatalog
         using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
         var (verified, review) = await VerifyForEditionAsync(input, archive, signaturePath, runtimeIdentifier,
             null, update?.Identity, token).ConfigureAwait(false);
+        if (update is not null && update.PublisherKey != (review.Official ? null : review.Identity.KeySha256))
+            throw new CryptographicException("The update publisher has changed since discovery.");
         if (expectedDigest is not null && review.PackageSha256 != expectedDigest)
             throw new InvalidDataException("The Adapter package changed after review.");
         using var publication = new AdapterPublication(installationRoot);

@@ -207,6 +207,33 @@ public sealed class MirrorPulseControlContractTests
     }
 
     [TestMethod]
+    public async Task UpdateFailuresAreDistinctAndDoNotExposeServerOrFileDetails()
+    {
+        const string detail = "private-update-location";
+        const string check = MirrorPulseControlCommands.InstanceCheckUpdate;
+        const string install = MirrorPulseControlCommands.InstanceInstallUpdate;
+        const string select = MirrorPulseControlCommands.InstanceSelectVersion;
+        (string Command, Exception Error, string Code)[] cases =
+        [
+            (check, new InvalidDataException(detail), MirrorPulseControlErrorCodes.UpdateOfferInvalid),
+            (install, new InvalidDataException(detail), MirrorPulseControlErrorCodes.UpdatePackageInvalid),
+            (install, new CryptographicException(detail), MirrorPulseControlErrorCodes.UpdatePublisherUnverified),
+            (install, new HttpRequestException(detail), MirrorPulseControlErrorCodes.UpdateSourceUnavailable),
+            (install, new OperationCanceledException(detail), MirrorPulseControlErrorCodes.OperationCancelled),
+            (select, new AdapterConfigurationValidationException(detail), MirrorPulseControlErrorCodes.UpdateConfigurationRejected),
+        ];
+        foreach (var item in cases)
+        {
+            var dispatcher = new MirrorPulseControlDispatcher();
+            dispatcher.Register<ControlEmptyArguments, object>(item.Command, (_, _) => ValueTask.FromException<object>(item.Error));
+            var response = await dispatcher.DispatchAsync(new ControlRequestEnvelope(
+                MirrorPulseControlSchema.CurrentVersion, Guid.NewGuid(), item.Command, JsonSerializer.SerializeToElement(new { })));
+            Assert.AreEqual(item.Code, response.Error!.Code);
+            Assert.DoesNotContain(detail, response.Error.Message);
+        }
+    }
+
+    [TestMethod]
     public async Task DispatcherReturnsSafeErrorsForUnknownAndThrowingCommands()
     {
         var dispatcher = new MirrorPulseControlDispatcher();

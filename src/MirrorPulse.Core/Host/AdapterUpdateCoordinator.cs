@@ -27,6 +27,7 @@ public sealed class AdapterUpdateCoordinator(MirrorPulseProductCatalog catalog,
     public async Task<AdapterUpdateCheck> CheckAsync(InstanceId instanceId, CancellationToken cancellationToken = default)
     {
         var (instance, installed) = await ReadDeploymentAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        catalog.PublisherTrust.WhileTrusted(installed, static () => true);
         if (!installed.IsSigned || installed.Manifest.Presentation is null)
             return new(AdapterUpdateAvailability.Unsupported, installed.Version);
         if (!instance.Enabled) return new(AdapterUpdateAvailability.Offline, installed.Version);
@@ -79,14 +80,21 @@ public sealed class AdapterUpdateCoordinator(MirrorPulseProductCatalog catalog,
 
         MirrorPulseAdapterTopology current = await catalog.ReadAdapterTopologyAsync(cancellationToken).ConfigureAwait(false);
         RequireCurrentDeployment(current, update.InstanceId, update.InstallId);
+        var origin = current.Installations.Single(item => item.InstallId == update.InstallId);
+        catalog.PublisherTrust.WhileTrusted(origin, static () => true);
         InstalledAdapter? existing = current.Installations.FirstOrDefault(item =>
             item.AdapterId.ToString() == update.Offer.AdapterId && item.Version == update.Offer.Version);
-        if (existing is not null) return new(existing.InstallId.ToString(), existing.Version);
+        if (existing is not null)
+        {
+            catalog.PublisherTrust.WhileTrusted(existing, static () => true);
+            await SignedProcessAdapterInstaller.VerifyInstalledAsync(existing, cancellationToken).ConfigureAwait(false);
+            return new(existing.InstallId.ToString(), existing.Version);
+        }
 
         Uri location = update.Offer.Location;
         var binding = new MirrorPulseProductCatalog.AdapterUpdateBinding(update.InstanceId, update.InstallId,
             new(update.Offer.AdapterId, update.Offer.Version), location.IsFile ? AdapterInstallSource.LocalFile : AdapterInstallSource.OfficialRelease,
-            DescribeSource(location));
+            DescribeSource(location), origin.PublisherKeySha256);
         string installationRoot = Path.Combine(dataRoot, "adapters", "installed");
         InstalledAdapter installed;
         if (location.IsFile)
@@ -111,7 +119,7 @@ public sealed class AdapterUpdateCoordinator(MirrorPulseProductCatalog catalog,
             }
             catch (HttpRequestException)
             {
-                throw new IOException("The Adapter update could not be downloaded.");
+                throw new HttpRequestException("The Adapter update could not be downloaded.");
             }
             finally
             {

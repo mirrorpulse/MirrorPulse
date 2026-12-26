@@ -75,6 +75,7 @@ public sealed class AdapterUpdateTests
     [DataRow("UpdateCurrent", AdapterUpdateAvailability.Current)]
     [DataRow("UpdateUnsupported", AdapterUpdateAvailability.Unsupported)]
     [DataRow("UpdateOtherAdapter", AdapterUpdateAvailability.Current)]
+    [DataRow("UpdateInvalidLocation", AdapterUpdateAvailability.Current)]
     [DataRow("UpdateAvailable", AdapterUpdateAvailability.Available)]
     [DataRow("UpdateLocal", AdapterUpdateAvailability.Available)]
     [DataRow("UpdateDelayed", AdapterUpdateAvailability.Available)]
@@ -101,7 +102,7 @@ public sealed class AdapterUpdateTests
             await supervisor.StartAsync(await catalog.ReadAdapterTopologyAsync(token));
             while (!supervisor.IsConnected(instance.InstanceId)) await Task.Delay(20, token);
 
-            if (mode == "UpdateOtherAdapter")
+            if (mode is "UpdateOtherAdapter" or "UpdateInvalidLocation")
             {
                 await Assert.ThrowsExactlyAsync<InvalidDataException>(() => updates.CheckAsync(instance.InstanceId, token));
             }
@@ -127,6 +128,13 @@ public sealed class AdapterUpdateTests
                     Assert.IsNotNull(result.OfferId);
                     Assert.AreEqual(mode == "UpdateLocal" ? Path.Combine(instance.TransferCacheDirectory, "next.mpadapter")
                         : "https://example.invalid/next.mpadapter", result.Source);
+                    if (mode == "UpdateLocal")
+                    {
+                        await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => updates.InstallAsync(result.OfferId.Value, token));
+                        var retry = await updates.CheckAsync(instance.InstanceId, token);
+                        await File.WriteAllTextAsync(result.Source!, "broken archive", token);
+                        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => updates.InstallAsync(retry.OfferId!.Value, token));
+                    }
                 }
                 else Assert.IsNull(result.OfferId);
             }
