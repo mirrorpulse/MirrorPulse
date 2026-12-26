@@ -9,6 +9,22 @@ namespace MirrorPulse.Core.Tests;
 public sealed class AcceptedObservationDiagnosticTests
 {
     [TestMethod]
+    public void DeploymentFailureOnlyRetainsKnownChecksAndStages()
+    {
+        foreach (var valid in new[] { true, false })
+        {
+            var safe = SafeDiagnosticPolicy.Sanitize(new LogEntry(LogLevel.Error, "host", "DeploymentTransitionFailed",
+                DateTimeOffset.UtcNow, [new("deploymentStage", valid ? "RefreshRoot" : "RefreshRoot/private"),
+                    new("deploymentCheck", valid ? "MemberBinding" : "secret"), new("message", "private")]));
+            Assert.AreEqual("DeploymentTransitionFailed", safe.Code);
+            Assert.AreEqual(valid ? "1" : "3", safe.Fields["omittedFieldCount"]);
+            Assert.AreEqual(valid ? "RefreshRoot" : null, safe.Fields.GetValueOrDefault("deploymentStage"));
+            Assert.AreEqual(valid ? "MemberBinding" : null, safe.Fields.GetValueOrDefault("deploymentCheck"));
+            Assert.IsFalse(JsonSerializer.Serialize(safe).Contains("private", StringComparison.Ordinal));
+        }
+    }
+
+    [TestMethod]
     public void AtomicDirectoryDiagnosticsExposeOnlyKnownWorkerCodesAndPhases()
     {
         var rejected = new AdapterWorkerOperationException("AtomicDirectoryJournalRecordInvalid", directoryAdmission: false);

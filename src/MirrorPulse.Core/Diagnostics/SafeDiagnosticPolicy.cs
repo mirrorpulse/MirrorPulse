@@ -27,6 +27,7 @@ public static class SafeDiagnosticPolicy
     {
         ["AvailabilityFailed"] = "The file availability change could not be confirmed.",
         ["HostStartupFailed"] = "The Host could not start.",
+        ["DeploymentTransitionFailed"] = "The Host could not finish changing deployment state.",
         ["NamespaceAnchorOwnerMismatch"] = "The sync-root anchor owner does not match the current Host user.",
         ["NamespaceAnchorBindingMismatch"] = "The sync-root anchor does not satisfy the required native binding policy.",
         ["WorkerSessionFailed"] = "The Adapter Worker session ended after a failure.",
@@ -138,6 +139,9 @@ public static class SafeDiagnosticPolicy
         {
             string? accepted = name switch
             {
+                "deploymentStage" => value is "StopWorker" or "RefreshRoot" or "StartWorker" or "DrainJournal" ? value : null,
+                "deploymentCheck" => value is "MemberBinding" or "Anchor" or "RootLayout" or "Inventory" or "Placeholder" or
+                    "PublicIdentity" or "Descriptor" or "Parent" or "Catalog" or "Argument" or "Other" ? value : null,
                 "operationId" or "instanceId" or "rootId" or "diagnosticId" or "correlationId" or "workerSessionId" or "planId" or "commandId" =>
                     Guid.TryParse(value, out Guid id) ? id.ToString("D") : null,
                 "hresult" => value.Length == 8 && uint.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint number)

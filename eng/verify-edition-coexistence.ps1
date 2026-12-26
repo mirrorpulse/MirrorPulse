@@ -375,10 +375,26 @@ function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [
     $evidence.phase = 'Reconnect signed Local after divergent edits'
     [IO.File]::WriteAllText($SourcePath, 'Independent source review')
     $evidence.conflictReview = @{ disabledPending=$status.pendingUploads }
+    $attempt = [DateTimeOffset]::UtcNow
     try {
         $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Instance)
     } catch {
         $failure = $_
+        foreach ($root in Get-EditionDataRoots $Edition) {
+            $log = [IO.FileInfo]::new((Join-Path $root 'logs/deployments/mirrorpulse.log'))
+            if (!$log.Exists -or $log.Length -gt 4MB -or $log.LinkTarget -or $log.Directory.LinkTarget) { continue }
+            foreach ($line in Get-Content -LiteralPath $log.FullName -Tail 8) {
+                try { $entry = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+                if ($entry.Code -ceq 'DeploymentTransitionFailed' -and $entry.Fields.instanceId -eq $Instance -and
+                    [DateTimeOffset]$entry.OccurredAt -ge $attempt -and
+                    $entry.Fields.deploymentStage -cin 'StopWorker','RefreshRoot','StartWorker','DrainJournal' -and
+                    $entry.Fields.deploymentCheck -cin 'MemberBinding','Anchor','RootLayout','Inventory','Placeholder',
+                        'PublicIdentity','Descriptor','Parent','Catalog','Argument','Other') {
+                    $evidence.conflictReview.stage = $entry.Fields.deploymentStage
+                    $evidence.conflictReview.check = $entry.Fields.deploymentCheck
+                }
+            }
+        }
         try {
             $current = Invoke-EditionCli $Edition @('--no-start','status')
             $active = @($current.instances | Where-Object instanceId -CEQ $Instance)
@@ -930,7 +946,27 @@ $directProfile
             $operationId = [guid]::NewGuid().ToString('D')
             $evidence.phase = "Verify the signed file under the deployment label ($action)"
             $evidence.directLocal.availability[$action] = @{ operationId=$operationId; state='requested' }
-            $change = Invoke-EditionCli $custom @('--no-start','sync',$action,'--path',$relative,'--wait','--operation-id',$operationId)
+            try {
+                $change = Invoke-EditionCli $custom @('--no-start','sync',$action,'--path',$relative,'--wait','--operation-id',$operationId)
+            } catch {
+                $failure = $_
+                foreach ($dataRoot in Get-EditionDataRoots $custom) {
+                    $log = [IO.FileInfo]::new((Join-Path $dataRoot 'logs/availability/mirrorpulse.log'))
+                    if (!$log.Exists -or $log.Length -gt 4MB -or $log.LinkTarget -or $log.Directory.LinkTarget) { continue }
+                    foreach ($line in Get-Content -LiteralPath $log.FullName -Tail 8 -ErrorAction SilentlyContinue) {
+                        try { $entry = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+                        if ($entry.Code -ceq 'AvailabilityFailed' -and $entry.Fields.operationId -ceq $operationId -and
+                            $entry.Fields.availabilityStage -cin 'Admission','Membership','Binding','Identity','Recovery','Synchronization',
+                                'ModifiedBytes','Mutation','CatalogConflict','OfficialItem','OfficialBinding','OfficialPath','OfficialRevision',
+                                'Journal','OfficialConflict','Revalidation','NativeChange','Confirmation' -and
+                            $entry.Fields.hresult -cmatch '^[0-9A-F]{8}$') {
+                            $evidence.directLocal.availability[$action] = @{ operationId=$operationId; state='failed'
+                                stage=$entry.Fields.availabilityStage; hresult=$entry.Fields.hresult }
+                        }
+                    }
+                }
+                throw $failure
+            }
             $actual = Invoke-EditionCli $custom $inspect
             $availability = if ($action -eq 'pin') { 'FullyAvailable' } else { 'OnlineOnly' }
             $pin = if ($action -eq 'pin') { 'Pinned' } else { 'Unpinned' }

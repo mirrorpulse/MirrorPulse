@@ -2,6 +2,7 @@ using MirrorPulse.Adapter.Sdk;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Control.Dispatch;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Diagnostics;
 using MirrorPulse.Core.Host;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
@@ -113,14 +114,56 @@ public sealed partial class MirrorPulseHostApplication
         {
             var token = owner._shutdown.Token;
             owner._remotePoller.SetEnabled(instanceId, false);
-            if (!enabled) await owner._workers.StopInstanceAsync(instanceId, token).ConfigureAwait(false);
-            foreach (var root in owner._topology.Roots.Where(item => item.InstanceId == instanceId &&
-                item.State is RootRegistrationState.Active or RootRegistrationState.Disabled))
-                await owner._session.RefreshDeploymentRootAsync(root, token).ConfigureAwait(false);
-            if (!enabled) return;
-            await owner._workers.StartInstanceAsync(instanceId, retry: false, token).ConfigureAwait(false);
-            try { await owner._session.WaitForReconnectJournalAsync(instanceId, token).ConfigureAwait(false); }
-            finally { if (!token.IsCancellationRequested) owner._remotePoller.SetEnabled(instanceId, true); }
+            var stage = "StopWorker";
+            try
+            {
+                if (!enabled) await owner._workers.StopInstanceAsync(instanceId, token).ConfigureAwait(false);
+                stage = "RefreshRoot";
+                foreach (var root in owner._topology.Roots.Where(item => item.InstanceId == instanceId &&
+                    item.State is RootRegistrationState.Active or RootRegistrationState.Disabled))
+                    await owner._session.RefreshDeploymentRootAsync(root, token).ConfigureAwait(false);
+                if (!enabled) return;
+                stage = "StartWorker";
+                await owner._workers.StartInstanceAsync(instanceId, retry: false, token).ConfigureAwait(false);
+                stage = "DrainJournal";
+                try { await owner._session.WaitForReconnectJournalAsync(instanceId, token).ConfigureAwait(false); }
+                finally { if (!token.IsCancellationRequested) owner._remotePoller.SetEnabled(instanceId, true); }
+            }
+            catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+            {
+                try
+                {
+                    using var log = new LocalRollingLogWriter(Path.Combine(owner._paths.DataRootPath, "logs", "deployments"));
+                    await log.WriteAsync(new LogEntry(LogLevel.Error, "host", "DeploymentTransitionFailed", DateTimeOffset.UtcNow,
+                        [new("instanceId", instanceId.Value.ToString("D")), new("deploymentStage", stage),
+                            new("deploymentCheck", FailedCheck(error)), new("failureCategory", SafeDiagnosticPolicy.ClassifyFailure(error))]),
+                        token).ConfigureAwait(false);
+                }
+                catch (Exception logError) when (logError is not OutOfMemoryException)
+                {
+                    // The committed lifecycle operation retains its original failure.
+                }
+                throw;
+            }
         }
+
+        private static string FailedCheck(Exception error) => error.Message switch
+        {
+            "Native member registration requires the original object and its exact current protected location and descriptor." => "MemberBinding",
+            "The current audit lost its live protected sync-root and ancestor guard." or
+            "The deployment lost its live sync-root anchor." => "Anchor",
+            "The current graph does not match the complete configured root layout." or
+            "The actual first-level roots differ from the current graph." => "RootLayout",
+            "The complete actual local inventory differs from its current protected membership." or
+            "The actual current tree lost a registered member." => "Inventory",
+            "A known registered identity requires an actual placeholder." => "Placeholder",
+            "The native public identity disagrees with the member's retained current identity." => "PublicIdentity",
+            "The current audit requires the actual committed direct parent." => "Parent",
+            "A selected root has no unique registered first-level member." or
+            "The complete name index differs from the live inventory." => "Catalog",
+            _ when error is ArgumentException { ParamName: "requestedDacl" } => "Descriptor",
+            _ when error is ArgumentException => "Argument",
+            _ => "Other"
+        };
     }
 }
