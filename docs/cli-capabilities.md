@@ -19,3 +19,22 @@ multiple independent instances.
 The capabilities an Adapter offers depend on its package and configured source.
 In particular, remote write, delete, and directory move support vary by backend.
 See the [CLI reference](cli.md) for the commands, setup example, and exit codes.
+
+## Finding the same task in the app and CLI
+
+Use your edition’s alias in place of `mp` for a custom build. A single-Adapter
+edition can open its configuration directly from Home. The deployment still
+has its own folder under that edition’s sync root.
+
+| In the app | In PowerShell | Scope |
+| --- | --- | --- |
+| Home and Quick start | `mp status`, `mp adapter list`, `mp instance create` | Quick start guides the first deployment. You can reopen it in Settings. |
+| Conflicts or a Windows conflict notification | `mp conflict list`, then `mp conflict show --conflict-id ID` | Check both revisions and the available choices. Cancelling a confirmation leaves the conflict pending. A notification opens the affected edition. |
+| Adapters or direct configuration | `mp instance list`, `mp instance configure` | Select the deployment by ID. Each deployment has independent settings. |
+| Settings → install an Adapter | `mp adapter install --package FILE` | Choose a local signed package. The file picker and CLI use the Host’s trust checks. |
+| Settings → language and appearance | `mp --language fr-FR status`, `mp config --theme Dark` | The app language takes effect on reopening. CLI language applies to one invocation. `mp config --locale` controls Adapter resources separately. |
+| Settings → start at sign-in | `mp startup` | Windows policy can restrict changes. Each edition has a separate startup task. |
+| Settings → placeholder management | `mp config --preview-removal`, `mp config --remount --confirm` | Review the [disconnect procedure](cli.md#disconnect-and-reconnect-a-populated-edition) before changing registration. |
+| Settings → diagnostics | `mp diagnostics --preview` | Review the archive contents before choosing what to export. |
+| Settings → exit and stop syncing | `mp host stop` | The app action closes the window and stops its Host. The CLI stops the Host only. Later commands can start it again unless you pass `--no-start`. |
+| About | `mp --version` | About also shows the package identity, MirrorPulse Team attribution, offline help and Store update checks. Market is a preview page. |

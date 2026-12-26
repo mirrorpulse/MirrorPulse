@@ -30,3 +30,12 @@ vista previa antes de confirmar.
 Selecciona el idioma de la interfaz en los ajustes y vuelve a abrir la
 aplicación. En PowerShell, prueba `mp --language es-ES --help` o `mp status`.
 La [referencia de la línea de comandos](../cli.md) incluye la sintaxis y la recuperación.
+
+## Si la aplicación no se inicia
+
+Conserva la aplicación instalada y deja los archivos en su sitio. Cierra el
+programa que esté bloqueando `config.json`. Comprueba que la aplicación puede
+leer y escribir en su carpeta de datos. Si el disco está lleno, libera espacio
+fuera de esa carpeta. Pulsa **Actualizar** en la misma ventana. Si el problema
+persiste, facilita al equipo de soporte solo el código de error y la versión de
+la aplicación. Mantén en privado la configuración y las copias de seguridad.

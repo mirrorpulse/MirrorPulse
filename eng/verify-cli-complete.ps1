@@ -62,6 +62,32 @@ foreach ($entry in $syntax) {
         if (($actual -join ' ') -cne ($options -join ' ')) { throw "Incorrect completion options for $command." }
     }
 }
+# Validate the commands in the capability table against the built CLI, including global switches.
+$matrix = Get-Content -LiteralPath $matrixPath -Raw
+$examples = [regex]::Matches($matrix, '`mp ([^`\r\n]+)`')
+if (!$examples.Count) { throw 'The capability table has no CLI examples.' }
+foreach ($example in $examples) {
+    $raw = $example.Groups[1].Value
+    if ($raw -ceq '--version') {
+        $version = & $cliOutput.FullName --version
+        if ($LASTEXITCODE -or !$version) { throw 'The version command in the capability table failed.' }
+        continue
+    }
+    if ($raw -cmatch '^--language ([a-z]{2}-[A-Z]{2}) ') {
+        $language = $Matches[1]
+        $localized = & $cliOutput.FullName --language $language --help
+        if ($LASTEXITCODE -or !$localized) { throw "The documented language switch failed: $language" }
+    }
+    $command = $raw -creplace '^--language [a-z]{2}-[A-Z]{2} ', ''
+    $path = [regex]::Match($command, '^[a-z][a-z-]*(?: [a-z][a-z-]*)*').Value
+    $row = @($lines | Where-Object { $_ -ceq $path -or $_.StartsWith("$path ", [StringComparison]::Ordinal) })
+    if (!$path -or $row.Count -ne 1) { throw "Unknown or ambiguous command in the capability table: $raw" }
+    foreach ($option in [regex]::Matches($command, '--[a-z-]+')) {
+        if ($row[0] -cnotmatch ([regex]::Escape($option.Value) + '(?![a-z-])')) {
+            throw "Unknown option in the capability table: $raw"
+        }
+    }
+}
 # Keep client entry points paired with the Host contracts exercised by the installed and CLI fixtures.
 function Read-ControlSources([string]$Folder) {
     (Get-ChildItem -LiteralPath (Join-Path $repositoryRoot "src/$Folder") -Filter '*.cs' -File |
@@ -73,6 +99,10 @@ $clientSources = Read-ControlSources 'MirrorPulse.Control/Client'
 $handlers = (Read-ControlSources 'MirrorPulse.Host') + (Read-ControlSources 'MirrorPulse.Control/Compatibility') +
     (Read-ControlSources 'MirrorPulse.Control/Dispatch')
 $shared = @{
+    GetStatus = 'SyncStatus'
+    QueryConflicts = 'ConflictList'
+    SnoozeConflict = 'ConflictSnooze'
+    SetInstanceEnabled = 'InstanceEnable'
     CreateInstance = 'InstanceCreate'
     ConfigureInstance = 'InstanceConfigure'
     StartInstanceAuthorization = 'InstanceAuthorizationStart'

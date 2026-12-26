@@ -31,3 +31,12 @@ en place et lisez l’aperçu avant de confirmer.
 Choisissez la langue d’affichage dans les paramètres, puis rouvrez l’application.
 Dans PowerShell, essayez `mp --language fr-FR --help` ou `mp status`. La
 [référence de la ligne de commande](../cli.md) décrit la syntaxe et la récupération.
+
+## En cas d’échec du démarrage
+
+Gardez l’application installée et laissez les fichiers en place. Si un autre
+programme verrouille `config.json`, fermez-le. Vérifiez que l’application peut
+lire et modifier son dossier de données. Si le disque est plein, libérez de
+l’espace ailleurs. Cliquez sur **Actualiser** dans la même fenêtre. Si le
+problème persiste, communiquez uniquement le code d’erreur et la version de
+l’application à l’assistance. Gardez vos paramètres et sauvegardes privés.

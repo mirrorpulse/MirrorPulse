@@ -20,13 +20,18 @@ control channel opens. The CLI returns exit code `9` for these storage errors.
 | Code | What to do |
 | --- | --- |
 | `mp.catalog.CatalogVersionUnsupported` | Open the existing data with a compatible app version. Keep the edition installed. |
-| `mp.catalog.CatalogStorageFull` | Free space outside the app data folder and restart the app. |
+| `mp.configuration.readFailed` | Keep the original `config.json`. Check its contents and permissions. Close any editor holding the file open, then retry. |
+| `mp.catalog.CatalogUnavailable` | Check that this edition’s app data folder is available and writable. Retry when access is restored. |
+| `mp.catalog.CatalogStorageFull` | Free space outside the app data folder, then retry. |
 | `mp.catalog.CatalogInUse` | Wait for the current owner to exit before trying again. |
 | `mp.catalog.CatalogCorrupt` | Keep the database, journal and backups together. Contact support before restoring anything. |
 | `mp.catalog.CatalogRecoveryRequired` | Leave the stored schema unchanged and give support the recovery code. |
 
-With the Host stopped, choose **Back up catalog locally** in the recovery
-banner or run `mp host backup`. This command uses the installed Host without
+For configuration, access, space or lock errors, choose **Refresh** in the same
+window or repeat the CLI command after fixing the cause. A catalog backup is
+available in the recovery banner for version, corruption and schema errors.
+With the Host stopped, choose **Back up catalog locally** when offered or
+run `mp host backup`. This command uses the installed Host without
 starting synchronization. It checks the edition’s exclusive catalog lease,
 copies committed SQLite data including WAL changes, then reopens and checks
 the copy before publishing it. It never upgrades the original schema.

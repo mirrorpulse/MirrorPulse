@@ -27,3 +27,11 @@ changes in place and review the preview before confirming.
 Choose your display language in **Settings** and reopen the app to apply it.
 In PowerShell, run `mp --help` or `mp status`. Read the
 [CLI reference](../cli.md) for syntax and recovery instructions.
+
+## If startup fails
+
+Keep the app installed and leave your files in place. If another program has
+locked `config.json`, close it. Check that the app can read and write its data
+folder. If the drive is full, free space outside that folder. Choose **Refresh**
+in the same window. If the problem persists, share only the error code and
+app version with support. Keep your configuration and backups private.
