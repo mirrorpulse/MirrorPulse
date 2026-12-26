@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Packaging;
 using MirrorPulse.Core.Security;
 using MirrorPulse.Core.State;
@@ -58,9 +59,11 @@ public sealed class EditionAdapterTests
                 if (direct)
                 {
                     await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => catalog.RemoveInstallationAsync(importId));
-                    Task<AdapterInstance> CreateAsync() => catalog.CreateInstanceAsync(importId, "Files",
-                        new Dictionary<string, string>(), [], Path.Combine(fixture.FullName, "cache"),
-                        Path.Combine(fixture.FullName, "transfer"));
+                    var credentials = new MirrorPulseAdapterInstanceProvisionerTests.MemoryCredentialStore();
+                    var provisioner = new MirrorPulseAdapterInstanceProvisioner(catalog, credentials, paths.DataRootPath);
+                    Task<AdapterInstance> CreateAsync() => provisioner.CreateAsync(new(importId.ToString(), "Files",
+                        new Dictionary<string, string> { ["account"] = "sample" }, new Dictionary<string, string>(),
+                        null, false, new Dictionary<string, string?> { ["token"] = "fixture-token" }));
                     await CreateAsync();
                     await Assert.ThrowsExactlyAsync<InvalidOperationException>(CreateAsync);
                 }
@@ -92,6 +95,20 @@ public sealed class EditionAdapterTests
                 Assert.AreEqual(importId, topology.Installations.Single().InstallId);
                 Assert.AreEqual(importId, topology.Instances.Single().InstallId);
                 Assert.AreEqual("files", topology.Roots.Single().UniquenessKey);
+                await WritePackageAsync(bundle, BundledId, signer, "1.1.0");
+                await reopened.InstallEditionAdaptersAsync(host, installed, "win-x64", signer, Signer);
+                await reopened.InstallEditionAdaptersAsync(host, installed, "win-x64", signer, Signer);
+                var upgraded = await reopened.ReadAdapterTopologyAsync();
+                Assert.HasCount(2, upgraded.Installations);
+                Assert.AreEqual("1.1.0", upgraded.Installations.Single(item => item.InstallId != importId).Version);
+                var pinned = upgraded.Instances.Single();
+                Assert.AreEqual(importId, pinned.InstallId);
+                Assert.IsFalse(pinned.Enabled);
+                Assert.AreEqual("sample", pinned.Configuration["account"]);
+                Assert.AreEqual(topology.Instances.Single().CredentialReferences.Single(), pinned.CredentialReferences.Single());
+                Assert.AreEqual(pinned.CredentialReferences.Single(), pinned.CredentialBindings!["token"]);
+                Assert.AreEqual(topology.Instances.Single().ConfigurationRevision, pinned.ConfigurationRevision);
+                Assert.AreEqual(topology.Roots.Single().RootId, upgraded.Roots.Single().RootId);
             }
             else
             {
@@ -104,7 +121,7 @@ public sealed class EditionAdapterTests
         }
     }
 
-    private static async Task WritePackageAsync(string packagePath, string adapterId, RSA signer)
+    private static async Task WritePackageAsync(string packagePath, string adapterId, RSA signer, string version = "1.0.0")
     {
         string source = Path.Combine(Path.GetDirectoryName(packagePath)!, "source");
         Directory.CreateDirectory(source);
@@ -126,8 +143,15 @@ public sealed class EditionAdapterTests
         }
 
         Directory.CreateDirectory(Path.Combine(source, "locales"));
-        await File.WriteAllTextAsync(Path.Combine(source, "locales", "en-US.json"), """{"title":"Files","description":"Edition fixture"}""");
-        await File.WriteAllTextAsync(Path.Combine(source, "form.xml"), """<form version="1"><heading textKey="title" /></form>""");
+        await File.WriteAllTextAsync(Path.Combine(source, "locales", "en-US.json"),
+            """{"title":"Files","description":"Edition fixture","account":"Account","token":"Token"}""");
+        await File.WriteAllTextAsync(Path.Combine(source, "form.xml"), """
+            <form version="1">
+              <heading textKey="title" />
+              <text key="account" labelKey="account" required="true" />
+              <password key="token" labelKey="token" required="true" />
+            </form>
+            """);
         await File.WriteAllBytesAsync(Path.Combine(source, "logo.png"), Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB9sAAAAASUVORK5CYII="));
         await File.WriteAllTextAsync(Path.Combine(source, "manifest.json"), JsonSerializer.Serialize(new
@@ -135,7 +159,7 @@ public sealed class EditionAdapterTests
             schemaVersion = 2,
             adapterId,
             publisher = Signer,
-            version = "1.0.0",
+            version,
             protocol = new { minimum = 2, maximum = 2 },
             entrypoints,
             installPolicy = new { maximumInstallations = (int?)null },
