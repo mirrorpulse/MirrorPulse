@@ -339,6 +339,18 @@
   <data name="Error.InvalidResponse" xml:space="preserve">
     <value>Host 返回的响应无效。</value>
   </data>
+  <data name="Error.RequestSize" xml:space="preserve">
+    <value>请求过大。请减少要发送的数据量，然后重试。</value>
+  </data>
+  <data name="Error.RemovalBlocked" xml:space="preserve">
+    <value>请先处理待办操作，再移除部署。</value>
+  </data>
+  <data name="Error.RenameWait" xml:space="preserve">
+    <value>请等待远端更改处理完毕，再重命名文件夹。</value>
+  </data>
+  <data name="Error.OperationMissing" xml:space="preserve">
+    <value>找不到此操作。</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>无法完成此操作。</value>
   </data>

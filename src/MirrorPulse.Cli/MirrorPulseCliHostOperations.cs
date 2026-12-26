@@ -1360,6 +1360,12 @@ public static class MirrorPulseCliHostOperationsError
         CancellationToken cancellationToken)
     {
         int exitCode = MirrorPulseCliExitCodeMapper.From(error);
+        if (!json)
+        {
+            var text = output is LocalizedOutput selected ? selected.Text : ProductText.Select("en-US", []);
+            await output.WriteLineAsync(ControlMessageText.Describe(error.Code, text)).ConfigureAwait(false);
+            return exitCode;
+        }
         await MirrorPulseCliOutputFormatter.WriteErrorAsync(
             exitCode,
             error.Code,

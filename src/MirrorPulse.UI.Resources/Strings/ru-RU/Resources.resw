@@ -339,6 +339,18 @@
   <data name="Error.InvalidResponse" xml:space="preserve">
     <value>Host вернул недопустимый ответ.</value>
   </data>
+  <data name="Error.RequestSize" xml:space="preserve">
+    <value>Запрос слишком велик. Уменьшите объём данных и повторите попытку.</value>
+  </data>
+  <data name="Error.RemovalBlocked" xml:space="preserve">
+    <value>Завершите ожидающие операции перед удалением развёртывания.</value>
+  </data>
+  <data name="Error.RenameWait" xml:space="preserve">
+    <value>Дождитесь применения удалённых изменений перед переименованием папки.</value>
+  </data>
+  <data name="Error.OperationMissing" xml:space="preserve">
+    <value>Операция не найдена.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>Не удалось выполнить операцию.</value>
   </data>

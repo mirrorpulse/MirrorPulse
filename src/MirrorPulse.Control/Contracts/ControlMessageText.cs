@@ -33,6 +33,10 @@ public static class ControlMessageText
             MirrorPulseControlErrorCodes.HostBusy or MirrorPulseControlErrorCodes.ConflictChoiceBusy => "Error.Busy",
             MirrorPulseControlErrorCodes.Forbidden or MirrorPulseControlErrorCodes.Unauthorized => "Error.Access",
             MirrorPulseControlErrorCodes.StorageFailure => "Error.Storage",
+            MirrorPulseControlErrorCodes.FrameTooLarge => "Error.RequestSize",
+            MirrorPulseControlErrorCodes.DeploymentRemovalBlocked => "Error.RemovalBlocked",
+            MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch => "Error.RenameWait",
+            MirrorPulseControlErrorCodes.OperationNotFound => "Error.OperationMissing",
             MirrorPulseControlErrorCodes.Unsupported or MirrorPulseControlErrorCodes.UnknownCommand or
                 MirrorPulseControlErrorCodes.ProtocolVersionUnsupported => "Error.Unsupported",
             MirrorPulseControlErrorCodes.InvalidRequest or "mp.cli.usage" or "mp.cli.validation" => "Error.Invalid",

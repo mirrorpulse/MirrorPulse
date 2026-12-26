@@ -339,6 +339,18 @@
   <data name="Error.InvalidResponse" xml:space="preserve">
     <value>أعاد Host استجابة غير صالحة.</value>
   </data>
+  <data name="Error.RequestSize" xml:space="preserve">
+    <value>حجم الطلب كبير جدًا. أرسل بيانات أقل ثم أعد المحاولة.</value>
+  </data>
+  <data name="Error.RemovalBlocked" xml:space="preserve">
+    <value>أكمل العمليات المعلقة قبل إزالة النشر.</value>
+  </data>
+  <data name="Error.RenameWait" xml:space="preserve">
+    <value>انتظر حتى تنتهي معالجة التغييرات البعيدة قبل إعادة تسمية المجلد.</value>
+  </data>
+  <data name="Error.OperationMissing" xml:space="preserve">
+    <value>لم يتم العثور على العملية.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>تعذر إكمال العملية.</value>
   </data>

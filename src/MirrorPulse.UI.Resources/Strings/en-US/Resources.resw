@@ -339,6 +339,18 @@
   <data name="Error.InvalidResponse" xml:space="preserve">
     <value>The Host returned an invalid response.</value>
   </data>
+  <data name="Error.RequestSize" xml:space="preserve">
+    <value>The request is too large. Send less data and try again.</value>
+  </data>
+  <data name="Error.RemovalBlocked" xml:space="preserve">
+    <value>Finish pending work before removing the deployment.</value>
+  </data>
+  <data name="Error.RenameWait" xml:space="preserve">
+    <value>Wait for remote changes to finish before renaming the folder.</value>
+  </data>
+  <data name="Error.OperationMissing" xml:space="preserve">
+    <value>The operation was not found.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>The operation could not be completed.</value>
   </data>

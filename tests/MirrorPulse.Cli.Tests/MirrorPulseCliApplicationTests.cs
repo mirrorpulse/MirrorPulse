@@ -1,11 +1,37 @@
 using System.Text.Json;
 using MirrorPulse.Cli;
+using MirrorPulse.Control.Client;
+using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Cli.Tests;
 
 [TestClass]
 public sealed class MirrorPulseCliApplicationTests
 {
+    [TestMethod]
+    public async Task HumanHostErrorsUseOnlyClientResourcesInEveryLanguage()
+    {
+        foreach (var locale in ProductText.Languages)
+        {
+            var text = ProductText.Select(locale.Value, []);
+            foreach (string code in new[] { MirrorPulseControlErrorCodes.FrameTooLarge,
+                MirrorPulseControlErrorCodes.DeploymentRemovalBlocked, MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch,
+                MirrorPulseControlErrorCodes.OperationNotFound, "mp.catalog.CatalogUnavailable", "mp.configuration.readFailed" })
+            {
+                using var output = new StringWriter();
+                using var error = new StringWriter();
+                var failure = new ControlError(code, "untrusted diagnostic", Core.Contracts.ErrorCategory.Storage);
+                int result = await MirrorPulseCliApplication.RunAsync(["--language", locale.Value, "status"],
+                    output, error, new FakeHostOperations { Failure = failure }, () => true);
+                Assert.AreEqual(code == MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch ? 11 : 9, result);
+                Assert.AreEqual(string.Empty, output.ToString());
+                Assert.AreEqual(ControlMessageText.Describe(code, text), error.ToString().Trim());
+                Assert.AreNotEqual(text.Get("Error.General"), error.ToString().Trim());
+            }
+        }
+    }
+
     [TestMethod]
     public void RestartDeadlineMustFitTheControlTimer()
     {
@@ -324,12 +350,14 @@ public sealed class MirrorPulseCliApplicationTests
 
     private sealed class FakeHostOperations : IMirrorPulseCliHostOperations
     {
+        public ControlError? Failure { get; init; }
         public int EnsureStartedCount { get; set; }
         public int HostCommandCount { get; private set; }
 
         public Task EnsureStartedAsync(CancellationToken cancellationToken)
         {
             EnsureStartedCount++;
+            if (Failure is not null) throw new MirrorPulseControlException(Failure);
             return Task.CompletedTask;
         }
 

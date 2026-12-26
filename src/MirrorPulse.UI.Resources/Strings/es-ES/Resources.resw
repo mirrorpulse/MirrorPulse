@@ -339,6 +339,18 @@
   <data name="Error.InvalidResponse" xml:space="preserve">
     <value>Host devolvió una respuesta no válida.</value>
   </data>
+  <data name="Error.RequestSize" xml:space="preserve">
+    <value>La solicitud es demasiado grande. Envía menos datos y vuelve a intentarlo.</value>
+  </data>
+  <data name="Error.RemovalBlocked" xml:space="preserve">
+    <value>Completa las operaciones pendientes antes de eliminar la implementación.</value>
+  </data>
+  <data name="Error.RenameWait" xml:space="preserve">
+    <value>Espera a que se apliquen los cambios remotos antes de cambiar el nombre de la carpeta.</value>
+  </data>
+  <data name="Error.OperationMissing" xml:space="preserve">
+    <value>No se encontró la operación.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>No se pudo completar la operación.</value>
   </data>

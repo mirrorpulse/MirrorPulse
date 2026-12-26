@@ -339,6 +339,18 @@
   <data name="Error.InvalidResponse" xml:space="preserve">
     <value>La réponse de Host est incorrecte.</value>
   </data>
+  <data name="Error.RequestSize" xml:space="preserve">
+    <value>La requête est trop volumineuse. Réduisez la quantité de données et réessayez.</value>
+  </data>
+  <data name="Error.RemovalBlocked" xml:space="preserve">
+    <value>Terminez les opérations en attente avant de supprimer le déploiement.</value>
+  </data>
+  <data name="Error.RenameWait" xml:space="preserve">
+    <value>Attendez la fin du traitement des modifications distantes avant de renommer le dossier.</value>
+  </data>
+  <data name="Error.OperationMissing" xml:space="preserve">
+    <value>Opération introuvable.</value>
+  </data>
   <data name="Error.General" xml:space="preserve">
     <value>L’opération n’a pas pu aboutir.</value>
   </data>
