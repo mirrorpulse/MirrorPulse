@@ -92,8 +92,14 @@ function Review-Conflict($Choice, [int]$Owner) {
     $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $until = [DateTime]::UtcNow.AddSeconds(10)
     do {
-        try { if ($summary.Current.IsOffscreen) { return } }
-        catch [System.Windows.Automation.ElementNotAvailableException] { return }
+        $window = $element::FromHandle((Get-Process -Id $Owner).MainWindowHandle)
+        if ($window.Current.ProcessId -ne $Owner) { throw 'Lost the review window after cancellation.' }
+        if (!(Find-ConflictControl $window 'ConflictConfirmation')) {
+            $selected = Find-ConflictControl $window 'ConflictDetail'
+            $apply = Find-ConflictControl $window 'ConflictApply'
+            if ($selected -and $selected.Current.Name.Contains($ConflictId.ToString('D')) -and
+                $apply -and !$apply.Current.IsEnabled) { return }
+        }
         Start-Sleep -Milliseconds 150
     } while ([DateTime]::UtcNow -lt $until)
     throw 'The confirmation remained open after cancellation.'

@@ -77,7 +77,7 @@ try {
         $until = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
         do {
             $choice = Find-WindowElement $condition $until
-            if ($choice -and $choice.Current.IsEnabled) {
+            if ($choice -and $choice.Current.IsEnabled -and (!$NoticePath -or !$choice.Current.IsOffscreen)) {
                 $choice.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                 return
             }
@@ -280,7 +280,7 @@ namespace MirrorPulse.Acceptance
             $name = Get-LocalizedLabel $field
             $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name)
             $until = [DateTime]::UtcNow.AddSeconds(25)
-            while (!($label = Find-WindowElement $condition $until)) {
+            while (!(Find-WindowElement $condition $until)) {
                 if ($process.HasExited -or [DateTime]::UtcNow -ge $until) {
                     throw "Missing $field for notice $($notice+1)/$NoticeCount in $CurrentLanguage."
                 }
@@ -291,23 +291,21 @@ namespace MirrorPulse.Acceptance
         Invoke-ButtonByName (Get-LocalizedLabel 'Notice.Open')
         $field = 'Notice.Dismissed'
         $until = [DateTime]::UtcNow.AddSeconds(20)
-        # Track this dialog's own element, not the shared caption.
-        while ($true) {
-            try { if ($label.Current.IsOffscreen) { break } }
-            catch [System.Windows.Automation.ElementNotAvailableException] { break }
-            if ([DateTime]::UtcNow -ge $until) { throw 'The opened conflict notice did not close.' }
-            Start-Sleep -Milliseconds 75
-        }
-        $field = 'ConflictTitle'
+        # Detached WinUI peers can still report IsOffscreen=false. Require
+        # removal from the live tree and the exact destination in that tree.
         do {
-            $title = Wait-NavigationControl 'ConflictTitle'
-            if ($title.Current.Name -ceq $pathLabel) { break }
-            if ([DateTime]::UtcNow -ge $until) { throw 'The notice did not open the matching conflict.' }
-            Start-Sleep -Milliseconds 150
+            if (!(Find-WindowElement $byId $until)) {
+                $field = 'ConflictTitle'
+                $title = Wait-NavigationControl 'ConflictTitle'
+                if ($title.Current.Name -ceq $pathLabel) {
+                    $field = 'ConflictDetail'
+                    $detail = (Wait-NavigationControl 'ConflictDetail').Current.Name
+                    if ($detail.Contains($noticeId) -and $pending.Remove($noticeId)) { break }
+                }
+            }
+            if ([DateTime]::UtcNow -ge $until) { throw 'The notice did not close and open its matching conflict.' }
+            Start-Sleep -Milliseconds 100
         } while ($true)
-        $field = 'ConflictDetail'
-        $detail = (Wait-NavigationControl 'ConflictDetail').Current.Name
-        if (!$detail.Contains($noticeId) -or !$pending.Remove($noticeId)) { throw 'The notification opened an unexpected conflict ID.' }
         if ($notice + 1 -lt $NoticeCount) {
             # Stay for a full notification tick before leaving the center.
             if ($notice -eq 0) {
