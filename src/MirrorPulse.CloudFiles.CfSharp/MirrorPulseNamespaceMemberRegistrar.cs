@@ -186,11 +186,24 @@ public static class MirrorPulseNamespaceMemberRegistrar
         var facts = await lease.InspectAsync(token).ConfigureAwait(false);
         var snapshot = await item.InspectAsync(token).ConfigureAwait(false);
         RequireNativeMemberFacts(current.Context.Member, proof, current.Context.Location.RelativePath, facts, snapshot);
+        // A truncating save can remove the placeholder from the original file.
+        // Reject this audit. Only a drained reactivation may try protected recovery.
+        if (current.Context.Member.Origin == MirrorPulseNamespaceMemberOrigin.ProtectedBirth &&
+            snapshot.Kind == CloudItemKind.File && !snapshot.IsPlaceholder && snapshot.PlaceholderIdentity.IsEmpty &&
+            snapshot.Attributes is { } attributes && !attributes.HasFlag(FileAttributes.ReparsePoint) &&
+            CanRecoverOrdinaryIdentity(current.Identity, snapshot.ItemId, snapshot.RemoteId))
+            throw new InvalidDataException("The bound file requires protected identity recovery.", new OrdinaryFileRecoveryRequired());
         MirrorPulseNamespaceBirthProtectionVerifier.RequireRegisteredPublicIdentity(snapshot, current.Identity,
             current.Context.Member.Origin == MirrorPulseNamespaceMemberOrigin.ProtectedBirth);
         admission.RequireActive();
         return facts;
     }
+
+    internal sealed class OrdinaryFileRecoveryRequired : Exception;
+
+    internal static bool CanRecoverOrdinaryIdentity(MirrorPulseNamespaceMemberIdentity identity, Guid? item, string? remote) =>
+        identity.ItemId is { } retained && retained != Guid.Empty && !string.IsNullOrWhiteSpace(identity.RemoteId) &&
+        ((item is null && remote is null) || (item == retained && remote == identity.RemoteId));
 
     private static async Task<MirrorPulseNamespacePermissionObject> InspectAsync(MirrorPulseProductCatalog catalog,
         MirrorPulseNamespaceMemberRegistration member, MirrorPulseNamespaceProtectionProof proof, CloudItem item,

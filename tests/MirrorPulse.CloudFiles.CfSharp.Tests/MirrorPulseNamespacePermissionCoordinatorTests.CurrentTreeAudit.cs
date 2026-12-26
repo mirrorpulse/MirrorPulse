@@ -7,6 +7,21 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseNamespacePermissionCoordinatorTests
 {
     [TestMethod]
+    public void OrdinaryFileRecoveryRejectsIncompleteOrContradictoryIdentity()
+    {
+        var id = Guid.NewGuid();
+        var identity = new MirrorPulseNamespaceMemberIdentity(Guid.NewGuid(), id, "remote", null, id, "remote");
+        Assert.IsTrue(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity, id, "remote"));
+        Assert.IsTrue(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity, null, null));
+        Assert.IsFalse(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity, id, null));
+        Assert.IsFalse(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity, null, "remote"));
+        Assert.IsFalse(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity, Guid.NewGuid(), "remote"));
+        Assert.IsFalse(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity, id, "Remote"));
+        Assert.IsFalse(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity with { ItemId = null }, null, null));
+        Assert.IsFalse(MirrorPulseNamespaceMemberRegistrar.CanRecoverOrdinaryIdentity(identity with { RemoteId = null }, null, null));
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task AnAuditAdmissionExpiresBeforeCompletionAndCannotBeReused(bool selectedRoot)

@@ -1173,14 +1173,26 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                     {
                         // The disabled tree still belongs to this Host's role. Reinspect the
                         // complete live inventory without resealing every permission tree.
-                        var audit = await new MirrorPulseNamespaceCurrentTreeAuditCoordinator(fileSystem, catalog, router,
-                            _namespaceExecution, _namespaceActor, _permissions).AuditRootAsync(member.MemberId, anchor, root.RootId, current)
-                            .ConfigureAwait(false);
-                        if (audit.Inventory.FencedRoots.Count != 0 || _startupProtection != anchor ||
-                            audit.RoleSid != _namespaceExecution.RoleSid.Value || router.FindRegistration(root.RootId) != root)
-                            throw new InvalidOperationException("The deployment requires recovery before ordinary synchronization.");
-                        drained.CompleteAfterFreshAudit();
-                        result = new(root.RootId, null, true, null);
+                        try
+                        {
+                            var audit = await new MirrorPulseNamespaceCurrentTreeAuditCoordinator(fileSystem, catalog, router,
+                                _namespaceExecution, _namespaceActor, _permissions).AuditRootAsync(member.MemberId, anchor, root.RootId, current)
+                                .ConfigureAwait(false);
+                            if (audit.Inventory.FencedRoots.Count != 0 || _startupProtection != anchor ||
+                                audit.RoleSid != _namespaceExecution.RoleSid.Value || router.FindRegistration(root.RootId) != root)
+                                throw new InvalidOperationException("The deployment requires recovery before ordinary synchronization.");
+                            drained.CompleteAfterFreshAudit();
+                            result = new(root.RootId, null, true, null);
+                        }
+                        catch (InvalidDataException error) when (error.InnerException is MirrorPulseNamespaceMemberRegistrar.OrdinaryFileRecoveryRequired &&
+                            root.State == RootRegistrationState.Active && _startupProtection == anchor && router.FindRegistration(root.RootId) == root)
+                        {
+                            // Keep the recovery lease. Startup rechecks the original binding, restores
+                            // its identity under a protected scope and audits the entire root again.
+                            result = await new MirrorPulseNamespaceStartupCoordinator(fileSystem, catalog, router, _namespaceExecution,
+                                _namespaceActor, instances, _permissions, namespaceWork).ActivateAsync(root, member, drained, current).ConfigureAwait(false);
+                            if (!result.Admitted) throw new InvalidOperationException("The deployment requires identity recovery.", error);
+                        }
                     }
                     else
                     {
