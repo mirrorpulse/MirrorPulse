@@ -105,7 +105,8 @@ do {
             $choice = Find-ConflictControl $window 'ConflictChoice'
             $stage = 'pending upload detail'
             if ($choice -and $title -and $detail -and $ExpectedPath -and $ExpectedInstance -and
-                $title.Current.Name.Contains($ExpectedPath) -and $detail.Current.Name.Contains($ExpectedInstance)) {
+                $title.Current.Name.Contains($ExpectedPath) -and $detail.Current.Name.Contains($ExpectedInstance) -and
+                $detail.Current.Name.Contains($ConflictId.ToString('D'))) {
                 Review-Conflict $choice $app.Id
                 return $app.Id
             }

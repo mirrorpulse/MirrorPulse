@@ -109,10 +109,18 @@ public sealed partial class NotificationsPage : Page
     {
         _visible = _page.Where(row => $"{row.RelativePath} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
             .Contains(Filter.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        // Multiple observations of the same path can have identical captions.
+        // Give each row its own container and automation peer even in that case.
         NotificationsList.ItemsSource = _visible.Select(row =>
-            $"{MachineText(row.RelativePath)}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   " +
-            $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   |   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}" +
-            (row.Operation is null ? "" : $"   |   {ActionLabel(row.OperationAction ?? "")}   {ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}")).ToArray();
+        {
+            var label = $"{MachineText(row.RelativePath)}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   " +
+                $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   |   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}" +
+                (row.Operation is null ? "" : $"   |   {ActionLabel(row.OperationAction ?? "")}   {ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}");
+            var item = new ListViewItem { Content = label };
+            AutomationProperties.SetAutomationId(item, "ConflictRow." + row.ConflictId);
+            AutomationProperties.SetName(item, label + "   " + MachineText(row.ConflictId));
+            return item;
+        }).ToArray();
         CountText.Text = AppLanguage.Format("Conflict.Count", _visible.Length, _page.Count);
         if (_target is null)
         {
@@ -152,7 +160,7 @@ public sealed partial class NotificationsPage : Page
             }
             _selected = row;
             SelectionTitle.Text = MachineText(row.RelativePath);
-            Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n" +
+            Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n{MachineText(row.ConflictId)}\n" +
                 $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}   " +
                 $"{ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}\n" + Revisions(row);
             foreach (string reason in ConflictChoiceText.DescribeUnavailable(row, AppLanguage.Text))

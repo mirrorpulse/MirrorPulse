@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$Long
     [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
     [string]$NoticePath,
+    [string]$NoticeIds,
     [ValidateRange(1,50)][int]$NoticeCount = 1,
     [ValidateSet('Observe','Retry')][string]$SettingsRecovery,
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
@@ -242,6 +243,13 @@ namespace MirrorPulse.Acceptance
         return
     }
 
+    $pending = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    if ($NoticePath) {
+        foreach ($id in $NoticeIds.Split(',')) {
+            if (!$pending.Add(([guid]::ParseExact($id,'D')).ToString('D'))) { throw 'Duplicate notification ID.' }
+        }
+        if ($pending.Count -ne $NoticeCount) { throw 'Unexpected notification count.' }
+    }
     for ($notice = 0; $NoticePath -and $notice -lt $NoticeCount; $notice++) {
         $pathLabel = if ($CurrentLanguage -ceq 'ar-SA') { [string][char]0x2066 + $NoticePath + [char]0x2069 } else { $NoticePath }
         $expected = (Get-LocalizedLabel 'Notice.Body') -f $pathLabel
@@ -274,6 +282,10 @@ namespace MirrorPulse.Acceptance
             if ([DateTime]::UtcNow -ge $until) { throw 'The notice did not open the matching conflict.' }
             Start-Sleep -Milliseconds 150
         } while ($true)
+        $field = 'ConflictDetail'
+        $detail = (Wait-NavigationControl 'ConflictDetail').Current.Name
+        $found = @($pending | Where-Object { $detail.Contains($_) })
+        if ($found.Count -ne 1 -or !$pending.Remove($found[0])) { throw 'The notification opened an unexpected conflict ID.' }
         if ($notice + 1 -lt $NoticeCount) {
             # Stay for a full notification tick before leaving the center.
             if ($notice -eq 0) {

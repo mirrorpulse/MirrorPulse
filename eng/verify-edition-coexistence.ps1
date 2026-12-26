@@ -548,7 +548,8 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
                 $Review.detail.conflictId -cnotin $notices.conflictId) {
                 throw 'The pending upload was not represented in the active notification set.'
             }
-            $options += @('-NoticePath', $Review.detail.relativePath, '-NoticeCount', $notices.Count)
+            $options += @('-NoticePath', $Review.detail.relativePath, '-NoticeCount', $notices.Count,
+                '-NoticeIds', ($notices.conflictId -join ','))
         }
         $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId `
             -CurrentLanguage $current -SetDisplayLanguage $next @options
