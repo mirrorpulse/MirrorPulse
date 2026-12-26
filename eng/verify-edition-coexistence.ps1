@@ -1439,7 +1439,20 @@ $directProfile
         } finally { $lease.Dispose() }
         & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Retry -CurrentLanguage $setupLanguage
         if ($LASTEXITCODE) { throw 'WinUI could not resume startup after the settings lock was released.' }
-        $standard.HostId = Get-EditionHost $standard
+        # WinUI can navigate as soon as the control pipe is live. The signed
+        # Worker and Cloud Files registration still have to finish admission.
+        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        $recoveryHost = Invoke-EditionCli $standard @('--no-start','host','status')
+        Assert-EditionHostIdentity $standard $recoveryHost
+        $standard.HostId = $recoveryHost.processId
+        while ($recoveryHost.state -cne 'Running') {
+            $evidence.standardFirstUse.recoveryHostState = $recoveryHost.state
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'The settings recovery Host did not reach Running.' }
+            Start-Sleep -Milliseconds 500
+            $recoveryHost = Invoke-EditionCli $standard @('--no-start','host','status')
+            if ($recoveryHost.processId -ne $standard.HostId) { throw 'The settings recovery Host changed identity.' }
+        }
+        $standard.HostId = Confirm-EditionHost $standard $recoveryHost
         $restored = Invoke-EditionCli $standard @('--no-start','adapter','list')
         $member = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
         if ((Get-FileHash -LiteralPath $settingsFiles[0]).Hash -cne $settingsHash -or
