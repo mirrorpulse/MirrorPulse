@@ -82,6 +82,28 @@ public static class SignedProcessAdapterInstaller
     private const long MaximumUncompressedBytes = 2L * 1024 * 1024 * 1024;
     public const string EmbeddedSignaturePath = "META-INF/mirrorpulse/signature.json";
 
+    private static async Task<JsonDocument> ReadSignatureAsync(Stream stream, CancellationToken token, long? length = null)
+    {
+        await using (stream.ConfigureAwait(false))
+        {
+            long size = length ?? stream.Length;
+            if (size > 1024 * 1024)
+                throw new InvalidDataException("The Adapter signature is too large.");
+            byte[] bytes = new byte[size];
+            await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+            if (stream.ReadByte() != -1)
+                throw new InvalidDataException("The Adapter signature length is inconsistent.");
+            try
+            {
+                return JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            }
+            catch (JsonException exception)
+            {
+                throw new InvalidDataException("The Adapter signature is malformed.", exception);
+            }
+        }
+    }
+
     public static Task<SignedProcessAdapterInstallation> InstallAsync(
         string packagePath,
         string signaturePath,
@@ -118,11 +140,14 @@ public static class SignedProcessAdapterInstaller
         }
 
         ZipArchiveEntry? embeddedSignature = embeddedSignatures.SingleOrDefault();
-        using JsonDocument metadata = embeddedSignature is not null
-            ? await JsonDocument.ParseAsync(embeddedSignature.Open(), cancellationToken: cancellationToken)
-                .ConfigureAwait(false)
-            : JsonDocument.Parse(await File.ReadAllTextAsync(signaturePath, cancellationToken)
-                .ConfigureAwait(false));
+        using JsonDocument? detached = embeddedSignature is null || File.Exists(signaturePath)
+            ? await ReadSignatureAsync(File.OpenRead(signaturePath), cancellationToken).ConfigureAwait(false)
+            : null;
+        using JsonDocument? embedded = embeddedSignature is null ? null
+            : await ReadSignatureAsync(embeddedSignature.Open(), cancellationToken, embeddedSignature.Length).ConfigureAwait(false);
+        if (embedded is not null && detached is not null && !JsonElement.DeepEquals(embedded.RootElement, detached.RootElement))
+            throw new InvalidDataException("The embedded and detached Adapter signatures disagree.");
+        JsonDocument metadata = embedded ?? detached!;
         JsonElement root = metadata.RootElement;
         string algorithm = root.GetProperty("algorithm").GetString() ?? string.Empty;
         string signer = root.GetProperty("signer").GetString() ?? string.Empty;

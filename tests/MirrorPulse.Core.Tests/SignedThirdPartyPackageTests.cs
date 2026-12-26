@@ -142,6 +142,26 @@ public sealed class SignedThirdPartyPackageTests
             {
                 string installationRoot = Path.Combine(root, "installed");
                 string sidecar = Path.Combine(root, "missing.signature.json");
+                using (var archive = ZipFile.OpenRead(packagePath))
+                {
+                    await using Stream stream = archive.GetEntry(SignedProcessAdapterInstaller.EmbeddedSignaturePath)!.Open();
+                    using var metadata = await JsonDocument.ParseAsync(stream);
+                    string envelope = metadata.RootElement.GetRawText();
+                    foreach (string invalid in new[]
+                    {
+                        envelope.Replace("Example Publisher", "Other Publisher", StringComparison.Ordinal),
+                        envelope.Insert(1, "\"signer\":\"Example Publisher\","),
+                        new string(' ', 1024 * 1024 + 1),
+                    })
+                    {
+                        await File.WriteAllTextAsync(sidecar, invalid);
+                        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.InstallSignedAdapterAsync(
+                            packagePath, sidecar, installationRoot, "win-x64", publisherKey, "Example Publisher"));
+                        Assert.IsFalse(Directory.Exists(installationRoot));
+                        Assert.IsEmpty((await catalog.ReadAdapterTopologyAsync()).Installations);
+                    }
+                    await File.WriteAllTextAsync(sidecar, "  " + envelope);
+                }
                 var binding = new MirrorPulseProductCatalog.AdapterUpdateBinding(InstanceId.New(), InstallId.New(),
                     new(adapterId, "1.0.1"), AdapterInstallSource.LocalFile, packagePath);
                 await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.InstallSignedAdapterAsync(packagePath,
