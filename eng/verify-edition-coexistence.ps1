@@ -134,7 +134,7 @@ function Assert-EditionIcon($Edition) {
 }
 
 function Invoke-EditionCli($Edition, [string[]]$Arguments) {
-    $result = & $Edition.AliasPath --json @Arguments
+    $result = & $Edition.AliasPath --json @Arguments 2>&1
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
         $reason = 'unclassified'
@@ -367,19 +367,37 @@ function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [
         if ([DateTime]::UtcNow -ge $until) { throw 'No local edit was queued while disabled.' }
     } while ($status.pendingUploads -lt 1)
     if ([IO.File]::ReadAllText($SourcePath) -cne $baseline) { throw 'The disabled edit reached the source.' }
-    $evidence.phase = 'Observe a conditional rejection from signed Local'
+    $evidence.phase = 'Reconnect signed Local after divergent edits'
     [IO.File]::WriteAllText($SourcePath, 'Independent source review')
-    $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Instance)
+    $evidence.conflictReview = @{ disabledPending=$status.pendingUploads }
+    try {
+        $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Instance)
+    } catch {
+        $failure = $_
+        try {
+            $current = Invoke-EditionCli $Edition @('--no-start','status')
+            $active = @($current.instances | Where-Object instanceId -CEQ $Instance)
+            if ($active.Count -eq 1) {
+                $evidence.conflictReview.reconnect = @{ enabled=$active[0].enabled; connected=$active[0].workerConnected
+                    pending=$current.pendingUploads; uploads=$current.pendingUploadConflicts; remote=$current.pendingRemoteConflicts }
+            }
+        } catch { $evidence.conflictReview.statusUnavailable = $true }
+        throw $failure
+    }
     $until = [DateTime]::UtcNow.AddSeconds(60)
     do {
         Start-Sleep -Milliseconds 400
+        $evidence.phase = 'List conflicts after the Local reconnect'
         $list = Invoke-EditionCli $Edition @('--no-start','conflict','list')
+        $evidence.conflictReview.count = @($list.items).Count
         $matchesForFile = @($list.items | Where-Object {
             $_.instanceId -ceq $Instance -and $_.source -ceq 'Upload' -and $_.reason -ceq 'StaleRemoteRevision' -and
             $_.relativePath.Replace('\','/').EndsWith('/first-file.txt',[StringComparison]::Ordinal)
         })
         if ($matchesForFile.Count -eq 1) {
+            $evidence.phase = 'Inspect the rejected upload and its available actions'
             $detail = Invoke-EditionCli $Edition @('--no-start','conflict','show','--conflict-id',$matchesForFile[0].conflictId)
+            $evidence.conflictReview.actions = @($detail.actions | Where-Object { $_ -cin 'Retry','DeleteLocal','DeleteRemote' })
             if ($detail.snapshot -and $detail.localRevision -and $detail.remoteRevision -and
                 $detail.actions -ccontains 'Retry' -and $detail.actions -ccontains 'DeleteLocal' -and $detail.actions -ccontains 'DeleteRemote') {
                 return @{ detail=$detail; local=$LocalPath; source=$SourcePath }
@@ -397,6 +415,10 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         $evidence.phase = "Verify installed display language $current"
         $check = $next -cne 'System'
         $options = @(if ($check) { '-VerifyDisplayLanguage' })
+        if ($Review) {
+            $evidence.phase = "Open the pending conflict from its $current notification"
+            $options += @('-NoticePath', $Review.detail.relativePath)
+        }
         $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId `
             -CurrentLanguage $current -SetDisplayLanguage $next @options
         if ($LASTEXITCODE -ne 0) { throw 'Installed locale verification failed.' }
@@ -418,6 +440,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         $observation.localizedMissingConflict = $true
         if ($Review) {
             $original = $Review.detail
+            $observation.noticeOpened = $true
             $observation.cancelledActions = @()
             foreach ($action in 'Retry','DeleteLocal','DeleteRemote') {
                 $evidence.phase = "Review $action in $current"

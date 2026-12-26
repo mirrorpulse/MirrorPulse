@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
     [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
+    [string]$NoticePath,
     [ValidateSet('Observe','Retry')][string]$SettingsRecovery,
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System')][string]$SetDisplayLanguage,
@@ -225,6 +226,29 @@ namespace MirrorPulse.Acceptance
         Invoke-ButtonByName (Get-LocalizedLabel 'Settings.Quit')
         if (!$process.WaitForExit(65000)) { throw 'The app did not quit after Host shutdown.' }
         return
+    }
+
+    if ($NoticePath) {
+        $pathLabel = if ($CurrentLanguage -ceq 'ar-SA') { [string][char]0x2066 + $NoticePath + [char]0x2069 } else { $NoticePath }
+        $expected = (Get-LocalizedLabel 'Notice.Body') -f $pathLabel
+        foreach ($name in @((Get-LocalizedLabel 'Notice.Title'), $expected, (Get-LocalizedLabel 'Notice.Later'))) {
+            $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name)
+            $until = [DateTime]::UtcNow.AddSeconds(25)
+            while (!$window.FindFirst($tree, $condition)) {
+                if ($process.HasExited -or [DateTime]::UtcNow -ge $until) {
+                    throw "The conflict notice did not expose its localized title, path and reminder in $CurrentLanguage."
+                }
+                Start-Sleep -Milliseconds 150
+            }
+        }
+        Invoke-ButtonByName (Get-LocalizedLabel 'Notice.Open')
+        $until = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            $title = Wait-NavigationControl 'ConflictTitle'
+            if ($title.Current.Name -ceq $pathLabel) { break }
+            if ([DateTime]::UtcNow -ge $until) { throw 'The notice did not open the matching conflict.' }
+            Start-Sleep -Milliseconds 150
+        } while ($true)
     }
 
     if ($SetDisplayLanguage -or $VerifyDisplayLanguage) {
