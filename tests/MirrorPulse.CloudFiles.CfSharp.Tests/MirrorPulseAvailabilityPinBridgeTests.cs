@@ -11,6 +11,56 @@ public sealed class MirrorPulseAvailabilityPinBridgeTests
 {
     [TestMethod]
     [SupportedOSPlatform("windows10.0.26100")]
+    public async Task ReleaseRechecksEvidenceBeforeRetryingAnOplockFailure()
+    {
+        var checks = 0;
+        var calls = 0;
+        var result = await MirrorPulseFileAvailability.ApplyWithOplockRetryAsync(false,
+            () => { checks++; return ValueTask.CompletedTask; },
+            () =>
+            {
+                Assert.AreEqual(++calls, checks);
+                return calls == 1 ? ValueTask.FromException<int>(new IOException("busy", unchecked((int)0x80070322))) :
+                    ValueTask.FromResult(42);
+            });
+        Assert.AreEqual(42, result);
+        Assert.AreEqual(2, calls);
+    }
+
+    [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
+    public async Task NewEvidenceStopsReleaseBeforeSecondWrite()
+    {
+        var calls = 0;
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            MirrorPulseFileAvailability.ApplyWithOplockRetryAsync(false,
+                () => calls == 0 ? ValueTask.CompletedTask : throw new InvalidOperationException("changed"),
+                () =>
+                {
+                    calls++;
+                    return ValueTask.FromException<int>(new IOException("busy", unchecked((int)0x80070322)));
+                }).AsTask());
+        Assert.AreEqual(1, calls);
+    }
+
+    [TestMethod]
+    [DataRow(false, 802, 3)]
+    [DataRow(true, 802, 1)]
+    [DataRow(false, 5, 1)]
+    [SupportedOSPlatform("windows10.0.26100")]
+    public async Task OnlyTransientReleaseFailuresHaveABoundedRetry(bool pin, int code, int expected)
+    {
+        var calls = 0;
+        var failure = new IOException("failed", unchecked((int)0x80070000) | code);
+        var actual = await Assert.ThrowsExactlyAsync<IOException>(() =>
+            MirrorPulseFileAvailability.ApplyWithOplockRetryAsync(pin, () => ValueTask.CompletedTask,
+                () => { calls++; return ValueTask.FromException<int>(failure); }).AsTask());
+        Assert.AreSame(failure, actual);
+        Assert.AreEqual(expected, calls);
+    }
+
+    [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
     public void ReleaseRequiresPositiveSynchronizationAndKnownZeroModifiedBytes()
     {
         Assert.IsTrue(MirrorPulseFileAvailability.IsClean(CloudSynchronizationState.InSync, 0));

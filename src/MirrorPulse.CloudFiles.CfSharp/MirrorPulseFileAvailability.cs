@@ -42,28 +42,20 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
             var route = router.Resolve(file.FullPath, before.PlaceholderIdentity.Span);
             if (route.InstanceId != root.InstanceId || route.RootKey != root.UniquenessKey)
                 throw new InvalidDataException("The selected deployment changed.");
-            await router.RequireCurrentCallbackAsync(route, before.PlaceholderIdentity, token).ConfigureAwait(false);
-            Stage = AvailabilityStage.Recovery;
-            if ((await catalog.ReadNamespaceDispatchFencedRootsAsync(token).ConfigureAwait(false)).Contains(root.RootId))
-                throw new InvalidOperationException("The deployment is recovering a namespace operation.");
-            if (!pin)
-                await RequireReleasableAsync(store, root, route, facts, before, itemId, token).ConfigureAwait(false);
-
-            Stage = AvailabilityStage.Revalidation;
-            var current = await file.InspectAsync(token).ConfigureAwait(false);
-            if (current.LocalBinding != before.LocalBinding || current.IsTombstone ||
-                !current.PlaceholderIdentity.Span.SequenceEqual(before.PlaceholderIdentity.Span) ||
-                current.Length != before.Length || current.LastWriteTime != before.LastWriteTime ||
-                !pin && !Clean(current))
-                throw new InvalidOperationException("The file changed during availability checks.");
-            RequireActive(root);
-            token.ThrowIfCancellationRequested();
-            // CfSharp can change the pin before its synchronous content step. Do not
-            // report cancellation after a native substep may already have committed.
-            beginCommit();
-            Stage = AvailabilityStage.NativeChange;
-            var change = await file.SetAvailabilityAsync(pin ? CloudAvailabilityTarget.AlwaysAvailable :
-                CloudAvailabilityTarget.OnlineOnly, CancellationToken.None).ConfigureAwait(false);
+            var committed = false;
+            var change = await ApplyWithOplockRetryAsync(pin, ValidateAsync, () =>
+            {
+                if (!committed)
+                {
+                    token.ThrowIfCancellationRequested();
+                    // The pin may commit before the synchronous content step.
+                    beginCommit();
+                    committed = true;
+                }
+                Stage = AvailabilityStage.NativeChange;
+                return file.SetAvailabilityAsync(pin ? CloudAvailabilityTarget.AlwaysAvailable :
+                    CloudAvailabilityTarget.OnlineOnly, CancellationToken.None);
+            }).ConfigureAwait(false);
             Stage = AvailabilityStage.Confirmation;
             var after = change.Snapshot;
             if (after.LocalBinding != before.LocalBinding || after.ItemId != itemId ||
@@ -71,7 +63,59 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
                 after.PinState != (pin ? CloudPinState.Pinned : CloudPinState.Unpinned))
                 throw new IOException("Windows did not confirm the requested availability.");
             return true;
+
+            async ValueTask ValidateAsync()
+            {
+                var check = committed ? CancellationToken.None : token;
+                if (committed)
+                {
+                    Stage = AvailabilityStage.Membership;
+                    var live = await lease.InspectAsync(check).ConfigureAwait(false);
+                    if (live.LocalObject != facts.LocalObject || live.LinkCount != 1 || live.IsDirectory ||
+                        live.RootId != facts.RootId || live.OwnerSid != facts.OwnerSid || live.RelativePath != facts.RelativePath ||
+                        (await catalog.ReadNamespaceMemberByBindingAsync(live.LocalObject, check).ConfigureAwait(false))?.MemberId != member.MemberId)
+                        throw new InvalidOperationException("The selected member changed during release.");
+                    var retained = await catalog.ReadNamespaceMemberIdentityAsync(member.MemberId, check).ConfigureAwait(false);
+                    if (retained.ItemId != itemId || retained.RemoteId != before.RemoteId)
+                        throw new InvalidOperationException("The selected identity changed during release.");
+                }
+                Stage = AvailabilityStage.Identity;
+                await router.RequireCurrentCallbackAsync(route, before.PlaceholderIdentity, check).ConfigureAwait(false);
+                Stage = AvailabilityStage.Recovery;
+                if ((await catalog.ReadNamespaceDispatchFencedRootsAsync(check).ConfigureAwait(false)).Contains(root.RootId))
+                    throw new InvalidOperationException("The deployment is recovering a namespace operation.");
+                if (!pin)
+                    await RequireReleasableAsync(store, root, route, facts, before, itemId, check).ConfigureAwait(false);
+
+                Stage = AvailabilityStage.Revalidation;
+                var current = await file.InspectAsync(check).ConfigureAwait(false);
+                if (!current.Exists || !current.IsPlaceholder || current.ItemId != itemId || current.RemoteId != before.RemoteId ||
+                    current.LocalBinding != before.LocalBinding || current.IsTombstone ||
+                    !current.PlaceholderIdentity.Span.SequenceEqual(before.PlaceholderIdentity.Span) ||
+                    current.Length != before.Length || current.LastWriteTime != before.LastWriteTime ||
+                    !pin && !Clean(current))
+                    throw new InvalidOperationException("The file changed during availability checks.");
+                RequireActive(root);
+            }
         }).ConfigureAwait(false), cancellationToken);
+
+    internal static async ValueTask<T> ApplyWithOplockRetryAsync<T>(bool pin, Func<ValueTask> validate, Func<ValueTask<T>> apply)
+    {
+        const int CannotBreakOplock = unchecked((int)0x80070322);
+        for (var attempt = 0; ; attempt++)
+        {
+            await validate().ConfigureAwait(false);
+            try
+            {
+                return await apply().ConfigureAwait(false);
+            }
+            catch (Exception error) when (!pin && attempt < 2 && error.HResult == CannotBreakOplock &&
+                error is not CloudAvailabilityTransitionException { PartialResult.ContentStateApplied: true })
+            {
+                await Task.Delay(attempt == 0 ? 100 : 250).ConfigureAwait(false);
+            }
+        }
+    }
 
     private void RequireActive(RootRegistration root)
     {
