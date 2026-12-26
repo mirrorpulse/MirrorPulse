@@ -40,14 +40,15 @@ public sealed partial class AdapterInstallPage : Page
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
-                ShowUnverified();
+                ShowReviewFailure(error);
             }
         }
     }
 
-    private void ShowUnverified()
+    private void ShowReviewFailure(Exception error)
     {
-        InstallResult.Text = AppLanguage.Get("Install.Unverified");
+        InstallResult.Text = error is MirrorPulseControlException control
+            ? ControlMessageText.Describe(control.Error.Code, AppLanguage.Text) : AppLanguage.Get("Install.Failed");
         AutomationProperties.SetAutomationId(InstallResult, "InstallResult.failed");
     }
 
@@ -111,7 +112,7 @@ public sealed partial class AdapterInstallPage : Page
             AutomationProperties.SetAutomationId(InstallResult, "InstallResult.verified");
             await LoadPublishersAsync();
         }
-        catch (Exception error) when (error is not OutOfMemoryException) { ShowUnverified(); }
+        catch (Exception error) when (error is not OutOfMemoryException) { ShowReviewFailure(error); }
         finally { SetBusy(false); }
     }
 
@@ -208,7 +209,7 @@ public sealed partial class AdapterInstallPage : Page
             string path = Path.GetFullPath(PackagePathTextBox.Text.Trim());
             AdapterPackageReview review;
             try { review = await AppControl.Client.ReviewAdapterAsync(new(path)); }
-            catch (Exception error) when (error is not OutOfMemoryException) { ShowUnverified(); return; }
+            catch (Exception error) when (error is not OutOfMemoryException) { ShowReviewFailure(error); return; }
             if (!ReferenceEquals(Frame?.Content, this)) return;
             var confirm = new ContentDialog
             {

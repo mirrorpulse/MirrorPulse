@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
-    [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
+    [ValidateSet('Reject','Cancel','Review')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
     [string]$NoticePath,
     [string]$NoticeIds,
@@ -72,6 +72,7 @@ try {
 
     function Invoke-ButtonByName([string]$Name, [int]$TimeoutSeconds = 20) {
         $condition = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new($element::IsEnabledProperty, $true),
             [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $Name),
             [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
         $until = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
@@ -431,6 +432,15 @@ namespace MirrorPulse.Acceptance
                 $condition = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, $id)
                 if ($window.FindFirst($tree, $condition)) { throw 'File activation offered a trust change.' }
             }
+        }
+        if ($InstallMode -ceq 'Review') {
+            $verified = Wait-NavigationControl 'InstallResult.verified'
+            if (!$verified.Current.Name -or $verified.Current.Name -notlike '*example.desktop-authorization*') {
+                throw 'The verified package review did not identify the Adapter.'
+            }
+            Invoke-NavigationControl 'InstallButton'
+            Invoke-ButtonByName 'Cancel'
+            $null = Wait-NavigationControl 'InstallResult.cancelled'
         }
         Invoke-NavigationControl 'CancelInstall'
         $until = [DateTime]::UtcNow.AddSeconds(10)

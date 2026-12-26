@@ -27,6 +27,20 @@ function Invoke-InstalledAuthorization($Edition) {
     $fixture = $seed | ConvertFrom-Json
     $package = Join-Path $workspaceFixture 'authorization.mpadapter'
     $key = Join-Path $workspaceFixture 'publisher.pem'
+    function Test-SignedActivation([string]$Mode) {
+        $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $Edition.Installed.PackageFamilyName -PackagePath $package
+        if ($LASTEXITCODE -or @($fileApp).Count -ne 1 -or [int]$fileApp -ne $Edition.WindowId) {
+            throw 'The signed package did not activate the existing window.'
+        }
+        Assert-EditionProcess $Edition ([int]$fileApp) 'MirrorPulse.App.exe'
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') -ProcessId $fileApp -PackagePath $package -InstallMode $Mode
+        if ($LASTEXITCODE) { throw "Signed activation failed during $Mode." }
+        $snapshot = Invoke-EditionCli $Edition @('--no-start','adapter','list')
+        if ($snapshot.installations.Count -or $snapshot.instances.Count) { throw 'Activation installed or deployed a package.' }
+    }
+    $evidence.authorization.phase = 'Reject unknown signed activation'
+    Test-SignedActivation 'Reject'
+    $evidence.authorization.rejectedUnknownActivation = $true
     $reviewArgs = @('--no-start','adapter','review','--package',$package)
     $raw = & $Edition.AliasPath --json @reviewArgs 2>&1
     if (!$LASTEXITCODE -or ($raw | Out-String | ConvertFrom-Json).code -cne 'mp.adapter.unverified') {
@@ -45,7 +59,11 @@ function Invoke-InstalledAuthorization($Edition) {
     if ($trusted.keySha256 -cne $fixture.fingerprint -or
         (Invoke-EditionCli $Edition @('--no-start','adapter','list')).installations.Count -ne 0 -or
         !(Invoke-EditionCli $Edition $reviewArgs).trusted) { throw 'Trust and installation must be separate actions.' }
+    $evidence.authorization.phase = 'Cancel trusted signed activation'
+    Test-SignedActivation 'Review'
+    $evidence.authorization.cancelledTrustedActivation = $true
     $installed = Invoke-EditionCli $Edition @('--no-start','adapter','install','--package',$package)
+    Show-EditionWindow $Edition
     $receipt = @{ installId=$installed.installedAdapterId; sha256=$fixture.sha256 }
     $evidence.authorization.publisherReviewed = $true
     if ($receipt.installId -cnotmatch '^[0-9a-f-]{36}$' -or $receipt.sha256 -cnotmatch '^[a-fA-F0-9]{64}$') {
