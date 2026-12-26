@@ -11,6 +11,29 @@ namespace MirrorPulse.Core.Tests;
 public sealed class AdapterConfigurationWorkerSessionTests
 {
     [TestMethod]
+    public async Task AuthorizationRechecksTheInstalledInventoryOnEveryLaunch()
+    {
+        const string callback = "authorize";
+        InstalledAdapter installation = NewFixture(callback);
+        string root = Directory.CreateTempSubdirectory("mp-authorization-inventory-").FullName;
+        try
+        {
+            Task<AdapterConfigurationWorkerSession> OpenAsync() => AdapterConfigurationWorkerSession.OpenAsync(
+                installation, null, new Dictionary<string, string>(), root,
+                new(Guid.NewGuid(), callback, DateTimeOffset.UtcNow.AddMinutes(1)), new WindowsCredentialManagerStore(),
+                CancellationToken.None);
+            await using (var healthy = await OpenAsync()) { }
+            string unexpected = Path.Combine(installation.InstallationDirectory, "unexpected.txt");
+            await File.WriteAllTextAsync(unexpected, "not in inventory");
+            var failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(OpenAsync);
+            StringAssert.Contains(failure.Message, "signed inventory");
+            File.Delete(unexpected);
+            await using var recovered = await OpenAsync();
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
     [DataRow(false, false, "authorize")]
     [DataRow(true, true, "authorize")]
     [DataRow(false, false, "desktop-authorize")]
@@ -132,7 +155,6 @@ public sealed class AdapterConfigurationWorkerSessionTests
                     new(AdapterPackageFormKind.Callback, "Authorize", callback, WritableFields: ["token"])]),
             }),
         };
-        return new(manifest, InstallId.New(), Path.GetDirectoryName(executable)!, new(new string('A', 64)),
-            AdapterInstallSource.LocalFile, null, true, DateTimeOffset.UtcNow, AdapterLifecycleState.Installed);
+        return WorkerFixtureInstallation.Create(manifest, InstallId.New(), executable);
     }
 }

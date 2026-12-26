@@ -96,9 +96,10 @@ public sealed partial class AdapterWorkerV2SessionTests
         string successor = Path.Combine(fixture.Tree, "later.txt");
         await File.WriteAllTextAsync(successor, "later independent generation", token);
         AdapterAtomicDirectoryDeletionReceipt accepted;
+        // Remove only the test fault before startup validates the durable catalog schema.
+        await RunRetirementCatalogSqlAsync(fixture.Paths, "DROP TRIGGER interrupt_atomic_accept;");
         await using (var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths, token))
         {
-            await RunRetirementCatalogSqlAsync(fixture.Paths, "DROP TRIGGER interrupt_atomic_accept;");
             await using var restarted = await fixture.StartAsync(reopened, token);
             var changed = request with
             {
@@ -384,8 +385,7 @@ public sealed partial class AdapterWorkerV2SessionTests
             var manifest = new AdapterManifest(1, adapter, "Atomic Local fixture", "1.0.0", new(2, 2),
                 new Dictionary<string, string> { ["win-x64"] = Path.GetFileName(executable), ["win-arm64"] = Path.GetFileName(executable) },
                 new(null), new(null, null), new(true, false, true, true), ["en-US"], "1.0.0");
-            var installed = new InstalledAdapter(manifest, install, Path.GetDirectoryName(executable)!,
-                new(new string('A', 64)), AdapterInstallSource.LocalFile, null, true, DateTimeOffset.UtcNow, AdapterLifecycleState.Installed);
+            var installed = WorkerFixtureInstallation.Create(manifest, install, executable);
             var instance = new AdapterInstance(adapter, install, _instance, "Atomic Local",
                 new Dictionary<string, string> { ["root.docs.sourceDirectory"] = Source }, [], Path.Combine(_directory, "files"),
                 cache, true, AdapterLifecycleState.Enabled, null, DateTimeOffset.UtcNow);

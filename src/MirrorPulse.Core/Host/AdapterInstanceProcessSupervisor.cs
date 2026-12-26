@@ -617,7 +617,9 @@ public sealed partial class AdapterInstanceProcessSupervisor :
             observation.Advance(WorkerSessionStage.CreateJob);
             using var job = WorkerJobObject.Create();
             observation.Advance(WorkerSessionStage.StartProcess);
-            using WorkerProcessHandle worker = WorkerProcessLauncher.StartInstalledAdapter(request);
+            InstalledAdapter selected = topology.Installations.Single(item => item.InstallId == payload.InstallId);
+            using WorkerProcessHandle worker = await WorkerProcessLauncher.StartInstalledAdapterAsync(
+                selected, request, cancellationToken).ConfigureAwait(false);
             bool jobAttached = false;
             try
             {

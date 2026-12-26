@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Packaging;
 
 namespace MirrorPulse.Core.Workers;
 
@@ -81,8 +82,18 @@ public static class WorkerProcessLauncher
     public static WorkerProcessHandle Start(WorkerLaunchRequest request) =>
         Start(request, resolvePackagedPaths: false);
 
-    internal static WorkerProcessHandle StartInstalledAdapter(WorkerLaunchRequest request) =>
-        Start(request, resolvePackagedPaths: PackagedWorkerPaths.HasPackage);
+    internal static async Task<WorkerProcessHandle> StartInstalledAdapterAsync(InstalledAdapter installation,
+        WorkerLaunchRequest request, CancellationToken cancellationToken)
+    {
+        string root = Path.GetFullPath(installation.InstallationDirectory);
+        if (!string.Equals(root, request.WorkingDirectory, StringComparison.OrdinalIgnoreCase) ||
+            !installation.Manifest.Entrypoints.Values.Any(path =>
+                string.Equals(Path.GetFullPath(path, root), request.ExecutablePath, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("The Worker launch does not match the selected installation.");
+        await SignedProcessAdapterInstaller.VerifyInstalledAsync(installation, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Start(request, resolvePackagedPaths: PackagedWorkerPaths.HasPackage);
+    }
 
     private static WorkerProcessHandle Start(WorkerLaunchRequest request, bool resolvePackagedPaths)
     {

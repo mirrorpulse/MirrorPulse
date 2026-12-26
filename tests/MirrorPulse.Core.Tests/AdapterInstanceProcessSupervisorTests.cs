@@ -13,7 +13,9 @@ namespace MirrorPulse.Core.Tests;
 public sealed class AdapterInstanceProcessSupervisorTests
 {
     [TestMethod]
-    public async Task EnabledInstanceStartsIndependentWorkerAndDisabledInstanceStaysOffline()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task EnabledInstanceChecksInventoryBeforeLaunchAndDisabledInstanceStaysOffline(bool changed)
     {
         string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
@@ -29,9 +31,7 @@ public sealed class AdapterInstanceProcessSupervisorTests
                 ["win-arm64"] = Path.GetFileName(executable),
             }, new AdapterInstallPolicy(null), new AdapterInstancePolicy(null, null),
             new AdapterCapabilities(true, false, true, true), ["en-US"], "1.0.0");
-        var installation = new InstalledAdapter(manifest, installId, Path.GetDirectoryName(executable)!,
-            new Sha256Digest(new string('A', 64)), AdapterInstallSource.LocalFile, null,
-            true, DateTimeOffset.UtcNow, AdapterLifecycleState.Installed);
+        var installation = WorkerFixtureInstallation.Create(manifest, installId, executable);
         AdapterInstance MakeInstance(InstanceId id, bool enabled) => new(adapterId, installId, id,
             enabled ? "Enabled" : "Disabled", new Dictionary<string, string>(), [],
             Path.Combine(root, id.ToString(), "files"), Path.Combine(root, id.ToString(), "transfers"),
@@ -47,6 +47,9 @@ public sealed class AdapterInstanceProcessSupervisorTests
                 "RejectConfiguration");
             await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
             await catalog.SaveAdapterTopologyAsync(topology);
+            if (changed)
+                await File.AppendAllTextAsync(Path.Combine(installation.InstallationDirectory,
+                    "MirrorPulse.Worker.ProtocolFixture.runtimeconfig.json"), " ");
             await using (var supervisor = new AdapterInstanceProcessSupervisor(catalog,
                 new WindowsCredentialManagerStore(), diagnosticsDirectory: Path.Combine(root, "diagnostics")))
             {
@@ -56,7 +59,8 @@ public sealed class AdapterInstanceProcessSupervisorTests
                 {
                     MirrorPulseInstanceRuntimeState? state = await catalog.ReadInstanceRuntimeStateAsync(
                         enabledId, timeout.Token);
-                    if (state?.Phase == "Worker error" && state.LastErrorCode == "InvalidConfiguration")
+                    if (changed ? state?.Phase == "Worker failed" && state.LastErrorCode == nameof(InvalidDataException)
+                        : state?.Phase == "Worker error" && state.LastErrorCode == "InvalidConfiguration")
                     {
                         break;
                     }
@@ -69,6 +73,12 @@ public sealed class AdapterInstanceProcessSupervisorTests
                 Assert.IsFalse(supervisor.IsConnected(disabledId));
                 string retained = await WorkerFailureTestDiagnostics.ReadAsync(Path.Combine(root, "diagnostics"));
                 SafeLogEntry entry = JsonSerializer.Deserialize<SafeLogEntry[]>(retained)!.Single();
+                if (changed)
+                {
+                    Assert.AreEqual("False", entry.Fields["workerProcessStarted"]);
+                    Assert.AreEqual("False", entry.Fields["workerPipeConnected"]);
+                    return;
+                }
                 Assert.AreEqual("ReceiveFrames", entry.Fields["workerStage"]);
                 Assert.AreEqual("True", entry.Fields["workerProcessStarted"]);
                 Assert.AreEqual("True", entry.Fields["workerPipeConnected"]);

@@ -205,8 +205,7 @@ public sealed partial class AdapterWorkerV2SessionTests
         var manifest = new AdapterManifest(1, adapter, "Fixture", "1.0.0", new(1, 2),
             new Dictionary<string, string> { ["win-x64"] = Path.GetFileName(executable), ["win-arm64"] = Path.GetFileName(executable) },
             new(null), new(null, null), new(true, false, true, true), ["en-US"], "1.0.0");
-        var installed = new InstalledAdapter(manifest, installId, Path.GetDirectoryName(executable)!,
-            new(new string('A', 64)), AdapterInstallSource.LocalFile, null, true, DateTimeOffset.UtcNow, AdapterLifecycleState.Installed);
+        var installed = WorkerFixtureInstallation.Create(manifest, installId, executable);
         var instance = new AdapterInstance(adapter, installId, instanceId, "Fixture", new Dictionary<string, string>
         {
             ["root.left.sourcePath"] = "left-source",
