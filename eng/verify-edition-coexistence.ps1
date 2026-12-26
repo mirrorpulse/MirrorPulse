@@ -275,6 +275,28 @@ function Confirm-EditionHost($Edition, $hostStatus) {
     $hostStatus.processId
 }
 
+function Wait-EditionReady($Edition, [DateTime]$Deadline) {
+    do {
+        $responseText = & $Edition.AliasPath --json --no-start host status 2>&1
+        $hostStatusExit = $LASTEXITCODE
+        $startingResponse = $responseText | Out-String | ConvertFrom-Json
+        if ($hostStatusExit -eq 0 -and $startingResponse.kind -ceq 'result') {
+            if ($startingResponse.data.state -cnotin 'Created','Starting') { break }
+        } elseif ($startingResponse.kind -ceq 'error' -and
+            $startingResponse.code -cin 'mp.control.hostUnavailable','mp.control.hostBusy','mp.control.requestTimeout') {
+            # The UI also polls readiness. Only retry the read, within the original deadline.
+            $evidence.coldHostLastTransient = $startingResponse.code
+        } else {
+            $evidence.coldHostExit = $hostStatusExit
+            if ($startingResponse.code -cmatch '^mp\.[A-Za-z.]{1,80}$') { $evidence.coldHostError = $startingResponse.code }
+            throw 'The reactivated Host returned a non-transient control error.'
+        }
+        if ([DateTime]::UtcNow -ge $deadline) { throw 'The reactivated Host did not become available after registration.' }
+        Start-Sleep -Milliseconds 250
+    } while ($true)
+    Confirm-EditionHost $Edition $startingResponse.data
+}
+
 function Start-EditionWindow($Edition) {
     $attempt = Get-Date
     $activationPid = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
@@ -607,6 +629,8 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         $evidence.displayLanguages += $observation
         Stop-EditionFromWindow $Edition -CurrentLanguage $current
         $Edition.WindowId = Start-EditionWindow $Edition
+        $evidence.phase = "Wait for the installed Host after leaving $current"
+        $Edition.HostId = Wait-EditionReady $Edition ([DateTime]::UtcNow.AddSeconds(45))
         $current = $next
     }
     if (@($evidence.displayLanguages.locale | Sort-Object -Unique).Count -ne 6) {
@@ -806,25 +830,7 @@ $directProfile
     $evidence.winUiColdStart = $true
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
     Wait-EditionRegistration $standard $deadline
-    do {
-        $responseText = & $standard.AliasPath --json --no-start host status 2>&1
-        $hostStatusExit = $LASTEXITCODE
-        $startingResponse = $responseText | Out-String | ConvertFrom-Json
-        if ($hostStatusExit -eq 0 -and $startingResponse.kind -ceq 'result') {
-            if ($startingResponse.data.state -cnotin 'Created','Starting') { break }
-        } elseif ($startingResponse.kind -ceq 'error' -and
-            $startingResponse.code -cin 'mp.control.hostUnavailable','mp.control.hostBusy','mp.control.requestTimeout') {
-            # The UI also polls readiness. Only retry the read, within the original deadline.
-            $evidence.coldHostLastTransient = $startingResponse.code
-        } else {
-            $evidence.coldHostExit = $hostStatusExit
-            if ($startingResponse.code -cmatch '^mp\.[A-Za-z.]{1,80}$') { $evidence.coldHostError = $startingResponse.code }
-            throw 'The reactivated Host returned a non-transient control error.'
-        }
-        if ([DateTime]::UtcNow -ge $deadline) { throw 'The reactivated Host did not become available after registration.' }
-        Start-Sleep -Milliseconds 250
-    } while ($true)
-    $standard.HostId = Confirm-EditionHost $standard $startingResponse.data
+    $standard.HostId = Wait-EditionReady $standard $deadline
     $evidence.phase = 'Close WinUI while keeping sync'
     $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
     try {
