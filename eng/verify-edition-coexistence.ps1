@@ -263,6 +263,10 @@ function Wait-DirectHostAdmission([string]$Observation) {
 
 function Get-EditionHost($Edition) {
     $hostStatus = Invoke-EditionCli $Edition @('--no-start', 'host', 'status')
+    Confirm-EditionHost $Edition $hostStatus
+}
+
+function Confirm-EditionHost($Edition, $hostStatus) {
     if ($hostStatus.state -cne 'Running' -or $hostStatus.processId -le 0 -or
         $hostStatus.controlPipeName -cne "$($Edition.Prefix)-control-v1-$sid") {
         throw 'The installed CLI is not connected to the expected running edition Host.'
@@ -802,8 +806,12 @@ $directProfile
         $hostStatusExit = $LASTEXITCODE
         $startingResponse = $responseText | Out-String | ConvertFrom-Json
         if ($hostStatusExit -eq 0 -and $startingResponse.kind -ceq 'result') {
-            if ($startingResponse.data.state -cne 'Starting') { break }
-        } elseif ($startingResponse.code -cnotin @('mp.control.hostUnavailable','mp.control.requestTimeout')) {
+            if ($startingResponse.data.state -cnotin 'Created','Starting') { break }
+        } elseif ($startingResponse.kind -ceq 'error' -and
+            $startingResponse.code -cin 'mp.control.hostUnavailable','mp.control.hostBusy','mp.control.requestTimeout') {
+            # The UI also polls readiness. Only retry the read, within the original deadline.
+            $evidence.coldHostLastTransient = $startingResponse.code
+        } else {
             $evidence.coldHostExit = $hostStatusExit
             if ($startingResponse.code -cmatch '^mp\.[A-Za-z.]{1,80}$') { $evidence.coldHostError = $startingResponse.code }
             throw 'The reactivated Host returned a non-transient control error.'
@@ -811,7 +819,7 @@ $directProfile
         if ([DateTime]::UtcNow -ge $deadline) { throw 'The reactivated Host did not become available after registration.' }
         Start-Sleep -Milliseconds 250
     } while ($true)
-    $standard.HostId = Get-EditionHost $standard
+    $standard.HostId = Confirm-EditionHost $standard $startingResponse.data
     $evidence.phase = 'Close WinUI while keeping sync'
     $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
     try {
