@@ -742,8 +742,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     result = update;
                     human = update.Availability switch
                     {
-                        AdapterUpdateAvailability.Available => text.Format("Cli.UpdateAvailable", text.LeftToRight(update.AvailableVersion ?? ""),
-                            text.LeftToRight(update.Source ?? ""), text.LeftToRight($"instance install-update {update.OfferId:D}")),
+                        AdapterUpdateAvailability.Available => AdapterReviewText.DescribeUpdate(update, text) +
+                            text.Format("Cli.UpdateAvailable", text.LeftToRight(update.AvailableVersion ?? ""),
+                                text.LeftToRight(update.Source ?? ""), text.LeftToRight($"instance install-update {update.OfferId:D}")),
                         AdapterUpdateAvailability.AlreadyInstalled => text.Format("Adapters.UpdateInstalled", text.LeftToRight(update.AvailableVersion ?? "")) +
                             " " + text.Format("Cli.UpdateSelectCommand", text.LeftToRight("instance select-version")),
                         AdapterUpdateAvailability.Current => text.Format("Adapters.UpdateCurrent", text.LeftToRight(update.CurrentVersion)),

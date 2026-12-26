@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Control.Client;
@@ -20,6 +21,14 @@ public static class AdapterReviewText
     public static string Describe(AdapterPublisher identity, ProductText text) =>
         text.Format("Install.Identity", text.LeftToRight(identity.AdapterId), text.LeftToRight(identity.Publisher),
             text.LeftToRight(identity.Signer), text.LeftToRight(identity.KeySha256));
+
+    public static string DescribeUpdate(AdapterUpdateCheck check, ProductText text)
+    {
+        if (check.InstalledPublisher is null || check.DeploymentName is null) return string.Empty;
+        return text.Format("Adapters.DeployedVersionLabel", text.LeftToRight(check.DeploymentName)) +
+            " · " + text.LeftToRight(check.CurrentVersion) + Environment.NewLine +
+            Describe(check.InstalledPublisher, text) + Environment.NewLine + Environment.NewLine;
+    }
 
     public static string Describe(AdapterPackageReview review, ProductText text)
     {

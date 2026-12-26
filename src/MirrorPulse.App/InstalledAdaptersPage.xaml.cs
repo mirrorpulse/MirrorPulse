@@ -247,7 +247,12 @@ public sealed partial class InstalledAdaptersPage : Page
         {
             XamlRoot = XamlRoot,
             Title = AppLanguage.Format("Adapters.UpdateTitle", MachineText(check.AvailableVersion)),
-            Content = AppLanguage.Format("Adapters.UpdateEffect", MachineText(check.Source)),
+            Content = new ScrollViewer
+            {
+                MaxHeight = 400,
+                Content = Detail(AdapterReviewText.DescribeUpdate(check, AppLanguage.Text) +
+                    AppLanguage.Format("Adapters.UpdateEffect", MachineText(check.Source))),
+            },
             PrimaryButtonText = AppLanguage.Get("Common.Install"),
             CloseButtonText = AppLanguage.Get("Common.Cancel"),
             DefaultButton = ContentDialogButton.Close,

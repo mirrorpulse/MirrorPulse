@@ -52,6 +52,9 @@ public sealed class AdapterUpdateTests
             AdapterUpdateCheck offer = await updates.CheckAsync(instance.InstanceId, token);
             Assert.AreEqual(AdapterUpdateAvailability.Available, offer.Availability);
             Assert.AreEqual(version, offer.AvailableVersion);
+            Assert.AreEqual(previous.AdapterId.Value, offer.InstalledPublisher!.AdapterId);
+            Assert.AreEqual(previous.Publisher, offer.InstalledPublisher.Publisher);
+            Assert.AreEqual(instance.DisplayName, offer.DeploymentName);
             Assert.IsNotNull(offer.OfferId);
             Assert.HasCount(1, (await catalog.ReadAdapterTopologyAsync(token)).Installations);
             AdapterUpdateInstallation result = await updates.InstallAsync(offer.OfferId.Value, token);
@@ -125,6 +128,8 @@ public sealed class AdapterUpdateTests
                 if (expected == AdapterUpdateAvailability.Available)
                 {
                     Assert.AreEqual("1.0.1", result.AvailableVersion);
+                    Assert.AreEqual(package.AdapterId.Value, result.InstalledPublisher!.AdapterId);
+                    Assert.AreEqual(instance.DisplayName, result.DeploymentName);
                     Assert.IsNotNull(result.OfferId);
                     Assert.AreEqual(mode == "UpdateLocal" ? Path.Combine(instance.TransferCacheDirectory, "next.mpadapter")
                         : "https://example.invalid/next.mpadapter", result.Source);

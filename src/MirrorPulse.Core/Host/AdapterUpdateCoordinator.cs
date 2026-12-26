@@ -2,6 +2,7 @@ using System.Text.Json;
 using MirrorPulse.Adapter.Sdk;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Packaging;
+using MirrorPulse.Core.Security;
 using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Core.Host;
@@ -9,7 +10,8 @@ namespace MirrorPulse.Core.Host;
 public enum AdapterUpdateAvailability { Unsupported, Offline, Current, Available, AlreadyInstalled }
 
 public sealed record AdapterUpdateCheck(AdapterUpdateAvailability Availability, string CurrentVersion,
-    string? AvailableVersion = null, Guid? OfferId = null, string? Source = null);
+    string? AvailableVersion = null, Guid? OfferId = null, string? Source = null,
+    AdapterPublisher? InstalledPublisher = null, string? DeploymentName = null);
 
 public sealed record AdapterUpdateInstallation(string InstallId, string Version);
 
@@ -65,7 +67,12 @@ public sealed class AdapterUpdateCoordinator(MirrorPulseProductCatalog catalog,
             _offers.Add(offerId, update);
         }
 
-        return new(AdapterUpdateAvailability.Available, installed.Version, offer.Version, offerId, DescribeSource(offer.Location));
+        using var official = installed.PublisherKeySha256 is null ? MirrorPulseOfficialAdapterTrust.CreatePublicKey() : null;
+        var identity = new AdapterPublisher(installed.AdapterId.Value, installed.Publisher,
+            installed.PublisherSigner ?? MirrorPulseOfficialAdapterTrust.Signer,
+            installed.PublisherKeySha256 ?? AdapterPublisherTrust.Fingerprint(official!));
+        return new(AdapterUpdateAvailability.Available, installed.Version, offer.Version, offerId,
+            DescribeSource(offer.Location), identity, instance.DisplayName);
     }
 
     public async Task<AdapterUpdateInstallation> InstallAsync(Guid offerId, CancellationToken cancellationToken = default)
