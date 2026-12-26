@@ -421,17 +421,23 @@ function Get-FirstUseConflictSnapshots($List, [string]$Instance, $Member) {
     # A single conditional rejection retains a separate conflict for every
     # coalesced journal member. This isolated deployment has only one file.
     if (!$List.items.Count -or $List.nextCursor) { return }
+    $reference = $null
     $snapshots = @{}
     foreach ($row in $List.items) {
         if (!$row.relativePath -or $row.instanceId -cne $Instance -or $row.rootId -cne $Member.rootId -or
             $row.relativePath.Replace('\','/') -cne $Member.relativePath.Replace('\','/') -or
-            $row.source -cne 'Upload' -or $row.reason -cne 'StaleRemoteRevision' -or $row.status -cne 'Pending' -or
-            !$row.enabled -or !$row.snapshot -or !$row.localRevision -or !$row.remoteRevision -or
-            $row.localRevision -cne $List.items[0].localRevision -or $row.remoteRevision -cne $List.items[0].remoteRevision -or
+            $row.status -cne 'Pending' -or !$row.enabled -or !$row.snapshot -or
             !$row.conflictId -or $snapshots.ContainsKey($row.conflictId)) { return }
+        # Remote observations retain their own snapshot and may lack upload
+        # revisions. Only the actual rejected upload can supply the actions.
+        if ($row.source -ceq 'Upload') {
+            if ($row.reason -cne 'StaleRemoteRevision' -or !$row.localRevision -or !$row.remoteRevision) { return }
+            if (!$reference) { $reference = $row }
+            if ($row.localRevision -cne $reference.localRevision -or $row.remoteRevision -cne $reference.remoteRevision) { return }
+        } elseif ($row.source -cnotin 'CfSharpRemote','Protocol') { return }
         $snapshots[$row.conflictId] = $row.snapshot
     }
-    return $snapshots
+    if ($reference) { return $snapshots }
 }
 
 function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [string]$SourcePath, $OriginalMember) {
@@ -503,10 +509,12 @@ function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [
         $evidence.conflictReview.staleUploads = @($list.items | Where-Object { $_.source -ceq 'Upload' -and $_.reason -ceq 'StaleRemoteRevision' }).Count
         $evidence.conflictReview.versioned = @($list.items | Where-Object { $_.localRevision -and $_.remoteRevision }).Count
         $evidence.conflictReview.sameRoot = @($list.items | Where-Object { $_.instanceId -ceq $Instance -and $_.rootId -ceq $OriginalMember.rootId }).Count
+        $evidence.conflictReview.sources = @($list.items | ForEach-Object { if ($_.source -cin 'Upload','CfSharpRemote','Protocol') { $_.source } })
+        $evidence.conflictReview.samePath = @($list.items | Where-Object { $_.relativePath.Replace('\','/') -ceq $OriginalMember.relativePath.Replace('\','/') }).Count
         $snapshots = Get-FirstUseConflictSnapshots $list $Instance $OriginalMember
         if ($snapshots) {
             $evidence.phase = 'Inspect the rejected upload and its available actions'
-            $selected = $list.items[0].conflictId
+            $selected = @($list.items | Where-Object source -CEQ 'Upload')[0].conflictId
             $detail = Invoke-EditionCli $Edition @('--no-start','conflict','show','--conflict-id',$selected)
             $evidence.conflictReview.actions = @($detail.actions | Where-Object { $_ -cin 'Retry','DeleteLocal','DeleteRemote' })
             if ($detail.conflictId -ceq $selected -and $detail.snapshot -ceq $snapshots[$selected] -and
@@ -530,7 +538,13 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         $options = @(if ($check) { '-VerifyDisplayLanguage' })
         if ($Review) {
             $evidence.phase = "Open the pending conflict from its $current notification"
-            $options += @('-NoticePath', $Review.detail.relativePath, '-NoticeCount', $Review.snapshots.Count)
+            $status = Invoke-EditionCli $Edition @('--no-start','status')
+            $notices = @($status.notifications | Where-Object { !$_.snoozed })
+            if (!$notices.Count -or @($notices | Where-Object { !$Review.snapshots.ContainsKey($_.conflictId) }).Count -or
+                $Review.detail.conflictId -cnotin $notices.conflictId) {
+                throw 'The pending upload was not represented in the active notification set.'
+            }
+            $options += @('-NoticePath', $Review.detail.relativePath, '-NoticeCount', $notices.Count)
         }
         $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId `
             -CurrentLanguage $current -SetDisplayLanguage $next @options
@@ -554,6 +568,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         if ($Review) {
             $original = $Review.detail
             $observation.noticeOpened = $true
+            $observation.noticeCount = $notices.Count
             $observation.cancelledActions = @()
             foreach ($action in 'Retry','DeleteLocal','DeleteRemote') {
                 $evidence.phase = "Review $action in $current"
@@ -789,6 +804,8 @@ $directProfile
         if ($hostStatusExit -eq 0 -and $startingResponse.kind -ceq 'result') {
             if ($startingResponse.data.state -cne 'Starting') { break }
         } elseif ($startingResponse.code -cnotin @('mp.control.hostUnavailable','mp.control.requestTimeout')) {
+            $evidence.coldHostExit = $hostStatusExit
+            if ($startingResponse.code -cmatch '^mp\.[A-Za-z.]{1,80}$') { $evidence.coldHostError = $startingResponse.code }
             throw 'The reactivated Host returned a non-transient control error.'
         }
         if ([DateTime]::UtcNow -ge $deadline) { throw 'The reactivated Host did not become available after registration.' }
