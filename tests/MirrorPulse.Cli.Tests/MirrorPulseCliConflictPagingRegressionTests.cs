@@ -48,6 +48,17 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
         Assert.AreEqual("ConflictOriginalUnavailable", missing.ActionBlockReason);
         var file = await Read(new(true, false, true, true));
         CollectionAssert.AreEquivalent(OriginalFileActions, file.Actions!.ToArray());
+        CollectionAssert.AreEqual(OriginalFileActions, ConflictChoiceText.AvailableActions(file).ToArray());
+        foreach (var invalid in new[] { file with { Snapshot = null }, file with { Enabled = false },
+            file with { Status = "completed" }, file with { ActionBlockReason = "ConflictAlreadyOwned" } })
+            Assert.IsEmpty(ConflictChoiceText.AvailableActions(invalid));
+        var inconsistent = file with
+        {
+            Actions = ["Retry", "Retry", "DeleteRemote", "3", "Defer", "Unknown"],
+            BlockedActions = new Dictionary<string, string> { ["DeleteRemote"] = "ConflictRemoteRevisionRequired" }
+        };
+        Assert.AreEqual("Retry", ConflictChoiceText.AvailableActions(inconsistent).Single());
+        Assert.IsEmpty(ConflictChoiceText.AvailableActions(inconsistent with { Source = "CfSharpRemote" }));
         var unbound = await Read(new(true, false, false, false));
         CollectionAssert.AreEqual(UnboundActions, unbound.Actions!.ToArray());
         var directory = await Read(new(true, true, false, true));
@@ -56,6 +67,12 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
         foreach (var locale in ProductText.Languages)
         {
             var text = ProductText.Select(locale.Value, []);
+            string revisions = ConflictChoiceText.Revisions(file, text);
+            StringAssert.Contains(revisions, text.Format("Conflict.LocalRevision", text.LeftToRight("local")));
+            StringAssert.Contains(revisions, text.Format("Conflict.RemoteRevision", text.LeftToRight("version")));
+            StringAssert.Contains(ConflictChoiceText.Revisions(file with { LocalRevision = null }, text), text.Get("Conflict.UnknownRevision"));
+            Assert.AreEqual(text.Get("Conflict.Side.Remote"), ConflictChoiceText.DescribeSide("remote", text));
+            Assert.AreEqual(text.Get("Conflict.Side.Local"), ConflictChoiceText.DescribeSide("Local", text));
             string[] choices = ConflictChoiceText.DescribeUploadChoices(file, text).ToArray();
             Assert.HasCount(3, choices);
             foreach (string action in new[] { "Retry", "DeleteLocal", "DeleteRemote" })

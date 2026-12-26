@@ -344,7 +344,52 @@ function Stop-EditionFromWindow($Edition, [string]$CurrentLanguage = 'en-US') {
     $Edition.WindowId = $null
 }
 
-function Verify-EditionDisplayLanguages($Edition) {
+function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [string]$SourcePath) {
+    $evidence.phase = 'Queue a disabled Local edit for conflict review'
+    $baseline = 'Edited from the standard sync folder'
+    if (!$Instance -or [IO.File]::ReadAllText($LocalPath) -cne $baseline -or [IO.File]::ReadAllText($SourcePath) -cne $baseline) {
+        throw 'The installed first-use fixture is no longer at its confirmed edit.'
+    }
+    $null = Invoke-EditionCli $Edition @('--no-start','instance','disable','--instance-id',$Instance)
+    $until = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        $status = Invoke-EditionCli $Edition @('--no-start','status')
+        $row = @($status.instances | Where-Object instanceId -CEQ $Instance)
+        if ($row.Count -eq 1 -and $row[0].enabled -eq $false -and $row[0].workerConnected -eq $false -and $status.pendingUploads -eq 0) { break }
+        if ([DateTime]::UtcNow -ge $until) { throw 'Expected a disabled first-use instance with an empty upload queue.' }
+        Start-Sleep -Milliseconds 300
+    } while ($true)
+    [IO.File]::WriteAllText($LocalPath, 'Pending local review')
+    $until = [DateTime]::UtcNow.AddSeconds(60)
+    do {
+        Start-Sleep -Milliseconds 400
+        $status = Invoke-EditionCli $Edition @('--no-start','status')
+        if ([DateTime]::UtcNow -ge $until) { throw 'No local edit was queued while disabled.' }
+    } while ($status.pendingUploads -lt 1)
+    if ([IO.File]::ReadAllText($SourcePath) -cne $baseline) { throw 'The disabled edit reached the source.' }
+    $evidence.phase = 'Observe a conditional rejection from signed Local'
+    [IO.File]::WriteAllText($SourcePath, 'Independent source review')
+    $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Instance)
+    $until = [DateTime]::UtcNow.AddSeconds(60)
+    do {
+        Start-Sleep -Milliseconds 400
+        $list = Invoke-EditionCli $Edition @('--no-start','conflict','list')
+        $matchesForFile = @($list.items | Where-Object {
+            $_.instanceId -ceq $Instance -and $_.source -ceq 'Upload' -and $_.reason -ceq 'StaleRemoteRevision' -and
+            $_.relativePath.Replace('\','/').EndsWith('/first-file.txt',[StringComparison]::Ordinal)
+        })
+        if ($matchesForFile.Count -eq 1) {
+            $detail = Invoke-EditionCli $Edition @('--no-start','conflict','show','--conflict-id',$matchesForFile[0].conflictId)
+            if ($detail.snapshot -and $detail.localRevision -and $detail.remoteRevision -and
+                $detail.actions -ccontains 'Retry' -and $detail.actions -ccontains 'DeleteLocal' -and $detail.actions -ccontains 'DeleteRemote') {
+                return @{ detail=$detail; local=$LocalPath; source=$SourcePath }
+            }
+        }
+    } while ([DateTime]::UtcNow -lt $until)
+    throw 'The installed Host did not expose the three expected actions on the original upload.'
+}
+
+function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
     $navigation = Join-Path $PSScriptRoot 'verify-installed-navigation.ps1'
     $evidence.displayLanguages = @()
     $current = 'en-US'
@@ -371,6 +416,26 @@ function Verify-EditionDisplayLanguages($Edition) {
             throw "Conflict navigation failed in the current owner for $current."
         }
         $observation.localizedMissingConflict = $true
+        if ($Review) {
+            $original = $Review.detail
+            $observation.cancelledActions = @()
+            foreach ($action in 'Retry','DeleteLocal','DeleteRemote') {
+                $evidence.phase = "Review $action in $current"
+                $owner = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
+                    -Family $Edition.Installed.PackageFamilyName -Edition standard -ConflictId $original.conflictId -CurrentLanguage $current `
+                    -ReviewAction $action -ExpectedPath $original.relativePath -ExpectedInstance $original.instanceId
+                if ($LASTEXITCODE -or @($owner).Count -ne 1 -or [int]$owner -ne $Edition.WindowId) {
+                    throw "The $action confirmation was not reviewed in the current window."
+                }
+                $after = Invoke-EditionCli $Edition @('--no-start','conflict','show','--conflict-id',$original.conflictId)
+                if ($after.snapshot -cne $original.snapshot -or $after.operation -or $after.status -cne 'Pending' -or
+                    $after.actions -cnotcontains $action -or [IO.File]::ReadAllText($Review.local) -cne 'Pending local review' -or
+                    [IO.File]::ReadAllText($Review.source) -cne 'Independent source review') {
+                    throw 'Cancellation changed a conflict snapshot, submitted an operation or changed file contents.'
+                }
+                $observation.cancelledActions += $action
+            }
+        }
         $evidence.displayLanguages += $observation
         Stop-EditionFromWindow $Edition -CurrentLanguage $current
         $Edition.WindowId = Start-EditionWindow $Edition
@@ -1293,7 +1358,13 @@ $directProfile
         }
         $evidence.tray = $tray
     }
-    if ($VerifyDesktopLanguages) { Verify-EditionDisplayLanguages $standard }
+    if ($VerifyDesktopLanguages) {
+        $review = $null
+        if ($StandardAdapterBundleDirectory) {
+            $review = New-FirstUseConflict $standard $final.instances[0].instanceId $firstFile $originalFile
+        }
+        Verify-EditionDisplayLanguages $standard $review
+    }
     if ($VerifyDesktopAccessibility) {
         $evidence.phase = 'Verify Windows accessibility preferences'
         Show-EditionWindow $standard

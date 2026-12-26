@@ -3,6 +3,9 @@ param(
     [Parameter(Mandatory)][string]$Family,
     [Parameter(Mandatory)][ValidateSet('standard', 'sample-drive')][string]$Edition,
     [Parameter(Mandatory)][guid]$ConflictId,
+    [ValidateSet('Retry','DeleteLocal','DeleteRemote')][string]$ReviewAction,
+    [string]$ExpectedPath,
+    [string]$ExpectedInstance,
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US'
 )
 
@@ -39,6 +42,57 @@ function Find-ConflictControl($Window, [string]$Id) {
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
     $Window.FindFirst($tree, $condition)
 }
+
+function Get-ConflictText([string]$Key) {
+    $entry = @($resources.root.data | Where-Object name -CEQ $Key)
+    if ($entry.Count -ne 1 -or !$entry[0].value) { throw "Missing conflict resource $Key." }
+    [string]$entry[0].value
+}
+
+function Wait-ConflictElement([int]$Owner, $Selector) {
+    $filter = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Owner),
+        $Selector)
+    $until = [DateTime]::UtcNow.AddSeconds(12)
+    do {
+        $found = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst($tree, $filter)
+        if ($found -and $found.Current.IsEnabled) { return $found }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTime]::UtcNow -lt $until)
+    throw "Conflict review did not reach $stage for $ReviewAction ($CurrentLanguage)."
+}
+
+function Review-Conflict($Choice, [int]$Owner) {
+    $element = [System.Windows.Automation.AutomationElement]
+    $stage = 'choose action'
+    $Choice.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $item = Wait-ConflictElement $Owner ([System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, "ConflictChoice.$ReviewAction"))
+    if ($item.Current.Name -cne (Get-ConflictText "Conflict.Action.$ReviewAction")) { throw 'Incorrect conflict action translation.' }
+    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $stage = 'open confirmation'
+    $apply = Wait-ConflictElement $Owner ([System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'ConflictApply'))
+    if ($apply.Current.Name -cne (Get-ConflictText 'Conflict.Apply')) { throw 'Unexpected review button.' }
+    $apply.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $stage = 'read confirmation'
+    $summary = Wait-ConflictElement $Owner ([System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'ConflictConfirmation'))
+    $body = $summary.Current.Name
+    if (!$body.Contains($ExpectedPath) -or !$body.EndsWith((Get-ConflictText "Conflict.Confirm$ReviewAction"), [StringComparison]::Ordinal)) {
+        throw "Incorrect path or consequence for $ReviewAction ($CurrentLanguage)."
+    }
+    # Only dismiss the dialog. Never invoke a primary action or synthesize keystrokes.
+    $stage = 'cancel confirmation'
+    $cancel = Wait-ConflictElement $Owner ([System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button),
+        [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, (Get-ConflictText 'Common.Cancel'))))
+    $cancel.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $until = [DateTime]::UtcNow.AddSeconds(10)
+    do {
+        try { if ($summary.Current.IsOffscreen) { return } }
+        catch [System.Windows.Automation.ElementNotAvailableException] { return }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTime]::UtcNow -lt $until)
+    throw 'The confirmation remained open after cancellation.'
+}
 do {
     foreach ($app in Get-Process -Name MirrorPulse.App -ErrorAction SilentlyContinue) {
         if ($app.Path -ine $expectedImage -or $app.MainWindowHandle -eq [IntPtr]::Zero) { continue }
@@ -47,6 +101,16 @@ do {
         $detail = Find-ConflictControl $window 'ConflictDetail'
         $title = Find-ConflictControl $window 'ConflictTitle'
         $history = Find-ConflictControl $window 'ConflictHistory'
+        if ($ReviewAction) {
+            $choice = Find-ConflictControl $window 'ConflictChoice'
+            $stage = 'pending upload detail'
+            if ($choice -and $title -and $detail -and $ExpectedPath -and $ExpectedInstance -and
+                $title.Current.Name.Contains($ExpectedPath) -and $detail.Current.Name.Contains($ExpectedInstance)) {
+                Review-Conflict $choice $app.Id
+                return $app.Id
+            }
+            continue
+        }
         $stage = "title=$([bool]$title) history=$([bool]$history) detail=$([bool]$detail) exactId=$($detail -and $detail.Current.Name -ceq $expectedDetail)"
         if ($title -and $title.Current.Name -ceq $missing[0].value -and $history -and
             $detail -and $detail.Current.Name -ceq $expectedDetail) {

@@ -34,11 +34,11 @@
                         <Button x:Name="Cancel" Content="{x:Bind text:AppLanguage.Get('Conflict.CancelQueued')}" Click="Cancel_Click" Visibility="Collapsed" />
                     </StackPanel>
                     <StackPanel x:Name="Actions" Spacing="10" Visibility="Collapsed">
-                        <ComboBox x:Name="Choice" Header="{x:Bind text:AppLanguage.Get('Conflict.Action')}" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="Choice" AutomationProperties.AutomationId="ConflictChoice" Header="{x:Bind text:AppLanguage.Get('Conflict.Action')}" SelectionChanged="Choice_Changed" HorizontalAlignment="Stretch" />
                         <ComboBox x:Name="ArchiveSide" Header="{x:Bind text:AppLanguage.Get('Conflict.CopyVersion')}" Visibility="Collapsed" HorizontalAlignment="Stretch" />
                         <TextBox x:Name="Destination" Visibility="Collapsed" FlowDirection="LeftToRight"
                                  PlaceholderText="{x:Bind text:AppLanguage.Get('Conflict.CopyPath')}" />
-                        <Button x:Name="Apply" Content="{x:Bind text:AppLanguage.Get('Conflict.Apply')}" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="Apply" AutomationProperties.AutomationId="ConflictApply" Content="{x:Bind text:AppLanguage.Get('Conflict.Apply')}" Click="Apply_Click" Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

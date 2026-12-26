@@ -45,7 +45,7 @@ on:
         type: boolean
         default: false
       verify_desktop_languages:
-        description: Verify navigation, preferences and layout direction in all six desktop languages
+        description: Verify all six desktop languages. Combine with standard first use to review real upload conflicts.
         type: boolean
         default: false
       verify_desktop_tray:
@@ -108,7 +108,7 @@ permissions:
 jobs:
   installed-arm64:
     runs-on: windows-11-arm
-    timeout-minutes: ${{ inputs.run_installed_soak && 165 || 30 }}
+    timeout-minutes: ${{ inputs.run_installed_soak && 165 || inputs.verify_standard_first_use && inputs.verify_desktop_languages && 45 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

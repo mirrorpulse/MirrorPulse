@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using MirrorPulse.Control.Contracts;
@@ -172,7 +173,13 @@ public sealed partial class NotificationsPage : Page
             Cancel.Visibility = row.CanCancel ? Visibility.Visible : Visibility.Collapsed;
             Snooze.IsEnabled = !row.Snoozed && row.Status == "Pending";
             Snooze.Content = AppLanguage.Get(row.Snoozed ? "Conflict.ReminderScheduled" : "Conflict.Remind");
-            Choice.ItemsSource = (row.Actions ?? []).Select(code => new ComboBoxItem { Tag = code, Content = ActionLabel(code) }).ToArray();
+            var choices = ConflictChoiceText.AvailableActions(row).Select(code =>
+            {
+                var item = new ComboBoxItem { Tag = code, Content = ActionLabel(code) };
+                AutomationProperties.SetAutomationId(item, "ConflictChoice." + code);
+                return item;
+            }).ToArray();
+            Choice.ItemsSource = choices;
             Choice.SelectedIndex = -1;
             Apply.IsEnabled = false;
             Destination.Text = "";
@@ -180,7 +187,7 @@ public sealed partial class NotificationsPage : Page
             ArchiveSide.ItemsSource = sides;
             ArchiveSide.SelectedItem = sides.FirstOrDefault(option => string.Equals((string)option.Tag, row.PreservedSide, StringComparison.Ordinal));
             Destination.Header = AppLanguage.Get(row.DirectoryArchive ? "Conflict.ArchiveDirectory" : "Conflict.ArchiveFile");
-            Actions.Visibility = row.Actions is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+            Actions.Visibility = choices.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception)
         {
@@ -199,7 +206,10 @@ public sealed partial class NotificationsPage : Page
 
     private async void Apply_Click(object sender, RoutedEventArgs args)
     {
-        if (_busy || _selected is not { } row || !Enum.TryParse<MirrorPulseConflictAction>(SelectedCode(Choice), out var action)) return;
+        if (_busy || _selected is not { } row || SelectedCode(Choice) is not { } selected ||
+            !ConflictChoiceText.AvailableActions(row).Contains(selected) ||
+            !Enum.TryParse<MirrorPulseConflictAction>(selected, out var action)) return;
+        int generation = _generation;
         var id = Guid.Parse(row.ConflictId);
         bool both = action == MirrorPulseConflictAction.KeepBoth;
         var request = new ConflictResolveArguments(id, action, both && Destination.Text.Length > 0 ? Destination.Text : null,
@@ -207,16 +217,24 @@ public sealed partial class NotificationsPage : Page
         { ExpectedSnapshot = row.Snapshot };
         await RunAsync(id, async () =>
         {
+            var summary = new TextBlock
+            {
+                Text = $"{row.RootLabel}\n{MachineText(row.RelativePath)}\n{Revisions(row)}\n" + ConfirmationText(action, row, request),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true
+            };
+            AutomationProperties.SetAutomationId(summary, "ConflictConfirmation");
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
                 Title = AppLanguage.Format("Conflict.ConfirmTitle", ActionLabel(action.ToString())),
-                Content = $"{row.RootLabel}\n{MachineText(row.RelativePath)}\n{Revisions(row)}\n" + ConfirmationText(action, row, request),
+                Content = summary,
                 PrimaryButtonText = AppLanguage.Get("Conflict.Apply"),
                 CloseButtonText = AppLanguage.Get("Common.Cancel"),
                 DefaultButton = ContentDialogButton.Close
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary || !IsLoaded ||
+                generation != _generation || !ReferenceEquals(row, _selected)) return;
             if (action is MirrorPulseConflictAction.DeleteLocal or MirrorPulseConflictAction.DeleteRemote)
                 request = request with { ConfirmedDeletion = true };
             if (_unconfirmed is { } prior && (prior with { CommandId = request.CommandId }) == request) request = prior;
@@ -255,7 +273,7 @@ public sealed partial class NotificationsPage : Page
                 AppLanguage.Get("Conflict.UnknownOutcome");
         }
         finally { _busy = false; ShowHistory.IsEnabled = NotificationsList.IsEnabled = true; }
-        if (IsLoaded) await ShowAsync(id);
+        if (IsLoaded && _target == id) await ShowAsync(id);
     }
 
     private static string ConfirmationText(MirrorPulseConflictAction action, MirrorPulseControlConflict row,
@@ -269,19 +287,12 @@ public sealed partial class NotificationsPage : Page
 
     private static string? SelectedCode(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string;
 
-    private static string Revisions(MirrorPulseControlConflict row)
-    {
-        string unknown = AppLanguage.Get("Conflict.UnknownRevision");
-        return AppLanguage.Format("Conflict.LocalRevision", row.LocalRevision is { } local ? MachineText(local) : unknown) + "\n" +
-            AppLanguage.Format("Conflict.RemoteRevision", row.RemoteRevision is { } remote ? MachineText(remote) : unknown);
-    }
+    private static string Revisions(MirrorPulseControlConflict row) => ConflictChoiceText.Revisions(row, AppLanguage.Text);
 
     private static string ActionLabel(string code) =>
         ConflictChoiceText.DescribeAction(code, AppLanguage.Text);
 
-    private static string SideLabel(string code) =>
-        Enum.TryParse<MirrorPulseConflictPreservedSide>(code, ignoreCase: true, out var side) &&
-            AppLanguage.Text.Strings.TryGetValue("Conflict.Side." + side, out var label) ? label : MachineText(code);
+    private static string SideLabel(string code) => ConflictChoiceText.DescribeSide(code, AppLanguage.Text);
 
     private static string MachineText(string value) => AppLanguage.Text.LeftToRight(value);
 }

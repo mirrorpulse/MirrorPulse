@@ -1,3 +1,4 @@
+using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Localization;
 
 namespace MirrorPulse.Control.Contracts;
@@ -15,6 +16,33 @@ public static class ConflictChoiceText
 
     public static string DescribeAction(string action, ProductText text) => Label("Conflict.Action.", action, text);
 
+    public static string DescribeSide(string code, ProductText text) =>
+        Enum.TryParse<MirrorPulseConflictPreservedSide>(code, ignoreCase: true, out var side) &&
+        text.Strings.TryGetValue("Conflict.Side." + side, out var label) ? label : text.LeftToRight(code);
+
+    // Only a current detail response can offer choices. Never infer a choice from a reason or a path.
+    public static IEnumerable<string> AvailableActions(MirrorPulseControlConflict conflict)
+    {
+        if (!conflict.Enabled || conflict.Status != "Pending" || conflict.ActionBlockReason is not null ||
+            string.IsNullOrWhiteSpace(conflict.Snapshot)) yield break;
+        foreach (string action in (conflict.Actions ?? []).Distinct(StringComparer.Ordinal))
+        {
+            if (conflict.BlockedActions?.ContainsKey(action) == true) continue;
+            if (action is "Retry" or "DeleteLocal" or "DeleteRemote")
+            {
+                if (conflict.Source == "Upload") yield return action;
+            }
+            else if (action is "KeepLocal" or "KeepRemote" or "KeepBoth") yield return action;
+        }
+    }
+
+    public static string Revisions(MirrorPulseControlConflict row, ProductText text)
+    {
+        string unknown = text.Get("Conflict.UnknownRevision");
+        return text.Format("Conflict.LocalRevision", row.LocalRevision is { } local ? text.LeftToRight(local) : unknown) + "\n" +
+            text.Format("Conflict.RemoteRevision", row.RemoteRevision is { } remote ? text.LeftToRight(remote) : unknown);
+    }
+
     public static string? UploadConsequence(string action, ProductText text) => action switch
     {
         "DeleteLocal" => text.Get("Conflict.ConfirmDeleteLocal"),
@@ -25,9 +53,8 @@ public static class ConflictChoiceText
 
     public static IEnumerable<string> DescribeUploadChoices(MirrorPulseControlConflict conflict, ProductText text)
     {
-        foreach (string action in conflict.Actions ?? [])
+        foreach (string action in AvailableActions(conflict))
         {
-            if (conflict.BlockedActions?.ContainsKey(action) == true) continue;
             if (UploadConsequence(action, text) is { } consequence)
                 yield return $"{text.LeftToRight(action)} · {DescribeAction(action, text)} — {consequence}";
         }

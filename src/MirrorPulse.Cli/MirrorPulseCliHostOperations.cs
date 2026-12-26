@@ -782,14 +782,12 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     string conflictId = GetRequiredOption(command.Arguments, "conflict-id");
                     MirrorPulseControlConflict selected = await FindConflictAsync(conflictId, cancellationToken, GetOptionalOption(command.Arguments, "operation-id")).ConfigureAwait(false);
                     result = selected;
-                    string unknownRevision = text.Get("Conflict.UnknownRevision");
                     human = text.Format("Cli.ConflictDetail", text.LeftToRight(selected.ConflictId), text.LeftToRight(selected.RelativePath),
                         ConflictChoiceText.DescribeSource(selected.Source, text)) + Environment.NewLine +
                         $"{text.LeftToRight(selected.InstanceId)}  {selected.RootLabel}  {text.LeftToRight(selected.RootId ?? "")}  " +
                         $"{ConflictChoiceText.DescribeStatus(selected.Status, text)}  {ConflictChoiceText.DescribeKind(selected.Reason, text)}\n" +
-                        text.Format("Conflict.LocalRevision", selected.LocalRevision is { } localRevision ? text.LeftToRight(localRevision) : unknownRevision) + Environment.NewLine +
-                        text.Format("Conflict.RemoteRevision", selected.RemoteRevision is { } remoteRevision ? text.LeftToRight(remoteRevision) : unknownRevision) + Environment.NewLine +
-                        text.Format("Cli.ConflictAvailableActions", string.Join(", ", (selected.Actions ?? []).Select(text.LeftToRight)));
+                        ConflictChoiceText.Revisions(selected, text).ReplaceLineEndings(Environment.NewLine) + Environment.NewLine +
+                        text.Format("Cli.ConflictAvailableActions", string.Join(", ", ConflictChoiceText.AvailableActions(selected).Select(text.LeftToRight)));
                     if (selected.Snapshot is { } snapshot) human += Environment.NewLine + text.Format("Cli.ConflictSnapshot", text.LeftToRight(snapshot));
                     foreach (string choice in ConflictChoiceText.DescribeUploadChoices(selected, text))
                         human += Environment.NewLine + choice;
@@ -809,7 +807,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     }
                     foreach (var copy in selected.Copies ?? [])
                         human += Environment.NewLine + text.Format("Conflict.CopyDetails",
-                            text.LeftToRight(copy.Side), text.LeftToRight(copy.Path), copy.Length, text.LeftToRight(copy.Sha256));
+                            ConflictChoiceText.DescribeSide(copy.Side, text), text.LeftToRight(copy.Path), copy.Length, text.LeftToRight(copy.Sha256));
                     break;
                 case ("conflict", "snooze"):
                     conflictId = GetRequiredOption(command.Arguments, "conflict-id");
