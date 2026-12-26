@@ -267,21 +267,41 @@ function Get-EditionHost($Edition) {
 }
 
 function Confirm-EditionHost($Edition, $hostStatus) {
-    if ($hostStatus.state -cne 'Running' -or $hostStatus.processId -le 0 -or
+    if ($hostStatus.state -cne 'Running') { throw 'The installed Host has not reached Running.' }
+    Assert-EditionHostIdentity $Edition $hostStatus
+    $hostStatus.processId
+}
+
+function Assert-EditionHostIdentity($Edition, $hostStatus) {
+    if ($hostStatus.processId -le 0 -or
         $hostStatus.controlPipeName -cne "$($Edition.Prefix)-control-v1-$sid") {
         throw 'The installed CLI is not connected to the expected running edition Host.'
     }
     Assert-EditionProcess $Edition $hostStatus.processId 'host\MirrorPulse.Host.exe'
-    $hostStatus.processId
 }
 
-function Wait-EditionReady($Edition, [DateTime]$Deadline) {
+function Wait-EditionReady($Edition, [DateTime]$Deadline, [switch]$WaitForAdmission) {
+    $observedPid = $null
     do {
         $responseText = & $Edition.AliasPath --json --no-start host status 2>&1
         $hostStatusExit = $LASTEXITCODE
         $startingResponse = $responseText | Out-String | ConvertFrom-Json
         if ($hostStatusExit -eq 0 -and $startingResponse.kind -ceq 'result') {
-            if ($startingResponse.data.state -cnotin 'Created','Starting') { break }
+            $observed = $startingResponse.data
+            Assert-EditionHostIdentity $Edition $observed
+            if ($observedPid -and $observed.processId -ne $observedPid) { throw 'Host changed during startup.' }
+            $observedPid = $observed.processId
+            if ($WaitForAdmission -and $observed.state -ceq 'Degraded') {
+                # A populated root can still be waiting for namespace admission.
+                # Keep the original deadline and require Running from this PID.
+                $view = @(Invoke-EditionCli $Edition @('--no-start','root','list'))
+                $health = Invoke-EditionCli $Edition @('--no-start','status')
+                $evidence.localeRecovery = @{
+                    state=$observed.state; namespaceReady=$view.namespaceReady; recoveryCode=$view.namespaceRecoveryCode
+                    backgroundFailureCount=@($health.backgroundFailures | Where-Object { $_ }).Count
+                    workerPhase=$health.instances.phase; workerError=$health.instances.lastErrorCode
+                }
+            } elseif ($observed.state -cnotin 'Created','Starting') { break }
         } elseif ($startingResponse.kind -ceq 'error' -and
             $startingResponse.code -cin 'mp.control.hostUnavailable','mp.control.hostBusy','mp.control.requestTimeout') {
             # The UI also polls readiness. Only retry the read, within the original deadline.
@@ -646,7 +666,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         Stop-EditionFromWindow $Edition -CurrentLanguage $current
         $Edition.WindowId = Start-EditionWindow $Edition
         $evidence.phase = "Wait for the installed Host after leaving $current"
-        $Edition.HostId = Wait-EditionReady $Edition ([DateTime]::UtcNow.AddSeconds(45))
+        $Edition.HostId = Wait-EditionReady $Edition ([DateTime]::UtcNow.AddSeconds(45)) -WaitForAdmission
         $current = $next
     }
     if (@($evidence.displayLanguages.locale | Sort-Object -Unique).Count -ne 6) {
