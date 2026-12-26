@@ -264,7 +264,12 @@ namespace MirrorPulse.Acceptance
                         if ($body) { $noticeId = $candidate; break }
                     }
                     if ($noticeId) { break }
-                    if ([DateTime]::UtcNow -ge $until) { throw 'Missing or repeated conflict notice identity.' }
+                    if ([DateTime]::UtcNow -ge $until) {
+                        $peers = $window.FindAll($tree, [System.Windows.Automation.Condition]::TrueCondition)
+                        $ids = @($peers | ForEach-Object { $_.Current.AutomationId } | Where-Object { $_ -clike 'ConflictNotice.*' })
+                        $known = @($ids | Where-Object { $_.Substring(15) -cin $NoticeIds.Split(',') })
+                        throw "Missing or repeated conflict notice identity. Visible peers $($ids.Count), known $($known.Count)."
+                    }
                     Start-Sleep -Milliseconds 150
                 } while ($true)
                 $actual = $body.Current.Name

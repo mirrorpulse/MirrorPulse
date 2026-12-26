@@ -355,6 +355,22 @@ function Start-EditionWindow($Edition) {
     }
 }
 
+function Hide-EditionWindow($Edition, [int]$WindowId) {
+    $coldWindow = [Diagnostics.Process]::GetProcessById($WindowId)
+    try {
+        if (!$coldWindow.CloseMainWindow()) { throw 'Windows did not send the close request.' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            $coldWindow.Refresh()
+            if ($coldWindow.HasExited) { throw 'Closing the window stopped the tray process.' }
+            if ($coldWindow.MainWindowHandle -eq [IntPtr]::Zero) { break }
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'The closed window was not hidden.' }
+            Start-Sleep -Milliseconds 150
+        } while ($true)
+    } finally { $coldWindow.Dispose() }
+    if ((Get-EditionHost $Edition) -ne $Edition.HostId) { throw 'Closing WinUI stopped the background Host.' }
+}
+
 function Show-EditionWindow($Edition) {
     $previous = $Edition.WindowId
     $observed = Start-EditionWindow $Edition
@@ -832,19 +848,7 @@ $directProfile
     Wait-EditionRegistration $standard $deadline
     $standard.HostId = Wait-EditionReady $standard $deadline
     $evidence.phase = 'Close WinUI while keeping sync'
-    $coldWindow = [Diagnostics.Process]::GetProcessById($coldApp)
-    try {
-        if (!$coldWindow.CloseMainWindow()) { throw 'Windows did not send the close request.' }
-        $deadline = [DateTime]::UtcNow.AddSeconds(15)
-        do {
-            $coldWindow.Refresh()
-            if ($coldWindow.HasExited) { throw 'Closing the window stopped the tray process.' }
-            if ($coldWindow.MainWindowHandle -eq [IntPtr]::Zero) { break }
-            if ([DateTime]::UtcNow -ge $deadline) { throw 'The closed window was not hidden.' }
-            Start-Sleep -Milliseconds 150
-        } while ($true)
-    } finally { $coldWindow.Dispose() }
-    if ((Get-EditionHost $standard) -ne $standard.HostId) { throw 'Closing WinUI stopped the background Host.' }
+    Hide-EditionWindow $standard $coldApp
     $evidence.phase = 'Redirect successive activations to the existing window'
     if ((Start-EditionWindow $standard) -ne $coldApp -or (Start-EditionWindow $standard) -ne $coldApp) {
         throw 'Rapid activation did not reuse the same edition window.'
@@ -1620,7 +1624,13 @@ $directProfile
     if ($VerifyDesktopLanguages) {
         $review = $null
         if ($StandardAdapterBundleDirectory) {
+            # Keep the same WinUI process in the tray while the worker reconnects.
+            # Only present notifications from the reconciled conflict set.
+            $evidence.phase = 'Keep sync running in the background during conflict preparation'
+            Hide-EditionWindow $standard $standard.WindowId
             $review = New-FirstUseConflict $standard $final.instances[0].instanceId $firstFile $originalFile $before
+            $evidence.phase = 'Restore the original window after the conflict set is ready'
+            Show-EditionWindow $standard
         }
         Verify-EditionDisplayLanguages $standard $review
     }
