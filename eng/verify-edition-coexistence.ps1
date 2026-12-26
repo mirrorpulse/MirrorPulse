@@ -349,6 +349,39 @@ function Stop-EditionFromWindow($Edition, [string]$CurrentLanguage = 'en-US') {
     $Edition.WindowId = $null
 }
 
+function Assert-SignedFormLanguage($Archive, $Labels, $Presentation) {
+    $resource = $Archive.GetEntry('forms/config.xml')
+    if (!$resource -or $resource.Length -gt 1MB) { throw 'Missing or oversized official form.' }
+    $stream = $resource.Open()
+    try {
+        $reader = [Xml.XmlReader]::Create($stream, [Xml.XmlReaderSettings]@{ DtdProcessing='Prohibit'; XmlResolver=$null })
+        try {
+            $document = [Xml.XmlDocument]::new()
+            $document.Load($reader)
+        } finally { $reader.Dispose() }
+    } finally { $stream.Dispose() }
+    $nodes = $document.SelectNodes('/form/*')
+    if (!$nodes.Count -or $nodes.Count -ne $Presentation.controls.Count) { throw 'Unexpected signed form control count.' }
+    for ($i = 0; $i -lt $nodes.Count; $i++) {
+        $node = $nodes[$i]
+        $actual = $Presentation.controls[$i]
+        $key = $node.GetAttribute('key')
+        $label = if ($key) { $node.GetAttribute('labelKey') } else { $node.GetAttribute('textKey') }
+        if (!$label -or !($Labels.$label) -or $actual.label -cne $Labels.$label -or [string]$actual.key -cne $key) {
+            throw 'The Host did not preserve the signed field identity and localized label.'
+        }
+        $options = $node.SelectNodes('option')
+        if ($options.Count -ne $actual.options.Count) { throw 'Unexpected signed form option count.' }
+        for ($j = 0; $j -lt $options.Count; $j++) {
+            $option = $options[$j]
+            $label = $option.GetAttribute('labelKey')
+            if (!$label -or !($Labels.$label) -or $actual.options[$j].id -cne $option.GetAttribute('id') -or
+                $actual.options[$j].label -cne $Labels.$label) { throw 'The Host returned an unexpected signed option.' }
+        }
+    }
+    return $nodes.Count
+}
+
 function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [string]$SourcePath) {
     $evidence.phase = 'Queue a disabled Local edit for conflict review'
     $baseline = 'Edited from the standard sync folder'
@@ -1146,7 +1179,8 @@ $directProfile
                     if ($prefix -ceq 'local') { $setupOptions = @('-LocalizedTitle',$presentation.title,'-SetupLanguage',$setupLanguage) }
                     $resourceStream = $resource.Open()
                     try { $resourceHash = (Get-FileHash -InputStream $resourceStream).Hash } finally { $resourceStream.Dispose() }
-                    $evidence.localizedSetup.packages += @{ id=$entry.adapterId; sha256=$entry.packageSha256; localeSha256=$resourceHash }
+                    $count = Assert-SignedFormLanguage $archive $labels $presentation
+                    $evidence.localizedSetup.packages += @{ id=$entry.adapterId; sha256=$entry.packageSha256; localeSha256=$resourceHash; controls=$count }
                 } finally { $archive.Dispose() }
             }
         }
