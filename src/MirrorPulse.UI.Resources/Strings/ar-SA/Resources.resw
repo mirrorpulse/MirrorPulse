@@ -582,11 +582,14 @@
   <data name="Error.CatalogVersion" xml:space="preserve">
     <value>احتفظ بالبيانات الحالية وافتحها بإصدار متوافق من التطبيق.</value>
   </data>
+  <data name="Error.CatalogUnavailable" xml:space="preserve">
+    <value>تأكد من إمكانية الوصول إلى مجلد بيانات التطبيق والكتابة فيه، ثم أعد المحاولة.</value>
+  </data>
   <data name="Error.CatalogFull" xml:space="preserve">
-    <value>حرّر مساحة خارج مجلد بيانات التطبيق، ثم أعد تشغيل التطبيق.</value>
+    <value>حرّر مساحة خارج مجلد بيانات التطبيق، ثم أعد المحاولة.</value>
   </data>
   <data name="Error.CatalogInUse" xml:space="preserve">
-    <value>انتظر خروج العملية التي تستخدم الفهرس قبل إعادة تشغيل التطبيق.</value>
+    <value>انتظر انتهاء العملية التي تستخدم الكتالوج، ثم أعد المحاولة.</value>
   </data>
   <data name="Error.CatalogCorrupt" xml:space="preserve">
     <value>احتفظ بقاعدة البيانات والسجل والنسخ الاحتياطية معًا. اتصل بالدعم قبل الاستعادة.</value>

@@ -68,7 +68,7 @@ public sealed partial class MirrorPulseProductCatalog
             }
         });
 
-    private static async Task<T> WithRecoveryGuidanceAsync<T>(Func<Task<T>> operation)
+    internal static async Task<T> WithRecoveryGuidanceAsync<T>(Func<Task<T>> operation)
     {
         try
         {
@@ -87,6 +87,10 @@ public sealed partial class MirrorPulseProductCatalog
             failure is IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) })
         {
             throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogInUse, failure);
+        }
+        catch (Exception failure) when (failure is UnauthorizedAccessException or SqliteException { SqliteErrorCode: 3 or 8 or 14 })
+        {
+            throw new CatalogRecoveryException(CatalogRecoveryKind.CatalogUnavailable, failure);
         }
         catch (SqliteException failure) when (failure.SqliteErrorCode is 11 or 26)
         {

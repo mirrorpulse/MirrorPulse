@@ -98,7 +98,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowStartupFailure(string message, string? errorCode)
     {
-        _canBackUpCatalog = errorCode?.StartsWith("mp.catalog.", StringComparison.Ordinal) == true;
+        _canBackUpCatalog = ControlMessageText.CanOfferCatalogBackup(errorCode);
         RecoveryBar.Title = _canBackUpCatalog ? AppLanguage.Text.LeftToRight(errorCode!) : AppLanguage.Get("Startup.Problem");
         SetRecoveryMessage(message);
         BackupCatalog.Content = AppLanguage.Get(_canBackUpCatalog ? "Startup.Backup" : "Common.Refresh");

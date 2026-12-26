@@ -582,11 +582,14 @@
   <data name="Error.CatalogVersion" xml:space="preserve">
     <value>保留现有数据，并使用兼容版本打开。</value>
   </data>
+  <data name="Error.CatalogUnavailable" xml:space="preserve">
+    <value>请确认应用数据文件夹可访问且可写，然后重试。</value>
+  </data>
   <data name="Error.CatalogFull" xml:space="preserve">
-    <value>在应用数据目录之外释放空间，然后重启应用。</value>
+    <value>请在应用数据目录之外释放空间，然后重试。</value>
   </data>
   <data name="Error.CatalogInUse" xml:space="preserve">
-    <value>请等待当前占用目录数据库的进程退出，再重启应用。</value>
+    <value>请等待占用目录数据库的进程退出，然后重试。</value>
   </data>
   <data name="Error.CatalogCorrupt" xml:space="preserve">
     <value>将数据库、日志和备份一并保留。恢复前请联系支持。</value>

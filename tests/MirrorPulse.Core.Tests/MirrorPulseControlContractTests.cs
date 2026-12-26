@@ -26,6 +26,8 @@ public sealed class MirrorPulseControlContractTests
             Assert.AreEqual(CatalogRecoveryGuidance.For(kind), failure.Message);
             Assert.AreEqual(ErrorCategory.Storage, failure.Category);
             Assert.AreEqual(kind == CatalogRecoveryKind.CatalogInUse, failure.Retryable);
+            Assert.AreEqual(kind is CatalogRecoveryKind.CatalogVersionUnsupported or CatalogRecoveryKind.CatalogRecoveryRequired
+                or CatalogRecoveryKind.CatalogCorrupt, ControlMessageText.CanOfferCatalogBackup(failure.Code));
         }
         foreach (int code in new[] { -1, 0, 1, 2, 8, 40, 46, 70 })
             Assert.AreEqual(MirrorPulseControlErrorCodes.HostStartFailed, MirrorPulseHostStartupCoordinator.StartupExit(code).Code);

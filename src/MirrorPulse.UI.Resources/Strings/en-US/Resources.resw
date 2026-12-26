@@ -582,11 +582,14 @@
   <data name="Error.CatalogVersion" xml:space="preserve">
     <value>Keep the existing data and open it with a compatible version of the app.</value>
   </data>
+  <data name="Error.CatalogUnavailable" xml:space="preserve">
+    <value>Check that the app data folder is available and writable, then retry.</value>
+  </data>
   <data name="Error.CatalogFull" xml:space="preserve">
-    <value>Free space outside the app data directory, then restart the app.</value>
+    <value>Free space outside the app data directory, then retry.</value>
   </data>
   <data name="Error.CatalogInUse" xml:space="preserve">
-    <value>Wait for the other owner to exit before restarting the app.</value>
+    <value>Wait for the process using the catalog to exit, then retry.</value>
   </data>
   <data name="Error.CatalogCorrupt" xml:space="preserve">
     <value>Keep the database, journal and backups together. Contact support before restoring.</value>

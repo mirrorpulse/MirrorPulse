@@ -582,11 +582,14 @@
   <data name="Error.CatalogVersion" xml:space="preserve">
     <value>Conservez les données existantes et ouvrez-les avec une version compatible de l’application.</value>
   </data>
+  <data name="Error.CatalogUnavailable" xml:space="preserve">
+    <value>Vérifiez que le dossier de données de l’application est accessible en écriture, puis réessayez.</value>
+  </data>
   <data name="Error.CatalogFull" xml:space="preserve">
-    <value>Libérez de l’espace hors du dossier des données de l’application, puis redémarrez l’application.</value>
+    <value>Libérez de l’espace hors du dossier des données de l’application, puis réessayez.</value>
   </data>
   <data name="Error.CatalogInUse" xml:space="preserve">
-    <value>Attendez la fin du processus qui utilise le catalogue avant de redémarrer l’application.</value>
+    <value>Attendez la fin du processus qui utilise le catalogue, puis réessayez.</value>
   </data>
   <data name="Error.CatalogCorrupt" xml:space="preserve">
     <value>Conservez ensemble la base de données, le journal et les sauvegardes. Contactez l’assistance avant la restauration.</value>

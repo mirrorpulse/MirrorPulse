@@ -9,6 +9,9 @@ namespace MirrorPulse.Control.Contracts;
 /// <summary>Localizes stable control codes without displaying arbitrary server text or inputs.</summary>
 public static class ControlMessageText
 {
+    public static bool CanOfferCatalogBackup(string? code) => code is
+        "mp.catalog.CatalogVersionUnsupported" or "mp.catalog.CatalogCorrupt" or "mp.catalog.CatalogRecoveryRequired";
+
     public static string Describe(string code, ProductText text)
     {
         ArgumentNullException.ThrowIfNull(code);
@@ -35,6 +38,7 @@ public static class ControlMessageText
             MirrorPulseControlErrorCodes.InvalidRequest or "mp.cli.usage" or "mp.cli.validation" => "Error.Invalid",
             "mp.catalog.CatalogVersionUnsupported" => "Error.CatalogVersion",
             "mp.catalog.CatalogStorageFull" => "Error.CatalogFull",
+            "mp.catalog.CatalogUnavailable" => "Error.CatalogUnavailable",
             "mp.catalog.CatalogInUse" => "Error.CatalogInUse",
             "mp.catalog.CatalogCorrupt" => "Error.CatalogCorrupt",
             "mp.catalog.CatalogRecoveryRequired" => "Error.CatalogRecovery",

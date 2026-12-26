@@ -155,6 +155,41 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
     }
 
     [TestMethod]
+    public async Task StartupCanRetryAfterCatalogAccessIsRestored()
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("denied");
+        string owner = paths.ProductCatalogDatabasePath + ".owner";
+        Directory.CreateDirectory(owner);
+        var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() => MirrorPulseProductCatalog.OpenForHostAsync(paths));
+        Assert.AreEqual(CatalogRecoveryKind.CatalogUnavailable, error.Kind);
+        Assert.IsFalse(error.Message.Contains(owner, StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(File.Exists(paths.ProductCatalogDatabasePath));
+        Directory.Delete(owner);
+        await using var catalog = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        Assert.IsEmpty((await catalog.ReadAdapterTopologyAsync()).Instances);
+    }
+
+    [TestMethod]
+    public async Task StorageFailuresPreserveCauseWithoutExposingPaths()
+    {
+        foreach (Exception cause in new Exception[]
+        {
+            new SqliteException("private-path", 13), new IOException("private-path", unchecked((int)0x80070070)),
+            new IOException("private-path", unchecked((int)0x80070027)), new SqliteException("private-path", 3),
+            new SqliteException("private-path", 8), new SqliteException("private-path", 14)
+        })
+        {
+            var error = await Assert.ThrowsExactlyAsync<CatalogRecoveryException>(() =>
+                MirrorPulseProductCatalog.WithRecoveryGuidanceAsync(() => Task.FromException<int>(cause)));
+            Assert.AreSame(cause, error.InnerException);
+            Assert.IsFalse(error.Message.Contains("private-path", StringComparison.Ordinal));
+            Assert.AreEqual(cause is SqliteException { SqliteErrorCode: not 13 }
+                ? CatalogRecoveryKind.CatalogUnavailable : CatalogRecoveryKind.CatalogStorageFull, error.Kind);
+        }
+    }
+
+    [TestMethod]
     public async Task OfflineBackupIncludesCommittedWalWithoutMigratingAnUnknownSchema()
     {
         using var fixture = new Fixture();

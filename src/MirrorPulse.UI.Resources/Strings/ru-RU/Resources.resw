@@ -582,11 +582,14 @@
   <data name="Error.CatalogVersion" xml:space="preserve">
     <value>Сохраните существующие данные и откройте их совместимой версией приложения.</value>
   </data>
+  <data name="Error.CatalogUnavailable" xml:space="preserve">
+    <value>Убедитесь, что папка данных приложения доступна для записи, и повторите попытку.</value>
+  </data>
   <data name="Error.CatalogFull" xml:space="preserve">
-    <value>Освободите место за пределами каталога данных приложения и перезапустите приложение.</value>
+    <value>Освободите место за пределами папки данных приложения и повторите попытку.</value>
   </data>
   <data name="Error.CatalogInUse" xml:space="preserve">
-    <value>Дождитесь завершения процесса, который использует каталог, прежде чем перезапускать приложение.</value>
+    <value>Дождитесь завершения процесса, который использует каталог, и повторите попытку.</value>
   </data>
   <data name="Error.CatalogCorrupt" xml:space="preserve">
     <value>Храните базу, журнал и резервные копии вместе. Перед восстановлением обратитесь в поддержку.</value>
