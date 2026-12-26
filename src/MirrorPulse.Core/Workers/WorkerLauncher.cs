@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Packaging;
+using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Core.Workers;
 
@@ -83,7 +84,7 @@ public static class WorkerProcessLauncher
         Start(request, resolvePackagedPaths: false);
 
     internal static async Task<WorkerProcessHandle> StartInstalledAdapterAsync(InstalledAdapter installation,
-        WorkerLaunchRequest request, CancellationToken cancellationToken)
+        WorkerLaunchRequest request, AdapterPublisherTrust? trust, CancellationToken cancellationToken)
     {
         string root = Path.GetFullPath(installation.InstallationDirectory);
         if (!string.Equals(root, request.WorkingDirectory, StringComparison.OrdinalIgnoreCase) ||
@@ -92,7 +93,10 @@ public static class WorkerProcessLauncher
             throw new InvalidDataException("The Worker launch does not match the selected installation.");
         await SignedProcessAdapterInstaller.VerifyInstalledAsync(installation, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return Start(request, resolvePackagedPaths: PackagedWorkerPaths.HasPackage);
+        WorkerProcessHandle Launch() => Start(request, resolvePackagedPaths: PackagedWorkerPaths.HasPackage);
+        if (installation.PublisherKeySha256 is null) return Launch();
+        return trust?.WhileTrusted(installation, Launch)
+            ?? throw new UnauthorizedAccessException("No publisher policy is available for this installation.");
     }
 
     private static WorkerProcessHandle Start(WorkerLaunchRequest request, bool resolvePackagedPaths)

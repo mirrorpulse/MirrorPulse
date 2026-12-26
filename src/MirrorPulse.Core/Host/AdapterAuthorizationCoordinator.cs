@@ -76,7 +76,8 @@ public sealed class AdapterAuthorizationCoordinator : IAsyncDisposable
             var request = new AdapterConfigurationCallbackRequest(Guid.NewGuid(), arguments.CallbackId, DateTimeOffset.UtcNow + Lifetime);
             using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
             var session = await AdapterConfigurationWorkerSession.OpenAsync(installation, deployment, target,
-                arguments.Configuration, _authorizationRoot, request, _credentials, requestCancellation.Token).ConfigureAwait(false);
+                arguments.Configuration, _authorizationRoot, request, _credentials, requestCancellation.Token,
+                _catalog.PublisherTrust).ConfigureAwait(false);
             var entry = new Authorization(installation, target, deployment, request, original, session);
             try
             {

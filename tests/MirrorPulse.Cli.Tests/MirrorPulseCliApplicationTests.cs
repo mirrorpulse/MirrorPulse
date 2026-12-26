@@ -310,10 +310,25 @@ public sealed class MirrorPulseCliApplicationTests
     }
 
     [TestMethod]
+    [DataRow("adapter review --package example.mpadapter --public-key publisher.pem")]
+    [DataRow("adapter trust --package p --public-key key --fingerprint hash --adapter-id id --publisher name --signer signer --package-sha256 hash --confirm")]
+    [DataRow("adapter trust --package p --public-key key --fingerprint hash --adapter-id id --publisher name --signer signer --package-sha256 hash --replace-key previous --confirm")]
+    [DataRow("adapter publishers")]
+    [DataRow("adapter revoke --adapter-id id --fingerprint key --confirm")]
+    public void PublisherOperationsHaveExplicitCommandShapes(string command)
+    {
+        Assert.IsTrue(MirrorPulseCliCommandLine.Parse(command.Split(' ')).Succeeded);
+    }
+
+    [TestMethod]
     [DataRow("instance create --install-id item --name --disabled")]
     [DataRow("instance configure --instance-id item --name first --name second")]
     [DataRow("adapter install --operation-id wrong")]
     [DataRow("adapter install first --package second")]
+    [DataRow("adapter trust --package example.mpadapter --public-key example.pem --confirm")]
+    [DataRow("adapter trust --package p --public-key key --fingerprint hash --adapter-id id --publisher name --signer signer --package-sha256 hash")]
+    [DataRow("adapter revoke --adapter-id id --fingerprint key")]
+    [DataRow("adapter review --package file --confirm")]
     [DataRow("host stop extra")]
     [DataRow("sync refresh --force --force")]
     [DataRow("status --secret private-value")]

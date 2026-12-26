@@ -1638,4 +1638,40 @@
   <data name="Cli.HostProcess" xml:space="preserve">
     <value>{0} (PID {1}, именованный канал {2})</value>
   </data>
+  <data name="Install.Unverified" xml:space="preserve">
+    <value>Пакет не проверен. Откройте настройки для проверки подписанного пакета и его издателя. Установка неподписанных пакетов запрещена.</value>
+  </data>
+  <data name="Install.Identity" xml:space="preserve">
+    <value>Пакет {0} · Издатель {1} · Подписант {2}&#10;SHA-256 открытого ключа  {3}</value>
+  </data>
+  <data name="Install.Review" xml:space="preserve">
+    <value>Версия {0} · SHA-256 пакета  {1}</value>
+  </data>
+  <data name="Install.Risk" xml:space="preserve">
+    <value>Адаптер хранилища работает от имени вашей учётной записи Windows и имеет доступ к файлам и сети. Подпись не гарантирует безопасность.</value>
+  </data>
+  <data name="Install.VerifyKey" xml:space="preserve">
+    <value>Проверить издателя по открытому ключу (.pem)</value>
+  </data>
+  <data name="Install.Pin" xml:space="preserve">
+    <value>Сверьте ID пакета, издателя и назначение с независимым доверенным источником. Введите полученный оттуда SHA-256 открытого ключа.</value>
+  </data>
+  <data name="Install.Trust" xml:space="preserve">
+    <value>Доверять для этого пакета в %ProductName%</value>
+  </data>
+  <data name="Install.Publishers" xml:space="preserve">
+    <value>Доверенные сторонние издатели</value>
+  </data>
+  <data name="Install.Revoke" xml:space="preserve">
+    <value>Отозвать доверие</value>
+  </data>
+  <data name="Install.RevokeEffect" xml:space="preserve">
+    <value>Этот ключ больше не разрешит новые запуски. Запущенные процессы и сохранённые файлы останутся.</value>
+  </data>
+  <data name="Install.Replace" xml:space="preserve">
+    <value>Заменить прежний ключ {0}?</value>
+  </data>
+  <data name="Install.None" xml:space="preserve">
+    <value>Нет доверенных сторонних издателей.</value>
+  </data>
 </root>

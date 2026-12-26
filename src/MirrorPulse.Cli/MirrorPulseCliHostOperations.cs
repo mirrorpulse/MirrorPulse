@@ -205,18 +205,19 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     result = FilterTopology((MirrorPulseControlTopology)result, command.Arguments);
                     human = FormatTopology((MirrorPulseControlTopology)result, text);
                     break;
-                case ("adapter", "install"):
-                    string packagePath = GetRequiredValue(command.Arguments, "package", 0,
-                        "adapter install requires a .mpadapter package path.");
-                    result = await _client.InstallAsync(packagePath, cancellationToken).ConfigureAwait(false);
-                    human = text.Format("Cli.AdapterInstalled",
-                        text.LeftToRight(((MirrorPulseAppStatusResponse)result).InstalledAdapterId ?? string.Empty));
+                case ("adapter", "review"):
+                case ("adapter", "trust"):
+                case ("adapter", "publishers"):
+                case ("adapter", "revoke"):
+                    (result, human) = await RunPublisherCommandAsync(command, text, cancellationToken).ConfigureAwait(false);
                     break;
+                case ("adapter", "install"):
                 case ("adapter", "update"):
-                    packagePath = GetRequiredValue(command.Arguments, "package", 0,
-                        "adapter update requires a .mpadapter package path.");
-                    result = await _client.InstallAsync(packagePath, cancellationToken).ConfigureAwait(false);
-                    human = text.Format("Cli.AdapterUpdated",
+                    string packagePath = Path.GetFullPath(GetRequiredValue(command.Arguments, "package", 0,
+                        "Supply an Adapter package path."));
+                    var packageReview = await _client.ReviewAdapterAsync(new(packagePath), cancellationToken).ConfigureAwait(false);
+                    result = await _client.InstallReviewedAsync(packagePath, packageReview.PackageSha256, cancellationToken).ConfigureAwait(false);
+                    human = text.Format(command.Name == "adapter update" ? "Cli.AdapterUpdated" : "Cli.AdapterInstalled",
                         text.LeftToRight(((MirrorPulseAppStatusResponse)result).InstalledAdapterId ?? string.Empty));
                     break;
                 case ("adapter", "remove"):
@@ -1063,6 +1064,11 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
             _ => new(id, MirrorPulseControlCommands.AdapterInstall,
                 Path.GetFullPath(GetRequiredValue(args, "package", 0, "Supply a package path.")))
         };
+        if (request.Action == MirrorPulseControlCommands.AdapterInstall)
+        {
+            var review = await _client.ReviewAdapterAsync(new(request.PackagePath!), token).ConfigureAwait(false);
+            request = request with { PackageSha256 = review.PackageSha256 };
+        }
         var receipt = await _client.StartOperationAsync(request, token).ConfigureAwait(false);
         if (wait) receipt = await _client.WaitForOperationAsync(receipt, token: token).ConfigureAwait(false);
         await MirrorPulseCliOutputFormatter.WriteDataAsync(receipt,

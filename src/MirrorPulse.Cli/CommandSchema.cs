@@ -20,6 +20,10 @@ internal sealed class CommandSchema
         sync free-space --path RELATIVE_PATH [--operation-id GUID] [--wait] [--detach]
         sync refresh [--force] [--operation-id GUID] [--wait] [--detach]
         adapter list [--search TEXT] [--sort name|version|maintenance]
+        adapter review --package FILE [--public-key PEM]
+        adapter publishers
+        adapter trust --package FILE --public-key PEM --fingerprint SHA256 --adapter-id ID --publisher NAME --signer NAME --package-sha256 SHA256 [--replace-key SHA256] --confirm
+        adapter revoke --adapter-id ID --fingerprint SHA256 --confirm
         adapter install [PACKAGE] [--package FILE] [--operation-id GUID] [--wait] [--detach]
         adapter update [PACKAGE] [--package FILE] [--operation-id GUID] [--wait] [--detach]
         adapter remove --adapter-id ID [--install-id ID]

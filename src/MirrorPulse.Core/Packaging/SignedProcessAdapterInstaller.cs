@@ -132,6 +132,17 @@ public static class SignedProcessAdapterInstaller
 
         await using var packageStream = File.OpenRead(packagePath);
         using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true);
+        var verified = await VerifyAsync(packageStream, archive, signaturePath, runtimeIdentifier, trustedKey,
+            trustedSigner, expectedIdentity, cancellationToken).ConfigureAwait(false);
+        return await PublishAsync(archive, verified, installationRoot, runtimeIdentifier, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal sealed record VerifiedPackage(AdapterManifest Manifest, string Signer, Sha256Digest Digest, Sha256Digest Inventory);
+
+    internal static async Task<VerifiedPackage> VerifyAsync(FileStream packageStream, ZipArchive archive,
+        string signaturePath, string runtimeIdentifier, RSA trustedKey, string? trustedSigner,
+        AdapterPackageIdentity? expectedIdentity, CancellationToken cancellationToken)
+    {
         ZipArchiveEntry[] embeddedSignatures = archive.Entries
             .Where(entry => entry.FullName == EmbeddedSignaturePath).ToArray();
         if (embeddedSignatures.Length > 1 || embeddedSignatures.Any(entry => entry.Length > 1024 * 1024))
@@ -210,7 +221,7 @@ public static class SignedProcessAdapterInstaller
             throw new InvalidDataException("The Adapter package content does not match its signed inventory.");
         }
 
-        var verifier = new RsaPackageSignatureVerifier(trustedKey, trustedSigner);
+        var verifier = new RsaPackageSignatureVerifier(trustedKey, trustedSigner ?? signer);
         Result<PackageSignatureVerification> verification = await verifier.VerifyAsync(packageStream,
             declaredManifest, new AdapterPackageSignature(algorithm, signer, signature), cancellationToken)
             .ConfigureAwait(false);
@@ -245,6 +256,14 @@ public static class SignedProcessAdapterInstaller
         packageStream.Position = 0;
         byte[] packageHash = await SHA256.HashDataAsync(packageStream, cancellationToken).ConfigureAwait(false);
         var packageDigest = new Sha256Digest(Convert.ToHexString(packageHash));
+        return new(manifest, signer, packageDigest, PackageManifestHasher.Compute(actualManifest));
+    }
+
+    internal static async Task<SignedProcessAdapterInstallation> PublishAsync(ZipArchive archive, VerifiedPackage verified,
+        string installationRoot, string runtimeIdentifier, CancellationToken cancellationToken)
+    {
+        AdapterManifest manifest = verified.Manifest;
+        string entrypoint = manifest.Entrypoints[runtimeIdentifier];
         string rootDirectory = Path.GetFullPath(installationRoot);
         Directory.CreateDirectory(rootDirectory);
         string stagedDirectory = Path.Combine(rootDirectory, $".staging-{Guid.NewGuid():N}");
@@ -280,8 +299,8 @@ public static class SignedProcessAdapterInstaller
             Directory.Move(stagedDirectory, installedDirectory);
             return new SignedProcessAdapterInstallation(installedDirectory,
                 Path.Combine(installedDirectory, entrypoint.Replace('/', Path.DirectorySeparatorChar)),
-                manifest, packageDigest)
-            { SignedInventory = PackageManifestHasher.Compute(actualManifest) };
+                manifest, verified.Digest)
+            { SignedInventory = verified.Inventory };
         }
         finally
         {

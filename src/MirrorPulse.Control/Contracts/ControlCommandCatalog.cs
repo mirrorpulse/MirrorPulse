@@ -12,6 +12,10 @@ public static class MirrorPulseControlCommands
 
     public const string AdapterList = "adapter.list";
     public const string AdapterInstall = "adapter.install";
+    public const string AdapterReview = "adapter.review";
+    public const string AdapterPublisherList = "adapter.publisher.list";
+    public const string AdapterPublisherTrust = "adapter.publisher.trust";
+    public const string AdapterPublisherRevoke = "adapter.publisher.revoke";
     public const string AdapterRemove = "adapter.remove";
 
     public const string InstanceList = "instance.list";
@@ -96,6 +100,10 @@ public static class MirrorPulseControlCommands
         new(HostRestart, "host", true, false),
         new(AdapterList, "adapter", false, false),
         new(AdapterInstall, "adapter", true, false),
+        new(AdapterReview, "adapter", false, true),
+        new(AdapterPublisherList, "adapter", false, false),
+        new(AdapterPublisherTrust, "adapter", true, true),
+        new(AdapterPublisherRevoke, "adapter", true, false),
         new(AdapterRemove, "adapter", true, false),
         new(InstanceList, "instance", false, false),
         new(InstanceCreate, "instance", true, true),

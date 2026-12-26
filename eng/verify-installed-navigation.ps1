@@ -423,8 +423,14 @@ namespace MirrorPulse.Acceptance
             throw 'Activated package did not reach this edition.'
         }
         if ($InstallMode -ceq 'Reject') {
-            Invoke-NavigationControl 'InstallButton'
             $null = Wait-NavigationControl 'InstallResult.failed'
+            $condition = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'InstallButton')
+            $install = $window.FindFirst($tree, $condition)
+            if (!$install -or $install.Current.IsEnabled) { throw 'Expected a disabled installation button for an unverified package.' }
+            foreach ($id in 'VerifyPublisherKey','PublisherList') {
+                $condition = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, $id)
+                if ($window.FindFirst($tree, $condition)) { throw 'File activation offered a trust change.' }
+            }
         }
         Invoke-NavigationControl 'CancelInstall'
         $until = [DateTime]::UtcNow.AddSeconds(10)

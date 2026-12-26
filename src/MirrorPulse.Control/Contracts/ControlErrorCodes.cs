@@ -8,6 +8,7 @@ public static class MirrorPulseControlErrorCodes
     public const string ProtectedRootRenameRequired = "mp.control.protectedRootRenameRequired";
     public const string ConflictChoiceBusy = "mp.control.conflictChoiceBusy";
     public const string InvalidRequest = "mp.control.invalidRequest";
+    public const string UnverifiedAdapter = "mp.adapter.unverified";
     public const string StaleAdapterConfiguration = "mp.control.staleAdapterConfiguration";
     public const string FirstDeploymentAlreadyExists = "mp.control.firstDeploymentAlreadyExists";
     public const string UnknownCommand = "mp.control.unknownCommand";
@@ -39,6 +40,7 @@ public static class MirrorPulseControlErrorCodes
         string? message = error.Code switch
         {
             InvalidRequest => "Check the supplied settings and command arguments.",
+            UnverifiedAdapter => "The Adapter package or publisher could not be verified.",
             StaleAdapterConfiguration => "The Adapter configuration changed. Reload it before saving.",
             FirstDeploymentAlreadyExists => "A deployment already exists. Open it from Home.",
             UnknownCommand or ProtocolVersionUnsupported => "The Host does not support this request. Check the installed version.",

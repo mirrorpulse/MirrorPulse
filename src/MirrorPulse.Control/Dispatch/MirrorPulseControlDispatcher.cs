@@ -71,6 +71,14 @@ public sealed class MirrorPulseControlDispatcher
         {
             return await handler(request, cancellationToken).ConfigureAwait(false);
         }
+        catch (Exception exception) when ((request.Command is MirrorPulseControlCommands.AdapterReview or
+            MirrorPulseControlCommands.AdapterPublisherTrust) &&
+            (exception is System.Security.Cryptography.CryptographicException or InvalidDataException or
+                FileNotFoundException or JsonException or FormatException or KeyNotFoundException or BadImageFormatException))
+        {
+            return ControlResponseEnvelope.Failure(request.RequestId, new ControlError(
+                MirrorPulseControlErrorCodes.UnverifiedAdapter, "Adapter verification failed.", ErrorCategory.Validation));
+        }
         catch (Exception exception) when (exception is not StackOverflowException and not OutOfMemoryException)
         {
             return ControlResponseEnvelope.Failure(

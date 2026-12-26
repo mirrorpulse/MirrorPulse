@@ -259,7 +259,16 @@ public sealed record MirrorPulseControlRuntimeState(
     long? TotalBytes,
     DateTimeOffset? TransferUpdatedAt);
 
-public sealed record AdapterInstallArguments(string PackagePath) : IMirrorPulseControlArguments;
+public sealed record AdapterInstallArguments(string PackagePath, string? PackageSha256 = null) : IMirrorPulseControlArguments;
+
+public sealed record AdapterReviewArguments([property: MirrorPulseSensitiveData] string PackagePath,
+    [property: MirrorPulseSensitiveData] string? PublicKeyPem = null) : IMirrorPulseControlArguments;
+
+public sealed record AdapterPublisherTrustArguments([property: MirrorPulseSensitiveData] string PackagePath,
+    [property: MirrorPulseSensitiveData] string PublicKeyPem, AdapterPackageReview Confirmed,
+    string IndependentKeySha256) : IMirrorPulseControlArguments;
+
+public sealed record AdapterPublisherRevokeArguments(string AdapterId, string KeySha256) : IMirrorPulseControlArguments;
 
 public sealed record AdapterRemoveArguments(
     string AdapterId,
@@ -374,7 +383,7 @@ public sealed record ConflictResolveArguments(
 public sealed record OperationStartArguments(Guid OperationId, string Action,
     [property: MirrorPulseSensitiveData] string? PackagePath = null, bool Force = false,
     bool IncludeLogs = false,
-    [property: MirrorPulseSensitiveData] string? RelativePath = null) : IMirrorPulseControlArguments;
+    [property: MirrorPulseSensitiveData] string? RelativePath = null, string? PackageSha256 = null) : IMirrorPulseControlArguments;
 
 public sealed record OperationIdArguments(string OperationId, long? After = null) : IMirrorPulseControlArguments;
 

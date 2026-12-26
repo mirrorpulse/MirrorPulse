@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using MirrorPulse.Core.Configuration;
@@ -16,13 +15,8 @@ internal static class DesktopAuthorizationProbe
     private const string Signer = "Desktop authorization fixture";
     private const string DeploymentName = "Authorization desktop fixture";
 
-    public static async Task SeedAsync(MirrorPulseStoragePaths paths, string scratch, string logo)
+    public static async Task BuildPackageAsync(string scratch, string logo)
     {
-        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
-        MirrorPulseAdapterTopology topology = await catalog.ReadAdapterTopologyAsync();
-        if (topology.Installations.Count != 0 || topology.Instances.Count != 0 || topology.Roots.Count != 0)
-            throw new InvalidOperationException("The desktop authorization fixture requires an empty catalog.");
-
         string payload = Path.Combine(scratch, "payload");
         Directory.CreateDirectory(Path.Combine(payload, "forms"));
         Directory.CreateDirectory(Path.Combine(payload, "locales"));
@@ -67,10 +61,15 @@ internal static class DesktopAuthorizationProbe
             });
         }
 
-        string runtime = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
-        InstalledAdapter installed = await catalog.InstallSignedAdapterAsync(packagePath, packagePath + ".signature.json",
-            Path.Combine(paths.DataRootPath, "adapters", "installed"), runtime, key, Signer);
-        Console.WriteLine(JsonSerializer.Serialize(new { installId = installed.InstallId.ToString(), sha256 = installed.PackageSha256.ToString() }));
+        await File.WriteAllTextAsync(Path.Combine(scratch, "publisher.pem"), key.ExportSubjectPublicKeyInfoPem());
+        await using var input = File.OpenRead(packagePath);
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            adapterId = AdapterId,
+            publisher = Signer,
+            fingerprint = Convert.ToHexString(SHA256.HashData(key.ExportSubjectPublicKeyInfo())),
+            sha256 = Convert.ToHexString(await SHA256.HashDataAsync(input)),
+        }));
     }
 
     public static async Task FinishAsync(MirrorPulseStoragePaths paths, InstallId expected, string previousReference)

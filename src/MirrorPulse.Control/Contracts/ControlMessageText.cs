@@ -23,6 +23,7 @@ public static class ControlMessageText
             "mp.control.invalidResponse" => "Error.InvalidResponse",
             ConfigurationReadException.Code => "Error.ConfigurationRead",
             MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists => "Error.FirstDeployment",
+            MirrorPulseControlErrorCodes.UnverifiedAdapter => "Install.Unverified",
             MirrorPulseControlErrorCodes.StaleAdapterConfiguration => "Error.Stale",
             MirrorPulseControlErrorCodes.ProtectedRootRenameRequired => "Error.ProtectedRename",
             MirrorPulseControlErrorCodes.HostUnavailable => "Error.HostUnavailable",

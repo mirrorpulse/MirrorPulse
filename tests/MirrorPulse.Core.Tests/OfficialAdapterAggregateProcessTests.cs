@@ -37,6 +37,8 @@ public sealed class OfficialAdapterAggregateProcessTests
         try
         {
             using var trustedKey = MirrorPulseOfficialAdapterTrust.CreatePublicKey();
+            await using var catalog = await MirrorPulseProductCatalog.OpenAsync(new MirrorPulseStoragePaths(
+                Path.Combine(installationRoot, "sync"), Path.Combine(installationRoot, "data")));
             int count = 0;
             foreach (JsonElement entry in adapters)
             {
@@ -45,6 +47,13 @@ public sealed class OfficialAdapterAggregateProcessTests
                 string packageName = entry.GetProperty("package").GetString()!;
                 string directory = Path.Combine(aggregateDirectory, adapterId);
                 string packagePath = Path.Combine(directory, packageName);
+                var review = await catalog.ReviewAdapterAsync(packagePath, "win-arm64", null, CancellationToken.None);
+                Assert.IsTrue(review.Official && review.Trusted);
+                Assert.AreEqual(adapterId, review.Identity.AdapterId);
+                Assert.AreEqual(version, review.Version);
+                Assert.AreEqual(entry.GetProperty("packageSha256").GetString(), review.PackageSha256, ignoreCase: true);
+                Assert.IsEmpty(catalog.ListAdapterPublishers());
+                Assert.IsEmpty((await catalog.ReadAdapterTopologyAsync()).Installations);
                 using (var archive = ZipFile.OpenRead(packagePath))
                 {
                     Assert.IsNotNull(archive.GetEntry(SignedProcessAdapterInstaller.EmbeddedSignaturePath));

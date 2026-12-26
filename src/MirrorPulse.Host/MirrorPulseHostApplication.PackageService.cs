@@ -14,6 +14,27 @@ public sealed partial class MirrorPulseHostApplication
     {
         internal void Register(MirrorPulseControlDispatcher dispatcher)
         {
+            dispatcher.Register<AdapterReviewArguments, AdapterPackageReview>(MirrorPulseControlCommands.AdapterReview,
+                (args, token) => new(owner._catalog.ReviewAdapterAsync(RequirePackage(args.PackagePath),
+                    GetAdapterRuntimeIdentifier(), args.PublicKeyPem, token)));
+            dispatcher.Register<ControlEmptyArguments, IReadOnlyList<AdapterPublisher>>(MirrorPulseControlCommands.AdapterPublisherList,
+                (_, _) => new(owner._catalog.ListAdapterPublishers()));
+            dispatcher.Register<AdapterPublisherTrustArguments, AdapterPublisher>(MirrorPulseControlCommands.AdapterPublisherTrust,
+                async (args, token) =>
+                {
+                    ArgumentNullException.ThrowIfNull(args.Confirmed);
+                    ArgumentNullException.ThrowIfNull(args.Confirmed.Identity);
+                    ArgumentException.ThrowIfNullOrWhiteSpace(args.PublicKeyPem);
+                    await owner._catalog.TrustAdapterPublisherAsync(RequirePackage(args.PackagePath), GetAdapterRuntimeIdentifier(),
+                        args.PublicKeyPem, args.Confirmed, args.IndependentKeySha256, token).ConfigureAwait(false);
+                    return args.Confirmed.Identity;
+                });
+            dispatcher.Register<AdapterPublisherRevokeArguments, AdapterPublisherRevokeArguments>(MirrorPulseControlCommands.AdapterPublisherRevoke,
+                async (args, token) =>
+                {
+                    await owner._catalog.RevokeAdapterPublisherAsync(args.AdapterId, args.KeySha256, token).ConfigureAwait(false);
+                    return args;
+                });
             var updates = new AdapterUpdateCoordinator(owner._catalog, owner._workers, owner._paths.DataRootPath, GetAdapterRuntimeIdentifier());
             dispatcher.Register<InstanceIdArguments, AdapterUpdateCheck>(MirrorPulseControlCommands.InstanceCheckUpdate,
                 (arguments, token) => new(updates.CheckAsync(InstanceId.Parse(arguments.InstanceId), token)));
@@ -21,8 +42,19 @@ public sealed partial class MirrorPulseHostApplication
                 (arguments, token) => new(updates.InstallAsync(arguments.OfferId, token)));
         }
 
+        private static string RequirePackage(string path)
+        {
+            if (!Path.IsPathFullyQualified(path) || !string.Equals(Path.GetExtension(path), ".mpadapter", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Select an Adapter package.", nameof(path));
+            return Path.GetFullPath(path);
+        }
+
+        internal Task<MirrorPulseAppStatusResponse> InstallAdapterAsync(string packagePath, CancellationToken token) =>
+            InstallAdapterAsync(packagePath, null, token);
+
         internal async Task<MirrorPulseAppStatusResponse> InstallAdapterAsync(
             string packagePath,
+            string? expectedDigest,
             CancellationToken cancellationToken)
         {
             string source = Path.GetFullPath(packagePath.Trim());
@@ -34,7 +66,7 @@ public sealed partial class MirrorPulseHostApplication
             string signaturePath = source + ".signature.json";
             string installationRoot = Path.Combine(owner._paths.DataRootPath, "adapters", "installed");
             InstalledAdapter installed = await owner._catalog.InstallSignedAdapterAsync(
-                source, signaturePath, installationRoot, GetAdapterRuntimeIdentifier(), cancellationToken)
+                source, signaturePath, installationRoot, GetAdapterRuntimeIdentifier(), (Guid?)null, null, cancellationToken, expectedDigest)
                 .ConfigureAwait(false);
             return (await owner.ReadStatusAsync(cancellationToken).ConfigureAwait(false)) with
             {

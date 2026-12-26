@@ -1,5 +1,10 @@
 namespace MirrorPulse.Core.Contracts;
 
+public sealed record AdapterPublisher(string AdapterId, string Publisher, string Signer, string KeySha256);
+
+public sealed record AdapterPackageReview(AdapterPublisher Identity, string Version, string PackageSha256,
+    bool Official, bool Trusted, string? PreviousKeySha256);
+
 /// <summary>
 /// Source from which an installed .mpadapter package was acquired.
 /// </summary>
@@ -63,6 +68,10 @@ public sealed record InstalledAdapter
     /// <summary>Digest of the exact file inventory authenticated during installation.</summary>
     [System.Text.Json.Serialization.JsonInclude]
     public Sha256Digest? SignedInventory { get; internal init; }
+
+    /// <summary>Third-party public key authorized for this package in this edition.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    public string? PublisherKeySha256 { get; internal init; }
 
     public DateTimeOffset InstalledAt { get; }
 

@@ -1638,4 +1638,40 @@
   <data name="Cli.HostProcess" xml:space="preserve">
     <value>{0}（进程 ID {1}，命名管道 {2}）</value>
   </data>
+  <data name="Install.Unverified" xml:space="preserve">
+    <value>包未通过认证。请从设置中核验签名包和发布者。无法安装无签名包。</value>
+  </data>
+  <data name="Install.Identity" xml:space="preserve">
+    <value>包 {0} · 发布者 {1} · 签名者 {2}&#10;公钥 SHA-256  {3}</value>
+  </data>
+  <data name="Install.Review" xml:space="preserve">
+    <value>版本 {0} · 包 SHA-256  {1}</value>
+  </data>
+  <data name="Install.Risk" xml:space="preserve">
+    <value>此存储适配器使用你的 Windows 账户运行，可访问你的文件和网络。签名不能保证程序行为安全。</value>
+  </data>
+  <data name="Install.VerifyKey" xml:space="preserve">
+    <value>用公钥核验发布者 (.pem)</value>
+  </data>
+  <data name="Install.Pin" xml:space="preserve">
+    <value>请通过独立可信渠道核对包 ID、发布者和用途，并输入该渠道提供的公钥 SHA-256。</value>
+  </data>
+  <data name="Install.Trust" xml:space="preserve">
+    <value>在 %ProductName% 中仅信任此包的发布者</value>
+  </data>
+  <data name="Install.Publishers" xml:space="preserve">
+    <value>受信任的第三方发布者</value>
+  </data>
+  <data name="Install.Revoke" xml:space="preserve">
+    <value>撤销信任</value>
+  </data>
+  <data name="Install.RevokeEffect" xml:space="preserve">
+    <value>此密钥将无法再授权新启动。已运行的进程和已保存的文件将保留。</value>
+  </data>
+  <data name="Install.Replace" xml:space="preserve">
+    <value>替换原公钥 {0}？</value>
+  </data>
+  <data name="Install.None" xml:space="preserve">
+    <value>尚未信任第三方发布者。</value>
+  </data>
 </root>

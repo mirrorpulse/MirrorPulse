@@ -18,7 +18,7 @@ public sealed class MirrorPulseLegacyCommandBridge
     private readonly Func<InstanceId, bool, CancellationToken, Task<MirrorPulseAppStatusResponse>>? _setEnabled;
     private readonly Func<InstanceId, InstallId, CancellationToken,
         Task<MirrorPulseAppStatusResponse>>? _selectVersion;
-    private readonly Func<string, CancellationToken, Task<MirrorPulseAppStatusResponse>>? _install;
+    private readonly Func<string, string?, CancellationToken, Task<MirrorPulseAppStatusResponse>>? _install;
     private readonly Func<MirrorPulseCreateInstanceRequest, CancellationToken,
         Task<MirrorPulseAppStatusResponse>>? _createInstance;
     private readonly Func<InstanceId, InstanceConfigureArguments, CancellationToken,
@@ -61,7 +61,7 @@ public sealed class MirrorPulseLegacyCommandBridge
         Func<InstanceId, bool, CancellationToken, Task<MirrorPulseAppStatusResponse>>? setEnabled = null,
         Func<InstanceId, InstallId, CancellationToken,
             Task<MirrorPulseAppStatusResponse>>? selectVersion = null,
-        Func<string, CancellationToken, Task<MirrorPulseAppStatusResponse>>? install = null,
+        Func<string, string?, CancellationToken, Task<MirrorPulseAppStatusResponse>>? install = null,
         Func<MirrorPulseCreateInstanceRequest, CancellationToken,
             Task<MirrorPulseAppStatusResponse>>? createInstance = null,
         Func<CancellationToken, Task<MirrorPulseHostStatus>>? hostStatus = null,
@@ -265,7 +265,7 @@ public sealed class MirrorPulseLegacyCommandBridge
             dispatcher.Register<AdapterInstallArguments, MirrorPulseAppStatusResponse>(
                 MirrorPulseControlCommands.AdapterInstall,
                 (arguments, cancellationToken) => new(_install(
-                    RequireText(arguments.PackagePath, nameof(arguments.PackagePath)), cancellationToken)));
+                    RequireText(arguments.PackagePath, nameof(arguments.PackagePath)), arguments.PackageSha256, cancellationToken)));
         }
 
         if (_createInstance is not null)

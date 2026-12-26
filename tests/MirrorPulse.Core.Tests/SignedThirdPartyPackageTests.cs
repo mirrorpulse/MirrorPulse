@@ -7,6 +7,7 @@ using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Packaging;
 using MirrorPulse.Core.State;
+using MirrorPulse.Core.Workers;
 using MirrorPulse.Worker.ProtocolFixture;
 
 namespace MirrorPulse.Core.Tests;
@@ -140,6 +141,7 @@ public sealed class SignedThirdPartyPackageTests
             InstalledAdapter? installed = null;
             if (workerProtocol == 2 && packageVersion == "1.0.0")
             {
+                await VerifyScopedPublisherLifecycleAsync(root, packagePath, package.FileManifest, publisherKey);
                 string installationRoot = Path.Combine(root, "installed");
                 string sidecar = Path.Combine(root, "missing.signature.json");
                 using (var archive = ZipFile.OpenRead(packagePath))
@@ -211,5 +213,87 @@ public sealed class SignedThirdPartyPackageTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static async Task VerifyScopedPublisherLifecycleAsync(string root, string path, PackageFileManifest inventory, RSA publisher)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var token = timeout.Token;
+        var paths = new MirrorPulseStoragePaths(Path.Combine(root, "scope-sync"), Path.Combine(root, "scope-data"));
+        string destination = Path.Combine(root, "scope-installed");
+        const string runtime = "win-x64";
+        string pem = publisher.ExportSubjectPublicKeyInfoPem();
+        string pin = Convert.ToHexString(SHA256.HashData(publisher.ExportSubjectPublicKeyInfo()));
+        AdapterPackageReview reviewed;
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(paths, token))
+        {
+            await Assert.ThrowsExactlyAsync<CryptographicException>(() => catalog.ReviewAdapterAsync(path, runtime, null, token));
+            reviewed = await catalog.ReviewAdapterAsync(path, runtime, pem, token);
+            Assert.IsFalse(reviewed.Official);
+            Assert.IsFalse(reviewed.Trusted);
+            Assert.AreEqual(pin, reviewed.Identity.KeySha256);
+            Assert.IsEmpty(catalog.ListAdapterPublishers());
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.TrustAdapterPublisherAsync(
+                path, runtime, pem, reviewed, new string('0', 64), token));
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.TrustAdapterPublisherAsync(
+                path, runtime, pem, reviewed with { PackageSha256 = new string('F', 64) }, pin, token));
+            Assert.IsEmpty(catalog.ListAdapterPublishers());
+            await catalog.TrustAdapterPublisherAsync(path, runtime, pem, reviewed, pin, token);
+            Assert.IsTrue((await catalog.ReviewAdapterAsync(path, runtime, null, token)).Trusted);
+            Assert.IsEmpty((await catalog.ReadAdapterTopologyAsync(token)).Installations);
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.InstallSignedAdapterAsync(
+                path, path + ".signature.json", destination, runtime, (Guid?)null, null, token, new string('F', 64)));
+            Assert.IsFalse(Directory.Exists(destination));
+            var installed = await catalog.InstallSignedAdapterAsync(path, path + ".signature.json", destination,
+                runtime, (Guid?)null, null, token, reviewed.PackageSha256);
+            Assert.AreEqual(pin, installed.PublisherKeySha256);
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.InstallSignedAdapterAsync(
+                path, path + ".signature.json", destination, runtime, token));
+            Assert.HasCount(1, Directory.GetDirectories(destination));
+        }
+
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(paths, token);
+        Assert.AreEqual(reviewed.Identity, reopened.ListAdapterPublishers().Single());
+        var retained = (await reopened.ReadAdapterTopologyAsync(token)).Installations.Single();
+        Assert.AreEqual(pin, retained.PublisherKeySha256);
+        Assert.IsTrue(reopened.PublisherTrust.WhileTrusted(retained, () => true));
+        string id = retained.AdapterId.Value;
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => reopened.RevokeAdapterPublisherAsync(id, new string('A', 64), token));
+        using var replacement = RSA.Create(2048);
+        var replacementIdentity = reviewed.Identity with { KeySha256 = AdapterPublisherTrust.Fingerprint(replacement) };
+        string rotated = Path.Combine(root, "rotated.mpadapter");
+        File.Copy(path, rotated);
+        using (var zip = ZipFile.Open(rotated, ZipArchiveMode.Update))
+        {
+            zip.GetEntry(SignedProcessAdapterInstaller.EmbeddedSignaturePath)!.Delete();
+            await using var envelope = zip.CreateEntry(SignedProcessAdapterInstaller.EmbeddedSignaturePath).Open();
+            await JsonSerializer.SerializeAsync(envelope, new
+            {
+                algorithm = RsaPackageSignatureVerifier.Algorithm,
+                signer = replacementIdentity.Signer,
+                signature = Convert.ToBase64String(replacement.SignData(PackageManifestHasher.Canonicalize(inventory),
+                    HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)),
+                files = inventory.Files.Select(file => new { path = file.Path, length = file.Length, sha256 = file.Sha256.ToString() }),
+            }, cancellationToken: token);
+        }
+        string nextPem = replacement.ExportSubjectPublicKeyInfoPem();
+        await Assert.ThrowsExactlyAsync<CryptographicException>(() => reopened.ReviewAdapterAsync(rotated, runtime, null, token));
+        var next = await reopened.ReviewAdapterAsync(rotated, runtime, nextPem, token);
+        Assert.AreEqual(pin, next.PreviousKeySha256);
+        Assert.IsFalse(next.Trusted);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => reopened.TrustAdapterPublisherAsync(
+            rotated, runtime, nextPem, next with { PreviousKeySha256 = null }, next.Identity.KeySha256, token));
+        await reopened.TrustAdapterPublisherAsync(rotated, runtime, nextPem, next, next.Identity.KeySha256, token);
+        Assert.IsTrue((await reopened.ReviewAdapterAsync(rotated, runtime, null, token)).Trusted);
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => reopened.PublisherTrust.WhileTrusted(retained, () => true));
+        await Assert.ThrowsExactlyAsync<CryptographicException>(() => reopened.ReviewAdapterAsync(path, runtime, null, token));
+        await reopened.RevokeAdapterPublisherAsync(id, replacementIdentity.KeySha256, token);
+        Assert.IsEmpty(reopened.ListAdapterPublishers());
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => reopened.PublisherTrust.WhileTrusted(retained, () => true));
+        var launch = new WorkerLaunchRequest(InstanceId.New(), WorkerSessionId.New(),
+            Path.Combine(retained.InstallationDirectory, retained.Manifest.Entrypoints[runtime]), retained.InstallationDirectory);
+        await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(() => WorkerProcessLauncher.StartInstalledAdapterAsync(
+            retained, launch, reopened.PublisherTrust, token));
+        Assert.IsTrue(Directory.Exists(retained.InstallationDirectory));
     }
 }

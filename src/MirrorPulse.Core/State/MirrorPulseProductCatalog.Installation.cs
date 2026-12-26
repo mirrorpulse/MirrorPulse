@@ -4,7 +4,6 @@ using Microsoft.Data.Sqlite;
 using MirrorPulse.Adapter.Sdk;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Packaging;
-using MirrorPulse.Core.Security;
 
 namespace MirrorPulse.Core.State;
 
@@ -55,21 +54,17 @@ public sealed partial class MirrorPulseProductCatalog
         }
     }
 
-    /// <summary>Verifies and installs an official Adapter with MP's built-in trust anchor.</summary>
+    /// <summary>Verifies a package against the official key or its edition-scoped publisher grant.</summary>
     public Task<InstalledAdapter> InstallSignedAdapterAsync(string packagePath, string signaturePath,
         string installationRoot, string runtimeIdentifier, CancellationToken cancellationToken = default) =>
         InstallSignedAdapterAsync(packagePath, signaturePath, installationRoot, runtimeIdentifier,
             (Guid?)null, null, cancellationToken);
 
-    public async Task<InstalledAdapter> InstallSignedAdapterAsync(
+    public Task<InstalledAdapter> InstallSignedAdapterAsync(
         string packagePath, string signaturePath, string installationRoot, string runtimeIdentifier,
-        Guid? operationId, Action? beginCommit, CancellationToken cancellationToken)
-    {
-        using RSA trustedKey = MirrorPulseOfficialAdapterTrust.CreatePublicKey();
-        return await InstallSignedAdapterAsync(packagePath, signaturePath, installationRoot,
-            runtimeIdentifier, trustedKey, MirrorPulseOfficialAdapterTrust.Signer,
-            null, cancellationToken, operationId, beginCommit).ConfigureAwait(false);
-    }
+        Guid? operationId, Action? beginCommit, CancellationToken cancellationToken, string? expectedDigest = null) =>
+        InstallForEditionAsync(packagePath, signaturePath, installationRoot, runtimeIdentifier, null,
+            operationId, beginCommit, expectedDigest, cancellationToken);
 
     /// <summary>Verifies a signed package, then atomically records its installed payload in the Host catalog.</summary>
     public Task<InstalledAdapter> InstallSignedAdapterAsync(
@@ -85,14 +80,11 @@ public sealed partial class MirrorPulseProductCatalog
     internal sealed record AdapterUpdateBinding(InstanceId InstanceId, InstallId CurrentInstallId,
         AdapterPackageIdentity Identity, AdapterInstallSource Source, string SourceReference);
 
-    internal async Task<InstalledAdapter> InstallSignedAdapterUpdateAsync(
+    internal Task<InstalledAdapter> InstallSignedAdapterUpdateAsync(
         string packagePath, string installationRoot, string runtimeIdentifier, AdapterUpdateBinding update,
-        CancellationToken cancellationToken)
-    {
-        using RSA trustedKey = MirrorPulseOfficialAdapterTrust.CreatePublicKey();
-        return await InstallSignedAdapterAsync(packagePath, packagePath + ".signature.json", installationRoot,
-            runtimeIdentifier, trustedKey, MirrorPulseOfficialAdapterTrust.Signer, update, cancellationToken).ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken) =>
+        InstallForEditionAsync(packagePath, packagePath + ".signature.json", installationRoot, runtimeIdentifier,
+            update, null, null, null, cancellationToken);
 
     internal async Task<InstalledAdapter> InstallSignedAdapterAsync(
         string packagePath, string signaturePath, string installationRoot, string runtimeIdentifier,
@@ -102,13 +94,21 @@ public sealed partial class MirrorPulseProductCatalog
         SignedProcessAdapterInstallation installation = await SignedProcessAdapterInstaller.InstallAsync(
             packagePath, signaturePath, installationRoot, runtimeIdentifier, trustedKey,
             trustedSigner, update?.Identity, cancellationToken).ConfigureAwait(false);
+        return await RecordInstallationAsync(installation, packagePath, update, operationId, beginCommit,
+            null, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<InstalledAdapter> RecordInstallationAsync(SignedProcessAdapterInstallation installation,
+        string packagePath, AdapterUpdateBinding? update, Guid? operationId, Action? beginCommit,
+        string? publisherKey, CancellationToken cancellationToken)
+    {
         try
         {
             var adapter = new InstalledAdapter(installation.Manifest, operationId is { } id ? new InstallId(id) : InstallId.New(),
                 installation.InstallationDirectory, installation.PackageSha256,
                 update?.Source ?? AdapterInstallSource.LocalFile, update?.SourceReference ?? Path.GetFullPath(packagePath), true,
                 DateTimeOffset.UtcNow, AdapterLifecycleState.Installed)
-            { SignedInventory = installation.SignedInventory };
+            { SignedInventory = installation.SignedInventory, PublisherKeySha256 = publisherKey };
             beginCommit?.Invoke();
             await AddInstallationAsync(adapter, update, cancellationToken, operationId: operationId).ConfigureAwait(false);
             return adapter;
@@ -133,6 +133,7 @@ public sealed partial class MirrorPulseProductCatalog
         try
         {
             ThrowIfDisposed();
+            PublisherTrust.WhileTrusted(installation, static () => true);
             using SqliteTransaction? receipt = recordEditionReceipt || operationId.HasValue
                 ? _connection.BeginTransaction()
                 : null;
@@ -162,6 +163,10 @@ public sealed partial class MirrorPulseProductCatalog
                 if (existing.Any(item => item.Version == installation.Version))
                     throw new InvalidDataException("The bundled Adapter version is already installed with different package bytes.");
             }
+
+            if (!recordEditionReceipt && installation.SignedInventory is not null &&
+                existing.Any(item => AdapterPackageVersion.Parse(item.Version) >= AdapterPackageVersion.Parse(installation.Version)))
+                throw new InvalidDataException("Select a retained installation to roll back. New packages must have a higher version.");
 
             if (updateBinding is not null && (!current.Instances.Any(instance => instance.InstanceId == updateBinding.InstanceId &&
                     instance.InstallId == updateBinding.CurrentInstallId && instance.Enabled) ||

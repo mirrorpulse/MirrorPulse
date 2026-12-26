@@ -13,20 +13,41 @@ function Invoke-InstalledAuthorization($Edition) {
         if ($LASTEXITCODE -ne 0) { throw "Could not publish the authorization Worker for $target." }
     }
 
-    # Seed only the empty verification catalog with a signed package verified against an ephemeral publisher.
-    # The installed application and Host keep the ordinary product trust configuration.
-    $evidence.authorization.phase = 'Seed the empty installation'
+    # The fixture produces bytes and an independent fingerprint. Only the installed Host changes trust or installs.
+    $evidence.authorization.phase = 'Review and trust a signed third-party package'
     $data = @(Get-EditionDataRoots $Edition | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'state/product.db') -PathType Leaf })
     if ($data.Count -ne 1) { throw 'Could not identify the unique installed verification catalog.' }
     $syncRoot = Join-Path $user $Edition.Prefix
     $dataRoot = $data[0]
     $topology = Invoke-EditionCli $Edition @('--no-start','adapter','list')
     if ($topology.installations.Count -ne 0 -or $topology.instances.Count -ne 0) { throw 'The authorization catalog is not empty.' }
-    $null = Invoke-EditionCli $Edition @('--no-start','host','stop')
     $logo = Join-Path $workspace 'src/MirrorPulse.App/Assets/Square44x44Logo.scale-200.png'
-    $seed = & dotnet $probeAssembly --desktop-authorization-seed $syncRoot $dataRoot $workspaceFixture $logo
-    if ($LASTEXITCODE -ne 0) { throw 'The signed authorization fixture could not seed the installed catalog.' }
-    $receipt = $seed | ConvertFrom-Json
+    $seed = & dotnet $probeAssembly --desktop-authorization-package $workspaceFixture $logo
+    if ($LASTEXITCODE -ne 0) { throw 'Could not build the signed authorization fixture.' }
+    $fixture = $seed | ConvertFrom-Json
+    $package = Join-Path $workspaceFixture 'authorization.mpadapter'
+    $key = Join-Path $workspaceFixture 'publisher.pem'
+    $reviewArgs = @('--no-start','adapter','review','--package',$package)
+    $raw = & $Edition.AliasPath --json @reviewArgs 2>&1
+    if (!$LASTEXITCODE -or ($raw | Out-String | ConvertFrom-Json).code -cne 'mp.adapter.unverified') {
+        throw 'The installed Host did not reject an unknown publisher.'
+    }
+    $review = Invoke-EditionCli $Edition ($reviewArgs + @('--public-key',$key))
+    if ($review.trusted -or $review.official -or $review.packageSha256 -cne $fixture.sha256 -or
+        $review.identity.keySha256 -cne $fixture.fingerprint -or $review.identity.adapterId -cne $fixture.adapterId -or
+        $review.identity.publisher -cne $fixture.publisher -or $review.identity.signer -cne $fixture.publisher -or
+        @(Invoke-EditionCli $Edition @('--no-start','adapter','publishers')).Count -ne 0) {
+        throw 'Review trusted an unknown publisher or returned the wrong package identity.'
+    }
+    $trusted = Invoke-EditionCli $Edition @('--no-start','adapter','trust','--package',$package,'--public-key',$key,
+        '--fingerprint',$fixture.fingerprint,'--adapter-id',$fixture.adapterId,'--publisher',$fixture.publisher,
+        '--signer',$fixture.publisher,'--package-sha256',$fixture.sha256,'--confirm')
+    if ($trusted.keySha256 -cne $fixture.fingerprint -or
+        (Invoke-EditionCli $Edition @('--no-start','adapter','list')).installations.Count -ne 0 -or
+        !(Invoke-EditionCli $Edition $reviewArgs).trusted) { throw 'Trust and installation must be separate actions.' }
+    $installed = Invoke-EditionCli $Edition @('--no-start','adapter','install','--package',$package)
+    $receipt = @{ installId=$installed.installedAdapterId; sha256=$fixture.sha256 }
+    $evidence.authorization.publisherReviewed = $true
     if ($receipt.installId -cnotmatch '^[0-9a-f-]{36}$' -or $receipt.sha256 -cnotmatch '^[a-fA-F0-9]{64}$') {
         throw 'The signed authorization fixture provided an invalid receipt.'
     }
@@ -180,6 +201,18 @@ function Invoke-InstalledAuthorization($Edition) {
         if ($removed.instances.Count -ne 0 -or $removed.roots.Count -ne 0 -or $removed.installations.Count -ne 1) {
             throw 'The removed deployment was restored after restart or its package was lost.'
         }
+        $evidence.authorization.phase = 'Revoke and reject subsequent authorization'
+        $grants = @(Invoke-EditionCli $Edition @('--no-start','adapter','publishers'))
+        if ($grants.Count -ne 1 -or $grants[0].keySha256 -cne $fixture.fingerprint) { throw 'Publisher did not survive restart.' }
+        $null = Invoke-EditionCli $Edition @('--no-start','adapter','revoke','--adapter-id',$fixture.adapterId,
+            '--fingerprint',$fixture.fingerprint,'--confirm')
+        if (@(Invoke-EditionCli $Edition @('--no-start','adapter','publishers')).Count -ne 0) { throw 'Publisher survived revocation.' }
+        $raw = & $Edition.AliasPath @startArguments 2>&1
+        $denied = $raw | Out-String | ConvertFrom-Json
+        if (!$LASTEXITCODE -or $LASTEXITCODE -eq 11 -or $denied.kind -cne 'error' -or $denied.code -cne 'mp.control.unauthorized') {
+            throw 'Revocation did not prevent a new authorization.'
+        }
+        $evidence.authorization.publisherRevoked = $true
         Stop-AuthorizationHost
         & dotnet $probeAssembly --desktop-authorization-finish $syncRoot $dataRoot $receipt.installId ("removed-" + $renewed.credential) | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'The removed deployment retained a credential.' }

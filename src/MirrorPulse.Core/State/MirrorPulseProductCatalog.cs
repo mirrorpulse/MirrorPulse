@@ -48,6 +48,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
     private readonly MirrorPulseEdition _edition;
     private readonly string _diagnosticsDirectory;
     internal string WorkerStateRootPath { get; }
+    internal AdapterPublisherTrust PublisherTrust { get; }
     private readonly SemaphoreSlim _gate = new(1, 1);
     internal SemaphoreSlim CredentialGate { get; } = new(1, 1);
     internal MirrorPulseInstanceScheduler CoalescingScheduler { get; } = new();
@@ -59,6 +60,7 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
         _owner = owner;
         _connection = connection;
         _edition = edition;
+        PublisherTrust = new(paths.DataRootPath, edition.Id);
         _diagnosticsDirectory = Path.Combine(paths.DataRootPath, "diagnostics");
         WorkerStateRootPath = Path.Combine(paths.DataRootPath, "state", "workers");
     }

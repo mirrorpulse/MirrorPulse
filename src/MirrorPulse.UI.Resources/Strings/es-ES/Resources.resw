@@ -1638,4 +1638,40 @@
   <data name="Cli.HostProcess" xml:space="preserve">
     <value>{0} (PID {1}, canal {2})</value>
   </data>
+  <data name="Install.Unverified" xml:space="preserve">
+    <value>Paquete sin verificar. Abre Configuración para verificar el paquete firmado y su editor. No se admiten paquetes sin firma.</value>
+  </data>
+  <data name="Install.Identity" xml:space="preserve">
+    <value>Paquete {0} · Editor {1} · Firmante {2}&#10;Clave pública SHA-256  {3}</value>
+  </data>
+  <data name="Install.Review" xml:space="preserve">
+    <value>Versión {0} · SHA-256 del paquete  {1}</value>
+  </data>
+  <data name="Install.Risk" xml:space="preserve">
+    <value>Este adaptador de almacenamiento se ejecuta con tu cuenta de Windows y puede acceder a tus archivos y a la red. La firma no garantiza que sea seguro.</value>
+  </data>
+  <data name="Install.VerifyKey" xml:space="preserve">
+    <value>Verificar el editor con una clave pública (.pem)</value>
+  </data>
+  <data name="Install.Pin" xml:space="preserve">
+    <value>Comprueba el ID, el editor y el uso del paquete en una fuente independiente de confianza. Introduce el SHA-256 de la clave pública de esa fuente.</value>
+  </data>
+  <data name="Install.Trust" xml:space="preserve">
+    <value>Confiar para este paquete en %ProductName%</value>
+  </data>
+  <data name="Install.Publishers" xml:space="preserve">
+    <value>Editores externos de confianza</value>
+  </data>
+  <data name="Install.Revoke" xml:space="preserve">
+    <value>Revocar confianza</value>
+  </data>
+  <data name="Install.RevokeEffect" xml:space="preserve">
+    <value>Esta clave ya no permitirá nuevos inicios. Se conservarán los procesos activos y los archivos guardados.</value>
+  </data>
+  <data name="Install.Replace" xml:space="preserve">
+    <value>¿Reemplazar la clave anterior {0}?</value>
+  </data>
+  <data name="Install.None" xml:space="preserve">
+    <value>No hay editores externos de confianza.</value>
+  </data>
 </root>

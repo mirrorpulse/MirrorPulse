@@ -1638,4 +1638,40 @@
   <data name="Cli.HostProcess" xml:space="preserve">
     <value>{0} (PID {1}, canal {2})</value>
   </data>
+  <data name="Install.Unverified" xml:space="preserve">
+    <value>Paquet non vérifié. Ouvrez les paramètres pour vérifier le paquet signé et son éditeur. Les paquets non signés sont refusés.</value>
+  </data>
+  <data name="Install.Identity" xml:space="preserve">
+    <value>Paquet {0} · Éditeur {1} · Signataire {2}&#10;Clé publique SHA-256  {3}</value>
+  </data>
+  <data name="Install.Review" xml:space="preserve">
+    <value>Version {0} · SHA-256 du paquet  {1}</value>
+  </data>
+  <data name="Install.Risk" xml:space="preserve">
+    <value>Ce connecteur de stockage utilise votre compte Windows et peut accéder à vos fichiers et au réseau. La signature ne garantit pas sa sécurité.</value>
+  </data>
+  <data name="Install.VerifyKey" xml:space="preserve">
+    <value>Vérifier l’éditeur avec une clé publique (.pem)</value>
+  </data>
+  <data name="Install.Pin" xml:space="preserve">
+    <value>Vérifiez l’identifiant, l’éditeur et l’usage du paquet auprès d’une source indépendante fiable. Saisissez le SHA-256 de la clé publique fourni par cette source.</value>
+  </data>
+  <data name="Install.Trust" xml:space="preserve">
+    <value>Autoriser pour ce paquet dans %ProductName%</value>
+  </data>
+  <data name="Install.Publishers" xml:space="preserve">
+    <value>Éditeurs tiers approuvés</value>
+  </data>
+  <data name="Install.Revoke" xml:space="preserve">
+    <value>Révoquer la confiance</value>
+  </data>
+  <data name="Install.RevokeEffect" xml:space="preserve">
+    <value>Cette clé ne permettra plus de nouveaux lancements. Les processus en cours et les fichiers enregistrés seront conservés.</value>
+  </data>
+  <data name="Install.Replace" xml:space="preserve">
+    <value>Remplacer l’ancienne clé {0} ?</value>
+  </data>
+  <data name="Install.None" xml:space="preserve">
+    <value>Aucun éditeur tiers approuvé.</value>
+  </data>
 </root>

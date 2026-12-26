@@ -16,6 +16,9 @@
                      Header="{x:Bind text:AppLanguage.Get('Install.Package')}" PlaceholderText="C:\Path\to\Adapter.mpadapter" FlowDirection="LeftToRight" />
             <StackPanel Spacing="8">
                 <Button x:Name="BrowseButton" Content="{x:Bind text:AppLanguage.Get('Common.Browse')}" Click="BrowseButton_Click" />
+                <Button x:Name="VerifyKey" AutomationProperties.AutomationId="VerifyPublisherKey" Content="{x:Bind text:AppLanguage.Get('Install.VerifyKey')}" Click="VerifyKey_Click" />
+                <Button x:Name="Publishers" AutomationProperties.AutomationId="PublisherList" Content="{x:Bind text:AppLanguage.Get('Install.Publishers')}" Click="Publishers_Click" />
+                <StackPanel x:Name="PublisherRows" Spacing="8" />
                 <Button x:Name="InstallButton" AutomationProperties.AutomationId="InstallButton" Content="{x:Bind text:AppLanguage.Get('Common.Install')}" Click="InstallButton_Click" />
                 <Button x:Name="Dismiss" AutomationProperties.AutomationId="CancelInstall" Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelButton_Click" />
             </StackPanel>

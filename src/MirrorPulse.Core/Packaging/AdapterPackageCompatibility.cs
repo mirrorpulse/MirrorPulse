@@ -25,6 +25,11 @@ public static class AdapterPackageCompatibility
     public static void ValidateExecutable(string path, string runtimeIdentifier)
     {
         using var stream = File.OpenRead(path);
+        ValidateExecutable(stream, runtimeIdentifier);
+    }
+
+    internal static void ValidateExecutable(Stream stream, string runtimeIdentifier)
+    {
         try
         {
             using var reader = new PEReader(stream);

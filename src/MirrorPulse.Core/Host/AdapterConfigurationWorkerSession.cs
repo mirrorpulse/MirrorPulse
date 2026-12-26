@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using MirrorPulse.Adapter.Sdk;
 using MirrorPulse.Core.Contracts;
+using MirrorPulse.Core.State;
 using MirrorPulse.Core.Transport;
 using MirrorPulse.Core.Workers;
 
@@ -49,7 +50,7 @@ internal sealed class AdapterConfigurationWorkerSession : IAsyncDisposable
     public static async Task<AdapterConfigurationWorkerSession> OpenAsync(InstalledAdapter installation,
         AdapterInstance? instance, InstanceId targetId, IReadOnlyDictionary<string, string> configuration,
         string authorizationRoot, AdapterConfigurationCallbackRequest invocation, ISecureCredentialStore credentials,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, AdapterPublisherTrust? trust = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!installation.IsSigned || installation.Manifest.Presentation is not { } presentation)
@@ -74,7 +75,7 @@ internal sealed class AdapterConfigurationWorkerSession : IAsyncDisposable
         var session = new AdapterConfigurationWorkerSession(workspace, context, invocation, policy, credentials);
         try
         {
-            await session.ConnectAsync(installation, cancellationToken).ConfigureAwait(false);
+            await session.ConnectAsync(installation, trust, cancellationToken).ConfigureAwait(false);
             return session;
         }
         catch
@@ -84,7 +85,7 @@ internal sealed class AdapterConfigurationWorkerSession : IAsyncDisposable
         }
     }
 
-    private async Task ConnectAsync(InstalledAdapter installation, CancellationToken cancellationToken)
+    private async Task ConnectAsync(InstalledAdapter installation, AdapterPublisherTrust? trust, CancellationToken cancellationToken)
     {
         WorkerSessionId sessionId = _instance.WorkerSessionId!.Value;
         string pipeName = WorkerLaunchNonce.CreatePipeName();
@@ -114,7 +115,7 @@ internal sealed class AdapterConfigurationWorkerSession : IAsyncDisposable
             PipeOptions = PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance,
         });
         _job = WorkerJobObject.Create();
-        _worker = await WorkerProcessLauncher.StartInstalledAdapterAsync(installation, request, cancellationToken)
+        _worker = await WorkerProcessLauncher.StartInstalledAdapterAsync(installation, request, trust, cancellationToken)
             .ConfigureAwait(false);
         _job.Attach(_worker.Process);
         _attached = true;

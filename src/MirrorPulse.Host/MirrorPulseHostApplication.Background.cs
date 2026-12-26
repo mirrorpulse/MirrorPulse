@@ -26,6 +26,9 @@ public sealed partial class MirrorPulseHostApplication
         Guid id = request.OperationId;
         Func<BackgroundCommandRegistry.Execution, Task> execute;
         string intent;
+        if (request.PackageSha256 is not null && (request.Action != MirrorPulseControlCommands.AdapterInstall ||
+            !Sha256Digest.TryParse(request.PackageSha256, out _)))
+            throw new ArgumentException("Invalid package review digest.");
         if (request.RelativePath is not null && request.Action is not (MirrorPulseControlCommands.PinFile or MirrorPulseControlCommands.FreeSpace))
             throw new ArgumentException("This action does not accept a file path.");
         switch (request.Action)
@@ -60,7 +63,7 @@ public sealed partial class MirrorPulseHostApplication
                 intent = Path.GetFullPath(source);
                 execute = run => _catalog.InstallSignedAdapterAsync(intent, intent + ".signature.json",
                     Path.Combine(_paths.DataRootPath, "adapters", "installed"), GetAdapterRuntimeIdentifier(),
-                    id, run.BeginCommit, run.Token);
+                    id, run.BeginCommit, run.Token, request.PackageSha256);
                 break;
             case MirrorPulseControlCommands.SyncRefresh when request.PackagePath is null && !request.IncludeLogs:
                 intent = request.Force ? "force" : "normal";

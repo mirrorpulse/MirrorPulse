@@ -232,6 +232,7 @@ public sealed class MirrorPulseControlContractTests
     public async Task LegacyBridgeRegistersStatusAndMutationCommands()
     {
         var expected = new MirrorPulseAppStatusResponse(3, 1, [], []);
+        string? observedDigest = null;
         var dispatcher = new MirrorPulseControlDispatcher();
         var bridge = new MirrorPulseLegacyCommandBridge(
             _ => Task.FromResult(expected),
@@ -239,7 +240,7 @@ public sealed class MirrorPulseControlContractTests
             (_, _, _) => Task.FromResult(expected),
             (_, _, _) => Task.FromResult(expected),
             (_, _, _) => Task.FromResult(expected),
-            (_, _) => Task.FromResult(expected),
+            (_, digest, _) => { observedDigest = digest; return Task.FromResult(expected); },
             (_, _) => Task.FromResult(expected));
         bridge.Register(dispatcher);
         using var document = JsonDocument.Parse("{}");
@@ -252,6 +253,11 @@ public sealed class MirrorPulseControlContractTests
         Assert.IsTrue(dispatcher.RegisteredCommands.Contains(MirrorPulseControlCommands.InstanceCreate));
         Assert.IsTrue(response.Succeeded);
         Assert.AreEqual(3, response.Data!.Value.GetProperty("pendingUploads").GetInt32());
+        string digest = new('A', 64);
+        var install = await dispatcher.DispatchAsync(new(MirrorPulseControlSchema.CurrentVersion, Guid.NewGuid(),
+            MirrorPulseControlCommands.AdapterInstall, JsonSerializer.SerializeToElement(new { packagePath = "item.mpadapter", packageSha256 = digest })));
+        Assert.IsTrue(install.Succeeded);
+        Assert.AreEqual(digest, observedDigest);
     }
 
     [TestMethod]

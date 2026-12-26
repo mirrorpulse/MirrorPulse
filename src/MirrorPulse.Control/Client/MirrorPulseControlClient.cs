@@ -2,6 +2,7 @@ using System.Text.Json;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Control.Transport;
 using MirrorPulse.Core.Conflicts;
+using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Host;
 using MirrorPulse.Core.Transport;
 
@@ -598,6 +599,26 @@ public sealed class MirrorPulseControlClient
         CancellationToken cancellationToken = default) =>
         SendAsync<DiagnosticsArguments, MirrorPulseControlDiagnosticsResult>(
             MirrorPulseControlCommands.DiagnosticsCollect, arguments, cancellationToken);
+
+    public Task<AdapterPackageReview> ReviewAdapterAsync(AdapterReviewArguments arguments,
+        CancellationToken token = default) => SendAsync<AdapterReviewArguments, AdapterPackageReview>(
+            MirrorPulseControlCommands.AdapterReview, arguments, token);
+
+    public Task<IReadOnlyList<AdapterPublisher>> ListAdapterPublishersAsync(CancellationToken token = default) =>
+        SendAsync<ControlEmptyArguments, IReadOnlyList<AdapterPublisher>>(
+            MirrorPulseControlCommands.AdapterPublisherList, new(), token);
+
+    public Task<AdapterPublisher> TrustAdapterPublisherAsync(AdapterPublisherTrustArguments arguments,
+        CancellationToken token = default) => SendAsync<AdapterPublisherTrustArguments, AdapterPublisher>(
+            MirrorPulseControlCommands.AdapterPublisherTrust, arguments, token);
+
+    public Task<AdapterPublisherRevokeArguments> RevokeAdapterPublisherAsync(AdapterPublisherRevokeArguments arguments,
+        CancellationToken token = default) => SendAsync<AdapterPublisherRevokeArguments, AdapterPublisherRevokeArguments>(
+            MirrorPulseControlCommands.AdapterPublisherRevoke, arguments, token);
+
+    public Task<MirrorPulseAppStatusResponse> InstallReviewedAsync(string packagePath, string digest,
+        CancellationToken token = default) => SendAsync<AdapterInstallArguments, MirrorPulseAppStatusResponse>(
+            MirrorPulseControlCommands.AdapterInstall, new(packagePath, digest), token);
 
     public Task<MirrorPulseAppStatusResponse> InstallAsync(
         string packagePath,

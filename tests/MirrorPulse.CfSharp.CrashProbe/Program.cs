@@ -4,16 +4,18 @@ using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 
-if (args is [var authorizationAction, var authorizationSync, var authorizationData, var first, var second] &&
-    authorizationAction is "--desktop-authorization-seed" or "--desktop-authorization-finish")
+if (args is ["--desktop-authorization-package", var authorizationDirectory, var fixtureLogo])
+{
+    await DesktopAuthorizationProbe.BuildPackageAsync(authorizationDirectory, fixtureLogo);
+    return 0;
+}
+
+if (args is ["--desktop-authorization-finish", var authorizationSync, var authorizationData, var first, var second])
 {
     try
     {
         var authorizationPaths = new MirrorPulseStoragePaths(authorizationSync, authorizationData);
-        if (authorizationAction == "--desktop-authorization-seed")
-            await DesktopAuthorizationProbe.SeedAsync(authorizationPaths, first, second);
-        else
-            await DesktopAuthorizationProbe.FinishAsync(authorizationPaths, InstallId.Parse(first), second);
+        await DesktopAuthorizationProbe.FinishAsync(authorizationPaths, InstallId.Parse(first), second);
         return 0;
     }
     catch (Exception error)
