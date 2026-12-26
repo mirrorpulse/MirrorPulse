@@ -23,6 +23,31 @@ public sealed class FirstRunPageTests
     }
 
     [TestMethod]
+    public void ConflictToastOpensOnlyItsOwnIdAndDisplaysTheLocalizedPathAsText()
+    {
+        const string path = "Docs/été & تقرير {1} %ProductName%.txt";
+        Guid id = Guid.NewGuid();
+        foreach (var locale in ProductText.Languages)
+        {
+            var text = ProductText.Select(locale.Value, []);
+            var toast = XElement.Parse(MirrorPulse.Host.ConflictToast.Render(id, path, text));
+            var action = toast.Descendants("action").Single();
+            string target = (string)toast.Attribute("launch")!;
+            Assert.IsTrue(Conflicts.ConflictNavigation.TryRead(new Uri(target), out var actual));
+            Assert.AreEqual(id, actual);
+            Assert.AreEqual(target, (string?)action.Attribute("arguments"));
+            Assert.AreEqual("protocol", (string?)action.Attribute("activationType"));
+            Assert.AreEqual("protocol", (string?)toast.Attribute("activationType"));
+            Assert.AreEqual(text.Get("Notice.Open"), (string?)action.Attribute("content"));
+            var lines = toast.Descendants("text").ToArray();
+            Assert.HasCount(2, lines);
+            Assert.IsTrue(lines.All(line => (string?)line.Attribute("lang") == locale.Value));
+            Assert.AreEqual(text.Get("Notice.Title"), lines[0].Value);
+            Assert.AreEqual(text.Format("Notice.Body", text.LeftToRight(path)), lines[1].Value);
+        }
+    }
+
+    [TestMethod]
     public void EditionNamesAreLiteralAndNeverRewriteUserLabels()
     {
         foreach (var locale in ProductText.Languages)

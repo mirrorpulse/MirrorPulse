@@ -3,7 +3,6 @@ using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Localization;
 using Windows.Storage;
 using Windows.System.UserProfile;
-using static System.Security.SecurityElement;
 
 namespace MirrorPulse.Host;
 
@@ -38,7 +37,22 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
             return ValueTask.CompletedTask;
         }
 
-        string target = ConflictNavigation.Create(conflict.ConflictId).AbsoluteUri;
+        try
+        {
+            var text = ProductText.Select(ReadLanguagePreference(), GlobalizationPreferences.Languages);
+            string xml = ConflictToast.Render(conflict.ConflictId, conflict.RelativePath, text);
+            var notification = new AppNotification(xml) { Tag = conflict.ConflictId.ToString("N") };
+            AppNotificationManager.Default.Show(notification);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // A preference, payload or delivery failure must not interrupt conflict persistence.
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    private static string? ReadLanguagePreference()
+    {
         string? preferred = null;
         try
         {
@@ -49,29 +63,7 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
         {
             // A development Host can run without package preferences.
         }
-        var text = ProductText.Select(preferred, GlobalizationPreferences.Languages);
-        string title = Escape(text.Get("Notice.Title"))!;
-        string body = Escape(text.Format("Notice.Body", text.LeftToRight(conflict.RelativePath)))!;
-        string open = Escape(text.Get("Notice.Open"))!;
-        var notification = new AppNotification($"""
-            <toast activationType="protocol" launch="{target}">
-              <visual><binding template="ToastGeneric">
-                <text lang="{text.Locale.Value}">{title}</text>
-                <text lang="{text.Locale.Value}">{body}</text>
-              </binding></visual>
-              <actions><action activationType="protocol" arguments="{target}" content="{open}"/></actions>
-            </toast>
-            """) { Tag = conflict.ConflictId.ToString("N") };
-        try
-        {
-            AppNotificationManager.Default.Show(notification);
-        }
-        catch (Exception)
-        {
-            // A toast failure must not interrupt remote synchronization or conflict persistence.
-        }
-
-        return ValueTask.CompletedTask;
+        return preferred;
     }
 
     public void Dispose()
