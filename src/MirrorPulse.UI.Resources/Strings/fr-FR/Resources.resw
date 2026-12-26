@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="App.DisplayName" xml:space="preserve">
-    <value>MirrorPulse</value>
+    <value>%ProductName%</value>
   </data>
   <data name="App.Description" xml:space="preserve">
     <value>Fichiers cloud pour vos adaptateurs</value>
@@ -25,7 +25,7 @@
     <value>Les diagnostics restent sur cet appareil</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
-    <value>Application MirrorPulse</value>
+    <value>Application %ProductName%</value>
   </data>
   <data name="Accessibility.Navigation.Name" xml:space="preserve">
     <value>Navigation principale</value>
@@ -298,13 +298,13 @@
     <value>La configuration de l’adaptateur a changé. Rechargez-la avant d’enregistrer.</value>
   </data>
   <data name="Error.ProtectedRename" xml:space="preserve">
-    <value>Renommez un dossier MirrorPulse existant avec la commande de renommage protégé de la racine.</value>
+    <value>Renommez un dossier %ProductName% existant avec la commande de renommage protégé de la racine.</value>
   </data>
   <data name="Error.HostUnavailable" xml:space="preserve">
     <value>L’hôte ou son stockage est indisponible.</value>
   </data>
   <data name="Error.HostInstall" xml:space="preserve">
-    <value>Vérifiez l’installation de l’hôte MirrorPulse.</value>
+    <value>Vérifiez l’installation de l’hôte %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
     <value>Le délai de la demande a expiré.</value>
@@ -376,7 +376,7 @@
     <value>Saisissez les paramètres texte au format JSON</value>
   </data>
   <data name="Form.Enabled" xml:space="preserve">
-    <value>Démarrer ce déploiement avec MirrorPulse</value>
+    <value>Démarrer ce déploiement avec %ProductName%</value>
   </data>
   <data name="Form.Scope" xml:space="preserve">
     <value>L’enregistrement modifie uniquement ce déploiement.</value>
@@ -397,7 +397,7 @@
     <value>Adresse du serveur</value>
   </data>
   <data name="Form.FolderName" xml:space="preserve">
-    <value>Dossier MirrorPulse · {0}</value>
+    <value>Dossier %ProductName% · {0}</value>
   </data>
   <data name="Form.Required" xml:space="preserve">
     <value>Saisissez une valeur pour ce champ.</value>
@@ -598,10 +598,10 @@
     <value>Cette action nécessite un envoi d’origine depuis cet appareil.</value>
   </data>
   <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
-    <value>MirrorPulse n’a pas pu vérifier l’opération d’origine ni l’identité du fichier.</value>
+    <value>%ProductName% n’a pas pu vérifier l’opération d’origine ni l’identité du fichier.</value>
   </data>
   <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
-    <value>MirrorPulse n’a pas pu vérifier l’objet distant correspondant à ce choix.</value>
+    <value>%ProductName% n’a pas pu vérifier l’objet distant correspondant à ce choix.</value>
   </data>
   <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
     <value>Cette action est indisponible pour les dossiers.</value>
@@ -628,7 +628,7 @@
     <value>Ouvrez le conflit actuel et confirmez explicitement la suppression.</value>
   </data>
   <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
-    <value>MirrorPulse n’a pas pu vérifier les conditions de ce choix.</value>
+    <value>%ProductName% n’a pas pu vérifier les conditions de ce choix.</value>
   </data>
   <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
     <value>L’archive du dossier est prête. Le conflit attend encore une décision.</value>
@@ -1156,7 +1156,7 @@
     <value>Les paramètres supplémentaires doivent être un objet JSON dont les valeurs sont des chaînes.</value>
   </data>
   <data name="Form.ManagedCredential" xml:space="preserve">
-    <value>MirrorPulse gère les références d’identifiants.</value>
+    <value>%ProductName% gère les références d’identifiants.</value>
   </data>
   <data name="Sync.AvailabilityChecking" xml:space="preserve">
     <value>Vérification du fichier…</value>

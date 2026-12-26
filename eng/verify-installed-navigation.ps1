@@ -403,7 +403,9 @@ namespace MirrorPulse.Acceptance
         $element::AutomationIdProperty, 'OpenStoreListing'))
     if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
     Invoke-NavigationControl 'ShellSettings'
-    $null = Wait-NavigationControl 'ExportDiagnostics'
+    foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
+        $null = Wait-NavigationControl $id
+    }
     $narrow = Set-NarrowWindow
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="App.DisplayName" xml:space="preserve">
-    <value>MirrorPulse</value>
+    <value>%ProductName%</value>
   </data>
   <data name="App.Description" xml:space="preserve">
     <value>Archivos en la nube para tus adaptadores</value>
@@ -25,7 +25,7 @@
     <value>Los diagnósticos permanecen en este dispositivo</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
-    <value>Aplicación MirrorPulse</value>
+    <value>Aplicación %ProductName%</value>
   </data>
   <data name="Accessibility.Navigation.Name" xml:space="preserve">
     <value>Navegación principal</value>
@@ -298,13 +298,13 @@
     <value>La configuración del adaptador ha cambiado. Vuelve a cargarla antes de guardar.</value>
   </data>
   <data name="Error.ProtectedRename" xml:space="preserve">
-    <value>Cambia el nombre de una carpeta de MirrorPulse mediante el comando protegido de cambio de nombre de la raíz.</value>
+    <value>Cambia el nombre de una carpeta de %ProductName% mediante el comando protegido de cambio de nombre de la raíz.</value>
   </data>
   <data name="Error.HostUnavailable" xml:space="preserve">
     <value>El host o su almacenamiento no están disponibles.</value>
   </data>
   <data name="Error.HostInstall" xml:space="preserve">
-    <value>Comprueba la instalación del host de MirrorPulse.</value>
+    <value>Comprueba la instalación del host de %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
     <value>Se agotó el tiempo de espera de la solicitud.</value>
@@ -376,7 +376,7 @@
     <value>Introduce la configuración de texto en formato JSON</value>
   </data>
   <data name="Form.Enabled" xml:space="preserve">
-    <value>Iniciar esta implementación con MirrorPulse</value>
+    <value>Iniciar esta implementación con %ProductName%</value>
   </data>
   <data name="Form.Scope" xml:space="preserve">
     <value>Al guardar solo se actualiza esta implementación.</value>
@@ -397,7 +397,7 @@
     <value>Dirección del servidor</value>
   </data>
   <data name="Form.FolderName" xml:space="preserve">
-    <value>Carpeta de MirrorPulse · {0}</value>
+    <value>Carpeta de %ProductName% · {0}</value>
   </data>
   <data name="Form.Required" xml:space="preserve">
     <value>Introduce un valor en este campo.</value>
@@ -598,10 +598,10 @@
     <value>Esta acción requiere una carga original desde este dispositivo.</value>
   </data>
   <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
-    <value>MirrorPulse no pudo verificar la operación original ni la identidad del archivo.</value>
+    <value>%ProductName% no pudo verificar la operación original ni la identidad del archivo.</value>
   </data>
   <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
-    <value>MirrorPulse no pudo verificar el objeto remoto para esta opción.</value>
+    <value>%ProductName% no pudo verificar el objeto remoto para esta opción.</value>
   </data>
   <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
     <value>Esta acción no está disponible para carpetas.</value>
@@ -628,7 +628,7 @@
     <value>Abre el conflicto actual y confirma expresamente la eliminación.</value>
   </data>
   <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
-    <value>MirrorPulse no pudo verificar las condiciones de esta opción.</value>
+    <value>%ProductName% no pudo verificar las condiciones de esta opción.</value>
   </data>
   <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
     <value>El archivo de la carpeta está listo. El conflicto sigue pendiente de una decisión.</value>
@@ -1156,7 +1156,7 @@
     <value>La configuración adicional debe ser un objeto JSON con valores de texto.</value>
   </data>
   <data name="Form.ManagedCredential" xml:space="preserve">
-    <value>MirrorPulse administra las referencias a las credenciales.</value>
+    <value>%ProductName% administra las referencias a las credenciales.</value>
   </data>
   <data name="Sync.AvailabilityChecking" xml:space="preserve">
     <value>Comprobando el archivo…</value>

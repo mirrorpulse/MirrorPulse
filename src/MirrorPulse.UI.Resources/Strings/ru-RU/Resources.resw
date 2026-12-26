@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="App.DisplayName" xml:space="preserve">
-    <value>MirrorPulse</value>
+    <value>%ProductName%</value>
   </data>
   <data name="App.Description" xml:space="preserve">
     <value>Облачные файлы для адаптеров</value>
@@ -25,7 +25,7 @@
     <value>Диагностика хранится на этом устройстве</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
-    <value>Приложение MirrorPulse</value>
+    <value>Приложение %ProductName%</value>
   </data>
   <data name="Accessibility.Navigation.Name" xml:space="preserve">
     <value>Основная навигация</value>
@@ -298,13 +298,13 @@
     <value>Конфигурация адаптера изменилась. Загрузите её заново перед сохранением.</value>
   </data>
   <data name="Error.ProtectedRename" xml:space="preserve">
-    <value>Чтобы переименовать папку MirrorPulse, используйте защищённое переименование корневой папки.</value>
+    <value>Чтобы переименовать папку %ProductName%, используйте защищённое переименование корневой папки.</value>
   </data>
   <data name="Error.HostUnavailable" xml:space="preserve">
     <value>Хост или его хранилище недоступны.</value>
   </data>
   <data name="Error.HostInstall" xml:space="preserve">
-    <value>Проверьте установку хоста MirrorPulse.</value>
+    <value>Проверьте установку хоста %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
     <value>Время ожидания запроса истекло.</value>
@@ -376,7 +376,7 @@
     <value>Введите строковые настройки в формате JSON</value>
   </data>
   <data name="Form.Enabled" xml:space="preserve">
-    <value>Запускать это развёртывание вместе с MirrorPulse</value>
+    <value>Запускать это развёртывание вместе с %ProductName%</value>
   </data>
   <data name="Form.Scope" xml:space="preserve">
     <value>Сохранение изменяет только это развёртывание.</value>
@@ -397,7 +397,7 @@
     <value>Адрес сервера</value>
   </data>
   <data name="Form.FolderName" xml:space="preserve">
-    <value>Папка MirrorPulse · {0}</value>
+    <value>Папка %ProductName% · {0}</value>
   </data>
   <data name="Form.Required" xml:space="preserve">
     <value>Введите значение для этого поля.</value>
@@ -598,10 +598,10 @@
     <value>Для этого действия нужна исходная отправка с данного устройства.</value>
   </data>
   <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
-    <value>MirrorPulse не удалось проверить исходную операцию и идентификатор файла.</value>
+    <value>%ProductName% не удалось проверить исходную операцию и идентификатор файла.</value>
   </data>
   <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
-    <value>MirrorPulse не удалось проверить удалённый объект для этого действия.</value>
+    <value>%ProductName% не удалось проверить удалённый объект для этого действия.</value>
   </data>
   <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
     <value>Это действие недоступно для папок.</value>
@@ -628,7 +628,7 @@
     <value>Откройте текущий конфликт и явно подтвердите удаление.</value>
   </data>
   <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
-    <value>MirrorPulse не удалось проверить условия выбранного действия.</value>
+    <value>%ProductName% не удалось проверить условия выбранного действия.</value>
   </data>
   <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
     <value>Архив папки готов. Для конфликта всё ещё требуется решение.</value>
@@ -1156,7 +1156,7 @@
     <value>Дополнительные настройки должны быть объектом JSON со строковыми значениями.</value>
   </data>
   <data name="Form.ManagedCredential" xml:space="preserve">
-    <value>Ссылками на учётные данные управляет MirrorPulse.</value>
+    <value>Ссылками на учётные данные управляет %ProductName%.</value>
   </data>
   <data name="Sync.AvailabilityChecking" xml:space="preserve">
     <value>Проверка файла…</value>

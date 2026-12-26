@@ -122,6 +122,23 @@ try {
             return
         }
         Invoke-Control 'SetupLater'
+        $null = Find-Control 'DirectConfigureStorage'
+        $adapterMenu = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'ShellAdapters'))
+        if ($adapterMenu) { throw 'The direct edition exposed a redundant Adapter menu.' }
+        Invoke-Control 'ShellMarket'
+        if ([string]::IsNullOrWhiteSpace((Find-Control 'MarketPreview').Current.Name)) { throw 'The Market preview was empty.' }
+        Invoke-Control 'ShellAbout'
+        if ((Find-Control 'AboutProduct').Current.Name -cne 'Sample Drive' -or
+            (Find-Control 'AboutTeam').Current.Name -cne 'MirrorPulse Team' -or
+            (Find-Control 'AboutPackage').Current.Name -cnotlike 'MirrorPulse.SampleDrive *') {
+            throw 'The direct edition About page did not identify the installed custom package.'
+        }
+        Invoke-Control 'ShellSettings'
+        foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
+            $null = Find-Control $id
+        }
+        Invoke-Control 'ShellHome'
         Invoke-Control 'DirectConfigureStorage'
     }
     foreach ($field in $fields.GetEnumerator()) {
@@ -132,7 +149,7 @@ try {
     if ($VerifyRegisteredRoot) {
         (Read-ValuePattern "AdapterRoot.$RootKey").SetValue($RootLabel + ' changed')
         Invoke-Control 'AdapterInstanceSave'
-        $expected = 'Rename an existing MirrorPulse folder with the protected root rename command.'
+        $expected = 'Rename an existing Sample Drive folder with the protected root rename command.'
         $message = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty, $expected)
         $statusPage = [System.Windows.Automation.PropertyCondition]::new(

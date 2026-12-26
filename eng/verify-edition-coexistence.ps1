@@ -757,7 +757,7 @@ $directProfile
     $evidence.customRestartIsolated = $true
     if ($directPackage) {
         Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
-        $evidence.directLocal = @{ version=$directManifest.version; packageSha256=$DirectLocalPackageSha256.ToLowerInvariant(); winUiConfigured=$true; persisted=$true }
+        $evidence.directLocal = @{ version=$directManifest.version; packageSha256=$DirectLocalPackageSha256.ToLowerInvariant(); winUiConfigured=$true; persisted=$true; directNavigation=$true }
         $evidence.phase = 'Verify the registered Local root'
         $deadline = [DateTime]::UtcNow.AddSeconds(60)
         do {

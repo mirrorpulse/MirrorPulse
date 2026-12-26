@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="App.DisplayName" xml:space="preserve">
-    <value>MirrorPulse</value>
+    <value>%ProductName%</value>
   </data>
   <data name="App.Description" xml:space="preserve">
     <value>Cloud Files for your storage adapters</value>
@@ -25,7 +25,7 @@
     <value>Diagnostics stay on this device</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
-    <value>MirrorPulse application</value>
+    <value>%ProductName% application</value>
   </data>
   <data name="Accessibility.Navigation.Name" xml:space="preserve">
     <value>Primary navigation</value>
@@ -298,13 +298,13 @@
     <value>The Adapter configuration changed. Reload it before saving.</value>
   </data>
   <data name="Error.ProtectedRename" xml:space="preserve">
-    <value>Rename an existing MirrorPulse folder with the protected root rename command.</value>
+    <value>Rename an existing %ProductName% folder with the protected root rename command.</value>
   </data>
   <data name="Error.HostUnavailable" xml:space="preserve">
     <value>The Host or its storage is unavailable.</value>
   </data>
   <data name="Error.HostInstall" xml:space="preserve">
-    <value>Check the MirrorPulse Host installation.</value>
+    <value>Check the %ProductName% Host installation.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
     <value>The request timed out.</value>
@@ -376,7 +376,7 @@
     <value>Enter string settings as JSON</value>
   </data>
   <data name="Form.Enabled" xml:space="preserve">
-    <value>Start this instance with MirrorPulse</value>
+    <value>Start this instance with %ProductName%</value>
   </data>
   <data name="Form.Scope" xml:space="preserve">
     <value>Saving updates only this deployment.</value>
@@ -397,7 +397,7 @@
     <value>Server endpoint</value>
   </data>
   <data name="Form.FolderName" xml:space="preserve">
-    <value>MirrorPulse folder · {0}</value>
+    <value>%ProductName% folder · {0}</value>
   </data>
   <data name="Form.Required" xml:space="preserve">
     <value>Enter a value for this field.</value>
@@ -598,16 +598,16 @@
     <value>This action needs an original upload from this device.</value>
   </data>
   <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
-    <value>MirrorPulse could not verify the original operation and file identity.</value>
+    <value>%ProductName% could not verify the original operation and file identity.</value>
   </data>
   <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
-    <value>MirrorPulse could not verify the remote object for this choice.</value>
+    <value>%ProductName% could not verify the remote object for this choice.</value>
   </data>
   <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
     <value>This action is unavailable for directories.</value>
   </data>
   <data name="ConflictReason.ConflictRemoteRevisionRequired" xml:space="preserve">
-    <value>MirrorPulse needs a verified remote version for this choice.</value>
+    <value>This choice requires a verified remote version.</value>
   </data>
   <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
     <value>This deployment is unavailable.</value>
@@ -628,7 +628,7 @@
     <value>Open the current conflict and explicitly confirm the deletion.</value>
   </data>
   <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
-    <value>MirrorPulse could not verify the requirements for this choice.</value>
+    <value>%ProductName% could not verify the requirements for this choice.</value>
   </data>
   <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
     <value>The directory archive is ready. The conflict still needs a choice.</value>
@@ -1156,7 +1156,7 @@
     <value>Additional settings must be a JSON object of string values.</value>
   </data>
   <data name="Form.ManagedCredential" xml:space="preserve">
-    <value>Credential references are managed by MirrorPulse.</value>
+    <value>Credential references are managed by %ProductName%.</value>
   </data>
   <data name="Sync.AvailabilityChecking" xml:space="preserve">
     <value>Checking file…</value>

@@ -1,8 +1,8 @@
+using MirrorPulse.Control.Client;
+using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.Localization;
-using MirrorPulse.Control.Client;
-using MirrorPulse.Control.Contracts;
 
 namespace MirrorPulse.Core.Tests;
 

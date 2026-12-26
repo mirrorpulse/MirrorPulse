@@ -10,7 +10,7 @@ public sealed class FirstRunPageTests
     [TestMethod]
     public void FirstRunPageProvidesWelcomePrivacyAndGetStartedControls()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App/MainPage.xaml"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src", "MirrorPulse.App", "MainPage.xaml");
         var content = File.ReadAllText(path);
 
         StringAssert.Contains(content, "x:Name=\"Welcome\"");
@@ -20,6 +20,28 @@ public sealed class FirstRunPageTests
         StringAssert.Contains(content, "Privacy.LocalOnly");
         StringAssert.Contains(content, "GetStartedButton");
         StringAssert.Contains(content, "GetStartedButton_Click");
+    }
+
+    [TestMethod]
+    public void EditionNamesAreLiteralAndNeverRewriteUserLabels()
+    {
+        foreach (var locale in ProductText.Languages)
+        {
+            var text = ProductText.Select(locale.Value, []);
+            const string name = "Sample {1} Drive";
+            const string label = "My %ProductName% {0}";
+            string folder = text.Render(text.Strings["Form.FolderName"], name, [label]);
+            StringAssert.Contains(folder, text.LeftToRight(name));
+            StringAssert.Contains(folder, label);
+            Assert.AreEqual(text.LeftToRight(ProductInfo.Name), text.Get("App.DisplayName"));
+            Assert.AreEqual(text.Get("ConflictReason.ConflictOriginalUnavailable"),
+                MirrorPulse.Control.Contracts.ConflictChoiceText.Explain("ConflictOriginalUnavailable", text));
+            foreach (var entry in text.Strings)
+            {
+                Assert.IsFalse(entry.Value.Contains("MirrorPulse", StringComparison.Ordinal), entry.Key);
+                Assert.IsFalse(text.Get(entry.Key).Contains("%ProductName%", StringComparison.Ordinal), entry.Key);
+            }
+        }
     }
 
     [TestMethod]
@@ -93,7 +115,7 @@ public sealed class FirstRunPageTests
     public void PackagedPagesOnlyUseDeclaredLocalizedTextKeys()
     {
         var resources = ProductText.Select("en-US", []).Strings.Keys.ToHashSet(StringComparer.Ordinal);
-        string pages = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        string pages = Path.Combine(TestRepository.FindRepositoryRoot(), "src", "MirrorPulse.App");
         int bindings = 0;
         foreach (string path in Directory.GetFiles(pages, "*.cs"))
         {

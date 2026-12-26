@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="App.DisplayName" xml:space="preserve">
-    <value>MirrorPulse</value>
+    <value>%ProductName%</value>
   </data>
   <data name="App.Description" xml:space="preserve">
     <value>适用于存储适配器的 Cloud Files</value>
@@ -25,7 +25,7 @@
     <value>诊断数据保留在此设备上</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
-    <value>MirrorPulse 应用</value>
+    <value>%ProductName% 应用</value>
   </data>
   <data name="Accessibility.Navigation.Name" xml:space="preserve">
     <value>主导航</value>
@@ -298,13 +298,13 @@
     <value>适配器配置已更改。请重新加载后保存。</value>
   </data>
   <data name="Error.ProtectedRename" xml:space="preserve">
-    <value>请使用受保护的根目录重命名操作更改已有 MirrorPulse 文件夹名。</value>
+    <value>请使用受保护的根目录重命名操作更改已有 %ProductName% 文件夹名。</value>
   </data>
   <data name="Error.HostUnavailable" xml:space="preserve">
     <value>Host 或其存储暂不可用。</value>
   </data>
   <data name="Error.HostInstall" xml:space="preserve">
-    <value>请检查 MirrorPulse Host 的安装。</value>
+    <value>请检查 %ProductName% Host 的安装。</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
     <value>请求超时。</value>
@@ -376,7 +376,7 @@
     <value>以 JSON 输入字符串设置</value>
   </data>
   <data name="Form.Enabled" xml:space="preserve">
-    <value>随 MirrorPulse 启动此部署</value>
+    <value>随 %ProductName% 启动此部署</value>
   </data>
   <data name="Form.Scope" xml:space="preserve">
     <value>保存只会更新此部署。</value>
@@ -397,7 +397,7 @@
     <value>服务器地址</value>
   </data>
   <data name="Form.FolderName" xml:space="preserve">
-    <value>MirrorPulse 文件夹 · {0}</value>
+    <value>%ProductName% 文件夹 · {0}</value>
   </data>
   <data name="Form.Required" xml:space="preserve">
     <value>请填写此字段。</value>
@@ -598,10 +598,10 @@
     <value>此操作需要本设备的原始上传记录。</value>
   </data>
   <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
-    <value>MirrorPulse 无法验证原始操作和文件身份。</value>
+    <value>%ProductName% 无法验证原始操作和文件身份。</value>
   </data>
   <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
-    <value>MirrorPulse 无法验证此选择对应的远端对象。</value>
+    <value>%ProductName% 无法验证此选择对应的远端对象。</value>
   </data>
   <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
     <value>目录无法执行此操作。</value>
@@ -628,7 +628,7 @@
     <value>请打开当前冲突并明确确认删除。</value>
   </data>
   <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
-    <value>MirrorPulse 无法验证此选择的执行条件。</value>
+    <value>%ProductName% 无法验证此选择的执行条件。</value>
   </data>
   <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
     <value>目录归档已就绪。仍需选择如何处理冲突。</value>
@@ -1156,7 +1156,7 @@
     <value>附加设置必须是 JSON 对象，且所有值均为字符串。</value>
   </data>
   <data name="Form.ManagedCredential" xml:space="preserve">
-    <value>凭据引用由 MirrorPulse 管理。</value>
+    <value>凭据引用由 %ProductName% 管理。</value>
   </data>
   <data name="Sync.AvailabilityChecking" xml:space="preserve">
     <value>正在检查文件…</value>

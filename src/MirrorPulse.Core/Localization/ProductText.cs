@@ -44,10 +44,25 @@ public sealed class ProductText
         return new(LocaleCode.EnglishUnitedStates);
     }
 
-    public string Get(string key) => Strings.TryGetValue(key, out var value) ? value :
+    private string Template(string key) => Strings.TryGetValue(key, out var value) ? value :
         Catalogs.GetOrAdd(LocaleCode.EnglishUnitedStates, Load)[key];
 
-    public string Format(string key, params object[] arguments) => string.Format(Culture, Get(key), arguments);
+    public string Get(string key) => Render(Template(key), ProductInfo.Name, null);
+
+    public string Format(string key, params object[] arguments) => Render(Template(key), ProductInfo.Name, arguments);
+
+    internal string Render(string template, string productName, object[]? arguments)
+    {
+        // Expand only resource text. Names may contain braces and user labels may contain the token.
+        const string token = "%ProductName%";
+        if (template.Contains(token, StringComparison.Ordinal))
+        {
+            string name = LeftToRight(productName);
+            if (arguments is not null) name = name.Replace("{", "{{").Replace("}", "}}");
+            template = template.Replace(token, name, StringComparison.Ordinal);
+        }
+        return arguments is null ? template : string.Format(Culture, template, arguments);
+    }
 
     // Integer cardinal forms for product counters. Zero always has its own empty-state message.
     public string FormatCount(string key, int count)

@@ -39,8 +39,8 @@ public static class ConflictChoiceText
     public static string Explain(string reason, ProductText? text = null)
     {
         string key = "ConflictReason." + reason;
-        return (text ?? English).Strings.TryGetValue(key, out var description) ? description :
-            English.Strings.GetValueOrDefault(key, reason);
+        text ??= English;
+        return text.Strings.ContainsKey(key) || English.Strings.ContainsKey(key) ? text.Get(key) : reason;
     }
 
     public static IEnumerable<string> DescribeUnavailable(MirrorPulseControlConflict conflict, ProductText? text = null)

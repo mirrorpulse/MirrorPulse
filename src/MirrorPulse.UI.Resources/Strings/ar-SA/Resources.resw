@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="App.DisplayName" xml:space="preserve">
-    <value>MirrorPulse</value>
+    <value>%ProductName%</value>
   </data>
   <data name="App.Description" xml:space="preserve">
     <value>ملفات سحابية لمهايئات التخزين</value>
@@ -25,7 +25,7 @@
     <value>تبقى بيانات التشخيص على هذا الجهاز</value>
   </data>
   <data name="Accessibility.AppShell.Name" xml:space="preserve">
-    <value>تطبيق MirrorPulse</value>
+    <value>تطبيق %ProductName%</value>
   </data>
   <data name="Accessibility.Navigation.Name" xml:space="preserve">
     <value>التنقل الرئيسي</value>
@@ -298,13 +298,13 @@
     <value>تغيّر إعداد المهايئ. أعد تحميله قبل الحفظ.</value>
   </data>
   <data name="Error.ProtectedRename" xml:space="preserve">
-    <value>أعد تسمية مجلد MirrorPulse الحالي باستخدام أمر إعادة تسمية الجذر المحمي.</value>
+    <value>أعد تسمية مجلد %ProductName% الحالي باستخدام أمر إعادة تسمية الجذر المحمي.</value>
   </data>
   <data name="Error.HostUnavailable" xml:space="preserve">
     <value>المضيف أو تخزينه غير متاح.</value>
   </data>
   <data name="Error.HostInstall" xml:space="preserve">
-    <value>تحقق من تثبيت مضيف MirrorPulse.</value>
+    <value>تحقق من تثبيت مضيف %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
     <value>انتهت مهلة الطلب.</value>
@@ -376,7 +376,7 @@
     <value>أدخل الإعدادات النصية بتنسيق JSON</value>
   </data>
   <data name="Form.Enabled" xml:space="preserve">
-    <value>تشغيل هذا النشر عند فتح MirrorPulse</value>
+    <value>تشغيل هذا النشر عند فتح %ProductName%</value>
   </data>
   <data name="Form.Scope" xml:space="preserve">
     <value>يحدّث الحفظ هذا النشر فقط.</value>
@@ -397,7 +397,7 @@
     <value>عنوان الخادم</value>
   </data>
   <data name="Form.FolderName" xml:space="preserve">
-    <value>مجلد MirrorPulse · {0}</value>
+    <value>مجلد %ProductName% · {0}</value>
   </data>
   <data name="Form.Required" xml:space="preserve">
     <value>أدخل قيمة لهذا الحقل.</value>
@@ -598,10 +598,10 @@
     <value>يتطلب هذا الإجراء عملية رفع أصلية من هذا الجهاز.</value>
   </data>
   <data name="ConflictReason.ConflictOriginalUnavailable" xml:space="preserve">
-    <value>تعذر على MirrorPulse التحقق من العملية الأصلية وهوية الملف.</value>
+    <value>تعذر على %ProductName% التحقق من العملية الأصلية وهوية الملف.</value>
   </data>
   <data name="ConflictReason.ConflictRemoteEvidenceUnavailable" xml:space="preserve">
-    <value>تعذر على MirrorPulse التحقق من العنصر البعيد لهذا الإجراء.</value>
+    <value>تعذر على %ProductName% التحقق من العنصر البعيد لهذا الإجراء.</value>
   </data>
   <data name="ConflictReason.ConflictDirectoryUnsupported" xml:space="preserve">
     <value>هذا الإجراء غير متاح للمجلدات.</value>
@@ -628,7 +628,7 @@
     <value>افتح التعارض الحالي وأكّد الحذف صراحةً.</value>
   </data>
   <data name="ConflictReason.ConflictNotApplicable" xml:space="preserve">
-    <value>تعذر على MirrorPulse التحقق من شروط هذا الإجراء.</value>
+    <value>تعذر على %ProductName% التحقق من شروط هذا الإجراء.</value>
   </data>
   <data name="ConflictReason.DirectoryPreservedDecisionRequired" xml:space="preserve">
     <value>أرشيف المجلد جاهز. لا يزال التعارض بانتظار قرار.</value>
@@ -1156,7 +1156,7 @@
     <value>يجب أن تكون الإعدادات الإضافية كائن JSON بقيم نصية.</value>
   </data>
   <data name="Form.ManagedCredential" xml:space="preserve">
-    <value>يدير MirrorPulse مراجع بيانات الاعتماد.</value>
+    <value>يدير %ProductName% مراجع بيانات الاعتماد.</value>
   </data>
   <data name="Sync.AvailabilityChecking" xml:space="preserve">
     <value>جارٍ فحص الملف…</value>
