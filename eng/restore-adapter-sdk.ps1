@@ -20,6 +20,17 @@ function Assert-PinnedPackage([string]$Path) {
         (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha256) {
         throw 'The fixed SDK package does not match its pinned length and SHA256.'
     }
+    $archive = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $assemblies = @($archive.Entries | Where-Object FullName -CMatch '^lib/[^/]+/MirrorPulse\.Adapter\.Sdk\.dll$')
+        if ($assemblies.Count -ne 1) { throw 'Expected one SDK reference assembly.' }
+        $stream = $assemblies[0].Open()
+        try {
+            if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) -cne $pin.assemblySha256) {
+                throw 'The Adapter SDK assembly pin differs from the approved package.'
+            }
+        } finally { $stream.Dispose() }
+    } finally { $archive.Dispose() }
 }
 function Get-SdkRequestStatus([Management.Automation.ErrorRecord]$Failure) {
     $errorObject = $Failure.Exception

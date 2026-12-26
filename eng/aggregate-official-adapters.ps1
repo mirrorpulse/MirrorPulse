@@ -191,30 +191,11 @@ foreach ($entry in @($lock.adapters)) {
 
     $archive = [IO.Compression.ZipFile]::OpenRead($packagePath)
     try {
-        $manifestEntry = $archive.GetEntry('manifest.json')
-        if ($null -eq $manifestEntry) {
-            throw "The '$adapterId' package does not contain manifest.json."
+        $sdk = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'adapter-sdk.lock.json') -Raw | ConvertFrom-Json
+        $payload = Get-VerifiedAdapterPayload $archive $signature $sdk
+        if ($payload.adapterId -cne $adapterId -or $payload.version -cne $version) {
+            throw "The '$adapterId' package manifest identity does not match its release tag."
         }
-        $manifestStream = $manifestEntry.Open()
-        try {
-            $manifest = [System.Text.Json.JsonDocument]::Parse($manifestStream)
-        }
-        finally {
-            $manifestStream.Dispose()
-        }
-        $manifestRoot = $manifest.RootElement
-        $manifestAdapterId = $manifestRoot.GetProperty('adapterId').GetString()
-        $manifestVersion = $manifestRoot.GetProperty('version').GetString()
-        if ($manifestAdapterId -cne $adapterId -or $manifestVersion -cne $version) {
-            throw "The '$adapterId' package manifest identity does not match its latest release tag."
-        }
-        foreach ($runtime in @('win-x64', 'win-arm64')) {
-            $entryPoint = $manifestRoot.GetProperty('entrypoints').GetProperty($runtime).GetString()
-            if ([string]::IsNullOrWhiteSpace($entryPoint) -or $null -eq $archive.GetEntry($entryPoint)) {
-                throw "The '$adapterId' package is missing its $runtime Worker payload."
-            }
-        }
-        $manifest.Dispose()
     }
     finally {
         $archive.Dispose()
@@ -234,6 +215,8 @@ foreach ($entry in @($lock.adapters)) {
         packageLength = $packageLength
         packageSha256 = $packageHash
         signature = $signatureAsset[0].name
+        signatureSha256 = (Get-FileHash -LiteralPath $signaturePath).Hash
+        payload = $payload
     } | ForEach-Object { $records.Add($_) }
 }
 

@@ -30,3 +30,44 @@ try {
     }
 } finally { [Globalization.CultureInfo]::CurrentCulture = $previousCulture }
 Write-Host 'Official signature ordinal order, invariant length and product JSON encoding verified.'
+
+# Exercise the archive boundary without requiring downloads, a signing key or a real Worker.
+$sdk = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'adapter-sdk.lock.json') -Raw | ConvertFrom-Json
+$buffer = [IO.MemoryStream]::new()
+$writer = [IO.Compression.ZipArchive]::new($buffer, [IO.Compression.ZipArchiveMode]::Create, $true)
+$payload = [ordered]@{
+    'manifest.json' = '{"adapterId":"fixture","version":"1.0.0","entrypoints":{"win-x64":"worker/win-x64/MirrorPulse.Adapter.Worker.exe","win-arm64":"worker/win-arm64/MirrorPulse.Adapter.Worker.exe"}}'
+}
+foreach ($rid in 'win-x64', 'win-arm64') {
+    $payload["worker/$rid/MirrorPulse.Adapter.Worker.exe"] = $rid
+    $payload["worker/$rid/MirrorPulse.Adapter.Sdk.dll"] = 'fixture assembly'
+}
+$files = @(foreach ($path in $payload.Keys) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($payload[$path])
+    $target = $writer.CreateEntry($path).Open()
+    try { $target.Write($bytes, 0, $bytes.Length) } finally { $target.Dispose() }
+    [pscustomobject]@{ path = $path; length = $bytes.Length; sha256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) }
+})
+$writer.Dispose()
+$sdk.assemblySha256 = $files[2].sha256
+$archive = [IO.Compression.ZipArchive]::new($buffer, [IO.Compression.ZipArchiveMode]::Read)
+try {
+    $receipt = Get-VerifiedAdapterPayload $archive @{ files = $files } $sdk
+    if ($receipt.workerSha256.'win-x64' -cne $files[1].sha256 -or $receipt.workerSha256.'win-arm64' -cne $files[3].sha256) {
+        throw 'The receipt did not identify both Worker payloads.'
+    }
+    foreach ($case in 'missing', 'duplicate', 'length', 'hash', 'sdk') {
+        $bad = $files | ConvertTo-Json | ConvertFrom-Json
+        switch ($case) {
+            'missing' { $bad = $bad[0..3] }
+            'duplicate' { $bad[1].path = $bad[0].path }
+            'length' { $bad[2].length++ }
+            'hash' { $bad[3].sha256 = '0' * 64 }
+            'sdk' { $sdk.assemblySha256 = '0' * 64 }
+        }
+        $refused = $false
+        try { $null = Get-VerifiedAdapterPayload $archive @{ files = $bad } $sdk } catch { $refused = $true }
+        if (!$refused) { throw "Official payload check accepted a $case mismatch." }
+    }
+} finally { $archive.Dispose(); $buffer.Dispose() }
+Write-Host 'Verified both Worker receipts and rejected five archive mismatches.'

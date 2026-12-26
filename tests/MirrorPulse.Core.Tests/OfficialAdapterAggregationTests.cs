@@ -28,8 +28,10 @@ public sealed class OfficialAdapterAggregationTests
         string script = File.ReadAllText(Path.Combine(repository, "eng", "aggregate-official-adapters.ps1"));
         StringAssert.Contains(script, "releases/latest");
         StringAssert.Contains(script, "gh release download");
-        StringAssert.Contains(script, "win-x64");
-        StringAssert.Contains(script, "win-arm64");
+        StringAssert.Contains(script, "Get-VerifiedAdapterPayload");
+        string policy = File.ReadAllText(Path.Combine(repository, "eng", "adapter-signature-policy.ps1"));
+        StringAssert.Contains(policy, "win-x64");
+        StringAssert.Contains(policy, "win-arm64");
         StringAssert.Contains(script, ".signature.json");
     }
 

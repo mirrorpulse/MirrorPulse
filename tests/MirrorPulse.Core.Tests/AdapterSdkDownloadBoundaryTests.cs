@@ -17,6 +17,7 @@ public sealed class AdapterSdkDownloadBoundaryTests
     [DataRow("wrong-asset")]
     [DataRow("wrong-digest")]
     [DataRow("wrong-bytes")]
+    [DataRow("wrong-assembly")]
     [DataRow("cache")]
     [DataRow("damaged-cache")]
     [DataRow("supplied")]
@@ -37,7 +38,13 @@ public sealed class AdapterSdkDownloadBoundaryTests
                 $eng=Join-Path $Directory 'eng';New-Item -ItemType Directory -Path $eng|Out-Null
                 Copy-Item -LiteralPath (Join-Path $Repository 'eng/restore-adapter-sdk.ps1') -Destination (Join-Path $eng 'restore-adapter-sdk.ps1')
                 $pin=Get-Content -LiteralPath (Join-Path $Repository 'eng/adapter-sdk.lock.json') -Raw|ConvertFrom-Json
-                $bytes=[Text.Encoding]::UTF8.GetBytes('owned fixture bytes for the immutable download boundary')
+                $dll=[Text.Encoding]::UTF8.GetBytes('owned fixture bytes for the immutable download boundary')
+                $pin.assemblySha256=if($Scenario -ceq 'wrong-assembly'){'A'*64}else{[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($dll))}
+                $buffer=[IO.MemoryStream]::new()
+                $archive=[IO.Compression.ZipArchive]::new($buffer,[IO.Compression.ZipArchiveMode]::Create)
+                $file=$archive.CreateEntry('lib/net10.0/MirrorPulse.Adapter.Sdk.dll').Open()
+                $file.Write($dll,0,$dll.Length);$file.Dispose();$archive.Dispose()
+                $bytes=$buffer.ToArray()
                 $pin.length=$bytes.Length;$pin.sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
                 $pin|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $eng 'adapter-sdk.lock.json')
                 $state=[pscustomobject]@{primary=0;metadata=0;asset=0}
@@ -102,6 +109,7 @@ public sealed class AdapterSdkDownloadBoundaryTests
                 $all=($messages -join [char]10)+$failure
                 if($all.Contains($bodyMarker) -or $all.Contains($authentication)){throw 'A server body or authentication value escaped the closed build error.'}
                 $failures=@{'not-found'='HTTP 404';'metadata-error'='HTTP 503';'asset-error'='HTTP 503';
+                    'wrong-assembly'='assembly pin differs';
                     'wrong-release'='does not match its original pin';'wrong-asset'='does not match its original pin';
                     'wrong-digest'='does not match its original pin';'wrong-bytes'='pinned length and SHA256';'damaged-cache'='pinned length and SHA256';
                     'required-cache-missing'='required frozen SDK package is missing';'required-cache-damaged'='pinned length and SHA256';
