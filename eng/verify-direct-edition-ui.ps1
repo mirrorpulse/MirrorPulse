@@ -52,6 +52,9 @@ try {
         $menu.Expand()
         Invoke-Control 'SetupAdapter.com.mirrorpulse.adapter.local'
         Invoke-Control 'SetupConfigure'
+        # The static name box exists before OnNavigatedTo finishes reading the
+        # topology. The signed source input is created after the title is set.
+        $null = Find-Control 'AdapterField.sourceDirectory'
     }
 
     $fields = [ordered]@{
@@ -74,10 +77,11 @@ try {
             if ($SetupLanguage) {
                 $labels = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$SetupLanguage/Resources.resw"))
                 $create = @($labels.root.data | Where-Object name -CEQ 'Form.Create')
-                if (!$LocalizedTitle -or $create.Count -ne 1 -or
-                    (Read-ValuePattern 'AdapterInstanceName').Current.Value -cne $LocalizedTitle -or
-                    (Find-Control 'AdapterInstanceSave').Current.Name -cne $create[0].value) {
-                    throw 'The first deployment did not use the signed title and localized form action.'
+                if (!$LocalizedTitle -or (Read-ValuePattern 'AdapterInstanceName').Current.Value -cne $LocalizedTitle) {
+                    throw 'The loaded first deployment form did not use the signed title.'
+                }
+                if ($create.Count -ne 1 -or (Find-Control 'AdapterInstanceSave').Current.Name -cne $create[0].value) {
+                    throw 'The loaded first deployment form did not use the localized create action.'
                 }
             }
             (Read-ValuePattern 'AdapterField.sourceDirectory').SetValue('')
