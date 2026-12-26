@@ -5,6 +5,7 @@ param(
     [string]$DirectLocalPackagePath,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$DirectLocalPackageSha256,
     [string]$StandardAdapterBundleDirectory,
+    [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$FirstUseLocale,
     [ValidateSet('none','running','stopped','offline','remount','release','prepared')][string]$RemovalScenario = 'none',
     [switch]$RunInstalledSoak,
     [switch]$VerifyInstalledAuthorization,
@@ -43,6 +44,10 @@ if ($RemovalScenario -ne 'none' -and (!$DirectLocalPackagePath -or $VerifyInstal
     throw 'Direct removal requires the signed Local fixture on a disposable hosted ARM64 desktop.'
 }
 $directPackage = $null
+if ($FirstUseLocale -and (!$StandardAdapterBundleDirectory -or $VerifyDesktopLanguages -or $VerifyDesktopTray -or
+    $VerifyDisplayScale -or $VerifyDesktopAccessibility -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted')) {
+    throw 'Run localized first use separately on a disposable hosted desktop.'
+}
 $directManifest = $null
 if ($DirectLocalPackagePath) {
     $directPackage = Get-Item -LiteralPath $DirectLocalPackagePath
@@ -613,6 +618,7 @@ $directProfile
             if ($LASTEXITCODE -ne 0) { throw 'Locked restore failed for the custom edition.' }
         }
         $package = Build-EditionPackage (Join-Path $scratch $edition.Prefix) $overrides
+        if ($FirstUseLocale -and $edition.Fixture -ceq 'standard') { $firstUseMsix = $package.FullName }
         $edition.Sha256 = (Get-FileHash -LiteralPath $package.FullName).Hash
         $evidence.phase = "Install $($edition.Name)"
         $edition.InstallAttempted = $true
@@ -1044,6 +1050,36 @@ $directProfile
     }
 
     if ($StandardAdapterBundleDirectory) {
+        $setupLanguage = 'en-US'
+        $setupOptions = @()
+        if ($FirstUseLocale) {
+            $setupLanguage = $FirstUseLocale
+            $evidence.phase = "Reinstall the empty standard edition for $setupLanguage"
+            $empty = Invoke-EditionCli $standard @('--no-start','adapter','list')
+            if (@($empty.instances).Count -or @($empty.roots).Count -or (Get-FileHash $firstUseMsix).Hash -cne $standard.Sha256) {
+                throw 'Reinstall requires the original package and an empty first-use catalog.'
+            }
+            Stop-EditionFromWindow $standard
+            if ((Invoke-ShellCheck $standard -Unregister) -cne 'Absent') { throw 'The empty test registration remained.' }
+            Remove-AppxPackage -Package $standard.Installed.PackageFullName
+            if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath)) {
+                throw 'The empty edition retained its package or alias.'
+            }
+            Add-AppxPackage -Path $firstUseMsix -ErrorAction Stop
+            $standard.Installed = Get-AppxPackage -Name $standard.PackageName
+            $null = Invoke-EditionCli $standard @('--timeout','120','config','--locale',$setupLanguage)
+            Wait-EditionRegistration $standard ([DateTime]::UtcNow.AddSeconds(90))
+            $standard.HostId = Get-EditionHost $standard
+            $standard.WindowId = Start-EditionWindow $standard
+            $navigationScript = Join-Path $PSScriptRoot 'verify-installed-navigation.ps1'
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigationScript -ProcessId $standard.WindowId -SetDisplayLanguage $setupLanguage
+            if ($LASTEXITCODE) { throw 'Could not select the setup language after reinstall.' }
+            Stop-EditionFromWindow $standard
+            $standard.WindowId = Start-EditionWindow $standard
+            $null = Invoke-EditionCli $standard @('--timeout','120','status')
+            $standard.HostId = Get-EditionHost $standard
+            $evidence.localizedSetup = @{ locale=$setupLanguage; reinstalled=$true; packages=@() }
+        }
         $evidence.phase = 'Standard edition first deployed Local folder'
         $initial = Invoke-EditionCli $standard @('--no-start','adapter','list')
         $expected = Get-Content -LiteralPath (Join-Path $StandardAdapterBundleDirectory 'official-adapters.manifest.json') -Raw | ConvertFrom-Json
@@ -1058,8 +1094,30 @@ $directProfile
                 (Get-FileHash -LiteralPath $payload).Hash -ine $entry.packageSha256) {
                 throw "The installed bundle does not match the frozen release for $($entry.adapterId)."
             }
+            if ($FirstUseLocale) {
+                $archive = [IO.Compression.ZipFile]::OpenRead($payload)
+                try {
+                    $resource = $archive.GetEntry("locales/$setupLanguage.json")
+                    if (!$resource -or $resource.Length -gt 1MB) { throw "Missing signed $setupLanguage resources for $($entry.adapterId)." }
+                    $reader = [IO.StreamReader]::new($resource.Open())
+                    try { $labels = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+                    $prefix = if ($entry.adapterId -ceq $localAdapterId) { 'local' } else { 'adapter' }
+                    $presentation = $installedAdapter[0].form.presentation
+                    if (!$presentation.title -or !$presentation.description -or $presentation.title -cne $labels."$prefix.title" -or
+                        $presentation.description -cne $labels."$prefix.description") {
+                        throw 'The installed Host did not resolve the signed localized presentation.'
+                    }
+                    if ($prefix -ceq 'local') { $setupOptions = @('-LocalizedTitle',$presentation.title,'-SetupLanguage',$setupLanguage) }
+                    $resourceStream = $resource.Open()
+                    try { $resourceHash = (Get-FileHash -InputStream $resourceStream).Hash } finally { $resourceStream.Dispose() }
+                    $evidence.localizedSetup.packages += @{ id=$entry.adapterId; sha256=$entry.packageSha256; localeSha256=$resourceHash }
+                } finally { $archive.Dispose() }
+            }
         }
         $localEntry = $initial.installations | Where-Object adapterId -CEQ $localAdapterId
+        if ($FirstUseLocale -and ($setupOptions.Count -ne 4 -or $evidence.localizedSetup.packages.Count -ne 3)) {
+            throw 'Localized first use requires three signed bundles including Local.'
+        }
         $origin = (New-Item -ItemType Directory -Path (Join-Path $scratch 'standard-local-source')).FullName
         $originalFile = Join-Path $origin 'first-file.txt'
         [IO.File]::WriteAllText($originalFile, 'Original Local source')
@@ -1069,7 +1127,7 @@ $directProfile
         $firstPath = Join-Path $configured.syncRootPath $label
         & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-direct-edition-ui.ps1') `
             -ProcessId $standard.WindowId -SourcePath $origin -RootKey $localEntry.form.rootDefinitions[0].key `
-            -RootLabel $label -InstanceName 'First Local' -StandardSyncPath $firstPath
+            -RootLabel $label -InstanceName 'First Local' -StandardSyncPath $firstPath @setupOptions
         if ($LASTEXITCODE -ne 0) { throw 'Standard first-use UI did not complete.' }
         $evidence.standardFirstUse = @{ signedBundles=3; emptyBeforeSetup=$true; pathPreviewed=$true; explorerOpened=$true
             skipAndReopen=$true; requiredSourceFocused=$true; requirementCanBeRetried=$true; configuredQuickStartCanReopen=$true
@@ -1163,7 +1221,7 @@ $directProfile
         }
         $evidence.standardFirstUse.confirmedEditReadBack = $true
         $evidence.phase = 'Recover a locked settings file without recreating the deployment'
-        Stop-EditionFromWindow $standard
+        Stop-EditionFromWindow $standard -CurrentLanguage $setupLanguage
         $settingsFiles = @(foreach ($dataRoot in Get-EditionDataRoots $standard) {
             $path = Join-Path $dataRoot 'config.json'
             if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
@@ -1178,10 +1236,10 @@ $directProfile
                 throw 'A locked configuration did not produce the expected storage error.'
             }
             $standard.WindowId = Start-EditionWindow $standard
-            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Observe
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Observe -CurrentLanguage $setupLanguage
             if ($LASTEXITCODE) { throw 'Could not observe settings recovery in WinUI.' }
         } finally { $lease.Dispose() }
-        & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Retry
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -SettingsRecovery Retry -CurrentLanguage $setupLanguage
         if ($LASTEXITCODE) { throw 'WinUI could not resume startup after the settings lock was released.' }
         $standard.HostId = Get-EditionHost $standard
         $restored = Invoke-EditionCli $standard @('--no-start','adapter','list')
@@ -1194,6 +1252,11 @@ $directProfile
             throw 'Configuration recovery changed settings, deployment identity or file content.'
         }
         $evidence.standardFirstUse.settingsRecovery = @{ cliRejected=$true; windowRetried=$true; preserved=$true }
+        if ($FirstUseLocale) {
+            & powershell.exe -NoLogo -NoProfile -NonInteractive -File $checkUi -ProcessId $standard.WindowId -VerifyDisplayLanguage -CurrentLanguage $setupLanguage
+            if ($LASTEXITCODE) { throw 'The reinstalled edition lost its localized navigation or offline help.' }
+            $evidence.localizedSetup.helpVerified = $true
+        }
         if ((Get-EditionHost $custom) -ne $custom.HostId) { throw 'The standard setup disturbed the custom edition.' }
         $evidence.standardFirstUse.customStillRunning = $true
     }

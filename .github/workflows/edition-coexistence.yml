@@ -32,6 +32,11 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      first_use_locale:
+        description: Reinstall and check a signed localized first deployment (standalone)
+        type: choice
+        options: [none, en-US, zh-CN, ar-SA, fr-FR, ru-RU, es-ES]
+        default: none
       verify_signed_direct_local:
         description: Verify the published single-root Local package in the direct custom edition
         type: boolean
@@ -122,11 +127,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: pwsh ./eng/restore-adapter-sdk.ps1
       - name: Verify and freeze the official Adapter bundle
-        if: inputs.verify_signed_direct_local || inputs.verify_standard_first_use
+        if: inputs.verify_signed_direct_local || inputs.verify_standard_first_use || (inputs.first_use_locale && inputs.first_use_locale != 'none')
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use }}
+          VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use || (inputs.first_use_locale && inputs.first_use_locale != 'none') }}
         run: |
           ./eng/resolve-official-adapter-releases.ps1
           $scope = @{}
@@ -138,6 +143,7 @@ jobs:
           REMOVAL_SCENARIO: ${{ inputs.removal_scenario }}
           RUN_INSTALLED_SOAK: ${{ inputs.run_installed_soak }}
           VERIFY_SIGNED_DIRECT_LOCAL: ${{ inputs.verify_signed_direct_local }}
+          FIRST_USE_LOCALE: ${{ inputs.first_use_locale }}
           VERIFY_INSTALLED_AUTHORIZATION: ${{ inputs.verify_installed_authorization }}
           VERIFY_STANDARD_FIRST_USE: ${{ inputs.verify_standard_first_use }}
           VERIFY_DESKTOP_LANGUAGES: ${{ inputs.verify_desktop_languages }}
@@ -155,7 +161,10 @@ jobs:
             $arguments.DirectLocalPackagePath = Join-Path 'artifacts/edition-local/com.mirrorpulse.adapter.local' $entries[0].package
             $arguments.DirectLocalPackageSha256 = $entries[0].packageSha256
           }
-          if ($env:VERIFY_STANDARD_FIRST_USE -ceq 'true') {
+          if ($env:FIRST_USE_LOCALE -and $env:FIRST_USE_LOCALE -cne 'none') {
+            $arguments.FirstUseLocale = $env:FIRST_USE_LOCALE
+            $arguments.StandardAdapterBundleDirectory = 'artifacts/edition-local'
+          } elseif ($env:VERIFY_STANDARD_FIRST_USE -ceq 'true') {
             $arguments.StandardAdapterBundleDirectory = 'artifacts/edition-local'
           }
           if ($env:VERIFY_INSTALLED_AUTHORIZATION -ceq 'true') {

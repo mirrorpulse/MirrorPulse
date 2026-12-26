@@ -6,7 +6,9 @@ param(
     [Parameter(Mandatory)][string]$RootLabel,
     [Parameter(Mandatory)][string]$InstanceName,
     [switch]$VerifyRegisteredRoot,
-    [string]$StandardSyncPath
+    [string]$StandardSyncPath,
+    [string]$LocalizedTitle,
+    [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$SetupLanguage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,6 +71,15 @@ try {
             Invoke-Control 'ShellSettings'
             Invoke-Control 'OpenQuickStart'
             Open-LocalSetupForm
+            if ($SetupLanguage) {
+                $labels = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$SetupLanguage/Resources.resw"))
+                $create = @($labels.root.data | Where-Object name -CEQ 'Form.Create')
+                if (!$LocalizedTitle -or $create.Count -ne 1 -or
+                    (Read-ValuePattern 'AdapterInstanceName').Current.Value -cne $LocalizedTitle -or
+                    (Find-Control 'AdapterInstanceSave').Current.Name -cne $create[0].value) {
+                    throw 'The first deployment did not use the signed title and localized form action.'
+                }
+            }
             (Read-ValuePattern 'AdapterField.sourceDirectory').SetValue('')
             Invoke-Control 'AdapterInstanceSave'
             $deadline = [DateTime]::UtcNow.AddSeconds(10)
