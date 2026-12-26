@@ -32,11 +32,24 @@ try {
     } while ($true)
     $tree = [System.Windows.Automation.TreeScope]::Descendants
     $element = [System.Windows.Automation.AutomationElement]
+    function Find-WindowElement($Condition, [DateTime]$Until) {
+        # A WinUI dialog can replace its automation peers during a read. Never
+        # interpret a timeout as absence, and never repeat a button invocation.
+        do {
+            try { return $window.FindFirst($tree, $Condition) }
+            catch {
+                if ($_.Exception.GetBaseException().HResult -ne 0x80131505 -or
+                    $process.HasExited -or [DateTime]::UtcNow -ge $Until) { throw }
+                Start-Sleep -Milliseconds 150
+            }
+        } while ([DateTime]::UtcNow -lt $Until)
+        throw 'Window automation read timed out.'
+    }
     function Wait-NavigationControl([string]$Id) {
         $condition = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, $Id)
         $until = [DateTime]::UtcNow.AddSeconds(20)
         do {
-            $match = $window.FindFirst($tree, $condition)
+            $match = Find-WindowElement $condition $until
             if ($match -and $match.Current.IsEnabled) { return $match }
             Start-Sleep -Milliseconds 150
         } while ([DateTime]::UtcNow -lt $until)
@@ -62,7 +75,7 @@ try {
             [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
         $until = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
         do {
-            $choice = $window.FindFirst($tree, $condition)
+            $choice = Find-WindowElement $condition $until
             if ($choice -and $choice.Current.IsEnabled) {
                 $choice.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                 return
@@ -232,19 +245,24 @@ namespace MirrorPulse.Acceptance
     for ($notice = 0; $NoticePath -and $notice -lt $NoticeCount; $notice++) {
         $pathLabel = if ($CurrentLanguage -ceq 'ar-SA') { [string][char]0x2066 + $NoticePath + [char]0x2069 } else { $NoticePath }
         $expected = (Get-LocalizedLabel 'Notice.Body') -f $pathLabel
-        foreach ($name in @((Get-LocalizedLabel 'Notice.Title'), $expected, (Get-LocalizedLabel 'Notice.Later'))) {
+        foreach ($field in 'Notice.Title','Notice.Body','Notice.Later') {
+            $name = if ($field -eq 'Notice.Body') { $expected } else { Get-LocalizedLabel $field }
             $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name)
             $until = [DateTime]::UtcNow.AddSeconds(25)
-            while (!$window.FindFirst($tree, $condition)) {
+            while (!($label = Find-WindowElement $condition $until)) {
                 if ($process.HasExited -or [DateTime]::UtcNow -ge $until) {
-                    throw "The conflict notice did not expose its localized title, path and reminder in $CurrentLanguage."
+                    throw "Missing $field for notice $($notice+1)/$NoticeCount in $CurrentLanguage."
                 }
                 Start-Sleep -Milliseconds 150
             }
         }
         Invoke-ButtonByName (Get-LocalizedLabel 'Notice.Open')
         $until = [DateTime]::UtcNow.AddSeconds(20)
-        while ($window.FindFirst($tree, $condition)) {
+        # The next conflict can already have an identical reminder. Track the
+        # previous dialog's own element instead of searching by caption again.
+        while ($true) {
+            try { if ($label.Current.IsOffscreen) { break } }
+            catch [System.Windows.Automation.ElementNotAvailableException] { break }
             if ([DateTime]::UtcNow -ge $until) { throw 'The opened conflict notice did not close.' }
             Start-Sleep -Milliseconds 75
         }
@@ -480,4 +498,7 @@ namespace MirrorPulse.Acceptance
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $until)
     throw 'Installed WinUI did not confirm the diagnostic publication.'
+} catch {
+    [Console]::Error.WriteLine("Navigation failed at line $($_.InvocationInfo.ScriptLineNumber), notice $notice/$NoticeCount, field $field, locale $CurrentLanguage.")
+    throw
 } finally { $process.Dispose() }
