@@ -218,8 +218,12 @@ try {
             $ui::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
         $policy = foreach ($hive in 'HKCU:', 'HKLM:') {
             $path = "$hive\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"
-            $hidden = Get-ItemPropertyValue -LiteralPath $path -Name NoTrayItemsDisplay -ErrorAction SilentlyContinue
-            [bool]$hidden
+            $key = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+            if (!$key) { 'unset'; continue }
+            try {
+                $hidden = $key.GetValue('NoTrayItemsDisplay', $null)
+                if ($null -eq $hidden) { 'unset' } else { [bool]$hidden }
+            } finally { $key.Dispose() }
         }
         [Console]::Error.WriteLine("Shell probe: code=$($native::LastRegistrationError) taskbarButtons=$($buttons.Count) hiddenByPolicy=$($policy -join ',') OS=$([Environment]::OSVersion.Version)")
         [Console]::Error.WriteLine('The independent notification probe failed before interaction. Restarting the hosted taskbar.')

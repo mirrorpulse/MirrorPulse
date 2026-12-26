@@ -135,7 +135,17 @@ function Assert-EditionIcon($Edition) {
 
 function Invoke-EditionCli($Edition, [string[]]$Arguments) {
     $result = & $Edition.AliasPath --json @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "The $($Edition.Name) CLI command failed: $($Arguments -join ' ')." }
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        $reason = 'unclassified'
+        try {
+            $failure = $result | Out-String | ConvertFrom-Json -ErrorAction Stop
+            foreach ($value in $failure.code, $failure.data.errorCode, $failure.data.state) {
+                if ($value -cmatch '^[a-zA-Z][a-zA-Z0-9._-]{0,100}$') { $reason = $value; break }
+            }
+        } catch { }
+        throw "The $($Edition.Name) CLI command failed (exit $exitCode, $reason)."
+    }
     $response = $result | ConvertFrom-Json
     if ($response.kind -cne 'result') { throw 'The installed CLI did not return a result.' }
     $response.data
@@ -824,6 +834,8 @@ $directProfile
         $evidence.directLocal.availability = @{}
         foreach ($action in 'free-space','pin') {
             $operationId = [guid]::NewGuid().ToString('D')
+            $evidence.phase = "Verify the signed file under the deployment label ($action)"
+            $evidence.directLocal.availability[$action] = @{ operationId=$operationId; state='requested' }
             $change = Invoke-EditionCli $custom @('--no-start','sync',$action,'--path',$relative,'--wait','--operation-id',$operationId)
             $actual = Invoke-EditionCli $custom $inspect
             $availability = if ($action -eq 'pin') { 'FullyAvailable' } else { 'OnlineOnly' }
