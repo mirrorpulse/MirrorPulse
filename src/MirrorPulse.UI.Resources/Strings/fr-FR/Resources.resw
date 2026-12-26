@@ -307,10 +307,10 @@
     <value>Vérifiez l’installation de l’hôte %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
-    <value>Le délai de la demande a expiré.</value>
+    <value>Le délai de la demande a expiré. Des opérations peuvent se poursuivre en arrière-plan. Vérifiez leur état avant de réessayer.</value>
   </data>
   <data name="Error.Cancelled" xml:space="preserve">
-    <value>La demande a été annulée. Vérifiez l’état des opérations détachées.</value>
+    <value>La demande a été annulée. Des opérations peuvent se poursuivre en arrière-plan. Vérifiez leur état avant de réessayer.</value>
   </data>
   <data name="Error.Busy" xml:space="preserve">
     <value>Une opération est en cours. Réessayez dans un instant.</value>

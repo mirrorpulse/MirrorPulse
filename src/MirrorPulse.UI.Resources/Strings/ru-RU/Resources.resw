@@ -307,10 +307,10 @@
     <value>Проверьте установку хоста %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
-    <value>Время ожидания запроса истекло.</value>
+    <value>Время ожидания запроса истекло. Фоновые операции могут продолжаться. Проверьте их состояние перед повторной попыткой.</value>
   </data>
   <data name="Error.Cancelled" xml:space="preserve">
-    <value>Запрос отменён. Проверьте состояние отделённых операций.</value>
+    <value>Запрос отменён. Фоновые операции могут продолжаться. Проверьте их состояние перед повторной попыткой.</value>
   </data>
   <data name="Error.Busy" xml:space="preserve">
     <value>Выполняется другая операция. Повторите попытку позже.</value>

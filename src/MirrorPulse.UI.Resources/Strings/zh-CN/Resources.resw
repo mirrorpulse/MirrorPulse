@@ -307,10 +307,10 @@
     <value>请检查 %ProductName% Host 的安装。</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
-    <value>请求超时。</value>
+    <value>请求超时。后台操作可能仍在继续，请先检查状态再重试。</value>
   </data>
   <data name="Error.Cancelled" xml:space="preserve">
-    <value>请求已取消。请检查后台操作的状态。</value>
+    <value>请求已取消。后台操作可能仍在继续，请先检查状态再重试。</value>
   </data>
   <data name="Error.Busy" xml:space="preserve">
     <value>有操作正在进行。请稍后重试。</value>

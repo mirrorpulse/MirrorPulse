@@ -307,10 +307,10 @@
     <value>Comprueba la instalación del host de %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
-    <value>Se agotó el tiempo de espera de la solicitud.</value>
+    <value>Se agotó el tiempo de espera de la solicitud. Las operaciones en segundo plano pueden continuar. Comprueba su estado antes de volver a intentarlo.</value>
   </data>
   <data name="Error.Cancelled" xml:space="preserve">
-    <value>Se canceló la solicitud. Comprueba el estado de las operaciones en segundo plano.</value>
+    <value>Se canceló la solicitud. Las operaciones en segundo plano pueden continuar. Comprueba su estado antes de volver a intentarlo.</value>
   </data>
   <data name="Error.Busy" xml:space="preserve">
     <value>Hay una operación en curso. Inténtalo de nuevo en unos instantes.</value>

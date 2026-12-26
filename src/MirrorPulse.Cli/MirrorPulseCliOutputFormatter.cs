@@ -98,7 +98,8 @@ public static class MirrorPulseCliOutputFormatter
         }
 
         string human = error is LocalizedOutput selected &&
-            (selected.Text.Locale.Value != "en-US" || code is "mp.platform.unsupported" or "mp.control.invalidResponse")
+            (selected.Text.Locale.Value != "en-US" || code is "mp.platform.unsupported" or "mp.control.invalidResponse" or
+                MirrorPulseControlErrorCodes.RequestTimeout or MirrorPulseControlErrorCodes.OperationCancelled)
             ? ControlMessageText.Describe(code, selected.Text) : message;
         await error.WriteLineAsync(human).ConfigureAwait(false);
     }

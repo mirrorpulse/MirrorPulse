@@ -281,6 +281,24 @@ public sealed class MirrorPulseCliApplicationTests
     }
 
     [TestMethod]
+    public async Task HumanWaitFailuresPreserveBackgroundWorkWarningInEveryLanguage()
+    {
+        foreach (var language in ProductText.Languages)
+        {
+            var text = ProductText.Select(language.Value, []);
+            foreach (bool cancel in new[] { true, false })
+            {
+                using var error = new StringWriter();
+                int result = await MirrorPulseCliApplication.RunAsync(
+                    ["--language", language.Value, "--timeout", "0.1", "status"], TextWriter.Null, error,
+                    new WaitingHost(), () => true, new CancellationToken(cancel));
+                Assert.AreEqual(cancel ? 10 : 4, result);
+                Assert.AreEqual(text.Get(cancel ? "Error.Cancelled" : "Error.Timeout"), error.ToString().Trim());
+            }
+        }
+    }
+
+    [TestMethod]
     public async Task CallerCancellationStillWritesOneSafeError()
     {
         using var error = new StringWriter();

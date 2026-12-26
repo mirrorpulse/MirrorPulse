@@ -307,10 +307,10 @@
     <value>تحقق من تثبيت مضيف %ProductName%.</value>
   </data>
   <data name="Error.Timeout" xml:space="preserve">
-    <value>انتهت مهلة الطلب.</value>
+    <value>انتهت مهلة الطلب. قد تستمر العمليات في الخلفية. تحقق من حالتها قبل إعادة المحاولة.</value>
   </data>
   <data name="Error.Cancelled" xml:space="preserve">
-    <value>أُلغي الطلب. تحقق من حالة المهام المنفصلة.</value>
+    <value>أُلغي الطلب. قد تستمر العمليات في الخلفية. تحقق من حالتها قبل إعادة المحاولة.</value>
   </data>
   <data name="Error.Busy" xml:space="preserve">
     <value>هناك عملية جارية. حاول مجددًا بعد قليل.</value>
