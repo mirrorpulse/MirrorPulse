@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$Long
     [ValidateSet('Reject','Cancel')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
     [string]$NoticePath,
+    [ValidateRange(1,50)][int]$NoticeCount = 1,
     [ValidateSet('Observe','Retry')][string]$SettingsRecovery,
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES')][string]$CurrentLanguage = 'en-US',
     [ValidateSet('en-US','zh-CN','ar-SA','fr-FR','ru-RU','es-ES','System')][string]$SetDisplayLanguage,
@@ -228,7 +229,7 @@ namespace MirrorPulse.Acceptance
         return
     }
 
-    if ($NoticePath) {
+    for ($notice = 0; $NoticePath -and $notice -lt $NoticeCount; $notice++) {
         $pathLabel = if ($CurrentLanguage -ceq 'ar-SA') { [string][char]0x2066 + $NoticePath + [char]0x2069 } else { $NoticePath }
         $expected = (Get-LocalizedLabel 'Notice.Body') -f $pathLabel
         foreach ($name in @((Get-LocalizedLabel 'Notice.Title'), $expected, (Get-LocalizedLabel 'Notice.Later'))) {
@@ -243,6 +244,10 @@ namespace MirrorPulse.Acceptance
         }
         Invoke-ButtonByName (Get-LocalizedLabel 'Notice.Open')
         $until = [DateTime]::UtcNow.AddSeconds(20)
+        while ($window.FindFirst($tree, $condition)) {
+            if ([DateTime]::UtcNow -ge $until) { throw 'The opened conflict notice did not close.' }
+            Start-Sleep -Milliseconds 75
+        }
         do {
             $title = Wait-NavigationControl 'ConflictTitle'
             if ($title.Current.Name -ceq $pathLabel) { break }

@@ -400,7 +400,41 @@ function Get-DeploymentSite($HostFolder, [string]$Site) {
     } finally { $stream.Dispose() }
 }
 
-function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [string]$SourcePath) {
+function Assert-ConflictMember($Edition, $Original, [switch]$Disabled) {
+    if (!$Original.memberId -or !$Original.actualParentMemberId -or !$Original.rootId -or
+        !$Original.nativeItemId -or !$Original.relativePath -or $Original.isDirectory -ne $false) {
+        throw 'The original first-use member lacks a file identity.'
+    }
+    $observed = Invoke-EditionCli $Edition @('--no-start','namespace','member','inspect',$Original.relativePath)
+    if ($observed.memberId -cne $Original.memberId -or $observed.actualParentMemberId -cne $Original.actualParentMemberId -or
+        $observed.rootId -cne $Original.rootId -or $observed.relativePath -cne $Original.relativePath -or
+        $observed.isDirectory -ne $false -or ($observed.nativeItemId -and $observed.nativeItemId -cne $Original.nativeItemId)) {
+        throw 'The conflict no longer belongs to the original file and parent.'
+    }
+    if (!$Disabled -and (!$observed.nativeItemId -or $observed.contentAvailability -cne 'FullyAvailable')) {
+        throw 'The reconnected file did not retain its original resident placeholder.'
+    }
+    return [bool]$observed.nativeItemId
+}
+
+function Get-FirstUseConflictSnapshots($List, [string]$Instance, $Member) {
+    # A single conditional rejection retains a separate conflict for every
+    # coalesced journal member. This isolated deployment has only one file.
+    if (!$List.items.Count -or $List.nextCursor) { return }
+    $snapshots = @{}
+    foreach ($row in $List.items) {
+        if (!$row.relativePath -or $row.instanceId -cne $Instance -or $row.rootId -cne $Member.rootId -or
+            $row.relativePath.Replace('\','/') -cne $Member.relativePath.Replace('\','/') -or
+            $row.source -cne 'Upload' -or $row.reason -cne 'StaleRemoteRevision' -or $row.status -cne 'Pending' -or
+            !$row.enabled -or !$row.snapshot -or !$row.localRevision -or !$row.remoteRevision -or
+            $row.localRevision -cne $List.items[0].localRevision -or $row.remoteRevision -cne $List.items[0].remoteRevision -or
+            !$row.conflictId -or $snapshots.ContainsKey($row.conflictId)) { return }
+        $snapshots[$row.conflictId] = $row.snapshot
+    }
+    return $snapshots
+}
+
+function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [string]$SourcePath, $OriginalMember) {
     $evidence.phase = 'Queue a disabled Local edit for conflict review'
     $baseline = 'Edited from the standard sync folder'
     if (!$Instance -or [IO.File]::ReadAllText($LocalPath) -cne $baseline -or [IO.File]::ReadAllText($SourcePath) -cne $baseline) {
@@ -423,9 +457,10 @@ function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [
         if ([DateTime]::UtcNow -ge $until) { throw 'No local edit was queued while disabled.' }
     } while ($status.pendingUploads -lt 1)
     if ([IO.File]::ReadAllText($SourcePath) -cne $baseline) { throw 'The disabled edit reached the source.' }
+    $evidence.conflictReview = @{ disabledPending=$status.pendingUploads }
+    $evidence.conflictReview.disabledHasNativeIdentity = Assert-ConflictMember $Edition $OriginalMember -Disabled
     $evidence.phase = 'Reconnect signed Local after divergent edits'
     [IO.File]::WriteAllText($SourcePath, 'Independent source review')
-    $evidence.conflictReview = @{ disabledPending=$status.pendingUploads }
     $attempt = [DateTimeOffset]::UtcNow
     try {
         $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Instance)
@@ -465,17 +500,20 @@ function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [
         $evidence.phase = 'List conflicts after the Local reconnect'
         $list = Invoke-EditionCli $Edition @('--no-start','conflict','list')
         $evidence.conflictReview.count = @($list.items).Count
-        $matchesForFile = @($list.items | Where-Object {
-            $_.instanceId -ceq $Instance -and $_.source -ceq 'Upload' -and $_.reason -ceq 'StaleRemoteRevision' -and
-            $_.relativePath.Replace('\','/').EndsWith('/first-file.txt',[StringComparison]::Ordinal)
-        })
-        if ($matchesForFile.Count -eq 1) {
+        $evidence.conflictReview.staleUploads = @($list.items | Where-Object { $_.source -ceq 'Upload' -and $_.reason -ceq 'StaleRemoteRevision' }).Count
+        $evidence.conflictReview.versioned = @($list.items | Where-Object { $_.localRevision -and $_.remoteRevision }).Count
+        $evidence.conflictReview.sameRoot = @($list.items | Where-Object { $_.instanceId -ceq $Instance -and $_.rootId -ceq $OriginalMember.rootId }).Count
+        $snapshots = Get-FirstUseConflictSnapshots $list $Instance $OriginalMember
+        if ($snapshots) {
             $evidence.phase = 'Inspect the rejected upload and its available actions'
-            $detail = Invoke-EditionCli $Edition @('--no-start','conflict','show','--conflict-id',$matchesForFile[0].conflictId)
+            $selected = $list.items[0].conflictId
+            $detail = Invoke-EditionCli $Edition @('--no-start','conflict','show','--conflict-id',$selected)
             $evidence.conflictReview.actions = @($detail.actions | Where-Object { $_ -cin 'Retry','DeleteLocal','DeleteRemote' })
-            if ($detail.snapshot -and $detail.localRevision -and $detail.remoteRevision -and
+            if ($detail.conflictId -ceq $selected -and $detail.snapshot -ceq $snapshots[$selected] -and
+                $detail.localRevision -and $detail.remoteRevision -and
                 $detail.actions -ccontains 'Retry' -and $detail.actions -ccontains 'DeleteLocal' -and $detail.actions -ccontains 'DeleteRemote') {
-                return @{ detail=$detail; local=$LocalPath; source=$SourcePath }
+                $evidence.conflictReview.originalIdentityVerified = Assert-ConflictMember $Edition $OriginalMember
+                return @{ detail=$detail; local=$LocalPath; source=$SourcePath; member=$OriginalMember; snapshots=$snapshots }
             }
         }
     } while ([DateTime]::UtcNow -lt $until)
@@ -492,7 +530,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         $options = @(if ($check) { '-VerifyDisplayLanguage' })
         if ($Review) {
             $evidence.phase = "Open the pending conflict from its $current notification"
-            $options += @('-NoticePath', $Review.detail.relativePath)
+            $options += @('-NoticePath', $Review.detail.relativePath, '-NoticeCount', $Review.snapshots.Count)
         }
         $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId `
             -CurrentLanguage $current -SetDisplayLanguage $next @options
@@ -533,6 +571,14 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
                 }
                 $observation.cancelledActions += $action
             }
+            $observation.originalIdentityVerified = Assert-ConflictMember $Edition $Review.member
+            $page = Invoke-EditionCli $Edition @('--no-start','conflict','list')
+            $remaining = Get-FirstUseConflictSnapshots $page $original.instanceId $Review.member
+            if (!$remaining -or $remaining.Count -ne $Review.snapshots.Count) { throw 'The pending upload set changed during review.' }
+            foreach ($id in $Review.snapshots.Keys) {
+                if ($remaining[$id] -cne $Review.snapshots[$id]) { throw 'Review changed a pending upload snapshot.' }
+            }
+            $observation.verifiedSnapshots = $remaining.Count
         }
         $evidence.displayLanguages += $observation
         Stop-EditionFromWindow $Edition -CurrentLanguage $current
@@ -1538,7 +1584,7 @@ $directProfile
     if ($VerifyDesktopLanguages) {
         $review = $null
         if ($StandardAdapterBundleDirectory) {
-            $review = New-FirstUseConflict $standard $final.instances[0].instanceId $firstFile $originalFile
+            $review = New-FirstUseConflict $standard $final.instances[0].instanceId $firstFile $originalFile $before
         }
         Verify-EditionDisplayLanguages $standard $review
     }
