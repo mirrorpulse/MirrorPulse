@@ -296,7 +296,8 @@ function Wait-EditionReady($Edition, [DateTime]$Deadline, [switch]$WaitForAdmiss
                 # Keep the original deadline and require Running from this PID.
                 $view = @(Invoke-EditionCli $Edition @('--no-start','root','list'))
                 $health = Invoke-EditionCli $Edition @('--no-start','status')
-                $evidence.localeRecovery = @{
+                $observation = if ($Edition -eq $custom) { 'upgradeRecovery' } else { 'localeRecovery' }
+                $evidence[$observation] = @{
                     state=$observed.state; namespaceReady=$view.namespaceReady; recoveryCode=$view.namespaceRecoveryCode
                     backgroundFailureCount=@($health.backgroundFailures | Where-Object { $_ }).Count
                     workerPhase=$health.instances.phase; workerError=$health.instances.lastErrorCode
@@ -1477,8 +1478,10 @@ $directProfile
         # The upgraded Host reopens the complete retained history, including all soak cycles.
         # Bound cold startup like a recovery restart, then verify the live owner independently.
         $upgradeStartup = [Diagnostics.Stopwatch]::StartNew()
+        $upgradeDeadline = [DateTime]::UtcNow.AddSeconds(120)
         $null = Invoke-EditionCli $custom @('--timeout','120','status')
-        $custom.HostId = Get-EditionHost $custom
+        $custom.HostId = Wait-EditionReady $custom $upgradeDeadline -WaitForAdmission
+        if ([DateTime]::UtcNow -ge $upgradeDeadline) { throw 'The upgraded Host exceeded its startup deadline.' }
         $evidence.upgradeStartupSeconds = $upgradeStartup.Elapsed.TotalSeconds
         $custom.WindowId = Start-EditionWindow $custom
         Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
