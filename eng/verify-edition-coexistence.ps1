@@ -382,6 +382,24 @@ function Assert-SignedFormLanguage($Archive, $Labels, $Presentation) {
     return $nodes.Count
 }
 
+function Get-DeploymentSite($HostFolder, [string]$Site) {
+    if ($Site -cnotmatch '\A(Core|CloudFiles|Host):06([0-9A-F]{6}):([0-9A-F]{8})\z') { return }
+    $module = if ($Matches[1] -ceq 'CloudFiles') { 'CloudFiles.CfSharp' } else { $Matches[1] }
+    $row = [Convert]::ToInt32($Matches[2], 16)
+    $offset = $Matches[3]
+    $stream = [IO.File]::OpenRead((Join-Path $HostFolder "MirrorPulse.$module.dll"))
+    try {
+        $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
+        try {
+            $metadata = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+            if ($row -lt 1 -or $row -gt $metadata.MethodDefinitions.Count) { return }
+            $method = $metadata.GetMethodDefinition([Reflection.Metadata.Ecma335.MetadataTokens]::MethodDefinitionHandle($row))
+            $type = $metadata.GetTypeDefinition($method.GetDeclaringType())
+            return @{ type=$metadata.GetString($type.Name); method=$metadata.GetString($method.Name); il=$offset }
+        } finally { $pe.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [string]$SourcePath) {
     $evidence.phase = 'Queue a disabled Local edit for conflict review'
     $baseline = 'Edited from the standard sync folder'
@@ -425,6 +443,9 @@ function New-FirstUseConflict($Edition, [string]$Instance, [string]$LocalPath, [
                         'PublicIdentity','Descriptor','Parent','Catalog','Argument','Other') {
                     $evidence.conflictReview.stage = $entry.Fields.deploymentStage
                     $evidence.conflictReview.check = $entry.Fields.deploymentCheck
+                    try {
+                        $evidence.conflictReview.site = Get-DeploymentSite (Join-Path $Edition.Installed.InstallLocation 'host') $entry.Fields.deploymentSite
+                    } catch { $evidence.conflictReview.siteUnavailable = $true }
                 }
             }
         }

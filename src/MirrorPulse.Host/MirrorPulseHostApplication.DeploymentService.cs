@@ -136,7 +136,8 @@ public sealed partial class MirrorPulseHostApplication
                     using var log = new LocalRollingLogWriter(Path.Combine(owner._paths.DataRootPath, "logs", "deployments"));
                     await log.WriteAsync(new LogEntry(LogLevel.Error, "host", "DeploymentTransitionFailed", DateTimeOffset.UtcNow,
                         [new("instanceId", instanceId.Value.ToString("D")), new("deploymentStage", stage),
-                            new("deploymentCheck", FailedCheck(error)), new("failureCategory", SafeDiagnosticPolicy.ClassifyFailure(error))]),
+                            new("deploymentCheck", FailedCheck(error)), new("failureCategory", SafeDiagnosticPolicy.ClassifyFailure(error)),
+                            new("deploymentSite", ProductSite(error))]),
                         token).ConfigureAwait(false);
                 }
                 catch (Exception logError) when (logError is not OutOfMemoryException)
@@ -145,6 +146,24 @@ public sealed partial class MirrorPulseHostApplication
                 }
                 throw;
             }
+        }
+
+        // Only report a method definition and IL offset in our own binaries. No paths,
+        // method arguments, exception text, third-party symbols or stack strings.
+        private static string ProductSite(Exception error)
+        {
+            foreach (var frame in new System.Diagnostics.StackTrace(error, false).GetFrames())
+            {
+                var method = frame.GetMethod();
+                if (method is null) continue;
+                var assembly = method.Module.Assembly;
+                string? module = assembly == typeof(MirrorPulseProductCatalog).Assembly ? "Core" :
+                    assembly == typeof(CloudFiles.CfSharp.MirrorPulseCloudHostSession).Assembly ? "CloudFiles" :
+                    assembly == typeof(DeploymentService).Assembly ? "Host" : null;
+                if (module is not null)
+                    return FormattableString.Invariant($"{module}:{method.MetadataToken:X8}:{frame.GetILOffset():X8}");
+            }
+            return "Unknown";
         }
 
         private static string FailedCheck(Exception error) => error.Message switch

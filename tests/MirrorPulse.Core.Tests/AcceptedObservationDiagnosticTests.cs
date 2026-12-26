@@ -15,9 +15,11 @@ public sealed class AcceptedObservationDiagnosticTests
         {
             var safe = SafeDiagnosticPolicy.Sanitize(new LogEntry(LogLevel.Error, "host", "DeploymentTransitionFailed",
                 DateTimeOffset.UtcNow, [new("deploymentStage", valid ? "RefreshRoot" : "RefreshRoot/private"),
-                    new("deploymentCheck", valid ? "MemberBinding" : "secret"), new("message", "private")]));
+                    new("deploymentCheck", valid ? "MemberBinding" : "secret"), new("message", "private"),
+                    new("deploymentSite", valid ? "CloudFiles:0600A321:000004AF" : "Core:06000001:00000001/private")]));
             Assert.AreEqual("DeploymentTransitionFailed", safe.Code);
-            Assert.AreEqual(valid ? "1" : "3", safe.Fields["omittedFieldCount"]);
+            Assert.AreEqual(valid ? "1" : "4", safe.Fields["omittedFieldCount"]);
+            Assert.AreEqual(valid ? "CloudFiles:0600A321:000004AF" : null, safe.Fields.GetValueOrDefault("deploymentSite"));
             Assert.AreEqual(valid ? "RefreshRoot" : null, safe.Fields.GetValueOrDefault("deploymentStage"));
             Assert.AreEqual(valid ? "MemberBinding" : null, safe.Fields.GetValueOrDefault("deploymentCheck"));
             Assert.IsFalse(JsonSerializer.Serialize(safe).Contains("private", StringComparison.Ordinal));

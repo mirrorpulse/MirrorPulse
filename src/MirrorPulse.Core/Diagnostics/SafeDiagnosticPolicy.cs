@@ -140,6 +140,8 @@ public static class SafeDiagnosticPolicy
             string? accepted = name switch
             {
                 "deploymentStage" => value is "StopWorker" or "RefreshRoot" or "StartWorker" or "DrainJournal" ? value : null,
+                "deploymentSite" => value.Length <= 28 && System.Text.RegularExpressions.Regex.IsMatch(value,
+                    @"\A(Core|CloudFiles|Host):06[0-9A-F]{6}:[0-9A-F]{8}\z") ? value : null,
                 "deploymentCheck" => value is "MemberBinding" or "Anchor" or "RootLayout" or "Inventory" or "Placeholder" or
                     "PublicIdentity" or "Descriptor" or "Parent" or "Catalog" or "Argument" or "Other" ? value : null,
                 "operationId" or "instanceId" or "rootId" or "diagnosticId" or "correlationId" or "workerSessionId" or "planId" or "commandId" =>
