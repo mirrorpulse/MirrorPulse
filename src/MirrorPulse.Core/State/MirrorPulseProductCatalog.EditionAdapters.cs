@@ -34,9 +34,10 @@ public sealed partial class MirrorPulseProductCatalog
             if (await HasEditionReceiptAsync(digest, cancellationToken).ConfigureAwait(false))
                 continue;
 
+            using var publication = new AdapterPublication(installationRoot);
             SignedProcessAdapterInstallation payload = await SignedProcessAdapterInstaller.InstallAsync(
                 path, path + ".signature.json", installationRoot, runtimeIdentifier, trustedKey, signer,
-                cancellationToken).ConfigureAwait(false);
+                null, cancellationToken, publication.Begin).ConfigureAwait(false);
             bool retained = false;
             try
             {

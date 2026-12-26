@@ -91,16 +91,17 @@ public sealed partial class MirrorPulseProductCatalog
         RSA trustedKey, string trustedSigner, AdapterUpdateBinding? update, CancellationToken cancellationToken,
         Guid? operationId = null, Action? beginCommit = null)
     {
+        using var publication = new AdapterPublication(installationRoot);
         SignedProcessAdapterInstallation installation = await SignedProcessAdapterInstaller.InstallAsync(
             packagePath, signaturePath, installationRoot, runtimeIdentifier, trustedKey,
-            trustedSigner, update?.Identity, cancellationToken).ConfigureAwait(false);
+            trustedSigner, update?.Identity, cancellationToken, publication.Begin).ConfigureAwait(false);
         return await RecordInstallationAsync(installation, packagePath, update, operationId, beginCommit,
             null, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<InstalledAdapter> RecordInstallationAsync(SignedProcessAdapterInstallation installation,
         string packagePath, AdapterUpdateBinding? update, Guid? operationId, Action? beginCommit,
-        string? publisherKey, CancellationToken cancellationToken)
+        AdapterPublisher? publisher, CancellationToken cancellationToken)
     {
         try
         {
@@ -108,7 +109,11 @@ public sealed partial class MirrorPulseProductCatalog
                 installation.InstallationDirectory, installation.PackageSha256,
                 update?.Source ?? AdapterInstallSource.LocalFile, update?.SourceReference ?? Path.GetFullPath(packagePath), true,
                 DateTimeOffset.UtcNow, AdapterLifecycleState.Installed)
-            { SignedInventory = installation.SignedInventory, PublisherKeySha256 = publisherKey };
+            {
+                SignedInventory = installation.SignedInventory,
+                PublisherKeySha256 = publisher?.KeySha256,
+                PublisherSigner = publisher?.Signer,
+            };
             beginCommit?.Invoke();
             await AddInstallationAsync(adapter, update, cancellationToken, operationId: operationId).ConfigureAwait(false);
             return adapter;

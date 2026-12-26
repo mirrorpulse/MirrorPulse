@@ -117,7 +117,7 @@ public static class SignedProcessAdapterInstaller
     internal static async Task<SignedProcessAdapterInstallation> InstallAsync(
         string packagePath, string signaturePath, string installationRoot, string runtimeIdentifier,
         RSA trustedKey, string trustedSigner, AdapterPackageIdentity? expectedIdentity,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<Guid>? beginPublication = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(signaturePath);
@@ -134,7 +134,7 @@ public static class SignedProcessAdapterInstaller
         using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true);
         var verified = await VerifyAsync(packageStream, archive, signaturePath, runtimeIdentifier, trustedKey,
             trustedSigner, expectedIdentity, cancellationToken).ConfigureAwait(false);
-        return await PublishAsync(archive, verified, installationRoot, runtimeIdentifier, cancellationToken).ConfigureAwait(false);
+        return await PublishAsync(archive, verified, installationRoot, runtimeIdentifier, cancellationToken, beginPublication?.Invoke()).ConfigureAwait(false);
     }
 
     internal sealed record VerifiedPackage(AdapterManifest Manifest, string Signer, Sha256Digest Digest, Sha256Digest Inventory);
@@ -260,14 +260,17 @@ public static class SignedProcessAdapterInstaller
     }
 
     internal static async Task<SignedProcessAdapterInstallation> PublishAsync(ZipArchive archive, VerifiedPackage verified,
-        string installationRoot, string runtimeIdentifier, CancellationToken cancellationToken)
+        string installationRoot, string runtimeIdentifier, CancellationToken cancellationToken, Guid? publicationId = null)
     {
         AdapterManifest manifest = verified.Manifest;
         string entrypoint = manifest.Entrypoints[runtimeIdentifier];
         string rootDirectory = Path.GetFullPath(installationRoot);
         Directory.CreateDirectory(rootDirectory);
-        string stagedDirectory = Path.Combine(rootDirectory, $".staging-{Guid.NewGuid():N}");
-        string installedDirectory = Path.Combine(rootDirectory, Guid.NewGuid().ToString("N"));
+        string leaf = (publicationId ?? Guid.NewGuid()).ToString("N");
+        string stagedDirectory = Path.Combine(rootDirectory, $".staging-{leaf}");
+        string installedDirectory = Path.Combine(rootDirectory, leaf);
+        if (Directory.Exists(stagedDirectory) || Directory.Exists(installedDirectory))
+            throw new IOException("Adapter publication directory already exists.");
         try
         {
             Directory.CreateDirectory(stagedDirectory);

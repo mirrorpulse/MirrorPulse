@@ -121,9 +121,14 @@ internal sealed class AdapterPublisherTrust(string dataRoot, string edition)
         if (installation.PublisherKeySha256 is null) return start();
         lock (_sync)
         {
-            var identity = Find(installation.AdapterId.Value)?.Identity;
-            if (identity?.KeySha256 != installation.PublisherKeySha256 || identity.Publisher != installation.Publisher)
+            var grant = Find(installation.AdapterId.Value);
+            if (grant is null || grant.Identity.KeySha256 != installation.PublisherKeySha256 ||
+                grant.Identity.Publisher != installation.Publisher || grant.Identity.Signer != installation.PublisherSigner)
                 throw new UnauthorizedAccessException("The Adapter publisher is no longer trusted.");
+            ValidateScope(grant.Identity);
+            using var key = Import(grant.PublicKey);
+            if (Fingerprint(key) != installation.PublisherKeySha256)
+                throw new UnauthorizedAccessException("The Adapter public key has changed.");
             return start();
         }
     }

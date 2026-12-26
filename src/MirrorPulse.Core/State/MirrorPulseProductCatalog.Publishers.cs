@@ -111,9 +111,10 @@ public sealed partial class MirrorPulseProductCatalog
             null, update?.Identity, token).ConfigureAwait(false);
         if (expectedDigest is not null && review.PackageSha256 != expectedDigest)
             throw new InvalidDataException("The Adapter package changed after review.");
+        using var publication = new AdapterPublication(installationRoot);
         var installation = await SignedProcessAdapterInstaller.PublishAsync(archive, verified, installationRoot,
-            runtimeIdentifier, token).ConfigureAwait(false);
+            runtimeIdentifier, token, publication.Begin()).ConfigureAwait(false);
         return await RecordInstallationAsync(installation, packagePath, update, operationId, beginCommit,
-            review.Official ? null : review.Identity.KeySha256, token).ConfigureAwait(false);
+            review.Official ? null : review.Identity, token).ConfigureAwait(false);
     }
 }

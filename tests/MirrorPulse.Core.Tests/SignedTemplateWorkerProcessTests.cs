@@ -26,12 +26,21 @@ public sealed class SignedTemplateWorkerProcessTests
         string runtime = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
         try
         {
-            using RSA publisher = official ? MirrorPulseOfficialAdapterTrust.CreatePublicKey() : RSA.Create();
-            if (!official) publisher.ImportFromPem(await File.ReadAllTextAsync(publicKey!));
             await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
+            if (!official)
+            {
+                // Only the disposable catalog of the isolated build fixture trusts this test key.
+                string pem = await File.ReadAllTextAsync(publicKey!);
+                using RSA publisher = AdapterPublisherTrust.Import(pem);
+                var review = await catalog.ReviewAdapterAsync(package!, runtime, pem, CancellationToken.None);
+                Assert.IsFalse(review.Trusted);
+                Assert.IsTrue(review.Identity.Signer is "MirrorPulse Dry Run" || review.Identity.Signer == review.Identity.Publisher);
+                await catalog.TrustAdapterPublisherAsync(package!, runtime, pem, review,
+                    AdapterPublisherTrust.Fingerprint(publisher), CancellationToken.None);
+            }
             InstalledAdapter installed = await catalog.InstallSignedAdapterAsync(package!, package! + ".signature.json",
-                Path.Combine(directory, "installed"), runtime, publisher,
-                official ? MirrorPulseOfficialAdapterTrust.Signer : "MirrorPulse Dry Run");
+                Path.Combine(directory, "installed"), runtime);
+            Assert.AreEqual(!official, installed.PublisherKeySha256 is not null);
             Assert.IsTrue(installed.IsSigned);
             Assert.AreEqual(2, installed.Manifest.Protocol.Minimum);
             Assert.AreEqual(2, installed.Manifest.Protocol.Maximum);

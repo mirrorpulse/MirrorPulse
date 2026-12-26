@@ -73,6 +73,9 @@ public sealed record InstalledAdapter
     [System.Text.Json.Serialization.JsonInclude]
     public string? PublisherKeySha256 { get; internal init; }
 
+    [System.Text.Json.Serialization.JsonInclude]
+    public string? PublisherSigner { get; internal init; }
+
     public DateTimeOffset InstalledAt { get; }
 
     public AdapterLifecycleState LifecycleState { get; }

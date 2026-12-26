@@ -6,7 +6,7 @@ namespace MirrorPulse.Core.State;
 
 public sealed partial class MirrorPulseProductCatalog
 {
-    /// <summary>Resume only committed removals. A busy payload remains queued for the next startup.</summary>
+    /// <summary>Recover interrupted publications at startup and resume committed removals.</summary>
     public async Task<int> RecoverInstallationCleanupAsync(string installationRoot,
         InstallId? selected = null, CancellationToken cancellationToken = default)
     {
@@ -19,9 +19,9 @@ public sealed partial class MirrorPulseProductCatalog
             await using var command = _connection.CreateCommand();
             command.CommandText = "SELECT payload FROM adapter_topology WHERE id = 1;";
             var raw = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-            if (raw is null) return 0;
-            var current = DeserializeTopology(raw);
-            int pending = 0;
+            var current = raw is null ? new MirrorPulseAdapterTopology([], [], []) : DeserializeTopology(raw);
+            int pending = selected is null
+                ? AdapterPublication.Recover(installationRoot, current.Installations, cancellationToken) : 0;
             string cursor = "";
             while (true)
             {

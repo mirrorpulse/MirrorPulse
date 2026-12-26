@@ -215,6 +215,36 @@ public sealed class SignedThirdPartyPackageTests
         }
     }
 
+    private static async Task VerifyInterruptedPublicationAsync(MirrorPulseProductCatalog catalog, string root,
+        InstalledAdapter committed, CancellationToken token)
+    {
+        void LeaveReceipt(Guid id) => File.WriteAllBytes(Path.Combine(root, $".publishing-{id:N}"), id.ToByteArray());
+        LeaveReceipt(Guid.ParseExact(Path.GetFileName(committed.InstallationDirectory), "N"));
+        var partial = Guid.NewGuid();
+        var promoted = Guid.NewGuid();
+        LeaveReceipt(partial);
+        LeaveReceipt(promoted);
+        string[] incomplete = [$".staging-{partial:N}", promoted.ToString("N")];
+        foreach (string name in incomplete)
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, name)).FullName, "content"), name);
+        var foreign = Directory.CreateDirectory(Path.Combine(root, $".staging-{Guid.NewGuid():N}"));
+        using (var active = new AdapterPublication(root))
+        {
+            string staging = Directory.CreateDirectory(Path.Combine(root, $".staging-{active.Begin():N}")).FullName;
+            Assert.AreEqual(1, await catalog.RecoverInstallationCleanupAsync(root, cancellationToken: token));
+            Assert.IsTrue(Directory.Exists(staging));
+        }
+        Assert.AreEqual(0, await catalog.RecoverInstallationCleanupAsync(root, cancellationToken: token));
+        Assert.IsTrue(Directory.Exists(committed.InstallationDirectory));
+        Assert.IsTrue(Directory.Exists(foreign.FullName));
+        foreach (string name in incomplete)
+        {
+            Assert.IsFalse(Directory.Exists(Path.Combine(root, name)));
+            Assert.AreEqual(name, File.ReadAllText(Path.Combine(root, ".interrupted-" + name, "content")));
+        }
+        Assert.AreEqual(committed.InstallId, (await catalog.ReadAdapterTopologyAsync(token)).Installations.Single().InstallId);
+    }
+
     private static async Task VerifyScopedPublisherLifecycleAsync(string root, string path, PackageFileManifest inventory, RSA publisher)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -257,9 +287,24 @@ public sealed class SignedThirdPartyPackageTests
         var retained = (await reopened.ReadAdapterTopologyAsync(token)).Installations.Single();
         Assert.AreEqual(pin, retained.PublisherKeySha256);
         Assert.IsTrue(reopened.PublisherTrust.WhileTrusted(retained, () => true));
+        await VerifyInterruptedPublicationAsync(reopened, destination, retained, token);
         string id = retained.AdapterId.Value;
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => reopened.RevokeAdapterPublisherAsync(id, new string('A', 64), token));
         using var replacement = RSA.Create(2048);
+        Assert.AreEqual(reviewed.Identity.Signer, retained.PublisherSigner);
+        var policyFile = Path.Combine(paths.DataRootPath, "state", "adapter-publishers.json");
+        var original = await File.ReadAllTextAsync(policyFile, token);
+        var altered = System.Text.Json.Nodes.JsonNode.Parse(original)!;
+        var grant = altered["Grants"]![0]!;
+        grant["PublicKey"] = replacement.ExportSubjectPublicKeyInfoPem();
+        await File.WriteAllTextAsync(policyFile, altered.ToJsonString(), token);
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => reopened.PublisherTrust.WhileTrusted(retained, () => true));
+        grant["PublicKey"] = pem;
+        grant["Identity"]!["Signer"] = "Other signer";
+        await File.WriteAllTextAsync(policyFile, altered.ToJsonString(), token);
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => reopened.PublisherTrust.WhileTrusted(retained, () => true));
+        await File.WriteAllTextAsync(policyFile, original, token);
+        Assert.ThrowsExactly<InvalidDataException>(() => new AdapterPublisherTrust(paths.DataRootPath, "other").List());
         var replacementIdentity = reviewed.Identity with { KeySha256 = AdapterPublisherTrust.Fingerprint(replacement) };
         string rotated = Path.Combine(root, "rotated.mpadapter");
         File.Copy(path, rotated);
