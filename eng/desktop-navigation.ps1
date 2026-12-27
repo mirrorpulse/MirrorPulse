@@ -27,11 +27,14 @@ function Assert-Navigation {
                 Write-Host "Shell namespace: $(@($shell.NameSpace(0).Items() | Where-Object {$_.Path -eq (Split-Path $Folder)}).Count)"
             }
             $fileSeen=@($list | Where-Object {$_.Current.Name -in 'sample','sample.txt'}).Count
-            if($fileSeen -and ($i -eq 12 -or $rootSeen)){
+            $namespace=@($shell.NameSpace(0).Items() | Where-Object {$_.Path -eq (Split-Path $Folder)})
+            if($fileSeen -and $namespace.Count -eq 1 -and $i -ge 5){
+                foreach($node in $named){
+                    $box=$node.Current.BoundingRectangle
+                    Write-Host "Control $($node.Current.ControlType.ProgrammaticName) pos=$($box.Left - $frame.Current.BoundingRectangle.Left),$($box.Top - $frame.Current.BoundingRectangle.Top)"
+                }
                 & "$PSScriptRoot/desktop-view.ps1" $frame.Current.NativeWindowHandle $owner.Id
-            }
-            if($rootSeen -and $fileSeen){
-                Write-Host "Explorer PID=$($owner.Id) navigation=$rootSeen file=$fileSeen"
+                Write-Host "Explorer PID=$($owner.Id) namespace=$($namespace.Count) tree=$rootSeen file=$fileSeen. Inspect captured navigation pane."
                 return $owner.Id
             }
         }

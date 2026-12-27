@@ -1,13 +1,37 @@
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class DesktopMsi {
+    [DllImport("msi.dll",CharSet=CharSet.Unicode)]
+    static extern uint MsiEnumRelatedProducts(string code,uint reserved,uint index,StringBuilder product);
+    [DllImport("msi.dll",CharSet=CharSet.Unicode)]
+    static extern uint MsiGetProductInfoEx(string product,string sid,uint context,string name,StringBuilder value,ref uint size);
+    public static string Version() {
+        var product=new StringBuilder(39);
+        const string upgrade="{502C1511-C744-4EE7-909C-AE530EA88C78}";
+        uint result=MsiEnumRelatedProducts(upgrade,0,0,product);
+        if(result==259)return null;
+        if(result!=0)throw new Exception("Related products "+result);
+        var version=new StringBuilder(64);
+        uint size=64;
+        result=MsiGetProductInfoEx(product.ToString(),null,2,"VersionString",version,ref size);
+        if(result!=0)throw new Exception("Current user unmanaged install "+result);
+        if(MsiEnumRelatedProducts(upgrade,0,1,product)!=259)throw new Exception("Duplicate product registration");
+        return version.ToString();
+    }
+}
+'@
 function Invoke-MsiTransaction([string]$Verb,[string]$Name,[string]$Expected){
     $p=Start-Process msiexec.exe -ArgumentList "/$Verb artifacts\$Name.msi /qn /norestart /L*v artifacts\$Name-$Verb.log" -Wait -PassThru
     if($p.ExitCode){throw "$Verb $Name failed $($p.ExitCode)"}
-    $rows=@(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'MirrorPulse Desktop Test')
+    $version=[DesktopMsi]::Version()
     if($Verb -eq 'x'){
-        if($rows.Count -or (Test-Path "$install\mp.exe")){throw 'Per-user removal incomplete'}
-    }elseif($rows.Count -ne 1 -or $rows[0].DisplayVersion -ne $Expected -or (Get-Content "$install\revision.txt") -ne $Expected){
-        throw "Per-user registration mismatch $($rows.DisplayVersion)"
+        if($version -or (Test-Path "$install\mp.exe")){throw 'Per-user removal incomplete'}
+    }elseif($version -ne $Expected -or (Get-Content "$install\revision.txt") -ne $Expected){
+        throw "Per-user registration mismatch $version"
     }
-    Write-Host "MSI $Verb $Name HKCU=$($rows.Count) version=$($rows.DisplayVersion)"
+    Write-Host "MSI $Verb $Name user-unmanaged version=$version"
 }
 function Stop-DesktopFixture {
     if(!$app.HasExited){
