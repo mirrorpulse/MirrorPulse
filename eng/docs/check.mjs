@@ -1,3 +1,4 @@
+import { join, relative } from 'node:path'
 import { readFileSync, readdirSync, lstatSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -20,22 +21,19 @@ for (const language of ['en', 'zh', 'ar', 'fr', 'es', 'ru']) {
         expected.add(key)
         const html = read(key).toString()
         assert(
-            html.includes('<h1>') &&
+            html.includes('<h1 ') &&
                 html.includes(
                     'dir="' + (language === 'ar' ? 'rtl' : 'ltr') + '"',
                 ),
         )
-        const index = JSON.parse(
-            html.match(/id="sections">([^<]+)<\/script>/)[1],
+        assert(
+            html.includes('public/main.js') && html.includes('public/main.css'),
         )
-        assert(index.length >= 3 && html.includes('type="search"'))
-        for (const section of index) {
-            const [page, anchor] = section.href.split('#')
-            assert(page.startsWith('/mp/' + language + '/'))
-            const target = read(page.slice(4) + 'index.html').toString()
-            if (anchor)
-                assert(target.includes('id="' + anchor + '"'), section.href)
-        }
+        assert(
+            html.includes(
+                'href="https://mirrorpulse.github.io/' + language + '/"',
+            ),
+        )
         for (const lang of manifest.languages)
             assert(html.includes('href="/mp/' + lang + '/' + path + '"'))
     }
@@ -50,11 +48,32 @@ for (const { version } of manifest.releases) {
     ))
         expected.add('versions/' + version + '/' + key)
 }
-assert.equal(entries.filter((e) => e.isFile()).length, expected.size + 1)
+assert.equal(manifest.generator.name, 'DocFX')
+for (const name of [
+    'public/main.css',
+    'public/main.js',
+    'public/docfx.min.js',
+    'toc.json',
+    'index.json',
+])
+    expected.add(name)
+const actual = new Set(
+    entries
+        .filter((e) => e.isFile())
+        .map((e) =>
+            relative(root, join(e.parentPath, e.name)).replaceAll('\\', '/'),
+        ),
+)
+actual.delete('manifest.json')
 for (const file of manifest.files) {
-    assert(expected.delete(file.path))
+    assert(actual.delete(file.path), file.path)
+    expected.delete(file.path)
     const data = read(file.path)
     assert.equal(data.length, file.bytes)
-    assert.equal(createHash('sha256').update(data).digest('hex'), file.sha256)
+    assert.equal(
+        createHash('sha256').update(data).digest('hex'),
+        file.sha256.toLowerCase(),
+    )
 }
 assert.equal(expected.size, 0)
+assert.equal(actual.size, 0)

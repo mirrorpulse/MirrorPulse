@@ -1,0 +1,35 @@
+{
+  "build": {
+    "content": [
+      {
+        "src": "../../artifacts/docs/workspace",
+        "files": [
+          "**/*.md",
+          "**/toc.yml"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "src": "../../artifacts/docs/workspace",
+        "files": [
+          "**/*.png",
+          "**/*.props",
+          "**/*.json"
+        ]
+      }
+    ],
+    "dest": "../../artifacts/docs/mp",
+    "template": [
+      "default",
+      "modern",
+      "template"
+    ],
+    "globalMetadata": {
+      "_appTitle": "MirrorPulse",
+      "_appName": "MirrorPulse",
+      "_appFooter": "Copyright © MirrorPulse Team. Licensed under Apache-2.0.",
+      "_enableSearch": true
+    }
+  }
+}

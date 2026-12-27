@@ -1,56 +1,145 @@
-name: Product help
+name: Documentation
+
 on:
   pull_request:
   push:
     branches: [main, develop]
-    paths: ['docs/**', 'eng/docs/**', '.github/workflows/docs.yml']
+    paths:
+      - README.md
+      - docs/**
+      - eng/docs/**
+      - src/**
+      - Directory.Build.props
+      - Directory.Build.targets
+      - Directory.Packages.props
+      - global.json
+      - .github/workflows/docs.yml
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Documentation source version label'
+        required: false
+        default: 'next'
+        type: string
+
+concurrency:
+  group: mp-docs-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
-  actions: read
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  generate-and-sync:
+    runs-on: windows-2022
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check out MirrorPulse
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
         with:
-          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+          persist-credentials: false
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          node-version: 22
-      - run: npm ci --ignore-scripts --prefix eng/docs
-      - run: node eng/docs/build.mjs
-      - run: node eng/docs/check.mjs artifacts/docs/mp
-      - name: Exercise concurrent writers against a local bare repository
-        run: bash eng/docs/test-publish.sh
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+          global-json-file: global.json
+
+      - name: Restore documentation tools
+        shell: pwsh
+        run: dotnet tool restore --tool-manifest eng/docs/.config/dotnet-tools.json
+
+      - name: Generate integrated documentation
+        shell: pwsh
+        env:
+          DOCS_VERSION: ${{ inputs.version || 'next' }}
+        run: ./eng/docs/build-docs.ps1 -Configuration Release -Version $env:DOCS_VERSION
+
+      - name: Verify documentation bundle
+        shell: pwsh
+        run: node eng/docs/check.mjs artifacts/docs/mp
+
+      - name: Upload generated documentation evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: product-help
+          name: mp-docs-${{ github.sha }}
           path: artifacts/docs/mp
           if-no-files-found: error
-  publish:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-    concurrency: product-help-publication
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Retrieve verified output
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" -n product-help -D artifacts/docs/mp
-      - run: node eng/docs/check.mjs artifacts/docs/mp
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: mirrorpulse/mirrorpulse.github.io
-          ref: main
-          path: website
-          token: ${{ secrets.MPDOCS }}
+          retention-days: 14
+
       - name: Push isolated documentation bundle to Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash eng/docs/publish.sh
+          MP_DOCS_TOKEN: ${{ secrets.MPDOCS }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:MP_DOCS_TOKEN)) {
+              throw 'The MPDOCS repository secret is not available.'
+          }
+
+          $pagesRoot = Join-Path $env:RUNNER_TEMP 'mirrorpulse-pages'
+          $docsRoot = (Resolve-Path 'artifacts/docs/mp').Path
+          $pagesRoot += '-' + [Guid]::NewGuid().ToString('N')
+
+          $env:GIT_TERMINAL_PROMPT = '0'
+          $credentialBytes = [System.Text.Encoding]::ASCII.GetBytes("x-access-token:$env:MP_DOCS_TOKEN")
+          $encodedCredentials = [Convert]::ToBase64String($credentialBytes)
+          $authHeader = "AUTHORIZATION: basic $encodedCredentials"
+          try {
+              git -c "http.extraheader=$authHeader" clone --depth 1 --branch main https://github.com/mirrorpulse/mirrorpulse.github.io.git $pagesRoot
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Pages repository clone failed with exit code $LASTEXITCODE."
+              }
+              $pagesDocs = Join-Path $pagesRoot 'content/mp'
+              $previous = (Get-Content (Join-Path $pagesDocs 'manifest.json') -Raw | ConvertFrom-Json).sourceCommit
+              if ($previous -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid documentation revision.' }
+              git merge-base --is-ancestor $previous $env:GITHUB_SHA
+              if ($LASTEXITCODE) { throw 'Stale documentation.' }
+              foreach ($dir in @((Join-Path $pagesRoot 'content'), $pagesDocs)) {
+                  if ((Get-Item -LiteralPath $dir).LinkType) { throw 'Unexpected documentation link.' }
+              }
+              New-Item -ItemType Directory -Path $pagesDocs -Force | Out-Null
+              Get-ChildItem -LiteralPath $pagesDocs -Force | Remove-Item -Recurse -Force
+              Get-ChildItem -LiteralPath $docsRoot -Force | Copy-Item -Destination $pagesDocs -Recurse -Force
+
+              node eng/docs/check.mjs $pagesDocs
+              if ($LASTEXITCODE) { throw 'Invalid staged documentation.' }
+              git -C $pagesRoot add -f --all -- content/mp
+              $staged = @(git -C $pagesRoot diff --cached --name-only)
+              $outside = @($staged | Where-Object { $_ -notlike 'content/mp/*' })
+              if ($outside.Count -gt 0) {
+                  throw "Documentation sync attempted to modify paths outside content/mp: $($outside -join ', ')"
+              }
+              if ($staged.Count -eq 0) {
+                  Write-Output 'Pages documentation bundle is already up to date.'
+                  exit 0
+              }
+
+              git -C $pagesRoot config user.name 'MirrorPulse Docs Bot'
+              git -C $pagesRoot config user.email 'docs-bot@mirrorpulse.github.io'
+              git -C $pagesRoot commit -m "docs(mp): sync $env:GITHUB_SHA"
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Pages documentation commit failed with exit code $LASTEXITCODE."
+              }
+              for ($attempt = 1; $attempt -le 3; $attempt++) {
+                  if ((gh api repos/mirrorpulse/MirrorPulse/commits/main --jq .sha) -cne $env:GITHUB_SHA) { throw 'Superseded source.' }
+                  git -c "http.extraheader=$authHeader" -C $pagesRoot push origin HEAD:main
+                  if (!$LASTEXITCODE) { break }
+                  if ($attempt -eq 3) { throw 'Concurrent Pages update.' }
+                  git -c "http.extraheader=$authHeader" -C $pagesRoot fetch --deepen=50 origin main
+                  if ($LASTEXITCODE) { throw 'Fetch failed.' }
+                  git -C $pagesRoot diff --quiet HEAD~1 FETCH_HEAD -- content/mp
+                  if ($LASTEXITCODE) { throw 'Concurrent MP update.' }
+                  git -C $pagesRoot rebase FETCH_HEAD
+                  if ($LASTEXITCODE) { throw 'Rebase failed.' }
+              }
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Pages documentation push failed with exit code $LASTEXITCODE."
+              }
+          }
+          finally {
+              Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue
+              Remove-Item Env:MP_DOCS_TOKEN -ErrorAction SilentlyContinue
+          }
