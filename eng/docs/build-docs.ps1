@@ -96,6 +96,21 @@ try {
         }
     }
 
+    # PrintWindow can include invisible resize margins even on clean desktops.
+    # Check the actual output so stale source images cannot silently ship again.
+    if ($IsWindows) {
+        Add-Type -AssemblyName System.Drawing
+        . (Join-Path $PSScriptRoot '../tutorial-content.ps1')
+        foreach ($file in Get-ChildItem (Join-Path $outputRoot 'images') -Filter '*.png') {
+            $bitmap = [Drawing.Bitmap]::new($file.FullName)
+            try {
+                $frame = [Drawing.Rectangle]::new(0, 0, $bitmap.Width, $bitmap.Height)
+                if ((Get-TutorialContentBounds $bitmap $frame) -ne $frame) {
+                    throw "Black edge in $($file.Name)"
+                }
+            } finally { $bitmap.Dispose() }
+        }
+    }
     $docfxVersion = '2.81.0'
     $fileRecords = @(
         foreach ($file in Get-ChildItem -LiteralPath $outputRoot -Recurse -File) {

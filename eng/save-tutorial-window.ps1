@@ -51,6 +51,8 @@ try {
         $region.Bottom -gt $image.Height -or $region.Width -le 0 -or $region.Height -le 0) {
         throw 'Tutorial frame exceeds the captured window.'
     }
+    . (Join-Path $PSScriptRoot 'tutorial-content.ps1')
+    $region = Get-TutorialContentBounds $image $region
     $visible = $image.Clone($region, $image.PixelFormat)
     try { $visible.Save($path, [Drawing.Imaging.ImageFormat]::Png) } finally { $visible.Dispose() }
 } finally { $image.Dispose() }
