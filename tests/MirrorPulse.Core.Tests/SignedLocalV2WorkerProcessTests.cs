@@ -49,7 +49,9 @@ public sealed class SignedLocalV2WorkerProcessTests
                 string source = Path.Combine(directory, root);
                 Directory.CreateDirectory(source);
                 await File.WriteAllTextAsync(Path.Combine(source, "same.txt"), root);
-                configuration["root." + root + ".sourceDirectory"] = source;
+                // Supply the required signed form field. The legacy protocol fixture
+                // overrides it only for the other bindings to exercise isolation.
+                configuration[root == "left" ? "sourceDirectory" : "root.right.sourceDirectory"] = source;
             }
             string offline = Path.Combine(directory, "offline-does-not-exist");
             configuration["root.offline.sourceDirectory"] = offline;
@@ -61,6 +63,7 @@ public sealed class SignedLocalV2WorkerProcessTests
                 key, key, false, enabled ? RootRegistrationState.Active : RootRegistrationState.Disabled,
                 DateTimeOffset.UtcNow, RootIdentityScope.InstanceRoot);
             var topology = new MirrorPulseAdapterTopology([installed], [instance], [Root("left"), Root("right"), Root("offline", false)]);
+            Assert.IsEmpty(AdapterDeploymentHealth.Read(installed, instance, [], null));
             await catalog.SaveAdapterTopologyAsync(topology);
             await using var supervisor = new AdapterInstanceProcessSupervisor(catalog, new WindowsCredentialManagerStore());
             await supervisor.StartAsync(topology);
