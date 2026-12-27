@@ -33,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       tutorial_images:
-        description: Capture the empty setup pages in a signed direct Local or standard first-use run
+        description: Capture setup pages and, with standard first use and desktop languages, synthetic conflict and Explorer windows
         type: boolean
         default: false
       first_use_locale:

@@ -27,35 +27,9 @@ try {
             $VerifyRegisteredRoot -or $process.HasExited -or $window.Current.ProcessId -ne $ProcessId) {
             throw 'Tutorial images require an empty setup on a disposable hosted desktop.'
         }
-        if (-not ('TutorialWindow' -as [type])) {
-            Add-Type -AssemblyName System.Drawing
-            Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class TutorialWindow {
-    [DllImport("user32.dll")]
-    public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
-}
-'@
-        }
-        # Render only this verified app window, before entering any deployment data.
-        Start-Sleep -Milliseconds 600
-        $bounds = $window.Current.BoundingRectangle
-        $image = [Drawing.Bitmap]::new([int]$bounds.Width, [int]$bounds.Height)
-        try {
-            $canvas = [Drawing.Graphics]::FromImage($image)
-            try {
-                $dc = $canvas.GetHdc()
-                try {
-                    if (![TutorialWindow]::PrintWindow($process.MainWindowHandle, $dc, 2)) {
-                        throw 'Could not render the setup window.'
-                    }
-                } finally { $canvas.ReleaseHdc($dc) }
-            } finally { $canvas.Dispose() }
-            $directory = [IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '../artifacts/tutorial-pages'))
-            $edition = if ($StandardSyncPath) { 'standard' } else { 'custom' }
-            $image.Save((Join-Path $directory.FullName "$edition-$Page.png"), [Drawing.Imaging.ImageFormat]::Png)
-        } finally { $image.Dispose() }
+        $edition = if ($StandardSyncPath) { 'standard' } else { 'custom' }
+        & (Join-Path $PSScriptRoot 'save-tutorial-window.ps1') $process.MainWindowHandle "$edition-$Page"
+
     }
 
     function Find-Control([string]$AutomationId) {

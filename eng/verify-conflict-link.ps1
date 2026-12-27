@@ -86,6 +86,9 @@ function Review-Conflict($Choice, [int]$Owner) {
     }
     # Only dismiss the dialog. Never invoke a primary action or synthesize keystrokes.
     $stage = 'cancel confirmation'
+    if ($env:TUTORIAL_IMAGES -ceq 'true' -and $CurrentLanguage -ceq 'en-US' -and $ReviewAction -ceq 'Retry' -and $ExpectedPath -match '(^|[\\/])first-file\.txt$') {
+        & (Join-Path $PSScriptRoot 'save-tutorial-window.ps1') (Get-Process -Id $Owner).MainWindowHandle standard-conflict
+    }
     $cancel = Wait-ConflictElement $Owner ([System.Windows.Automation.AndCondition]::new(
         [System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button),
         [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, (Get-ConflictText 'Common.Cancel'))))
