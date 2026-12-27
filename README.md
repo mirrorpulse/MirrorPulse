@@ -31,6 +31,11 @@ Set-Location C:\MP
 pwsh ./eng/verify-build.ps1
 ```
 
+Build a [custom edition](docs/editions/en-US.md) or use the
+[engineering guide](docs/editions/en-US-engineering.md). Both guides include
+links to all six languages and use the same [sample profile](docs/editions/Sample.props)
+as the installed edition tests.
+
 See the [project site](https://mirrorpulse.github.io/), [Adapter SDK](https://mirrorpulse.github.io/adapter/)
 and [CfSharp](https://mirrorpulse.github.io/cfsharp/). Use [Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
 for support and [Security](SECURITY.md) for private reports.
