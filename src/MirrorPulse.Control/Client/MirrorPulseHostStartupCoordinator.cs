@@ -76,22 +76,31 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
     public const string BackupComplete = "A verified catalog copy is in this edition’s private state folder (product.db.recovery-*.backup). " +
         "Keep it private. It contains no file content backup and will be removed with the app.";
 
-    public async Task BackupCatalogAsync(CancellationToken token)
+    public Task BackupCatalogAsync(CancellationToken token) => RunMaintenanceAsync(["--backup-catalog"], token);
+
+    public Task SelectSyncDirectoryAsync(string path, CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return RunMaintenanceAsync(["--select-root", path], token);
+    }
+
+    private async Task RunMaintenanceAsync(string[] arguments, CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         token.ThrowIfCancellationRequested();
         string executable = ResolveExecutablePath();
         try
         {
-            using var process = Process.Start(new ProcessStartInfo
+            var info = new ProcessStartInfo
             {
                 FileName = executable,
-                ArgumentList = { "--backup-catalog" },
                 WorkingDirectory = Path.GetDirectoryName(executable) ?? AppContext.BaseDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true
-            }) ?? throw new InvalidOperationException("The backup process did not start.");
+            };
+            foreach (var argument in arguments) info.ArgumentList.Add(argument);
+            using var process = Process.Start(info) ?? throw new InvalidOperationException("The maintenance process did not start.");
             Task drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
             await process.WaitForExitAsync(token).ConfigureAwait(false);
             await drain.ConfigureAwait(false);
@@ -101,7 +110,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
             throw new MirrorPulseControlException(new ControlError(MirrorPulseControlErrorCodes.HostStartFailed,
-                "Could not verify a private catalog backup. Keep the original files and contact support.",
+                arguments.Length == 1 ? "Could not verify a private catalog backup. Keep the original files and contact support." : "Cannot select this sync directory.",
                 Core.Contracts.ErrorCategory.Storage));
         }
     }

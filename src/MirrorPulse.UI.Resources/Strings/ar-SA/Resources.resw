@@ -186,38 +186,8 @@
   <data name="Settings.QuitFailed" xml:space="preserve">
     <value>تعذر تأكيد توقف المزامنة. حاول مجددًا.</value>
   </data>
-  <data name="Store.Version" xml:space="preserve">
+  <data name="Release.Version" xml:space="preserve">
     <value>الإصدار {0}</value>
-  </data>
-  <data name="Store.Check" xml:space="preserve">
-    <value>التحقق من التحديثات</value>
-  </data>
-  <data name="Store.Open" xml:space="preserve">
-    <value>فتح Microsoft Store</value>
-  </data>
-  <data name="Store.Checking" xml:space="preserve">
-    <value>جارٍ التحقق من Microsoft Store…</value>
-  </data>
-  <data name="Store.StoreUnavailable" xml:space="preserve">
-    <value>Microsoft Store غير متاح على هذا الجهاز.</value>
-  </data>
-  <data name="Store.NotListed" xml:space="preserve">
-    <value>لا توجد صفحة مؤكدة لهذا التثبيت في Microsoft Store.</value>
-  </data>
-  <data name="Store.Offline" xml:space="preserve">
-    <value>اتصل بالإنترنت للتحقق من التحديثات.</value>
-  </data>
-  <data name="Store.Failed" xml:space="preserve">
-    <value>تعذر إكمال التحقق من تحديثات المتجر. حاول لاحقًا.</value>
-  </data>
-  <data name="Store.Current" xml:space="preserve">
-    <value>لا توجد تحديثات لهذا الإصدار في Microsoft Store.</value>
-  </data>
-  <data name="Store.Available" xml:space="preserve">
-    <value>يتوفر تحديث لهذا الإصدار في Microsoft Store.</value>
-  </data>
-  <data name="Store.Cancelled" xml:space="preserve">
-    <value>أُلغي التحقق من التحديثات.</value>
   </data>
   <data name="Notice.Title" xml:space="preserve">
     <value>تعارض ملف يتطلب الانتباه</value>
@@ -1689,4 +1659,11 @@
   <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
     <value>تعذّر استخدام هذا التكوين مع الإصدار الجديد. احتفظ النشر بالإصدار السابق.</value>
   </data>
+  <data name="Location.Folder" xml:space="preserve"><value>مجلد المزامنة</value></data>
+  <data name="Location.Help" xml:space="preserve"><value>اختر مجلدًا فارغًا على قرص محلي بنظام NTFS. سيستمر هذا الإصدار في استخدامه بعد التحديث وإعادة التثبيت.</value></data>
+  <data name="Location.Invalid" xml:space="preserve"><value>تحقق من القرص والمالك والمسار. اختر مجلدًا فارغًا خارج مجلدات المزامنة الأخرى.</value></data>
+  <data name="Release.Channel" xml:space="preserve"><value>عرض قناة الإصدار</value></data>
+  <data name="Release.GitHub" xml:space="preserve"><value>تجد ملفات التثبيت وملاحظات الإصدار على GitHub Releases.</value></data>
+  <data name="Release.Independent" xml:space="preserve"><value>تواصل مع ناشر هذه النسخة للحصول على التحديثات.</value></data>
+  <data name="Release.Open" xml:space="preserve"><value>عرض الإصدارات على GitHub</value></data>
 </root>

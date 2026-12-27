@@ -7,74 +7,23 @@ namespace MirrorPulse.App;
 
 public sealed partial class AboutPage : Page
 {
-    private CancellationTokenSource? _check;
-    private Uri? _listing;
-
     public AboutPage()
     {
         InitializeComponent();
         ProductTitle.Text = ProductInfo.Name;
-        AppVersion.Text = AppLanguage.Format("Store.Version",
-            AppLanguage.Text.LeftToRight(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "—"));
-        try
-        {
-            var package = Windows.ApplicationModel.Package.Current.Id;
-            var version = package.Version;
-            PackageIdentity.Text = $"{package.Name}  ·  {version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
-        }
-        catch (InvalidOperationException) { }
-        catch (System.Runtime.InteropServices.COMException error) when (error.HResult == unchecked((int)0x80073D54)) { }
-        Unloaded += (_, _) => _check?.Cancel();
+        var version = typeof(App).Assembly.GetName().Version;
+        AppVersion.Text = AppLanguage.Format("Release.Version", AppLanguage.Text.LeftToRight(version?.ToString(3) ?? "—"));
+        PackageIdentity.Text = $"{ProductInfo.Edition.IdentityPrefix}  ·  {version}";
     }
 
-    private async void CheckForUpdates_Click(object sender, RoutedEventArgs args)
+    private void ShowChannel_Click(object sender, RoutedEventArgs args)
     {
-        if (_check is not null) return;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        using var request = new CancellationTokenSource();
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, request.Token);
-        _check = request;
-        CheckForUpdates.IsEnabled = false;
-        CancelCheck.Visibility = Visibility.Visible;
-        OpenStore.Visibility = Visibility.Collapsed;
-        _listing = null;
-        ShowUpdateStatus("Checking");
-        try
-        {
-            var result = await StoreUpdateCheck.CheckAsync(linked.Token);
-            ShowUpdateStatus(result.State.ToString());
-            _listing = result.Listing;
-            OpenStore.Visibility = _listing is null ? Visibility.Collapsed : Visibility.Visible;
-        }
-        catch (OperationCanceledException)
-        {
-            ShowUpdateStatus(request.IsCancellationRequested ? "Cancelled" : "Failed");
-        }
-        finally
-        {
-            _check = null;
-            CancelCheck.Visibility = Visibility.Collapsed;
-            CheckForUpdates.IsEnabled = true;
-        }
-    }
-
-    private void CancelCheck_Click(object sender, RoutedEventArgs args) => _check?.Cancel();
-
-    private async void OpenStore_Click(object sender, RoutedEventArgs args)
-    {
-        if (_listing is not { } listing) return;
-        try
-        {
-            if (await Windows.System.Launcher.LaunchUriAsync(listing)) return;
-        }
-        catch (System.Runtime.InteropServices.COMException) { }
-        ShowUpdateStatus("StoreUnavailable");
-    }
-
-    private void ShowUpdateStatus(string state)
-    {
-        UpdateStatus.Text = AppLanguage.Get("Store." + state);
-        AutomationProperties.SetAutomationId(UpdateStatus, "StoreUpdateState." + state);
+        var listing = DesktopReleaseChannel.ForEdition(ProductInfo.Edition.Id);
+        string state = listing is null ? "Independent" : "GitHub";
+        ReleasePage.Visibility = listing is null ? Visibility.Collapsed : Visibility.Visible;
+        ReleasePage.NavigateUri = listing;
+        UpdateStatus.Text = AppLanguage.Get("Release." + state);
+        AutomationProperties.SetAutomationId(UpdateStatus, "ReleaseChannel." + state);
         AutomationProperties.SetName(UpdateStatus, UpdateStatus.Text);
         LiveRegion.Announce(UpdateStatus);
     }

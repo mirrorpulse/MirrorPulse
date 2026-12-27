@@ -12,20 +12,39 @@ if (!MirrorPulsePlatform.IsCurrentSupported())
     return 8;
 }
 
-if (args.Length > 1 || (args.Length == 1 && args[0] is not ("--run-once" or "--backup-catalog")))
+bool selecting = args is ["--select-root", _];
+if ((!selecting && args.Length > 1) || (args.Length == 1 && args[0] is not ("--run-once" or "--backup-catalog" or "--verify-removal")))
 {
     Console.Error.WriteLine("Usage: MirrorPulse.Host [--run-once | --backup-catalog]");
     return 2;
 }
 
 MirrorPulseEdition edition = ProductInfo.Edition;
-string dataRoot = Environment.GetEnvironmentVariable(edition.EnvironmentPrefix + "DATA_ROOT") is { Length: > 0 } configuredDataRoot
-    ? Path.GetFullPath(configuredDataRoot)
-    : edition.DataDirectory;
-string syncRoot = Environment.GetEnvironmentVariable(edition.EnvironmentPrefix + "SYNC_ROOT") is { Length: > 0 } configuredSyncRoot
-    ? Path.GetFullPath(configuredSyncRoot)
-    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), edition.IdentityPrefix);
-var paths = new MirrorPulseStoragePaths(syncRoot, dataRoot);
+bool installed = string.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+    Path.Combine(edition.InstallationDirectory, "host"), StringComparison.OrdinalIgnoreCase);
+MirrorPulseStoragePaths paths;
+try
+{
+    if (args is ["--verify-removal"])
+    {
+        if (!installed) return 2;
+        DesktopSyncLocation.VerifyRemoval(edition);
+        return 0;
+    }
+    string dataRoot = !installed && Environment.GetEnvironmentVariable(edition.EnvironmentPrefix + "DATA_ROOT") is { Length: > 0 } configuredDataRoot
+        ? Path.GetFullPath(configuredDataRoot) : edition.DataDirectory;
+    string syncRoot = installed ? DesktopSyncLocation.Resolve(edition, selecting ? args[1] : null)
+        : Environment.GetEnvironmentVariable(edition.EnvironmentPrefix + "SYNC_ROOT") is { Length: > 0 } configuredSyncRoot
+            ? Path.GetFullPath(configuredSyncRoot)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), edition.IdentityPrefix);
+    if (selecting) return installed ? 0 : 2;
+    paths = new MirrorPulseStoragePaths(syncRoot, dataRoot);
+}
+catch (Exception failure) when (failure is not OutOfMemoryException)
+{
+    Console.Error.WriteLine("Cannot verify this edition's sync directory.");
+    return 1;
+}
 
 try
 {

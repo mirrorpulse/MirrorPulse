@@ -65,6 +65,11 @@ public sealed partial class MainWindow : Window
         Starting.IsActive = true;
         try
         {
+            if (!await SelectInitialDirectoryAsync())
+            {
+                ((App)Application.Current).CloseAfterMaintenance();
+                return false;
+            }
             await AppControl.EnsureReadyAsync(_windowLifetime);
             var settings = await AppControl.Client.GetSettingsAsync(_windowLifetime);
             if (!_windowLifetime.IsCancellationRequested)

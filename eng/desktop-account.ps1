@@ -24,6 +24,7 @@ if ($Child) {
     $install=Join-Path $env:LOCALAPPDATA 'Programs\MirrorPulse'
     . ./desktop-lifecycle.ps1
     Write-Output 'Standard user, new profile'
+    $priorPath=[Environment]::GetEnvironmentVariable('Path','User')
     Invoke-MsiTransaction i desktop '1.0.1'
     $appPath=Join-Path $install 'MirrorPulse.App.exe'
     $bad=Join-Path $install coreclr.dll
@@ -34,6 +35,20 @@ if ($Child) {
         if(!$negative.WaitForExit(20000) -or !$negative.ExitCode){throw 'Missing runtime did not prevent launch'}
         Write-Output "Missing app-local runtime rejected $($negative.ExitCode)"
     } finally {Rename-Item -LiteralPath "$install\coreclr.disabled" -NewName 'coreclr.dll'}
+    $originalPath=$env:Path
+    $userPath=[Environment]::GetEnvironmentVariable('Path','User')
+    $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+$userPath
+    $fresh=& "$PSHOME\pwsh.exe" -NoProfile -NonInteractive -Command '(Get-Command mp.exe -CommandType Application).Source'
+    if($LASTEXITCODE -or $fresh -ine "$install\mp.exe"){throw 'New terminal did not resolve installed CLI'}
+    $env:Path=$originalPath
+    $root=Join-Path $env:USERPROFILE '同步 Files'
+    $env:MIRRORPULSE_TEST_SHELL_PATH=$root
+    $null=& "$install\mp.exe" --json host start --sync-root "$install\host"
+    if(!$LASTEXITCODE){throw 'Program directory accepted as sync root'}
+    $null=& "$install\mp.exe" --json host start --sync-root $root
+    if($LASTEXITCODE){throw 'Selected root failed'}
+    $null=& "$install\mp.exe" --json host start --sync-root "$env:USERPROFILE\wrong"
+    if(!$LASTEXITCODE){throw 'Bound root silently changed'}
     $app=[Diagnostics.Process]::Start($appPath)
     for($i=0;$i -lt 80;$i++){
         Start-Sleep -Milliseconds 500
@@ -79,7 +94,6 @@ if ($Child) {
     Assert-Unpackaged $owner 'host\MirrorPulse.Host.exe'
     $script:originalIconHash=(Get-FileHash "$install\Assets\AppIcon.ico").Hash
     $Mode='standard'
-    $root=Join-Path $env:USERPROFILE MirrorPulse
     $start=[Diagnostics.ProcessStartInfo]::new($appPath)
     $start.WorkingDirectory=$install
     . ./desktop-scenario.ps1

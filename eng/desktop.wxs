@@ -17,6 +17,12 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <CustomAction Id="RequireDisconnectedEdition" Directory="EditionDir" Execute="immediate" Return="check"
+                  ExeCommand="&quot;[EditionDir]host\MirrorPulse.Host.exe&quot; --verify-removal" />
+    <InstallExecuteSequence>
+      <Custom Action="RequireDisconnectedEdition" After="InstallValidate"
+              Condition="Installed AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
     <Feature Id="Desktop">
       <Files Directory="EditionDir" Include="$(Payload)\**" />
       <Component Id="DesktopIntegration" Directory="EditionDir" Guid="*">

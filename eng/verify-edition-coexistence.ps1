@@ -1169,10 +1169,10 @@ try {
             -ProcessId $standard.WindowId -ExpectedHomeCounts ($expectedCounts -join ',')
         if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) { throw 'Installed navigation verification failed.' }
         $navigation = $report | ConvertFrom-Json
-        if ($navigation.storeState -cnotin @('NotListed','StoreUnavailable') -or
+        if ($navigation.channel -cne 'GitHub' -or
             ($navigation.homeCounts -join ',') -cne ($expectedCounts -join ',') -or
             $navigation.dpi -le 0 -or $navigation.narrowWidthDip -le 0 -or $navigation.narrowWidthDip -gt 640) {
-            throw 'Installed navigation did not report the CLI counters and the observed Store state.'
+            throw 'Installed navigation did not report the CLI counters and the release channel.'
         }
         $exportId = [guid]::ParseExact($navigation.operationId, 'D').ToString('D')
         $receipt = Invoke-EditionCli $standard @('--no-start', 'operation', 'get', '--operation-id', $exportId)
@@ -1187,7 +1187,7 @@ try {
         }
         $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state
             dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
-            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; storeState=$navigation.storeState }
+            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel }
     }
 
     if ($StandardAdapterBundleDirectory) {

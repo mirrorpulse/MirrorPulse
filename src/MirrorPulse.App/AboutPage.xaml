@@ -12,13 +12,12 @@
             <TextBlock Text="MirrorPulse Team" AutomationProperties.AutomationId="AboutTeam" />
             <TextBlock x:Name="PackageIdentity" FlowDirection="LeftToRight" AutomationProperties.AutomationId="AboutPackage"
                        IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-            <Button x:Name="CheckForUpdates" Content="{x:Bind text:AppLanguage.Get('Store.Check')}" Click="CheckForUpdates_Click"
-                    AutomationProperties.AutomationId="StoreUpdateCheck" />
-            <Button x:Name="CancelCheck" Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelCheck_Click" Visibility="Collapsed" />
+            <Button Content="{x:Bind text:AppLanguage.Get('Release.Channel')}" Click="ShowChannel_Click"
+                    AutomationProperties.AutomationId="ShowReleaseChannel" />
             <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                       AutomationProperties.AutomationId="StoreUpdateState" />
-            <Button x:Name="OpenStore" Content="{x:Bind text:AppLanguage.Get('Store.Open')}" Click="OpenStore_Click" Visibility="Collapsed"
-                    AutomationProperties.AutomationId="OpenStoreListing" />
+                       AutomationProperties.AutomationId="ReleaseChannel" />
+            <HyperlinkButton x:Name="ReleasePage" Content="{x:Bind text:AppLanguage.Get('Release.Open')}" Visibility="Collapsed"
+                             AutomationProperties.AutomationId="OpenReleasePage" />
             <Expander Header="{x:Bind text:AppLanguage.Get('Help.Title')}" AutomationProperties.AutomationId="SyncHelp"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <TextBlock Text="{x:Bind text:AppLanguage.Get('Help.Sync')}" AutomationProperties.AutomationId="SyncHelpText"

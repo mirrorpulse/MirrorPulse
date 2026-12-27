@@ -186,38 +186,8 @@
   <data name="Settings.QuitFailed" xml:space="preserve">
     <value>No se pudo confirmar que se detuviera la sincronización. Inténtalo de nuevo.</value>
   </data>
-  <data name="Store.Version" xml:space="preserve">
+  <data name="Release.Version" xml:space="preserve">
     <value>Versión {0}</value>
-  </data>
-  <data name="Store.Check" xml:space="preserve">
-    <value>Buscar actualizaciones</value>
-  </data>
-  <data name="Store.Open" xml:space="preserve">
-    <value>Abrir Microsoft Store</value>
-  </data>
-  <data name="Store.Checking" xml:space="preserve">
-    <value>Consultando Microsoft Store…</value>
-  </data>
-  <data name="Store.StoreUnavailable" xml:space="preserve">
-    <value>Microsoft Store no está disponible en este dispositivo.</value>
-  </data>
-  <data name="Store.NotListed" xml:space="preserve">
-    <value>No se ha confirmado ninguna ficha de Microsoft Store para esta instalación.</value>
-  </data>
-  <data name="Store.Offline" xml:space="preserve">
-    <value>Conéctate a Internet para buscar actualizaciones.</value>
-  </data>
-  <data name="Store.Failed" xml:space="preserve">
-    <value>No se pudo completar la búsqueda de actualizaciones. Inténtalo más tarde.</value>
-  </data>
-  <data name="Store.Current" xml:space="preserve">
-    <value>Microsoft Store no tiene actualizaciones para esta edición.</value>
-  </data>
-  <data name="Store.Available" xml:space="preserve">
-    <value>Hay una actualización para esta edición en Microsoft Store.</value>
-  </data>
-  <data name="Store.Cancelled" xml:space="preserve">
-    <value>Búsqueda de actualizaciones cancelada.</value>
   </data>
   <data name="Notice.Title" xml:space="preserve">
     <value>Un conflicto de archivos requiere atención</value>
@@ -1689,4 +1659,11 @@
   <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
     <value>La nueva versión no pudo usar esta configuración. La implementación conserva su versión anterior.</value>
   </data>
+  <data name="Location.Folder" xml:space="preserve"><value>Carpeta de sincronización</value></data>
+  <data name="Location.Help" xml:space="preserve"><value>Elige una carpeta vacía en un disco NTFS local. Esta edición la conservará tras actualizar o reinstalar.</value></data>
+  <data name="Location.Invalid" xml:space="preserve"><value>Comprueba el disco, el propietario y la ruta. Elige una carpeta vacía fuera de otras carpetas de sincronización.</value></data>
+  <data name="Release.Channel" xml:space="preserve"><value>Ver canal de distribución</value></data>
+  <data name="Release.GitHub" xml:space="preserve"><value>Consulta GitHub Releases para ver las descargas y las notas de la versión.</value></data>
+  <data name="Release.Independent" xml:space="preserve"><value>Contacta con el editor de esta edición para obtener actualizaciones.</value></data>
+  <data name="Release.Open" xml:space="preserve"><value>Ver versiones en GitHub</value></data>
 </root>

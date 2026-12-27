@@ -43,6 +43,16 @@ internal static class EditionStartup
         return value is null ? StartupTaskState.Disabled : StartupTaskState.Enabled;
     }
 
+    internal static void RemoveOwnedEntry()
+    {
+        var edition = ProductInfo.Edition;
+        var app = Path.Combine(edition.InstallationDirectory, "MirrorPulse.App.exe");
+        using var run = Registry.CurrentUser.OpenSubKey(Run, writable: true);
+        if (run?.GetValue(edition.IdentityPrefix, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string value &&
+            value == $"\"{app}\" --startup")
+            run.DeleteValue(edition.IdentityPrefix);
+    }
+
     internal static bool IsEnabled(StartupTaskState? state) =>
         state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
 }

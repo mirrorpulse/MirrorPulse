@@ -4,7 +4,7 @@ namespace MirrorPulse.Core.Tests;
 public sealed class WinUiAppShellTests
 {
     [TestMethod]
-    public void WinUiAppShellUsesPackagedWindowsAppSdkAndBothSupportedRuntimes()
+    public void WinUiAppShellUsesSelfContainedWindowsAppSdkAndBothSupportedRuntimes()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
         var project = File.ReadAllText(Path.Combine(root, "MirrorPulse.App.csproj"));
@@ -15,6 +15,9 @@ public sealed class WinUiAppShellTests
         StringAssert.Contains(project, "Microsoft.WindowsAppSDK");
         Assert.IsTrue(File.Exists(Path.Combine(root, "App.xaml")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "MainWindow.xaml")));
-        Assert.IsTrue(File.Exists(Path.Combine(root, "Package.appxmanifest")));
+        StringAssert.Contains(project, "<WindowsPackageType>None</WindowsPackageType>");
+        StringAssert.Contains(project, "<WindowsAppSDKSelfContained");
+        Assert.IsTrue(File.Exists(Path.Combine(root, "Assets", "AppIcon.ico")));
+        Assert.IsFalse(File.Exists(Path.Combine(root, "Package.appxmanifest")));
     }
 }

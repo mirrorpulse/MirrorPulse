@@ -10,7 +10,7 @@ internal sealed class CommandSchema
         completion SHELL
         status
         host status
-        host start
+        host start [--sync-root PATH]
         host stop
         host restart
         host backup

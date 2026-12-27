@@ -43,6 +43,8 @@ internal static class EditionShellRegistrationProbe
             _ => throw new ArgumentException("Unknown edition fixture.", nameof(edition)),
         };
         string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), prefix);
+        if (!unregister && edition == "standard" && Environment.GetEnvironmentVariable("MIRRORPULSE_TEST_SHELL_PATH") is { } selected)
+            path = selected;
         byte[] identity = Encoding.UTF8.GetBytes($"{prefix}/cloud-files/v1");
         var definition = new MirrorPulseSyncRootDefinition(path, "0.1.0", provider, identity);
         MirrorPulseShellRegistrationProfile profile = MirrorPulseShellSyncRootRegistrar.CreateCurrentUserProfile(definition);

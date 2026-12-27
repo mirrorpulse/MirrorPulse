@@ -138,21 +138,21 @@ namespace MirrorPulse.Acceptance
         throw 'Narrow navigation was not exercised.'
     }
 
-    function Wait-StoreOutcome {
+    function Wait-ReleaseOutcome {
         $outcomes = [System.Windows.Automation.OrCondition]::new(
-            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.NotListed'),
-            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.StoreUnavailable'))
+            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'ReleaseChannel.GitHub'),
+            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'ReleaseChannel.Independent'))
         $deadline = [DateTime]::UtcNow.AddSeconds(35)
         do {
-            if ($process.HasExited) { throw 'The app exited during the Store update check.' }
+            if ($process.HasExited) { throw 'The app exited during the release channel check.' }
             $result = $window.FindFirst($tree, $outcomes)
-            if ($result) { return $result.Current.AutomationId.Substring('StoreUpdateState.'.Length) }
+            if ($result) { return $result.Current.AutomationId.Substring('ReleaseChannel.'.Length) }
             Start-Sleep -Milliseconds 150
         } while ([DateTime]::UtcNow -lt $deadline)
-        throw 'The sideloaded edition did not give a Store availability result.'
+        throw 'The sideloaded edition did not give a release channel.'
     }
 
-    function Test-StoreLiveRegion {
+    function Test-ReleaseLiveRegion {
         $references = @($element.Assembly.Location,[System.Windows.Automation.AutomationElementIdentifiers].Assembly.Location)
         Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 using System;
@@ -184,7 +184,7 @@ namespace MirrorPulse.Acceptance
             try
             {
                 var current = element.Current;
-                if (current.ProcessId == processId && current.AutomationId.StartsWith("StoreUpdateState.", StringComparison.Ordinal))
+                if (current.ProcessId == processId && current.AutomationId.StartsWith("ReleaseChannel.", StringComparison.Ordinal))
                     observed[current.AutomationId] = current.Name;
             }
             catch (ElementNotAvailableException) { }
@@ -205,15 +205,15 @@ namespace MirrorPulse.Acceptance
 '@
         $listener = [MirrorPulse.Acceptance.StatusListener]::new($window, $ProcessId)
         try {
-            Invoke-NavigationControl 'StoreUpdateCheck'
-            $state = Wait-StoreOutcome
-            $label = Get-LocalizedLabel "Store.$state"
+            Invoke-NavigationControl 'ShowReleaseChannel'
+            $state = Wait-ReleaseOutcome
+            $label = Get-LocalizedLabel "Release.$state"
             $deadline = [DateTime]::UtcNow.AddSeconds(5)
             do {
-                if ($listener.Contains("StoreUpdateState.$state", $label)) { return }
+                if ($listener.Contains("ReleaseChannel.$state", $label)) { return }
                 Start-Sleep -Milliseconds 150
             } while ([DateTime]::UtcNow -lt $deadline)
-            throw 'The localized Store outcome did not emit its UI Automation live-region event.'
+            throw 'The localized release channel did not emit its UI Automation live-region event.'
         } finally { $listener.Dispose() }
     }
 
@@ -336,9 +336,9 @@ namespace MirrorPulse.Acceptance
             }
             Invoke-NavigationControl 'ShellAbout'
             $version = Wait-NavigationControl 'AboutPackage'
-            $check = Wait-NavigationControl 'StoreUpdateCheck'
-            if ($check.Current.Name -cne (Get-LocalizedLabel 'Store.Check') -or
-                $version.Current.Name -cnotmatch '^[0-9A-F-]{36}\s+\u00b7\s+[0-9]+(?:\.[0-9]+){3}$') {
+            $check = Wait-NavigationControl 'ShowReleaseChannel'
+            if ($check.Current.Name -cne (Get-LocalizedLabel 'Release.Channel') -or
+                $version.Current.Name -cnotmatch '^MirrorPulse\s+\u00b7\s+[0-9]+(?:\.[0-9]+){3}$') {
                 throw 'The localized About page lost its label or exact package identity.'
             }
             $product = Wait-NavigationControl 'AboutProduct'
@@ -358,7 +358,7 @@ namespace MirrorPulse.Acceptance
                 return "$CurrentLanguage|$direction|narrow"
             }
             if ($CurrentLanguage -ceq 'ar-SA') {
-                Test-StoreLiveRegion
+                Test-ReleaseLiveRegion
             }
             $helpPanel = Wait-NavigationControl 'SyncHelp'
             $helpPanel.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
@@ -507,14 +507,14 @@ namespace MirrorPulse.Acceptance
     Invoke-NavigationControl 'ShellAbout'
     if ((Wait-NavigationControl 'AboutTeam').Current.Name -cne 'MirrorPulse Team' -or
         (Wait-NavigationControl 'AboutProduct').Current.Name -cne 'MirrorPulse' -or
-        (Wait-NavigationControl 'AboutPackage').Current.Name -notlike '0B72358D-6DC9-479D-8C28-F0232B42A0B3*') {
+        (Wait-NavigationControl 'AboutPackage').Current.Name -notlike 'MirrorPulse*') {
         throw 'The About page did not identify the installed standard edition.'
     }
-    Invoke-NavigationControl 'StoreUpdateCheck'
-    $storeState = Wait-StoreOutcome
+    Invoke-NavigationControl 'ShowReleaseChannel'
+    $channel = Wait-ReleaseOutcome
     $listing = $window.FindFirst($tree, [System.Windows.Automation.PropertyCondition]::new(
-        $element::AutomationIdProperty, 'OpenStoreListing'))
-    if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
+        $element::AutomationIdProperty, 'OpenReleasePage'))
+    if (!$listing -or $channel -cne 'GitHub') { throw 'Missing standard release page.' }
     Invoke-NavigationControl 'ShellSettings'
     foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
         $null = Wait-NavigationControl $id
@@ -557,7 +557,7 @@ namespace MirrorPulse.Acceptance
                 $id = [guid]::ParseExact($Matches[1], 'D')
                 if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
                 Resize-Window 1100 740
-                return (@{ operationId=$id.ToString('D'); storeState=$storeState; homeCounts=$expectedCounts
+                return (@{ operationId=$id.ToString('D'); channel=$channel; homeCounts=$expectedCounts
                     dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
             }
         }

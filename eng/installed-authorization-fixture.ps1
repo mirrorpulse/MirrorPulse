@@ -21,7 +21,7 @@ function Invoke-InstalledAuthorization($Edition) {
     $dataRoot = $data[0]
     $topology = Invoke-EditionCli $Edition @('--no-start','adapter','list')
     if ($topology.installations.Count -ne 0 -or $topology.instances.Count -ne 0) { throw 'The authorization catalog is not empty.' }
-    $logo = Join-Path $workspace 'src/MirrorPulse.App/Assets/Square44x44Logo.scale-200.png'
+    $logo = Join-Path $workspace 'src/MirrorPulse.App/Assets/AdapterFixture.png'
     $seed = & dotnet $probeAssembly --desktop-authorization-package $workspaceFixture $logo
     if ($LASTEXITCODE -ne 0) { throw 'Could not build the signed authorization fixture.' }
     $fixture = $seed | ConvertFrom-Json

@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (!$AcceptWix7) { throw 'Review the WiX v7 license before building. Use -AcceptWix7 only if accepted.' }
-if ($Version.Major -gt 255 -or $Version.Minor -gt 255 -or $Version.Build -notin (0..65535) -or $Version.Revision -gt 0) {
+if ($Version.Major -gt 255 -or $Version.Minor -gt 255 -or $Version.Build -lt 0 -or $Version.Build -gt 65535 -or $Version.Revision -gt 0) {
     throw 'MSI requires three version fields in the ranges 0..255, 0..255 and 0..65535.'
 }
 $release = $Version.ToString(3)

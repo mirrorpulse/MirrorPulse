@@ -48,6 +48,9 @@ function Stop-DesktopFixture {
 }
 function Assert-Upgrade {
     Stop-DesktopFixture
+    $blocked=Start-Process msiexec.exe -ArgumentList '/x artifacts\desktop.msi /qn /norestart' -Wait -PassThru
+    if($blocked.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.1'){throw 'Active registration did not block removal'}
+    Assert-Root
     Invoke-MsiTransaction i upgraded '1.0.2'
     $null=Invoke-Client @('host','start')
     Assert-Root
@@ -61,6 +64,9 @@ function Assert-Reinstall {
     if($cfg.removalState -ne 'Disconnected'){throw 'Lost disconnected state'}
     Stop-DesktopFixture
     Invoke-MsiTransaction x upgraded ''
+    if(([string][Environment]::GetEnvironmentVariable('Path','User')).TrimEnd(';') -cne ([string]$priorPath).TrimEnd(';')){
+        throw 'Removal changed the existing user PATH'
+    }
     if(Test-Path "$install\Assets\AppIcon.ico"){throw 'Uninstalled icon remained'}
 
     if((Read-Shell read) -ne 'Absent'){throw 'Root registered after uninstall'}
