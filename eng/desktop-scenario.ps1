@@ -1,5 +1,6 @@
 $package=@(Get-ChildItem artifacts/edition-local -Recurse -Filter *.mpadapter)
 if($package.Count -ne 1){throw 'Expected signed Local'}
+Write-Host "Signed Local SHA256=$((Get-FileHash $package[0].FullName).Hash)"
 $job=Invoke-Client @('adapter','install','--package',$package[0].FullName,'--wait')
 $source=New-Item -ItemType Directory "$env:RUNNER_TEMP\remote"
 Set-Content "$source\sample.txt" 'synchronization'
@@ -35,15 +36,21 @@ Wait-Until 'two signed Local workers' {
 }
 Assert-Content $otherFile "$source2\sample.txt" $other
 Wait-Until 'clean pending uploads' { (Invoke-Client @('--no-start','status')).pendingUploads -eq 0 }
+function Test-Availability {
 foreach($action in 'free-space','pin'){
     $change=Invoke-Client @('--no-start','sync',$action,'--path','Photos/sample.txt','--wait','--operation-id',[guid]::NewGuid().ToString('D'))
     $member=Get-Sample
     Write-Host "$action $($change.state) $($member.contentAvailability) $($member.pinState) attributes=$((Get-Item $localFile).Attributes)"
     if($change.state -ne 'completed'){throw $action}
-    if($action -eq 'free-space' -and $member.contentAvailability -ne 'OnlineOnly'){throw 'Eviction'}
+    if($action -eq 'free-space' -and ($member.contentAvailability -ne 'OnlineOnly' -or $member.pinState -ne 'Unpinned')){throw 'Eviction'}
     if($action -eq 'pin' -and ($member.contentAvailability -ne 'FullyAvailable' -or $member.pinState -ne 'Pinned')){throw 'Pin'}
 }
 Assert-Content $localFile "$source\sample.txt" $original
+}
+Test-Availability
+$member=Get-Sample
+if(!$member.memberId){throw 'Missing member identity'}
+Write-Host "Local and source verified SHA256=$original second=$other"
 & powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
 $navigation=$LASTEXITCODE -eq 0
 Assert-Root
@@ -68,6 +75,22 @@ if($Mode -eq 'msi'){Assert-Reinstall}
 $null=Invoke-Client @('--timeout','180','config','--remount','--confirm')
 Assert-Root
 Assert-Content $localFile "$source\sample.txt" $original
+if($Mode -eq 'msi'){
+    Wait-Until 'both deployments after reinstall' {
+        @((Invoke-Client @('--no-start','status')).instances | Where-Object workerConnected).Count -eq 2
+    }
+    Test-Availability
+    $again=[Diagnostics.Process]::Start($start)
+    Wait-Until 'reinstalled WinUI' {
+        $again.Refresh()
+        if($again.HasExited){throw 'Reinstalled window exited'}
+        $again.MainWindowHandle -ne [IntPtr]::Zero
+    }
+    Assert-Unpackaged $again 'MirrorPulse.App.exe'
+    & powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
+    if($LASTEXITCODE){throw 'Reinstalled Explorer integration failed'}
+    Assert-Root
+}
 $null=Invoke-Client @('instance','disable','--instance-id',$instance.createdInstanceId)
 Wait-Until 'disconnected instance' {
     $row=(Invoke-Client @('--no-start','status')).instances | Where-Object instanceId -eq $instance.createdInstanceId

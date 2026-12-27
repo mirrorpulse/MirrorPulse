@@ -1,9 +1,13 @@
-param([switch]$Child)
+param([switch]$Child,[string]$ExpectedSid)
 $ErrorActionPreference='Stop'
 if ($Child) {
     $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
     $principal=[Security.Principal.WindowsPrincipal]::new($identity)
-    if($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or $env:USERNAME -ine 'MpTestUser'){throw 'Need disposable standard user'}
+    if($identity.User.Value -ne $ExpectedSid -or $identity.Name -notlike '*\MpTestUser'){throw 'Unexpected process owner'}
+    if($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
+        'S-1-5-32-544' -in $identity.Groups.Value){throw 'Administrative membership not permitted'}
+    Write-Output 'Verified disposable account SID and absence of Administrators membership'
+    $env:USERNAME='MpTestUser'
     $env:LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData')
     $env:USERPROFILE=[Environment]::GetFolderPath('UserProfile')
     if($env:USERPROFILE -ine 'C:\Users\MpTestUser'){throw 'Unexpected user profile'}
@@ -92,7 +96,7 @@ try {
     if(!(Get-NetFirewallProfile | Where-Object Enabled) -or $rules.Count -ne 3){throw 'Offline isolation unavailable'}
     Write-Host 'Outbound blocked for installed App, CLI and Host'
     $credential=[pscredential]::new("$env:COMPUTERNAME\$test",$password)
-    $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
+    $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child -ExpectedSid $($user.SID.Value)" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
     $done=$runnerProcess.WaitForExit(300000)
     Get-Content "$env:TEMP\standard-output.txt"
     if(!$done -or $runnerProcess.ExitCode -ne 0){Get-Content "$env:TEMP\standard-errors.txt" -TotalCount 12;throw 'Standard account test failed'}
