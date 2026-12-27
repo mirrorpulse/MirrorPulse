@@ -93,7 +93,7 @@ public sealed class CiEvidenceCandidateTests
                         !scenario.StartsWith("shell-install-only", StringComparison.Ordinal);
                     checks = [.. checks, new
                     {
-                        name = "installed-msix", executed = true, uninstalled = true,
+                        name = "installed-msi", executed = true, uninstalled = true,
                         osProductType = 1, osVersion = "10.0.26200.0", minimumVersion = "10.0.26100.0",
                         shellRegistration = registered,
                         shellEntryPointVerified = scenario != "shell-entry-point-unverified",

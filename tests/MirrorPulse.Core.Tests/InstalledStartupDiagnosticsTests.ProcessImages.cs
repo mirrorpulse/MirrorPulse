@@ -84,7 +84,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
                         $json=$proof|ConvertTo-Json -Compress
                         if($json.Contains($prepared.installLocation) -or $json.Contains('commandLine') -or $json.Contains('moduleName')) {throw 'Process paths or unrelated process material escaped the bounded evidence.'}
                     } else {
-                        $expected=@{'same-bytes-other-path'='actual executing process image';'hash'='original selected MSIX input';'length'='original selected MSIX input';
+                        $expected=@{'same-bytes-other-path'='actual executing process image';'hash'='original selected desktop input';'length'='original selected desktop input';
                             'missing'='one complete original';'duplicate'='one complete original';'foreign-record'='installed root';'linked-root'='reparse point';
                             'foreign-package'='no matching installed package identity';'app-without-package'='exact App, CLI or Host';'app-wrong-image'='exact App, CLI or Host';
                             'source'='Invalid original installed';'escape'='Invalid original installed';'exited'='exited before image observation'}

@@ -7,7 +7,7 @@ using MirrorPulse.Core.Localization;
 namespace MirrorPulse.Cli;
 
 /// <summary>
-/// Minimal command-line entry point shared by the development executable and MSIX alias.
+/// Minimal command-line entry point shared by the development executable and installed command.
 /// </summary>
 public sealed class MirrorPulseCliApplication
 {

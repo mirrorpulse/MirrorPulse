@@ -6,12 +6,7 @@ namespace MirrorPulse.Core.Workers;
 
 internal static class PackagedWorkerPaths
 {
-    private const int ErrorInsufficientBuffer = 122;
-    private const int AppModelErrorNoPackage = 15700;
     private const uint FileFlagBackupSemantics = 0x02000000;
-    private static readonly Lazy<bool> Packaged = new(HasPackageIdentity);
-
-    internal static bool HasPackage => Packaged.Value;
 
     internal static (string Executable, string WorkingDirectory) ResolvePackageFiles(WorkerLaunchRequest request)
     {
@@ -19,7 +14,6 @@ internal static class PackagedWorkerPaths
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("..\\", StringComparison.Ordinal))
             throw new InvalidDataException("The packaged Worker executable is outside its installation directory.");
 
-        // MSIX can place files written to Local AppData in the edition's private cache.
         // Give the child its actual installation path so its native host can open its own image.
         using SafeFileHandle executable = File.OpenHandle(request.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         string actualRoot = ReadDirectoryPath(request.WorkingDirectory);
@@ -36,17 +30,6 @@ internal static class PackagedWorkerPaths
             FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);
         if (directory.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
         return ReadPath(directory);
-    }
-
-    private static bool HasPackageIdentity()
-    {
-        uint length = 0;
-        return GetCurrentPackageFamilyName(ref length, IntPtr.Zero) switch
-        {
-            ErrorInsufficientBuffer => true,
-            AppModelErrorNoPackage => false,
-            int error => throw new Win32Exception(error),
-        };
     }
 
     internal static SafeFileHandle RetainDirectory(string path)
@@ -75,9 +58,6 @@ internal static class PackagedWorkerPaths
             throw new IOException("The packaged Worker must be installed on a local Windows volume.");
         return path[dosPrefix.Length..];
     }
-
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern int GetCurrentPackageFamilyName(ref uint length, IntPtr buffer);
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string path, uint access, FileShare share, IntPtr security,

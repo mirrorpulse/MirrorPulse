@@ -1,4 +1,4 @@
-name: Direct MSIX removal on disposable ARM64 desktops
+name: Direct MSI removal on disposable ARM64 desktops
 
 on:
   workflow_dispatch:

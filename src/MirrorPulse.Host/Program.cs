@@ -42,6 +42,16 @@ try
 }
 catch (Exception failure) when (failure is not OutOfMemoryException)
 {
+    try
+    {
+        using var log = new LocalRollingLogWriter(Path.Combine(edition.DataDirectory, "logs"));
+        await log.WriteAsync(new LogEntry(LogLevel.Error, "host", "HostStartupFailed", DateTimeOffset.UtcNow,
+            [new("failureCategory", SafeDiagnosticPolicy.ClassifyFailure(failure)),
+                new("failureSite", MirrorPulseStartupFailureTrace.ReadSite(failure).ToString()),
+                new("failureKind", MirrorPulseStartupFailureTrace.ReadKind(failure)),
+                new("hresult", failure.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture))]));
+    }
+    catch (Exception error) when (error is not OutOfMemoryException) { }
     Console.Error.WriteLine("Cannot verify this edition's sync directory.");
     return 1;
 }

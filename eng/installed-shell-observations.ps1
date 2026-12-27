@@ -1,6 +1,4 @@
-# Precreate the verifier-owned files before launching the packaged process. MSIX
-# may redirect newly created AppData files; opening an existing real file retains
-# its actual cross-process location. Empty files are never probe completion.
+# Precreate verifier-owned files. Empty files are never probe completion.
 function New-InstalledShellProbeStartInfo {
     param([Parameter(Mandatory)][string]$ExecutablePath,[Parameter(Mandatory)][string]$ResultPath,
         [string]$ExpectedHostRoot)

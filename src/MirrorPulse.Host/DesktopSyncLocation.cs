@@ -113,7 +113,15 @@ internal static class DesktopSyncLocation
         for (var ancestor = directory.Parent; ancestor is not null; ancestor = ancestor.Parent)
             if (!ancestor.Exists || ancestor.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("The parent must exist and cannot redirect to another location.");
-        if (initial && !directory.Exists) directory.Create();
+        if (initial && !directory.Exists)
+        {
+            // Elevated desktop accounts can default new directories to the Administrators group.
+            // Set only the owner at creation. Never take ownership of an existing folder.
+            var security = new System.Security.AccessControl.DirectorySecurity();
+            security.SetOwner(user.User!);
+            directory.Create(security);
+            directory.Refresh();
+        }
         if (!directory.Exists || directory.LinkTarget is not null || (initial &&
             (directory.Attributes.HasFlag(FileAttributes.ReparsePoint) || directory.EnumerateFileSystemInfos().Any())))
             throw new IOException("Choose an empty directory or reconnect the original location.");

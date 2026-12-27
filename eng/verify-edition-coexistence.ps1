@@ -180,6 +180,12 @@ function Start-EditionHostsConcurrently($Editions) {
             }
             if ($client.process.ExitCode -ne 0) {
                 $failure = $client.errors.GetAwaiter().GetResult() | ConvertFrom-Json -ErrorAction SilentlyContinue
+                foreach ($candidate in $Editions) {
+                    $path = Join-Path $user $candidate.Prefix
+                    $bound = Get-ItemPropertyValue "HKCU:\Software\MirrorPulse\Editions\$($candidate.PackageName)" SyncLocation -ErrorAction SilentlyContinue
+                    $owner = if (Test-Path $path) { (Get-Acl $path).GetOwner([Security.Principal.SecurityIdentifier]).Value -eq $sid }
+                    Write-Host "Edition $($candidate.Fixture) directory user-owned=$owner location-bound=$([bool]$bound)"
+                }
                 throw "A simultaneous cold-start client failed for $($client.edition) with exit $($client.process.ExitCode) and code $($failure.code)."
             }
             $response = $client.output.GetAwaiter().GetResult() | ConvertFrom-Json
@@ -863,7 +869,7 @@ try {
         $evidence.phase = 'Configure the signed direct Local bundle'
         $embedded = Join-Path $custom.Installed.InstallLocation "host/edition-adapters/adapter.$localAdapterId.mpadapter"
         if ((Get-FileHash -LiteralPath $embedded).Hash -ine $DirectLocalPackageSha256) {
-            throw 'The installed MSIX does not contain the frozen Local package.'
+            throw 'The installed MSI does not contain the frozen Local package.'
         }
         $customTopology = Invoke-EditionCli $custom @('--no-start', 'adapter', 'list')
         $installations = @($customTopology.installations)
@@ -1516,8 +1522,7 @@ try {
         $hostAttempt = $null
         Assert-CustomContinuity
 
-        # MSIX removal discards the catalog, but leaves user folders behind. Exercise
-        # empty-root reinstall first, then restart with the populated catalog intact.
+        # Check the retained catalog after reinstall and again after populating it.
         $evidence.phase = 'Scroll the standard deployment list'
         $install = Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)
         if (!$install.installedAdapterId) { throw 'The standard edition did not install signed Local.' }
@@ -1558,6 +1563,14 @@ try {
     if ($RemovalScenario -ne 'none') {
         . (Join-Path $PSScriptRoot 'installed-direct-removal.ps1')
         Invoke-InstalledDirectRemoval
+        if ($RemovalScenario -in 'offline','stopped') {
+            if (!$evidence.directRemoval.unpreparedRemovalRefused -or !$evidence.directRemoval.pendingPreserved) {
+                throw 'Missing refusal evidence.'
+            }
+            $evidence.verified = $true
+            $evidence.phase = 'Complete'
+            return
+        }
     } else {
         $null = Invoke-EditionCli $custom @('--no-start', 'host', 'stop')
         if ((Invoke-ShellCheck $custom -Unregister) -cne 'Absent') { throw 'Could not remove the test registration.' }

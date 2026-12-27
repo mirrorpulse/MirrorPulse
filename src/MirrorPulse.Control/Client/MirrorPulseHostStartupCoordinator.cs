@@ -8,7 +8,7 @@ using MirrorPulse.Core.Host;
 namespace MirrorPulse.Control.Client;
 
 /// <summary>
-/// Candidate paths used by the Host starter. An MSIX path is trusted by the caller;
+/// Candidate paths used by the Host starter. An installed path is trusted by the caller;
 /// development paths require the explicit developer-mode switch.
 /// </summary>
 public sealed record MirrorPulseHostStartupOptions
