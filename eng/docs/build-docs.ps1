@@ -52,7 +52,8 @@ try {
     foreach ($htmlFile in Get-ChildItem -LiteralPath $outputRoot -Recurse -File -Filter '*.html') {
         $htmlText = Get-Content -LiteralPath $htmlFile.FullName -Raw
         $relative = [IO.Path]::GetRelativePath($outputRoot, $htmlFile.FullName).Replace('\','/')
-        $rewritten = $htmlText
+        # Six language menus need more room than the SDK's three navigation groups.
+        $rewritten = $htmlText.Replace('navbar-expand-md', 'navbar-expand-xl').Replace('d-md-none', 'd-xl-none')
         $locale = 'en'
         if ($relative -match '(?:^|/)(zh|ar|en|es|fr|ru)/') { $locale = $Matches[1] }
         $dir = if ($locale -eq 'ar') { 'rtl' } else { 'ltr' }
