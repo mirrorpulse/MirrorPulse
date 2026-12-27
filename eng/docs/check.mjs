@@ -21,6 +21,10 @@ for(const language of ['en','zh','ar','fr','es','ru']){
   }
 }
 for(const edition of ['custom','standard']) for(const page of ['welcome','configuration']) expected.add('images/'+edition+'-'+page+'.png')
+for(const {version} of manifest.releases){
+  assert(/^[a-zA-Z0-9.-]+$/.test(version))
+  for(const key of [...expected].filter(path=>!path.startsWith('versions/'))) expected.add('versions/'+version+'/'+key)
+}
 assert.equal(entries.filter(e=>e.isFile()).length,expected.size+1)
 for(const file of manifest.files){
   assert(expected.delete(file.path))

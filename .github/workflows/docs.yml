@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
@@ -26,12 +27,11 @@ jobs:
           name: product-help
           path: artifacts/docs/mp
           if-no-files-found: error
-  propose:
+  publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
-    environment: docs-production
     runs-on: ubuntu-latest
-    concurrency: product-help-proposal
+    concurrency: product-help-publication
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -48,37 +48,7 @@ jobs:
           ref: main
           path: website
           token: ${{ secrets.MPDOCS }}
-      - name: Propose isolated documentation update
+      - name: Push isolated documentation bundle to Pages
         env:
-          GH_TOKEN: ${{ secrets.MPDOCS }}
-        run: |
-          set -euo pipefail
-          test "$(gh api repos/mirrorpulse/MirrorPulse/commits/main --jq .sha)" = "$GITHUB_SHA"
-          test ! -L website/content
-          test ! -L website/content/mp
-          old=website/content/mp/manifest.json
-          if test -f "$old"; then
-            previous=$(jq -er .sourceCommit "$old")
-            [[ "$previous" =~ ^[0-9a-f]{40}$ ]]
-            git merge-base --is-ancestor "$previous" "$GITHUB_SHA"
-          fi
-          rsync -a --delete artifacts/docs/mp/ website/content/mp/
-          node eng/docs/check.mjs website/content/mp
-          cd website
-          git add -f -A -- content/mp
-          if git diff --cached --quiet; then exit 0; fi
-          git diff --cached --no-renames --name-only | awk '!/^content\/mp\// {exit 1}'
-          branch="docs/mp-$GITHUB_SHA"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Update MirrorPulse help for $GITHUB_SHA"
-          if ! git ls-remote --exit-code --heads origin "$branch"; then
-            git push origin "HEAD:refs/heads/$branch"
-          else
-            git fetch origin "$branch"
-            git diff --exit-code FETCH_HEAD HEAD
-          fi
-          if test -z "$(gh pr list --head "$branch" --base main --json number --jq '.[].number')"; then
-            gh pr create --base main --head "$branch" --title "Update MirrorPulse help for $GITHUB_SHA" --body "Verify source revision, languages and Pages checks before merging."
-          fi
-
+          GH_TOKEN: ${{ github.token }}
+        run: bash eng/docs/publish.sh

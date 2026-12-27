@@ -25,13 +25,26 @@ function emit(path, data) {
 const styles = readFileSync('eng/docs/help.css','utf8').replaceAll('\r','')
 const pages = ['', 'editions/', 'engineering/']
 const link = (url,label)=>'<a href="'+url+'">'+label+'</a>'
+// Append reviewed release tags here only after publication. Rebuild from immutable Git objects.
+const releases = JSON.parse(readFileSync('eng/docs/releases.json'))
+const seen = new Set()
+for (const {version,commit} of releases) {
+  if (!/^\d+\.\d+\.\d+(?:[.-][a-zA-Z0-9]+)*$/.test(version) || seen.has(version) ||
+      !/^[0-9a-f]{40}$/.test(commit) ||
+      execFileSync('git',['rev-parse','v'+version+'^{commit}'],{encoding:'utf8'}).trim()!==commit) throw Error('Invalid release record')
+  seen.add(version)
+}
+for (const release of [null,...releases]) {
+const base = release ? 'versions/'+release.version+'/' : ''
+const revision = release?.commit ?? sourceCommit
+const doc = path => release ? execFileSync('git',['show',revision+':docs/'+path],{maxBuffer:10000000}) : readFileSync('docs/'+path)
 for (const [lang,[tag,,version,...titles]] of Object.entries(languages)) {
   for (const [i,page] of pages.entries()) {
     const file = ['help/'+tag,'editions/'+tag,'editions/'+tag+'-engineering'][i]
-    const source = readFileSync('docs/'+file+'.md','utf8').replaceAll('\r','')
+    const source = doc(file+'.md').toString().replaceAll('\r','')
       .replace(/^\[English\].*$/m,'')
       .replaceAll('](../windows-support.md)','](/'+lang+'/download/)')
-      .replaceAll('](../cli.md)','](https://github.com/mirrorpulse/MirrorPulse/blob/'+sourceCommit+'/docs/cli.md)')
+      .replaceAll('](../cli.md)','](https://github.com/mirrorpulse/MirrorPulse/blob/'+revision+'/docs/cli.md)')
       .replaceAll('](images/','](/mp/images/').replaceAll('](Sample.props)','](/mp/Sample.props)')
       .replace(/\]\(([a-z]{2}-[A-Z]{2})(-engineering)?\.md\)/g,(_,locale,advanced)=>{
         const [key] = Object.entries(languages).find(([,v])=>v[0]===locale)
@@ -43,14 +56,17 @@ for (const [lang,[tag,,version,...titles]] of Object.entries(languages)) {
     if (/href="(?!https:\/\/|\/[^/]|#)/.test(body)) throw Error(file+' unexpected link')
     const switches = Object.entries(languages).map(([key,[,name]])=>link('/mp/'+key+'/'+page,name)).join(' ')
     const nav = titles.map((title,n)=>link('/mp/'+lang+'/'+pages[n],title)).join(' ')
-    const html = '<!doctype html><html lang="'+tag+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+titles[i]+' · MirrorPulse</title><link rel="canonical" href="https://mirrorpulse.github.io/mp/'+lang+'/'+page+'"><style>'+styles+'</style><header>'+link('/'+lang+'/','MirrorPulse')+' · '+version+' <bdi>'+sourceCommit.slice(0,8)+'</bdi><div>'+switches+'</div></header><nav>'+nav+'</nav><main>'+body+'</main></html>'
-    emit(lang+'/'+page+'index.html',html)
-    if (!i && lang==='en') emit('index.html',html)
+    const choices = [link('/mp/'+lang+'/'+page,version),...releases.map(v=>link('/mp/versions/'+v.version+'/'+lang+'/'+page,'v'+v.version))].join(' ')
+    const html = '<!doctype html><html lang="'+tag+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+titles[i]+' · MirrorPulse</title><link rel="canonical" href="https://mirrorpulse.github.io/mp/'+lang+'/'+page+'"><style>'+styles+'</style><header>'+link('/'+lang+'/','MirrorPulse')+' · '+(release?'v'+release.version:version)+' <bdi>'+revision.slice(0,8)+'</bdi><div>'+choices+'</div><div>'+switches+'</div></header><nav>'+nav+'</nav><main>'+body+'</main></html>'
+    const rendered = html.replaceAll('/mp/', '/mp/'+base).replace(choices.replaceAll('/mp/', '/mp/'+base), choices)
+    emit(base+lang+'/'+page+'index.html',rendered)
+    if (!i && lang==='en') emit(base+'index.html',rendered)
   }
 }
 for (const edition of ['standard','custom']) for (const view of ['configuration','welcome']) {
   const name = 'images/'+edition+'-'+view+'.png'
-  emit(name,readFileSync('docs/editions/'+name))
+  emit(base+name,doc('editions/'+name))
 }
-emit('Sample.props',readFileSync('docs/editions/Sample.props','utf8').replaceAll('\r',''))
-emit('manifest.json',JSON.stringify({schemaVersion:1,project:'MirrorPulse',sourceRepository:'mirrorpulse/MirrorPulse',sourceCommit,version:'next',languages:Object.keys(languages),contentRoot:'mp',files},null,2)+'\n')
+emit(base+'Sample.props',doc('editions/Sample.props').toString().replaceAll('\r',''))
+}
+emit('manifest.json',JSON.stringify({schemaVersion:1,project:'MirrorPulse',sourceRepository:'mirrorpulse/MirrorPulse',sourceCommit,version:'next',releases,languages:Object.keys(languages),contentRoot:'mp',files},null,2)+'\n')
