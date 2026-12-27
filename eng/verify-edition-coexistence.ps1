@@ -613,7 +613,12 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $navigation -ProcessId $Edition.WindowId `
             -CurrentLanguage $current -SetDisplayLanguage $next @options
         if ($LASTEXITCODE -ne 0) { throw 'Installed locale verification failed.' }
-        $Edition.HostId = Get-EditionHost $Edition
+        # The initial notification can arrive before namespace admission settles,
+        # just as it can after a locale restart. Require Running on the same Host.
+        $expectedHost = $Edition.HostId
+        $evidence.phase = "Confirm the installed Host after $current navigation to $next"
+        $readyHost = Wait-EditionReady $Edition ([DateTime]::UtcNow.AddSeconds(45)) -WaitForAdmission
+        if ($readyHost -ne $expectedHost) { throw 'Locale navigation replaced the installed Host.' }
         if (!$check) { break }
         $direction = if ($current -ceq 'ar-SA') { 'rtl' } else { 'ltr' }
         $expected = if ($current -ceq 'ar-SA') { "$current|$direction|live-region" } else { "$current|$direction" }
