@@ -267,7 +267,7 @@ function Get-EditionHost($Edition) {
 }
 
 function Confirm-EditionHost($Edition, $hostStatus) {
-    if ($hostStatus.state -cne 'Running') { throw 'The installed Host has not reached Running.' }
+    if ($hostStatus.state -cne 'Running') { throw "The installed Host has not reached Running. State $($hostStatus.state)." }
     Assert-EditionHostIdentity $Edition $hostStatus
     $hostStatus.processId
 }
@@ -1667,28 +1667,28 @@ namespace MirrorPulse {
             # Only present notifications from the reconciled conflict set.
             $evidence.phase = 'Keep sync running in the background during conflict preparation'
             Hide-EditionWindow $standard $standard.WindowId
-            if ($env:TUTORIAL_IMAGES -ceq 'true' -and $env:RUNNER_ENVIRONMENT -ceq 'github-hosted' -and $env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {
-                $shell = New-Object -ComObject Shell.Application
-                $shell.Open($firstPath)
-                foreach ($attempt in 1..20) {
-                    Start-Sleep -Milliseconds 500
-                    $folder = @($shell.Windows() | Where-Object { $_.FullName -ieq "$env:WINDIR\explorer.exe" -and $_.Document.Folder.Self.Path -ieq $firstPath })
-                    if ($folder.Count -eq 1) {
-                        $folder[0].Document.CurrentViewMode = 4
-                        Start-Sleep -Seconds 2
-                        if ($folder[0].Document.Folder.Self.Path -ieq $firstPath) {
-                            & (Join-Path $PSScriptRoot 'save-tutorial-window.ps1') $folder[0].HWND standard-explorer
-                            $folder[0].Quit()
-                        }
-                        break
-                    }
-                }
-            }
             $review = New-FirstUseConflict $standard $final.instances[0].instanceId $firstFile $originalFile $before
             $evidence.phase = 'Restore the original window after the conflict set is ready'
             Show-EditionWindow $standard
         }
         Verify-EditionDisplayLanguages $standard $review
+        if ($StandardAdapterBundleDirectory -and $env:TUTORIAL_IMAGES -ceq 'true' -and $env:RUNNER_ENVIRONMENT -ceq 'github-hosted' -and $env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {
+            $shell = New-Object -ComObject Shell.Application
+            $shell.Open($firstPath)
+            foreach ($attempt in 1..20) {
+                Start-Sleep -Milliseconds 500
+                $folder = @($shell.Windows() | Where-Object { $_.FullName -ieq "$env:WINDIR\explorer.exe" -and $_.Document.Folder.Self.Path -ieq $firstPath })
+                if ($folder.Count -eq 1) {
+                    $folder[0].Document.CurrentViewMode = 4
+                    Start-Sleep -Seconds 2
+                    if ($folder[0].Document.Folder.Self.Path -ieq $firstPath) {
+                        & (Join-Path $PSScriptRoot 'save-tutorial-window.ps1') $folder[0].HWND standard-explorer
+                        $folder[0].Quit()
+                    }
+                    break
+                }
+            }
+        }
     }
     if ($VerifyDesktopAccessibility) {
         $evidence.phase = 'Verify Windows accessibility preferences'
