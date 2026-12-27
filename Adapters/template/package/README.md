@@ -1,6 +1,6 @@
 # `.mpadapter` package layout
 
-The package root is a ZIP archive with the `.mpadapter` extension:
+This legacy fixture models these paths in a ZIP archive. Executables and the signature are intentionally absent from the checkout.
 
 ```text
 manifest.json
@@ -12,8 +12,4 @@ locales/
 META-INF/mirrorpulse/signature.json
 ```
 
-The signature entry contains the signed inventory of every other package file,
-so a downloaded package can be installed by itself. Package entries use
-forward-slash relative paths and are hashed before signing. Older packages may
-use a neighboring `.signature.json` file; release tooling should publish both
-during the transition.
+The embedded signature covers the other package files. A third-party publisher also needs an independently verified key. See the [current signing guide](https://mirrorpulse.github.io/adapter/articles/getting-started.html).
