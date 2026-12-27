@@ -3,7 +3,10 @@
 MirrorPulse is a Windows Cloud Files product for personal storage. Each edition
 exposes one current-user sync root and keeps configuration, catalog, caches,
 and diagnostics in its own private data root. The repository uses English for
-code, public documentation, commit messages, and GitHub metadata.
+code, canonical technical references, commit messages, and GitHub metadata.
+Update user-facing text, help and tutorials together in English, Simplified
+Chinese, Arabic, French, Russian and Spanish. Preserve machine fields and
+test right-to-left layout with embedded commands and paths.
 
 ## Ownership boundaries
 
@@ -30,11 +33,21 @@ code, public documentation, commit messages, and GitHub metadata.
 - Prefer focused tests that exercise a real boundary. Use a clean Windows test
   user for Cloud Files registration or installed MSIX checks.
 - Run the relevant locked restore, Release build, tests, and formatting gate.
-  R1 desktop acceptance uses a clean Windows 11 ARM64 environment. Verify
+  Desktop acceptance uses a clean Windows 11 ARM64 environment. Verify
   x64 builds, signed packages, publication, and actual Worker execution.
-- Treat CfSharp preview behavior as version-specific. Report reproducible
+- Treat CfSharp behavior as version-specific. Report reproducible
   library defects with the package version and native error before adding a
   long-term workaround.
 - Do not commit private keys, passwords, tokens, user files, or diagnostic data.
   Credential values may be accepted by CLI arguments but must not be echoed or
   recorded in ordinary logs.
+
+## Working locally
+
+Use PowerShell 7 and the exact SDK in `global.json` on Windows. Run
+`pwsh ./eng/verify-build.ps1` and `pwsh ./eng/verify-format.ps1` from the root.
+See [Contributing](CONTRIBUTING.md) for offline restore and PR expectations.
+Target `develop` for changes. Include reproduction steps with synthetic data,
+verification results and any migration or rollback implications. Report
+vulnerabilities through [Security](SECURITY.md). Keep private plans, test
+evidence and diagnostics out of source control and distribution packages.

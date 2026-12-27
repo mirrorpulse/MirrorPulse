@@ -8,8 +8,10 @@ Contributions to MirrorPulse are accepted under the [Apache License 2.0](LICENSE
 
 ## Language
 
-Use English for tracked source code, configuration, documentation, commit
-messages, issues, and pull requests.
+Use English for source code, configuration, technical references, commit
+messages, issues and pull requests. Keep help, tutorials and product text in
+sync across English, Simplified Chinese, Arabic, French, Russian and Spanish.
+Keep commands and JSON fields stable across locales.
 
 ## Before opening a pull request
 
@@ -48,4 +50,4 @@ independent Worker with the [Adapter template](https://github.com/mirrorpulse/ad
 
 ## Pull requests
 
-Keep pull requests reviewable. Include the verification command and explain any known limitation or CfSharp preview issue. Release, signing, and Microsoft Store changes require explicit evidence in the pull request.
+Target `develop`. Include the verification command and explain any known limitation or CfSharp issue. Release, signing, and Microsoft Store changes require explicit evidence in the pull request.

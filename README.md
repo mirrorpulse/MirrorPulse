@@ -1,5 +1,7 @@
 # MirrorPulse
 
+**Mirror files in rhythm — one pulse at a time**
+
 MirrorPulse brings local and remote storage into one Windows Explorer sync root.
 MirrorPulse is in development. The first release will include Adapters for local
 directories, WebDAV, and SMB.
@@ -20,7 +22,18 @@ After installing MirrorPulse, run `mp --help` in PowerShell. The
 connect a storage source, and check synchronization status. See
 [capabilities and limits](docs/cli-capabilities.md) for supported operations.
 
-Use the [contribution guide](CONTRIBUTING.md) to build from source.
+To build from source, clone the development branch on Windows and follow the
+[contribution guide](CONTRIBUTING.md) for prerequisites and offline restore.
+
+```powershell
+git clone -b develop https://github.com/mirrorpulse/MirrorPulse.git C:\MP
+Set-Location C:\MP
+pwsh ./eng/verify-build.ps1
+```
+
+See the [project site](https://mirrorpulse.github.io/), [Adapter SDK](https://mirrorpulse.github.io/adapter/)
+and [CfSharp](https://mirrorpulse.github.io/cfsharp/). Use [Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+for support and [Security](SECURITY.md) for private reports.
 
 ## Privacy
 
