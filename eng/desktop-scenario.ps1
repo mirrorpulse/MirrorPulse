@@ -1,3 +1,12 @@
+$package=@(Get-ChildItem artifacts/edition-local -Recurse -Filter *.mpadapter)
+if($package.Count -ne 1){throw 'Expected signed Local'}
+$job=Invoke-Client @('adapter','install','--package',$package[0].FullName,'--wait')
+$source=New-Item -ItemType Directory "$env:RUNNER_TEMP\remote"
+Set-Content "$source\sample.txt" 'synchronization'
+$instance=Invoke-Client @('instance','create','--install-id',$job.resultReference,'--name','Photos','--root','local=Photos','--config',"sourceDirectory=$source")
+for($i=0;$i -lt 60 -and !(Test-Path "$root\Photos\sample.txt");$i++){Start-Sleep 1}
+if((Get-FileHash "$root\Photos\sample.txt").Hash -ne (Get-FileHash "$source\sample.txt").Hash){throw 'Bytes changed'}
+Write-Host 'Local hydration verified'
 function Wait-Until([string]$Name,[scriptblock]$Condition){
     $until=[DateTime]::UtcNow.AddSeconds(65)
     do{

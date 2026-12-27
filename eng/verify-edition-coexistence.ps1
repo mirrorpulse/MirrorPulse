@@ -12,7 +12,8 @@ param(
     [switch]$VerifyDesktopLanguages,
     [switch]$VerifyDesktopTray,
     [switch]$VerifyDisplayScale,
-    [switch]$VerifyDesktopAccessibility
+    [switch]$VerifyDesktopAccessibility,
+    [switch]$DesktopComparison
 )
 
 $ErrorActionPreference = 'Stop'
@@ -883,6 +884,24 @@ namespace MirrorPulse {
         throw 'Rapid activation did not reuse the same edition window.'
     }
     $standard.WindowId = $coldApp
+    if ($DesktopComparison) {
+        if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable desktop required.' }
+        $env:DESKTOP_READBACK='1'
+        $Mode='msix'
+        $root=Join-Path $user MirrorPulse
+        $install=$standard.Installed.InstallLocation
+        function Invoke-Client([string[]]$Arguments) { Invoke-EditionCli $standard $Arguments }
+        function Read-Shell([string]$Action) {
+            & dotnet $probeAssembly --edition-shell-registration standard $Action
+            if($LASTEXITCODE){ throw 'Control registration mismatch' }
+        }
+        Write-Host "WinUI window verified $coldApp"
+        $evidence.phase='Desktop comparison'
+        . ./eng/desktop-scenario.ps1
+        if(!$navigation){throw 'Explorer navigation missing'}
+        $evidence.verified=$true
+        return
+    }
     $evidence.singleWindowReactivated = $true
     $restored = Invoke-EditionCli $standard @('config')
     if ((Invoke-ShellCheck $standard) -cne 'Present' -or $restored.locale -cne 'zh-CN' -or $restored.theme -cne 'Light') {

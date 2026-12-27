@@ -27,6 +27,9 @@ function Assert-Navigation {
                 Write-Host "Shell namespace: $(@($shell.NameSpace(0).Items() | Where-Object {$_.Path -eq (Split-Path $Folder)}).Count)"
             }
             $fileSeen=@($list | Where-Object {$_.Current.Name -in 'sample','sample.txt'}).Count
+            if($fileSeen -and ($i -eq 12 -or $rootSeen)){
+                & "$PSScriptRoot/desktop-view.ps1" $frame.Current.NativeWindowHandle $owner.Id
+            }
             if($rootSeen -and $fileSeen){
                 Write-Host "Explorer PID=$($owner.Id) navigation=$rootSeen file=$fileSeen"
                 return $owner.Id
