@@ -18,7 +18,14 @@ function Assert-Navigation {
                 $element::ControlTypeProperty,[System.Windows.Automation.ControlType]::ListItem))
             $tree=$frame.FindAll($scope::Descendants,[System.Windows.Automation.PropertyCondition]::new(
                 $element::ControlTypeProperty,[System.Windows.Automation.ControlType]::TreeItem))
-            $rootSeen=@($tree | Where-Object {$_.Current.Name -match 'MirrorPulse'}).Count
+            $named=$frame.FindAll($scope::Descendants,[System.Windows.Automation.PropertyCondition]::new(
+                $element::NameProperty,'MirrorPulse'))
+            $rootSeen=@($named | Where-Object {$_.Current.ControlType.ProgrammaticName -in 'ControlType.TreeItem','ControlType.ListItem' -and !$_.Current.IsOffscreen}).Count
+            if($i -in 4,15,36){
+                Write-Host "Named controls: $($named | ForEach-Object {$_.Current.ControlType.ProgrammaticName})"
+                Write-Host "Tree controls: $($tree.Count) list=$($list.Count)"
+                Write-Host "Shell namespace: $(@($shell.NameSpace(0).Items() | Where-Object {$_.Path -eq (Split-Path $Folder)}).Count)"
+            }
             $fileSeen=@($list | Where-Object {$_.Current.Name -in 'sample','sample.txt'}).Count
             if($rootSeen -and $fileSeen){
                 Write-Host "Explorer PID=$($owner.Id) navigation=$rootSeen file=$fileSeen"

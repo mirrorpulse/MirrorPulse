@@ -14,14 +14,15 @@ Write-Host "OS=$([Environment]::OSVersion.Version) Arch=$Arch mode=$Mode"
 Invoke-Checked dotnet @('restore','MirrorPulse.sln','--locked-mode')
 Invoke-Checked dotnet @('build','tests/MirrorPulse.CfSharp.CrashProbe','-c','Release','--no-restore','-o','artifacts/probe')
 $opts=@('-c','Release','--no-restore','-r',$rid,'--self-contained','true')
-Invoke-Checked dotnet (@('publish','src/MirrorPulse.App')+$opts+@('-p:WindowsPackageType=None','-p:EnableMsixTooling=false','-p:WindowsAppSDKSelfContained=true','-p:EnableWinAppRunSupport=false','-o',$out))
+Invoke-Checked dotnet (@('publish','src/MirrorPulse.App')+$opts+@('-p:WindowsPackageType=None','-p:EnableMsixTooling=true','-p:WindowsAppSDKSelfContained=true','-p:EnableWinAppRunSupport=false','-o',$out))
 Invoke-Checked dotnet (@('publish','src/MirrorPulse.Cli')+$opts+@('-o',$out))
-Invoke-Checked dotnet (@('publish','src/MirrorPulse.Host')+$opts+@('-o',"$out\host"))
+Invoke-Checked dotnet (@('publish','src/MirrorPulse.Host')+$opts+@('-p:WindowsPackageType=None','-p:WindowsAppSDKSelfContained=true','-o',"$out\host"))
 New-Item -ItemType Directory "$out\Assets" -Force | Out-Null
 Copy-Item src/MirrorPulse.App/Assets/* "$out\Assets" -Recurse -Force
 foreach($item in 'MirrorPulse.App.exe','mp.exe','host\MirrorPulse.Host.exe','Assets\AppIcon.ico','Microsoft.UI.Xaml.dll','coreclr.dll','host\coreclr.dll'){
     if(!(Test-Path "$out\$item")){throw "Missing $item"}
 }
+. ./eng/desktop-lifecycle.ps1
 if($Mode -ne 'folder'){
     Invoke-Checked dotnet @('tool','install','wix','--version','7.0.1','--tool-path','artifacts/wix')
     @"
@@ -39,11 +40,15 @@ if($Mode -ne 'folder'){
   </Package>
 </Wix>
 "@ | Set-Content artifacts/desktop.wxs
+    Set-Content "$out\revision.txt" '1.0.1'
     Invoke-Checked ./artifacts/wix/wix.exe @('build','-acceptEula','wix7','-arch',$Arch,'artifacts/desktop.wxs','-o','artifacts/desktop.msi')
     Get-FileHash artifacts/desktop.msi | Select-Object -ExpandProperty Hash
     if($Mode -eq 'build'){return}
-    $p=Start-Process msiexec.exe -ArgumentList '/i artifacts\desktop.msi /qn /norestart /L*v artifacts\setup.log' -Wait -PassThru
-    if($p.ExitCode){Get-Content artifacts/setup.log -Tail 15;throw "msi=$($p.ExitCode)"}
+    (Get-Content artifacts/desktop.wxs -Raw).Replace('Version="1.0.1"','Version="1.0.2"') | Set-Content artifacts/upgraded.wxs
+    Set-Content "$out\revision.txt" '1.0.2'
+    Invoke-Checked ./artifacts/wix/wix.exe @('build','-acceptEula','wix7','-arch',$Arch,'artifacts/upgraded.wxs','-o','artifacts/upgraded.msi')
+    Get-FileHash artifacts/upgraded.msi | Select-Object -ExpandProperty Hash
+    Invoke-MsiTransaction i desktop '1.0.1'
 }else{
     New-Item -ItemType Directory -Path $install -Force | Out-Null
     Copy-Item "$out\*" $install -Recurse
@@ -61,7 +66,12 @@ $env:DESKTOP_READBACK='1'
 if((Read-Shell read) -ne 'Absent'){throw 'Stale registration'}
 $env:DOTNET_MULTILEVEL_LOOKUP='0'
 Get-ChildItem $install -Filter *.pri -Recurse | ForEach-Object { Write-Host "PRI $($_.Name) $($_.Length)" }
-$app=Start-Process "$install\MirrorPulse.App.exe" -WorkingDirectory $install -PassThru -RedirectStandardError "$env:TEMP\desktop-errors.txt"
+$start=[Diagnostics.ProcessStartInfo]::new("$install\MirrorPulse.App.exe")
+$start.WorkingDirectory=$install
+$start.UseShellExecute=$false
+$start.RedirectStandardError=$true
+$app=[Diagnostics.Process]::Start($start)
+$log=$app.StandardError.ReadToEndAsync()
 for($i=0; $i -lt 60 -and !$app.HasExited; $i++){
     $app.Refresh()
     if($app.MainWindowHandle){break}
@@ -70,7 +80,7 @@ for($i=0; $i -lt 60 -and !$app.HasExited; $i++){
 Write-Host "WinUI window=$($app.MainWindowHandle) exit=$($app.ExitCode)"
 Get-Content "$env:TEMP\desktop-probe-startup.txt" -ErrorAction SilentlyContinue
 if($app.HasExited){
-    Get-Content "$env:TEMP\desktop-errors.txt" -TotalCount 12 -ErrorAction SilentlyContinue
+    Write-Host ($log.GetAwaiter().GetResult() -split '\r?\n' | Select-Object -First 12)
     Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-2);Level=2} -ErrorAction SilentlyContinue |
         Where-Object {$_.Message -like '*MirrorPulse.App*'} | ForEach-Object { ($_.Message -split '\r?\n' | Select-Object -First 14) }
 }
@@ -99,5 +109,7 @@ $instance=Invoke-Client @('instance','create','--install-id',$job.resultReferenc
 for($i=0;$i -lt 60 -and !(Test-Path "$root\Photos\sample.txt");$i++){Start-Sleep 1}
 if((Get-FileHash "$root\Photos\sample.txt").Hash -ne (Get-FileHash "$source\sample.txt").Hash){throw 'Bytes changed'}
 Write-Host 'Local hydration verified'
+$launched=$app.MainWindowHandle -and !$app.HasExited
 . ./eng/desktop-scenario.ps1
-if(!$app.MainWindowHandle -or $app.HasExited){throw 'WinUI did not start'}
+if(!$navigation){throw 'Explorer navigation missing'}
+if(!$launched){throw 'WinUI did not start'}

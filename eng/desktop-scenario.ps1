@@ -36,7 +36,7 @@ foreach($action in 'free-space','pin'){
 }
 Assert-Content $localFile "$source\sample.txt" $original
 & powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
-if($LASTEXITCODE){throw 'Explorer navigation'}
+$navigation=$LASTEXITCODE -eq 0
 Assert-Root
 $old=(Invoke-Client @('--no-start','host','status')).processId
 $null=Invoke-Client @('host','restart')
@@ -44,6 +44,7 @@ $new=(Invoke-Client @('--no-start','host','status')).processId
 if(!$new -or $old -eq $new){throw 'Host did not restart'}
 Assert-Root
 Assert-Content $localFile "$source\sample.txt" $original
+if($Mode -eq 'msi'){Assert-Upgrade}
 Wait-Until 'ready for explicit removal' {
     $summary=(Invoke-Client @('--no-start','config','--preview-removal')).removalPreview
     $summary.inventorySha256 -and !$summary.unsynced
@@ -54,6 +55,7 @@ if($detach.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){t
 Assert-Content $localFile "$source\sample.txt" $original
 Assert-Content $otherFile "$source2\sample.txt" $other
 Write-Host 'Explicit unregister preserved local files and both sources'
+if($Mode -eq 'msi'){Assert-Reinstall}
 $null=Invoke-Client @('--timeout','180','config','--remount','--confirm')
 Assert-Root
 Assert-Content $localFile "$source\sample.txt" $original
