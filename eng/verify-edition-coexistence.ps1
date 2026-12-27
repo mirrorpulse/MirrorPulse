@@ -770,7 +770,7 @@ namespace MirrorPulse {
     Add-Type -AssemblyName System.Drawing
     $iconStream = [IO.File]::Create((Join-Path $testAssets 'AppIcon.ico'))
     try { [Drawing.SystemIcons]::Information.Save($iconStream) } finally { $iconStream.Dispose() }
-    $directProfile = ''
+    [xml]$sample = Get-Content -LiteralPath (Join-Path $workspace 'docs/editions/Sample.props') -Raw
     if ($directPackage) {
         $stagedPackage = Join-Path $scratch 'local.mpadapter'
         Copy-Item -LiteralPath $directPackage.FullName -Destination $stagedPackage
@@ -781,31 +781,13 @@ namespace MirrorPulse {
         if (Test-Path -LiteralPath $signature -PathType Leaf) {
             Copy-Item -LiteralPath $signature -Destination ($stagedPackage + '.signature.json')
         }
-        $escapedPackage = [Security.SecurityElement]::Escape($stagedPackage)
-        $directProfile = @"
-  <PropertyGroup>
-    <MirrorPulseEditionDirectAdapter>true</MirrorPulseEditionDirectAdapter>
-  </PropertyGroup>
-  <ItemGroup>
-    <MirrorPulseEditionDefaultAdapter Include="$escapedPackage" AdapterId="$localAdapterId" />
-  </ItemGroup>
-"@
+        $sample.Project.PropertyGroup.MirrorPulseEditionDirectAdapter = 'true'
+        $group = $sample.Project.AppendChild($sample.CreateElement('ItemGroup'))
+        $item = $group.AppendChild($sample.CreateElement('MirrorPulseEditionDefaultAdapter'))
+        $item.SetAttribute('Include', $stagedPackage)
+        $item.SetAttribute('AdapterId', $localAdapterId)
     }
-    @"
-<Project>
-  <PropertyGroup>
-    <MirrorPulseEditionId>sample-drive</MirrorPulseEditionId>
-    <MirrorPulseEditionAssetsDirectory>EditionAssets</MirrorPulseEditionAssetsDirectory>
-    <MirrorPulseEditionName>$($custom.Name)</MirrorPulseEditionName>
-    <MirrorPulseEditionProviderId>$($custom.ProviderId)</MirrorPulseEditionProviderId>
-    <MirrorPulseEditionCommand>sample-drive</MirrorPulseEditionCommand>
-    <MirrorPulseEditionPackageName>$($custom.PackageName)</MirrorPulseEditionPackageName>
-    <MirrorPulseEditionPublisher>CN=AppPublisher</MirrorPulseEditionPublisher>
-    <MirrorPulseEditionPublisherName>MirrorPulse Team</MirrorPulseEditionPublisherName>
-  </PropertyGroup>
-$directProfile
-</Project>
-"@ | Set-Content -LiteralPath $profile -Encoding utf8
+    $sample.Save($profile)
     $customBuild = @("-p:MirrorPulseEditionProfile=$profile", "-p:ArtifactsPath=$(Join-Path $scratch 'ed')")
     $standardBuild = @()
     if ($StandardAdapterBundleDirectory) {
