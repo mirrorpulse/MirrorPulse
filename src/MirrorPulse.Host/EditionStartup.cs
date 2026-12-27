@@ -1,40 +1,46 @@
+using Microsoft.Win32;
+using MirrorPulse.Core;
 using Windows.ApplicationModel;
 
 namespace MirrorPulse.Host;
 
 internal static class EditionStartup
 {
-    internal static async Task<StartupTaskState?> ReadAsync(bool? requested = null)
-    {
-        StartupTask? task;
-        try
-        {
-            _ = Package.Current.Id.Name;
-            task = await StartupTask.GetAsync("MirrorPulseStartup");
-        }
-        catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException
-            or System.Runtime.InteropServices.COMException)
-        {
-            task = null;
-        }
+    private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-        if (task is null)
+    internal static Task<StartupTaskState?> ReadAsync(bool? requested = null) =>
+        Task.FromResult(Read(requested));
+
+    private static StartupTaskState? Read(bool? requested)
+    {
+        var edition = ProductInfo.Edition;
+        var app = Path.Combine(edition.InstallationDirectory, "MirrorPulse.App.exe");
+        var command = $"\"{app}\" --startup";
+        using var installation = Registry.CurrentUser.OpenSubKey(edition.UserRegistryKey + @"\Install");
+        if (!string.Equals(installation?.GetValue("App") as string, app, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+                Path.Combine(edition.InstallationDirectory, "host"), StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(app) || command.Length > 260)
         {
-            if (requested.HasValue)
-                throw new InvalidOperationException("Startup requires an installed edition with a registered sign-in task.");
+            if (requested.HasValue) throw new InvalidOperationException("Startup requires an installed edition.");
             return null;
         }
 
-        if (requested is not bool enable) return task.State;
-        if (task.State == StartupTaskState.Disabled && enable)
-            await task.RequestEnableAsync();
-        else if (task.State == StartupTaskState.Enabled && !enable)
-            task.Disable();
-
-        var state = (await StartupTask.GetAsync("MirrorPulseStartup")).State;
-        if (IsEnabled(state) != enable)
-            throw new InvalidOperationException($"Windows controls the startup task ({state}).");
-        return state;
+        using var existing = Registry.CurrentUser.OpenSubKey(Run);
+        var value = existing?.GetValue(edition.IdentityPrefix, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value is not null && !command.Equals(value))
+        {
+            if (requested.HasValue) throw new InvalidOperationException("Another startup entry uses this name.");
+            return null;
+        }
+        if (requested is bool enable && enable != (value is not null))
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(Run);
+            if (enable) key.SetValue(edition.IdentityPrefix, command, RegistryValueKind.String);
+            else key.DeleteValue(edition.IdentityPrefix);
+            return Read(null);
+        }
+        return value is null ? StartupTaskState.Disabled : StartupTaskState.Enabled;
     }
 
     internal static bool IsEnabled(StartupTaskState? state) =>

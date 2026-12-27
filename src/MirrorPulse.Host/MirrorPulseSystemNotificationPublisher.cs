@@ -1,7 +1,8 @@
 using Microsoft.Windows.AppNotifications;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Localization;
-using Windows.Storage;
+using Microsoft.Win32;
+using MirrorPulse.Core;
 using Windows.System.UserProfile;
 
 namespace MirrorPulse.Host;
@@ -53,17 +54,8 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
 
     private static string? ReadLanguagePreference()
     {
-        string? preferred = null;
-        try
-        {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ProductText.DisplayLanguagePreference, out var value))
-                preferred = value as string;
-        }
-        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-            // A development Host can run without package preferences.
-        }
-        return preferred;
+        using var preferences = Registry.CurrentUser.OpenSubKey(ProductInfo.Edition.UserRegistryKey);
+        return preferences?.GetValue(ProductText.DisplayLanguagePreference) as string;
     }
 
     public void Dispose()

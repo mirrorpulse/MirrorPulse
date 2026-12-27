@@ -65,6 +65,16 @@ public sealed partial class MirrorPulseEdition
 
     public string IdentityPrefix { get; }
 
+    public string Protocol => $"mirrorpulse-{Id}";
+
+    public string UserRegistryKey => $@"Software\MirrorPulse\Editions\{Id}";
+
+    public string InstallationDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", IdentityPrefix);
+
+    public string DataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), IdentityPrefix);
+
     public string EnvironmentPrefix { get; }
 
     public IReadOnlyList<AdapterId> DefaultAdapterIds { get; }

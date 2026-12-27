@@ -24,7 +24,7 @@ public sealed partial class MainWindow : Window
         Title = AppTitleBar.Title = ProductInfo.Name;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        AppWindow.SetIcon("Assets/AppIcon.ico");
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         if (ProductInfo.Edition.DirectAdapterId is not null) Shell.MenuItems.Remove(AdaptersRoute);
         AppTitleBar.BackRequested += (_, _) => GoBack();
         AppTitleBar.PaneToggleRequested += (_, _) => Shell.IsPaneOpen = !Shell.IsPaneOpen;
@@ -313,4 +313,3 @@ public sealed partial class MainWindow : Window
         return true;
     }
 }
-

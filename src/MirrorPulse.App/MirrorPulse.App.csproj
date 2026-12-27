@@ -12,7 +12,11 @@
     <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
+    <!-- The resource compiler still produces the WinUI PRI for unpackaged deployment. -->
     <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableWinAppRunSupport>false</EnableWinAppRunSupport>
+    <WindowsAppSDKSelfContained Condition="'$(RuntimeIdentifier)' != ''">true</WindowsAppSDKSelfContained>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
@@ -35,8 +39,8 @@
   <ItemGroup>
     <None Remove="Assets\**\*" />
     <Content Remove="Assets\**\*" />
-    <_EditionAsset Include="SplashScreen.scale-200.png;LockScreenLogo.scale-200.png;Square150x150Logo.scale-200.png;Square44x44Logo.scale-200.png;Square44x44Logo.targetsize-24_altform-unplated.png;Square44x44Logo.targetsize-48_altform-lightunplated.png;StoreLogo.png;AppIcon.ico;Wide310x150Logo.scale-200.png" />
-    <Content Include="@(_EditionAsset->'$(_EditionAssetRoot)\%(Identity)')" Link="Assets\%(Filename)%(Extension)" />
+    <_EditionAsset Include="AppIcon.ico" />
+    <Content Include="@(_EditionAsset->'$(_EditionAssetRoot)\%(Identity)')" Link="Assets\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="ValidateEditionAssets" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -48,25 +52,6 @@
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
-  <Import Project="MirrorPulse.EditionPackaging.targets" />
-
-  <!--
-    Defining the "Msix" ProjectCapability here allows the Single-project MSIX Packaging
-    Tools extension to be activated for this project even if the Windows App SDK Nuget
-    package has not yet been restored.
-  -->
-  <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
-    <ProjectCapability Include="Msix"/>
-  </ItemGroup>
-
-  <!--
-    Microsoft.Windows.SDK.BuildTools.WinApp adds first-class support for
-    `dotnet run` on packaged WinUI apps: it hooks the .NET CLI Run target to
-    register a debug identity via the winapp CLI and launch the app with
-    package identity (AUMID).
-    Set <EnableWinAppRunSupport>false</EnableWinAppRunSupport> in a
-    <PropertyGroup> above to opt out.
-  -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
@@ -79,52 +64,9 @@
     <ProjectReference Include="..\MirrorPulse.CloudFiles.CfSharp\MirrorPulse.CloudFiles.CfSharp.csproj" />
   </ItemGroup>
 
-  <!--
-    Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
-    Explorer "Package and Publish" context menu entry to be enabled for this project even if
-    the Windows App SDK Nuget package has not yet been restored.
-  -->
-  <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
-    <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
-  </PropertyGroup>
-
-  <Target Name="PrepareMirrorPulseCliHostPayload" BeforeTargets="PrepareForBuild"
-          Condition="'$(RuntimeIdentifier)' != '' and '$(DesignTimeBuild)' != 'true'">
-    <PropertyGroup>
-      <MirrorPulseMsixPayloadRoot>$(IntermediateOutputPath)MirrorPulseMsixPayload\</MirrorPulseMsixPayloadRoot>
-    </PropertyGroup>
-    <RemoveDir Directories="$(MirrorPulseMsixPayloadRoot)" />
-    <MakeDir Directories="$(MirrorPulseMsixPayloadRoot)cli;$(MirrorPulseMsixPayloadRoot)host" />
-    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\MirrorPulse.Cli\MirrorPulse.Cli.csproj&quot; --configuration $(Configuration) --runtime $(RuntimeIdentifier) --self-contained true --no-restore --output &quot;$(MirrorPulseMsixPayloadRoot)cli&quot; $(_EditionPublishArguments)" />
-    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\MirrorPulse.Host\MirrorPulse.Host.csproj&quot; --configuration $(Configuration) --runtime $(RuntimeIdentifier) --self-contained true --no-restore --output &quot;$(MirrorPulseMsixPayloadRoot)host&quot; $(_EditionPublishArguments)" />
-    <ItemGroup>
-      <_MirrorPulseCliPayload Include="$(MirrorPulseMsixPayloadRoot)cli\**\*" />
-      <_MirrorPulseHostPayload Include="$(MirrorPulseMsixPayloadRoot)host\**\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_MirrorPulseCliPayload)"
-          DestinationFiles="@(_MirrorPulseCliPayload-&gt;'$(TargetDir)%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(_MirrorPulseHostPayload)"
-          DestinationFiles="@(_MirrorPulseHostPayload-&gt;'$(TargetDir)host\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="AddMirrorPulseCliHostMsixPayload" BeforeTargets="_ComputeAppxPackagePayload"
-          Condition="'$(RuntimeIdentifier)' != '' and '$(DesignTimeBuild)' != 'true'">
-    <ItemGroup>
-      <AppxPackagePayload Include="@(_MirrorPulseCliPayload)">
-        <TargetPath>%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
-      </AppxPackagePayload>
-      <AppxPackagePayload Include="@(_MirrorPulseHostPayload)">
-        <TargetPath>host\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
-      </AppxPackagePayload>
-    </ItemGroup>
-  </Target>
-
   <!-- Publish Properties -->
   <PropertyGroup>
     <PublishReadyToRun>False</PublishReadyToRun>
     <PublishTrimmed>False</PublishTrimmed>
   </PropertyGroup>
 </Project>
-

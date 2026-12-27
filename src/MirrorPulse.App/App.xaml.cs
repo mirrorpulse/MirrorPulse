@@ -233,7 +233,28 @@ internal sealed record DesktopActivation(bool Startup = false, Guid? ConflictId 
 {
     internal static DesktopActivation Capture(AppActivationArguments? activation)
     {
-        if (activation?.Kind == ExtendedActivationKind.StartupTask) return new(Startup: true);
+        if (activation?.Kind == ExtendedActivationKind.Launch && activation.Data is ILaunchActivatedEventArgs launch)
+        {
+            string command = launch.Arguments.Trim();
+            // AppInstance can include the executable in a redirected Win32 command line.
+            if (Environment.ProcessPath is { } image)
+            {
+                foreach (var prefix in new[] { $"\"{image}\" ", image + " " })
+                    if (command.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        command = command[prefix.Length..].TrimStart();
+            }
+            if (command == "--startup") return new(Startup: true);
+            if (command.StartsWith("--open ", StringComparison.Ordinal))
+            {
+                string target = command[7..].Trim();
+                if (target.Length >= 2 && target[0] == '"' && target[^1] == '"') target = target[1..^1];
+                if (target.Contains('"', StringComparison.Ordinal)) return new();
+                if (Uri.TryCreate(target, UriKind.Absolute, out var uri) && ConflictNavigation.TryRead(uri, out var conflict))
+                    return new(ConflictId: conflict);
+                if (Path.IsPathFullyQualified(target) && target.EndsWith(".mpadapter", StringComparison.OrdinalIgnoreCase))
+                    return new(PackagePath: target);
+            }
+        }
         if (activation?.Kind == ExtendedActivationKind.Protocol &&
             activation.Data is IProtocolActivatedEventArgs protocol && ConflictNavigation.TryRead(protocol.Uri, out var id))
             return new(ConflictId: id);

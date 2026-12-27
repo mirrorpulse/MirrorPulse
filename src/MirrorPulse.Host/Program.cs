@@ -21,7 +21,7 @@ if (args.Length > 1 || (args.Length == 1 && args[0] is not ("--run-once" or "--b
 MirrorPulseEdition edition = ProductInfo.Edition;
 string dataRoot = Environment.GetEnvironmentVariable(edition.EnvironmentPrefix + "DATA_ROOT") is { Length: > 0 } configuredDataRoot
     ? Path.GetFullPath(configuredDataRoot)
-    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), edition.IdentityPrefix);
+    : edition.DataDirectory;
 string syncRoot = Environment.GetEnvironmentVariable(edition.EnvironmentPrefix + "SYNC_ROOT") is { Length: > 0 } configuredSyncRoot
     ? Path.GetFullPath(configuredSyncRoot)
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), edition.IdentityPrefix);

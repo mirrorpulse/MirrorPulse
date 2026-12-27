@@ -1,0 +1,46 @@
+name: Desktop installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/desktop-msi]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: windows-11-arm }
+          - { arch: x64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - name: Acquire locked dependencies
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./eng/restore-adapter-sdk.ps1
+          ./eng/resolve-official-adapter-releases.ps1
+          ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -OutputDirectory artifacts/edition-local -AdapterIds com.mirrorpulse.adapter.local
+      - name: Build and exercise desktop deployment
+        shell: pwsh
+        run: |
+          dotnet restore MirrorPulse.sln --locked-mode
+          if ($LASTEXITCODE) { throw 'Restore failed.' }
+          $package = ./eng/build-msi.ps1 -Architecture ${{ matrix.arch }} -Destination artifacts/initial -Version 1.0.1 -AcceptWix7
+          Copy-Item $package.FullName artifacts/desktop.msi
+          if ('${{ matrix.arch }}' -eq 'arm64') {
+            dotnet build tests/MirrorPulse.CfSharp.CrashProbe -c Release --no-restore -o artifacts/probe
+            if ($LASTEXITCODE) { throw 'Probe build failed.' }
+            $upgrade = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/update -Version 1.0.2 -AcceptWix7
+            Copy-Item $upgrade.FullName artifacts/upgraded.msi
+            ./eng/desktop-account.ps1
+          }

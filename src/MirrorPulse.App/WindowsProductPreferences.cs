@@ -1,10 +1,11 @@
 using MirrorPulse.Core.Localization;
-using Windows.Storage;
+using Microsoft.Win32;
+using MirrorPulse.Core;
 using Windows.System.UserProfile;
 
 namespace MirrorPulse.App;
 
-// Packaged desktop processes share only the current edition's Windows local settings.
+// Only presentation preferences are shared with the notification publisher.
 internal static class WindowsProductPreferences
 {
     internal static ProductText SelectLanguage() =>
@@ -14,9 +15,10 @@ internal static class WindowsProductPreferences
     {
         try
         {
-            return ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out var value) ? value as string : null;
+            using var preferences = Registry.CurrentUser.OpenSubKey(ProductInfo.Edition.UserRegistryKey);
+            return preferences?.GetValue(key) as string;
         }
-        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return null;
         }
@@ -24,8 +26,15 @@ internal static class WindowsProductPreferences
 
     internal static void Write(string key, string? value)
     {
-        var values = ApplicationData.Current.LocalSettings.Values;
-        if (value is null) values.Remove(key);
-        else values[key] = value;
+        try
+        {
+            using var preferences = Registry.CurrentUser.CreateSubKey(ProductInfo.Edition.UserRegistryKey);
+            if (value is null) preferences.DeleteValue(key, throwOnMissingValue: false);
+            else preferences.SetValue(key, value, RegistryValueKind.String);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            throw new InvalidOperationException("Cannot save desktop preferences.", error);
+        }
     }
 }
