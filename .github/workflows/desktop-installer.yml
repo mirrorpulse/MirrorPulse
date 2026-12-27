@@ -45,4 +45,12 @@ jobs:
             $upgrade = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/update -Version 1.0.2 -AcceptWix7
             Copy-Item $upgrade.FullName artifacts/upgraded.msi
             ./eng/desktop-account.ps1
+          } else {
+            $env:MIRRORPULSE_OFFICIAL_AGGREGATE = (Resolve-Path artifacts/edition-local).Path
+            $case = (Get-Content eng/test-suites.json -Raw | ConvertFrom-Json).required.signedWorkers[0]
+            if ($case -notlike '*SignedLocalReleaseListsHydratesAndUploadsThroughHostAndCfSharp') { throw 'Unexpected suite' }
+            dotnet test tests/MirrorPulse.Core.Tests --no-restore -c Release --filter "FullyQualifiedName=$case" --logger "trx;LogFileName=worker.trx" --results-directory artifacts
+            if ($LASTEXITCODE) { throw 'Signed x64 Worker failed' }
+            [xml]$report = Get-Content artifacts/worker.trx -Raw
+            if ($report.TestRun.ResultSummary.Counters.passed -ne '1' -or $report.TestRun.ResultSummary.Counters.total -ne '1') { throw 'Signed x64 Worker missing' }
           }

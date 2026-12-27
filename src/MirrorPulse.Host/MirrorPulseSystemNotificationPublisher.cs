@@ -1,8 +1,8 @@
+using Microsoft.Win32;
 using Microsoft.Windows.AppNotifications;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Localization;
-using Microsoft.Win32;
-using MirrorPulse.Core;
 using Windows.System.UserProfile;
 
 namespace MirrorPulse.Host;

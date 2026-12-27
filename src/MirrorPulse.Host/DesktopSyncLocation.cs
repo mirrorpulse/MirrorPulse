@@ -117,9 +117,7 @@ internal static class DesktopSyncLocation
         {
             // Elevated desktop accounts can default new directories to the Administrators group.
             // Set only the owner at creation. Never take ownership of an existing folder.
-            var security = new System.Security.AccessControl.DirectorySecurity();
-            security.SetOwner(user.User!);
-            directory.Create(security);
+            CreateOwnedDirectoryAsync(directory).GetAwaiter().GetResult();
             directory.Refresh();
         }
         if (!directory.Exists || directory.LinkTarget is not null || (initial &&
@@ -131,6 +129,18 @@ internal static class DesktopSyncLocation
         if (handle.IsInvalid || !GetFileInformationByHandleEx(handle, 18, out var id, (uint)Marshal.SizeOf<FileIdentity>()) ||
             id.FileId == Guid.Empty) throw new IOException("Unable to verify the sync directory identity.");
         return new(path, edition.ProviderId, id.Volume, id.FileId);
+    }
+
+    private static async Task CreateOwnedDirectoryAsync(DirectoryInfo directory)
+    {
+        // Let NTFS inherit permissions from the parent. A new DirectorySecurity
+        // containing only an owner also supplies an empty access list.
+        await using var session = new MirrorPulseNamespaceExecutionSession();
+        await session.RunNamespaceOperationAsync(() =>
+        {
+            directory.Create();
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
     }
 
     private static void RejectOverlap(string path, string other)

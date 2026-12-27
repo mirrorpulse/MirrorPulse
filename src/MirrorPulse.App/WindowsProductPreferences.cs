@@ -1,6 +1,6 @@
-using MirrorPulse.Core.Localization;
 using Microsoft.Win32;
 using MirrorPulse.Core;
+using MirrorPulse.Core.Localization;
 using Windows.System.UserProfile;
 
 namespace MirrorPulse.App;
