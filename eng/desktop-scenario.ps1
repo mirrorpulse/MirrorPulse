@@ -76,9 +76,13 @@ $null=Invoke-Client @('--timeout','180','config','--remount','--confirm')
 Assert-Root
 Assert-Content $localFile "$source\sample.txt" $original
 if($Mode -eq 'msi'){
+    $resumed=Invoke-Client @('--timeout','120','host','start')
+    if($resumed.processId -le 0 -or $resumed.state -notin 'Running','Degraded'){throw 'Remount did not resume Host'}
+    Assert-Unpackaged (Get-Process -Id $resumed.processId) 'host\MirrorPulse.Host.exe'
     Wait-Until 'both deployments after reinstall' {
         @((Invoke-Client @('--no-start','status')).instances | Where-Object workerConnected).Count -eq 2
     }
+    if((Get-Sample).memberId -ne $member.memberId){throw 'Remount changed retained member'}
     Test-Availability
     $again=[Diagnostics.Process]::Start($start)
     Wait-Until 'reinstalled WinUI' {
