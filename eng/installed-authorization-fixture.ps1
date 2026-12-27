@@ -28,7 +28,7 @@ function Invoke-InstalledAuthorization($Edition) {
     $package = Join-Path $workspaceFixture 'authorization.mpadapter'
     $key = Join-Path $workspaceFixture 'publisher.pem'
     function Test-SignedActivation([string]$Mode) {
-        $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $Edition.Installed.PackageFamilyName -PackagePath $package
+        $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $Edition.Installed.EditionId -PackagePath $package
         if ($LASTEXITCODE -or @($fileApp).Count -ne 1 -or [int]$fileApp -ne $Edition.WindowId) {
             throw 'The signed package did not activate the existing window.'
         }

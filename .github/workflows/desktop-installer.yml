@@ -6,6 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
+  coexistence:
+    uses: ./.github/workflows/edition-coexistence.yml
   desktop:
     strategy:
       fail-fast: false

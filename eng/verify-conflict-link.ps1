@@ -11,15 +11,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Runtime.WindowsRuntime, UIAutomationClient, UIAutomationTypes
-$null = [Windows.System.Launcher, Windows.System, ContentType=WindowsRuntime]
-$null = [Windows.System.LauncherOptions, Windows.System, ContentType=WindowsRuntime]
-$options = [Windows.System.LauncherOptions]::new()
-$options.TargetApplicationPackageFamilyName = $Family
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+if ($Family -cne $Edition) { throw 'Unexpected protocol owner.' }
 $uri = [uri]("mirrorpulse-$Edition" + '://conflict/' + $ConflictId.ToString('D'))
-$installed = Get-AppxPackage | Where-Object PackageFamilyName -CEQ $Family
-if (@($installed).Count -ne 1) { throw 'Expected one installed edition for conflict activation.' }
-$expectedImage = Join-Path $installed.InstallLocation 'MirrorPulse.App.exe'
+$expectedImage = (Get-ItemProperty -LiteralPath "HKCU:\Software\MirrorPulse\Editions\$Edition\Install").App
 $resources = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$CurrentLanguage/Resources.resw"))
 $missing = @($resources.root.data | Where-Object name -CEQ 'Conflict.Missing')
 if ($missing.Count -ne 1 -or !$missing[0].value) { throw 'Missing localized conflict status.' }
@@ -29,13 +24,9 @@ $stage = 'No matching window'
 if ($ContinueOwner) {
     if (!$ReviewAction -or $ContinueOwner -le 0) { throw 'Only an active review can reuse a conflict window.' }
 } else {
-    $launch = [Windows.System.Launcher]::LaunchUriAsync($uri, $options)
-    $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-        $_.Name -ceq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and
-        $_.GetParameters()[0].ParameterType.Name -ceq 'IAsyncOperation`1'
-    } | Select-Object -First 1
-    $task = $asTask.MakeGenericMethod([bool]).Invoke($null, @($launch))
-    if (!$task.Wait(20000) -or !$task.Result) { throw 'Windows did not activate the edition conflict protocol.' }
+    $start = [Diagnostics.ProcessStartInfo]::new($uri.OriginalString)
+    $start.UseShellExecute = $true
+    $null = [Diagnostics.Process]::Start($start)
 }
 
 # A fresh random ID must show the exact missing-conflict detail, never a

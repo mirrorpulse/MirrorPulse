@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'installed-process-images.ps1')
 . (Join-Path $PSScriptRoot 'installed-startup-diagnostics.ps1')
-. (Join-Path $PSScriptRoot 'installed-app-runtime.ps1')
+. (Join-Path $PSScriptRoot 'installed-msi.ps1')
 $os = Get-CimInstance Win32_OperatingSystem
 $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
 if ($os.ProductType -ne 1 -or [version]$os.Version -lt [version]'10.0.26100.0' -or
@@ -86,11 +86,11 @@ $user = [Environment]::GetFolderPath('UserProfile')
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 try { $sid = $identity.User.Value } finally { $identity.Dispose() }
 $standard = @{
-    Prefix='MirrorPulse'; PackageName='0B72358D-6DC9-479D-8C28-F0232B42A0B3'; Alias='mp.exe'
+    Prefix='MirrorPulse'; PackageName='standard'; Alias='mp.exe'
     ProviderId='d194eacd-c38c-49df-a238-49871f9c8d1b'; Name='MirrorPulse'; EnvironmentPrefix='MIRRORPULSE_'; Fixture='standard'
 }
 $custom = @{
-    Prefix='MirrorPulse.sample-drive'; PackageName='MirrorPulse.SampleDrive'; Alias='sample-drive.exe'
+    Prefix='MirrorPulse.sample-drive'; PackageName='sample-drive'; Alias='sample-drive.exe'
     ProviderId='7e2494ee-f27a-44cd-a564-15dc2eee476e'; Name='Sample Drive'; EnvironmentPrefix='MIRRORPULSE_EDITION_SAMPLE_DRIVE_'; Fixture='custom'
 }
 $editions = @($standard, $custom)
@@ -198,10 +198,7 @@ function Start-EditionHostsConcurrently($Editions) {
 }
 
 function Get-EditionDataRoots($Edition) {
-    $packageData = Join-Path (Join-Path $local 'Packages') $Edition.Installed.PackageFamilyName
     (Join-Path $local $Edition.Prefix)
-    (Join-Path $packageData "LocalCache/Local/$($Edition.Prefix)")
-    (Join-Path $packageData "LocalState/$($Edition.Prefix)")
 }
 
 function Get-EditionWorkerFailure($Edition, [string]$InstanceId, [DateTimeOffset]$Since, [switch]$Authorization) {
@@ -229,12 +226,9 @@ function Assert-EditionProcess($Edition, [int]$ProcessId, [string]$RelativePath)
     try {
         [uint32]$nameLength = 0
         $result = [MirrorPulse.InstalledProcessImageNative]::GetPackageFullName($process.SafeHandle, [ref]$nameLength, $null)
-        if ($result -ne 122 -or $nameLength -lt 2 -or $nameLength -gt 4096) { throw 'The process has no Windows package identity.' }
-        $name = [Text.StringBuilder]::new([int]$nameLength)
-        $result = [MirrorPulse.InstalledProcessImageNative]::GetPackageFullName($process.SafeHandle, [ref]$nameLength, $name)
         $image = [Text.StringBuilder]::new(32768)
         [uint32]$imageLength = $image.Capacity
-        if ($result -ne 0 -or $name.ToString() -cne $Edition.Installed.PackageFullName -or
+        if ($result -ne 15700 -or
             -not [MirrorPulse.InstalledProcessImageNative]::QueryFullProcessImageNameW($process.SafeHandle, 0, $image, [ref]$imageLength) -or
             $image.ToString() -ine (Join-Path $Edition.Installed.InstallLocation $RelativePath)) {
             throw 'The process came from a different installed edition.'
@@ -320,7 +314,7 @@ function Wait-EditionReady($Edition, [DateTime]$Deadline, [switch]$WaitForAdmiss
 
 function Start-EditionWindow($Edition) {
     $attempt = Get-Date
-    $activationPid = [MirrorPulse.EditionActivation]::Start($Edition.Installed.PackageFamilyName + '!App')
+    $activationPid = [Diagnostics.Process]::Start((Join-Path $Edition.Installed.InstallLocation "MirrorPulse.App.exe")).Id
     $activation = Get-Process -Id $activationPid -ErrorAction SilentlyContinue
     $image = Join-Path $Edition.Installed.InstallLocation 'MirrorPulse.App.exe'
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
@@ -342,7 +336,7 @@ function Start-EditionWindow($Edition) {
         } while ([DateTime]::UtcNow -lt $deadline)
         throw 'The activated edition did not open a window.'
     } catch {
-        $log = Join-Path $local "Packages/$($Edition.Installed.PackageFamilyName)/LocalState/desktop-startup-status.txt"
+        $log = Join-Path $local "$($Edition.Prefix)/diagnostics/desktop-startup-status.txt"
         if (Test-Path -LiteralPath $log -PathType Leaf) {
             $diagnostic = Get-Content -LiteralPath $log -Raw
             if ($diagnostic -cmatch "\A$activationPid ([A-Za-z]+(?: [A-Za-z0-9_.+]+ [A-F0-9]{8})?)\z") {
@@ -629,7 +623,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
         if ($current -ceq 'ar-SA') { $observation.storeLiveRegion = $true }
         $linkId = [guid]::NewGuid()
         $linkOwner = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
-            -Family $Edition.Installed.PackageFamilyName -Edition standard -ConflictId $linkId -CurrentLanguage $current
+            -Family $Edition.Installed.EditionId -Edition standard -ConflictId $linkId -CurrentLanguage $current
         if ($LASTEXITCODE -ne 0 -or @($linkOwner).Count -ne 1 -or [int]$linkOwner -ne $Edition.WindowId) {
             throw "Conflict navigation failed in the current owner for $current."
         }
@@ -645,7 +639,7 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
             foreach ($action in 'Retry','DeleteLocal','DeleteRemote') {
                 $evidence.phase = "Review $action in $current"
                 $owner = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
-                    -Family $Edition.Installed.PackageFamilyName -Edition standard -ConflictId $original.conflictId -CurrentLanguage $current `
+                    -Family $Edition.Installed.EditionId -Edition standard -ConflictId $original.conflictId -CurrentLanguage $current `
                     -ReviewAction $action -ExpectedPath $original.relativePath -ExpectedInstance $original.instanceId -ContinueOwner $continueOwner
                 if ($LASTEXITCODE -or @($owner).Count -ne 1 -or [int]$owner -ne $Edition.WindowId) {
                     throw "The $action confirmation was not reviewed in the current window."
@@ -680,35 +674,6 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
     }
 }
 
-function Build-EditionPackage([string]$PackageDirectory, [string[]]$Overrides) {
-    & dotnet build $appProject --configuration Release --runtime $runtime --no-restore `
-        -p:GenerateAppxPackageOnBuild=true -p:AppxPackageSigningEnabled=true `
-        "-p:PackageCertificateThumbprint=$($certificate.Thumbprint)" "-p:AppxPackageDir=$PackageDirectory/" @Overrides | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'An edition MSIX build failed.' }
-    $packages = @(Get-ChildItem -LiteralPath $PackageDirectory -Directory | ForEach-Object {
-        Get-ChildItem -LiteralPath $_.FullName -Filter '*.msix' -File
-    })
-    if ($packages.Count -ne 1) { throw 'Expected one product MSIX for an edition.' }
-    $archive = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
-    try {
-        if ($archive.Entries.FullName -match '(?i)(^|[/\\])(draft|AGENTS\.md|ROADMAP\d*\.md)([/\\]|$)') {
-            throw 'An edition includes private planning or contributor files.'
-        }
-        $entry = $archive.GetEntry('MirrorPulse.App.dll')
-        if (!$entry) { throw 'The MSIX is missing the WinUI managed entry assembly.' }
-        $stream = $entry.Open()
-        $buffer = [IO.MemoryStream]::new()
-        try {
-            $stream.CopyTo($buffer)
-            $entryPoint = [Reflection.Assembly]::Load($buffer.ToArray()).EntryPoint
-            if ($entryPoint.GetCustomAttributesData().AttributeType.FullName -notcontains 'System.STAThreadAttribute') {
-                throw 'The packaged WinUI executable entry point must carry STAThread.'
-            }
-        } finally { $stream.Dispose(); $buffer.Dispose() }
-    } finally { $archive.Dispose() }
-    $packages[0]
-}
-
 function Assert-DirectDeployment($Edition, [string]$InstallId, [string]$InstanceId, [string]$RootId, [string]$Source, [string]$Label) {
     $topology = Invoke-EditionCli $Edition @('--no-start', 'adapter', 'list')
     if (@($topology.installations).Count -ne 1 -or $topology.installations[0].installId -cne $InstallId -or
@@ -719,7 +684,7 @@ function Assert-DirectDeployment($Edition, [string]$InstallId, [string]$Instance
     }
 }
 
-$certificate = $null
+
 $cleanupFailed = $false
 try {
     New-Item -ItemType Directory -Path $scratch | Out-Null
@@ -728,8 +693,8 @@ try {
     & dotnet build $probeProject --configuration Release --no-restore --output $probeDirectory
     if ($LASTEXITCODE -ne 0) { throw 'The edition registration probe did not build.' }
     foreach ($edition in $editions) {
-        $edition.AliasPath = Join-Path $local "Microsoft/WindowsApps/$($edition.Alias)"
-        if ((Get-AppxPackage -Name $edition.PackageName) -or (Test-Path -LiteralPath $edition.AliasPath) -or
+        $edition.AliasPath = Join-Path $local "Programs/$($edition.Prefix)/$($edition.Alias)"
+        if ((Get-InstalledEdition $edition) -or (Test-Path -LiteralPath $edition.AliasPath) -or
             (Test-Path -LiteralPath (Join-Path $user $edition.Prefix)) -or
             (Test-Path -LiteralPath (Join-Path $local $edition.Prefix)) -or (Invoke-ShellCheck $edition) -cne 'Absent' -or
             [Environment]::GetEnvironmentVariable($edition.EnvironmentPrefix + 'SYNC_ROOT') -or
@@ -739,35 +704,6 @@ try {
     }
 
     Initialize-InstalledProcessImageReader
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-
-namespace MirrorPulse {
-    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    internal interface IApplicationActivationManager {
-        void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string applicationId,
-            [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint processId);
-    }
-
-    public static class EditionActivation {
-        public static int Start(string applicationId) {
-            var type = Type.GetTypeFromCLSID(new Guid("45ba127d-10a8-46ea-8ab7-56ea9078943c"), true);
-            var manager = (IApplicationActivationManager)Activator.CreateInstance(type);
-            try {
-                uint processId;
-                manager.ActivateApplication(applicationId, null, 0, out processId);
-                return checked((int)processId);
-            } finally { Marshal.ReleaseComObject(manager); }
-        }
-    }
-}
-'@
-    $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=AppPublisher' `
-        -CertStoreLocation 'Cert:\CurrentUser\My' -HashAlgorithm SHA256 -KeyLength 2048
-    $cer = Join-Path $scratch 'signing.cer'
-    Export-Certificate -Cert $certificate -FilePath $cer | Out-Null
-    Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
     $profile = Join-Path $scratch 'edition.props'
     # Give the disposable edition a visibly distinct Windows test icon.
     $testAssets = Join-Path $scratch 'EditionAssets'
@@ -780,7 +716,7 @@ namespace MirrorPulse {
         $stagedPackage = Join-Path $scratch 'local.mpadapter'
         Copy-Item -LiteralPath $directPackage.FullName -Destination $stagedPackage
         if ((Get-FileHash -LiteralPath $stagedPackage).Hash -ine $DirectLocalPackageSha256) {
-            throw 'The direct Local package changed before staging the MSIX.'
+            throw 'The direct Local package changed before staging the MSI.'
         }
         $signature = $directPackage.FullName + '.signature.json'
         if (Test-Path -LiteralPath $signature -PathType Leaf) {
@@ -809,12 +745,12 @@ namespace MirrorPulse {
             if ($LASTEXITCODE -ne 0) { throw 'Locked restore failed for the custom edition.' }
         }
         $package = Build-EditionPackage (Join-Path $scratch $edition.Prefix) $overrides
-        if ($FirstUseLocale -and $edition.Fixture -ceq 'standard') { $firstUseMsix = $package.FullName }
+        if ($FirstUseLocale -and $edition.Fixture -ceq 'standard') { $firstUseMsi = $package.FullName }
         $edition.Sha256 = (Get-FileHash -LiteralPath $package.FullName).Hash
         $evidence.phase = "Install $($edition.Name)"
         $edition.InstallAttempted = $true
-        Install-EditionWithRuntime -Path $package.FullName -Runtime $runtime
-        $edition.Installed = Get-AppxPackage -Name $edition.PackageName
+        Invoke-InstallerTransaction i $package.FullName
+        $edition.Installed = Get-InstalledEdition $edition
         if (-not $edition.Installed -or $edition.Installed.Architecture.ToString() -ine $architecture -or
             -not (Test-Path -LiteralPath $edition.AliasPath)) {
             throw 'The edition did not register its CLI alias and expected package architecture.'
@@ -908,7 +844,7 @@ namespace MirrorPulse {
         }
         foreach ($target in $editions) {
             $before = @( (Invoke-EditionCli $target @('adapter','list')).installations | ForEach-Object installId )
-            $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $target.Installed.PackageFamilyName -PackagePath $sample
+            $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $target.Installed.EditionId -PackagePath $sample
             if ($LASTEXITCODE -ne 0 -or @($fileApp).Count -ne 1) { throw "Windows failed to activate $($target.Name)." }
             Assert-EditionProcess $target ([int]$fileApp) 'MirrorPulse.App.exe'
             if ($target.WindowId -and $target.WindowId -ne [int]$fileApp) {
@@ -1209,7 +1145,7 @@ namespace MirrorPulse {
             $name = if ($target.Fixture -ceq 'standard') { 'standard' } else { 'sample-drive' }
             $conflict = [guid]::NewGuid().ToString('D')
             $result = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-conflict-link.ps1') `
-                -Family $target.Installed.PackageFamilyName -Edition $name -ConflictId $conflict
+                -Family $target.Installed.EditionId -Edition $name -ConflictId $conflict
             if ($LASTEXITCODE -ne 0 -or @($result).Count -ne 1) { throw "Conflict navigation failed for $name." }
             if ($target.WindowId -and $target.WindowId -ne [int]$result) { throw 'Conflict activation replaced the application owner.' }
             $target.WindowId = [int]$result
@@ -1261,17 +1197,17 @@ namespace MirrorPulse {
             $setupLanguage = $FirstUseLocale
             $evidence.phase = "Reinstall the empty standard edition for $setupLanguage"
             $empty = Invoke-EditionCli $standard @('--no-start','adapter','list')
-            if (@($empty.instances).Count -or @($empty.roots).Count -or (Get-FileHash $firstUseMsix).Hash -cne $standard.Sha256) {
+            if (@($empty.instances).Count -or @($empty.roots).Count -or (Get-FileHash $firstUseMsi).Hash -cne $standard.Sha256) {
                 throw 'Reinstall requires the original package and an empty first-use catalog.'
             }
             Stop-EditionFromWindow $standard
             if ((Invoke-ShellCheck $standard -Unregister) -cne 'Absent') { throw 'The empty test registration remained.' }
-            Remove-AppxPackage -Package $standard.Installed.PackageFullName
-            if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath)) {
+            Invoke-InstallerTransaction x $standard.Installed.ProductCode
+            if ((Get-InstalledEdition $standard) -or (Test-Path -LiteralPath $standard.AliasPath)) {
                 throw 'The empty edition retained its package or alias.'
             }
-            Add-AppxPackage -Path $firstUseMsix -ErrorAction Stop
-            $standard.Installed = Get-AppxPackage -Name $standard.PackageName
+            Invoke-InstallerTransaction i $firstUseMsi
+            $standard.Installed = Get-InstalledEdition $standard
             $null = Invoke-EditionCli $standard @('--timeout','120','config','--locale',$setupLanguage)
             Wait-EditionRegistration $standard ([DateTime]::UtcNow.AddSeconds(90))
             $standard.HostId = Get-EditionHost $standard
@@ -1491,10 +1427,10 @@ namespace MirrorPulse {
         if ((Get-EditionHost $standard) -ne $standard.HostId) { throw 'Quitting the custom edition disturbed standard.' }
         $evidence.quit = @{ customHostStopped=$true; standardStillRunning=$true; noAutomaticRestart=$true }
 
-        Add-AppxPackage -Path $upgrade.FullName
-        $custom.Installed = Get-AppxPackage -Name $custom.PackageName
+        Invoke-InstallerTransaction i $upgrade.FullName
+        $custom.Installed = Get-InstalledEdition $custom
         if (!$custom.Installed -or [version]$custom.Installed.Version -ne $nextVersion -or
-            $custom.Installed.PackageFamilyName -cne $previousPackage.PackageFamilyName -or
+            $custom.Installed.EditionId -cne $previousPackage.EditionId -or
             $custom.Installed.Architecture.ToString() -ine $architecture) { throw 'The same custom family did not upgrade to the new version.' }
         # The upgraded Host reopens the complete retained history, including all soak cycles.
         # Bound cold startup like a recovery restart, then verify the live owner independently.
@@ -1535,10 +1471,10 @@ namespace MirrorPulse {
         $standardPackage = Build-EditionPackage (Join-Path $scratch 'standard-upgrade') @("-p:MirrorPulseEditionPackageVersion=$replacement")
         $null = Invoke-EditionCli $standard @('--no-start','config','--theme','Light')
         Stop-EditionFromWindow $standard
-        Add-AppxPackage -Path $standardPackage.FullName
-        $standard.Installed = Get-AppxPackage -Name $standard.PackageName
+        Invoke-InstallerTransaction i $standardPackage.FullName
+        $standard.Installed = Get-InstalledEdition $standard
         if (!$standard.Installed -or [version]$standard.Installed.Version -ne $replacement -or
-            $standard.Installed.PackageFamilyName -cne $original.PackageFamilyName -or
+            $standard.Installed.EditionId -cne $original.EditionId -or
             $standard.Installed.Architecture.ToString() -ine $architecture -or
             (Invoke-EditionCli $standard @('config')).theme -cne 'Light' -or
             (Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Standard upgrade lost its identity or settings.' }
@@ -1550,8 +1486,8 @@ namespace MirrorPulse {
         $evidence.phase = 'Remove standard while custom remains online'
         $null = Invoke-EditionCli $standard @('--no-start','host','stop')
         if ((Invoke-ShellCheck $standard -Unregister) -cne 'Absent') { throw 'Could not remove the standard test registration.' }
-        Remove-AppxPackage -Package $standard.Installed.PackageFullName
-        if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath) -or
+        Invoke-InstallerTransaction x $standard.Installed.ProductCode
+        if ((Get-InstalledEdition $standard) -or (Test-Path -LiteralPath $standard.AliasPath) -or
             (Invoke-ShellCheck $standard) -cne 'Absent') { throw 'Standard uninstall retained its package, alias or registration.' }
         Assert-CustomContinuity
         $evidence.customStillRunningAfterStandardUninstall = $true
@@ -1559,9 +1495,9 @@ namespace MirrorPulse {
         $evidence.phase = 'Reinstall standard alongside the upgraded direct edition'
         # The live custom edition already owns a reference to the installed framework.
         # Re-deploying that framework can terminate the very process we must preserve.
-        Add-AppxPackage -Path $standardPackage.FullName -ErrorAction Stop
+        Invoke-InstallerTransaction i $standardPackage.FullName
         Assert-CustomContinuity
-        $standard.Installed = Get-AppxPackage -Name $standard.PackageName
+        $standard.Installed = Get-InstalledEdition $standard
         $edition = $standard
         $hostAttempt = [DateTimeOffset]::UtcNow
         $launch = Invoke-EditionCli $standard @('--timeout','120','host','start')
@@ -1625,9 +1561,9 @@ namespace MirrorPulse {
     } else {
         $null = Invoke-EditionCli $custom @('--no-start', 'host', 'stop')
         if ((Invoke-ShellCheck $custom -Unregister) -cne 'Absent') { throw 'Could not remove the test registration.' }
-        Remove-AppxPackage -Package $custom.Installed.PackageFullName
+        Invoke-InstallerTransaction x $custom.Installed.ProductCode
     }
-    if ((Get-AppxPackage -Name $custom.PackageName) -or (Test-Path -LiteralPath $custom.AliasPath) -or
+    if ((Get-InstalledEdition $custom) -or (Test-Path -LiteralPath $custom.AliasPath) -or
         (Get-EditionHost $standard) -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Present') {
         throw 'Uninstall left the custom alias or disturbed the running standard edition.'
     }
@@ -1649,7 +1585,7 @@ namespace MirrorPulse {
         $report = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-tray.ps1') `
             -ProcessId $standard.WindowId -ProductName $standard.Name
         if ($LASTEXITCODE -ne 0 -or @($report).Count -ne 1) {
-            $trayMarker = Join-Path $local "Packages/$($standard.Installed.PackageFamilyName)/LocalState/desktop-tray-status.txt"
+            $trayMarker = Join-Path $local "$($standard.Prefix)/diagnostics/desktop-tray-status.txt"
             if (Test-Path -LiteralPath $trayMarker -PathType Leaf) {
                 $observation = Get-Content -LiteralPath $trayMarker -Raw
                 if ($observation -cmatch "\A$($standard.WindowId) (Registered|SubclassFailed|IconLoadFailed|AddFailed|ModifyFailed)\z") {
@@ -1731,7 +1667,7 @@ namespace MirrorPulse {
 } finally {
     foreach ($edition in $editions) {
         try {
-            $installed = if ($edition.InstallAttempted) { Get-AppxPackage -Name $edition.PackageName -PackageTypeFilter Main }
+            $installed = if ($edition.InstallAttempted) { Get-InstalledEdition $edition }
             if ($installed) {
                 if (!$edition.HostId -or !(Get-Process -Id $edition.HostId -ErrorAction SilentlyContinue)) {
                     try {
@@ -1744,16 +1680,12 @@ namespace MirrorPulse {
                     $null = Invoke-EditionCli $edition @('--no-start', 'host', 'stop')
                 }
                 $null = Invoke-ShellCheck $edition -Unregister
-                Remove-AppxPackage -Package $installed.PackageFullName
-                if ((Get-AppxPackage -Name $edition.PackageName) -or (Test-Path -LiteralPath $edition.AliasPath)) {
+                Invoke-InstallerTransaction x $installed.ProductCode
+                if ((Get-InstalledEdition $edition) -or (Test-Path -LiteralPath $edition.AliasPath)) {
                     throw 'The edition or its alias remained installed.'
                 }
             }
         } catch { $cleanupFailed = $true; Write-Warning "Could not clean up $($edition.Name) verification state." }
-    }
-    if ($certificate) {
-        Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
     }
     $evidence.cleanedUp = -not $cleanupFailed
     if ($cleanupFailed) { $evidence.verified = $false }

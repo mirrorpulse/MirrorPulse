@@ -38,7 +38,7 @@ function Get-EditionRegistrationCount($Edition) {
 }
 
 function Assert-EditionHandlers($Edition, [ValidateSet('present','absent')][string]$Expected) {
-    $result = & dotnet $probeAssembly --edition-handlers $Edition.Fixture $Edition.Installed.PackageFamilyName $Expected
+    $result = & dotnet $probeAssembly --edition-handlers $Edition.Fixture $Edition.Installed.EditionId $Expected
     if ($LASTEXITCODE -ne 0) { throw "Unexpected $($Edition.Fixture) handlers ($Expected): $result" }
     return $result
 }
@@ -262,9 +262,9 @@ function Invoke-InstalledDirectRemoval {
     $report.rootProtectedBefore = $rootAcl.AreAccessRulesProtected
     $report.deploymentProtectedBefore = $deploymentAcl.AreAccessRulesProtected
     $evidence.phase = if ($preparedForUninstall) { 'Remove the prepared custom package' } else { 'Remove the custom package without unregistering' }
-    Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
+    Invoke-InstallerTransaction x $custom.Installed.ProductCode
     $evidence.phase = 'Measure direct removal before fixture cleanup'
-    $report.packageAbsent = !(Get-AppxPackage -Name $custom.PackageName)
+    $report.packageAbsent = !(Get-InstalledEdition $custom)
     $report.registrationKeysAfter = Get-EditionRegistrationCount $custom
     if ($report.registrationKeysAfter -or (Get-EditionRegistrationCount $standard) -ne $standardKeys) {
         throw 'Custom removal left a registration or changed the standard registration.'
@@ -328,10 +328,10 @@ function Test-PopulatedReinstall {
     if (!$retained.Count -or (Get-FileHash -LiteralPath $upgrade.FullName).Hash -cne $upgradeHash) {
         throw 'Missing retained data or original signed package.'
     }
-    $family = $custom.Installed.PackageFamilyName
-    Add-AppxPackage -Path $upgrade.FullName -ErrorAction Stop
-    $custom.Installed = Get-AppxPackage -Name $custom.PackageName
-    if (!$custom.Installed -or $custom.Installed.PackageFamilyName -cne $family) {
+    $family = $custom.Installed.EditionId
+    Invoke-InstallerTransaction i $upgrade.FullName
+    $custom.Installed = Get-InstalledEdition $custom
+    if (!$custom.Installed -or $custom.Installed.EditionId -cne $family) {
         throw 'Reinstall changed the package identity.'
     }
     $null = Invoke-EditionCli $custom @('--timeout','120','host','start')
@@ -359,7 +359,7 @@ function Test-PopulatedReinstall {
     $evidence.phase = 'Remove running standard edition while reinstalled custom stays live'
     $roots = @(Get-EditionDataRoots $standard)
     if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing standard registration.' }
-    Remove-AppxPackage -Package $standard.Installed.PackageFullName -ErrorAction Stop
+    Invoke-InstallerTransaction x $standard.Installed.ProductCode
     $report.standardHandlersAfter = Assert-EditionHandlers $standard absent
     $report.customHandlersReinstalled = Assert-EditionHandlers $custom present
     $report.standardRegistrationKeysAfter = Get-EditionRegistrationCount $standard
@@ -367,7 +367,7 @@ function Test-PopulatedReinstall {
         throw 'Standard removal left a registration or changed the custom registration.'
     }
     $again = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
-    if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath) -or
+    if ((Get-InstalledEdition $standard) -or (Test-Path -LiteralPath $standard.AliasPath) -or
         (Get-Process -Id $standard.HostId -ErrorAction SilentlyContinue) -or
         @($roots | Where-Object { Test-Path -LiteralPath $_ }).Count -or
         (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or

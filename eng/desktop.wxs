@@ -3,11 +3,11 @@
            Scope="perUser" UpgradeCode="$(Provider)">
     <MediaTemplate EmbedCab="yes" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
-    <Property Id="DetectedBuild">
+    <Property Id="DETECTEDBUILD">
       <RegistrySearch Id="ReadWindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
     </Property>
-    <Launch Condition="Installed OR (VersionNT64 AND DetectedBuild &gt;= 26100)"
+    <Launch Condition="Installed OR (VersionNT64 AND DETECTEDBUILD &gt;= 26100)"
             Message="Windows 11 version 24H2 or later is required." />
     <Icon Id="Edition.ico" SourceFile="$(Payload)\Assets\AppIcon.ico" />
     <Property Id="ARPPRODUCTICON" Value="Edition.ico" />
