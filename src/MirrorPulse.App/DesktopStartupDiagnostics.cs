@@ -55,7 +55,7 @@ internal static class DesktopStartupDiagnostics
         var family = new char[65];
         var length = (uint)family.Length;
         if (GetCurrentPackageFamilyName(ref length, family) != 0 || length is <= 1 or > 65)
-            return null;
+            return Path.Combine(Path.GetTempPath(), "desktop-probe-startup.txt");
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (local.Length == 0) return null;
         string directory = Path.Combine(local, "Packages", new string(family, 0, (int)length - 1), "LocalState");

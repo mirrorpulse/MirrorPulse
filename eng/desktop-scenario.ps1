@@ -1,0 +1,77 @@
+function Wait-Until([string]$Name,[scriptblock]$Condition){
+    $until=[DateTime]::UtcNow.AddSeconds(65)
+    do{
+        if(& $Condition){Write-Host "Verified $Name";return}
+        Start-Sleep -Milliseconds 500
+    }while([DateTime]::UtcNow -lt $until)
+    throw "Timeout: $Name"
+}
+function Assert-Content([string]$Local,[string]$Remote,[string]$Digest){
+    if((Get-FileHash -LiteralPath $Local).Hash -cne $Digest -or (Get-FileHash -LiteralPath $Remote).Hash -cne $Digest){throw 'File mismatch'}
+}
+function Get-Sample { Invoke-Client @('--no-start','namespace','member','inspect','Photos/sample.txt') }
+function Assert-Root {
+    if((Read-Shell read) -ne 'Present' -or (Read-Shell icon) -ine "$install\Assets\AppIcon.ico,0"){throw 'Registration changed'}
+}
+$source2=New-Item -ItemType Directory "$env:RUNNER_TEMP\second"
+Set-Content "$source2\sample.txt" 'other deployment'
+$instance2=Invoke-Client @('instance','create','--install-id',$job.resultReference,'--name','Archive','--root','local=Archive','--config',"sourceDirectory=$source2")
+$localFile="$root\Photos\sample.txt"
+$otherFile="$root\Archive\sample.txt"
+$original=(Get-FileHash "$source\sample.txt").Hash
+$other=(Get-FileHash "$source2\sample.txt").Hash
+Wait-Until 'two signed Local workers' {
+    $state=Invoke-Client @('--no-start','status')
+    @($state.instances | Where-Object workerConnected).Count -eq 2 -and (Test-Path $otherFile)
+}
+Assert-Content $otherFile "$source2\sample.txt" $other
+Wait-Until 'clean pending uploads' { (Invoke-Client @('--no-start','status')).pendingUploads -eq 0 }
+foreach($action in 'free-space','pin'){
+    $change=Invoke-Client @('--no-start','sync',$action,'--path','Photos/sample.txt','--wait','--operation-id',[guid]::NewGuid().ToString('D'))
+    $member=Get-Sample
+    Write-Host "$action $($change.state) $($member.contentAvailability) $($member.pinState) attributes=$((Get-Item $localFile).Attributes)"
+    if($change.state -ne 'completed'){throw $action}
+    if($action -eq 'free-space' -and $member.contentAvailability -ne 'OnlineOnly'){throw 'Eviction'}
+    if($action -eq 'pin' -and ($member.contentAvailability -ne 'FullyAvailable' -or $member.pinState -ne 'Pinned')){throw 'Pin'}
+}
+Assert-Content $localFile "$source\sample.txt" $original
+& powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
+if($LASTEXITCODE){throw 'Explorer navigation'}
+Assert-Root
+$old=(Invoke-Client @('--no-start','host','status')).processId
+$null=Invoke-Client @('host','restart')
+$new=(Invoke-Client @('--no-start','host','status')).processId
+if(!$new -or $old -eq $new){throw 'Host did not restart'}
+Assert-Root
+Assert-Content $localFile "$source\sample.txt" $original
+Wait-Until 'ready for explicit removal' {
+    $summary=(Invoke-Client @('--no-start','config','--preview-removal')).removalPreview
+    $summary.inventorySha256 -and !$summary.unsynced
+}
+$preview=(Invoke-Client @('--no-start','config','--preview-removal')).removalPreview
+$detach=Invoke-Client @('--timeout','180','--no-start','config','--remove-placeholders',$preview.inventorySha256,'--confirm')
+if($detach.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){throw 'Incomplete removal'}
+Assert-Content $localFile "$source\sample.txt" $original
+Assert-Content $otherFile "$source2\sample.txt" $other
+Write-Host 'Explicit unregister preserved local files and both sources'
+$null=Invoke-Client @('--timeout','180','config','--remount','--confirm')
+Assert-Root
+Assert-Content $localFile "$source\sample.txt" $original
+$null=Invoke-Client @('instance','disable','--instance-id',$instance.createdInstanceId)
+Wait-Until 'disconnected instance' {
+    $row=(Invoke-Client @('--no-start','status')).instances | Where-Object instanceId -eq $instance.createdInstanceId
+    $row -and !$row.enabled -and !$row.workerConnected
+}
+Assert-Content $localFile "$source\sample.txt" $original
+[IO.File]::WriteAllText($localFile,'local change')
+Wait-Until 'offline edit queued' { (Invoke-Client @('--no-start','status')).pendingUploads -gt 0 }
+if((Get-FileHash "$source\sample.txt").Hash -ne $original){throw 'Offline change leaked'}
+[IO.File]::WriteAllText("$source\sample.txt",'remote change')
+$null=Invoke-Client @('instance','enable','--instance-id',$instance.createdInstanceId)
+Wait-Until 'source revision conflict' {
+    $items=(Invoke-Client @('--no-start','conflict','list')).items
+    @($items | Where-Object { $_.instanceId -eq $instance.createdInstanceId -and $_.reason -eq 'StaleRemoteRevision' -and $_.localRevision -and $_.remoteRevision }).Count -gt 0
+}
+if([IO.File]::ReadAllText($localFile) -cne 'local change' -or [IO.File]::ReadAllText("$source\sample.txt") -cne 'remote change'){throw 'Lost a conflicting version'}
+Assert-Content $otherFile "$source2\sample.txt" $other
+Write-Host 'Conflict preserved both versions and independent deployment'

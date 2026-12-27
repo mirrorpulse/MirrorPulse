@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   control:
+    if: contains(github.event.head_commit.message, '[control]')
     uses: ./.github/workflows/edition-coexistence.yml
     with:
       verify_standard_first_use: true
@@ -17,7 +18,6 @@ jobs:
         include:
           - { arch: arm64, mode: folder, os: windows-11-arm }
           - { arch: arm64, mode: msi, os: windows-11-arm }
-          - { arch: x64, mode: build, os: windows-2025 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

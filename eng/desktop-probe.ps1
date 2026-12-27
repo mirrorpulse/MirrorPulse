@@ -60,13 +60,20 @@ function Invoke-Client([string[]]$Arguments){
 $env:DESKTOP_READBACK='1'
 if((Read-Shell read) -ne 'Absent'){throw 'Stale registration'}
 $env:DOTNET_MULTILEVEL_LOOKUP='0'
-$app=Start-Process "$install\MirrorPulse.App.exe" -PassThru
+Get-ChildItem $install -Filter *.pri -Recurse | ForEach-Object { Write-Host "PRI $($_.Name) $($_.Length)" }
+$app=Start-Process "$install\MirrorPulse.App.exe" -WorkingDirectory $install -PassThru -RedirectStandardError "$env:TEMP\desktop-errors.txt"
 for($i=0; $i -lt 60 -and !$app.HasExited; $i++){
     $app.Refresh()
     if($app.MainWindowHandle){break}
     Start-Sleep -Milliseconds 500
 }
 Write-Host "WinUI window=$($app.MainWindowHandle) exit=$($app.ExitCode)"
+Get-Content "$env:TEMP\desktop-probe-startup.txt" -ErrorAction SilentlyContinue
+if($app.HasExited){
+    Get-Content "$env:TEMP\desktop-errors.txt" -TotalCount 12 -ErrorAction SilentlyContinue
+    Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-2);Level=2} -ErrorAction SilentlyContinue |
+        Where-Object {$_.Message -like '*MirrorPulse.App*'} | ForEach-Object { ($_.Message -split '\r?\n' | Select-Object -First 14) }
+}
 try { $info=Invoke-Client @('host','start') } finally { $registered=Read-Shell read; Write-Host "Shell: $registered" }
 if($registered -ne 'Present'){throw 'Shell missing'}
 $icon=Read-Shell icon
@@ -91,5 +98,6 @@ Set-Content "$source\sample.txt" 'synchronization'
 $instance=Invoke-Client @('instance','create','--install-id',$job.resultReference,'--name','Photos','--root','local=Photos','--config',"sourceDirectory=$source")
 for($i=0;$i -lt 60 -and !(Test-Path "$root\Photos\sample.txt");$i++){Start-Sleep 1}
 if((Get-FileHash "$root\Photos\sample.txt").Hash -ne (Get-FileHash "$source\sample.txt").Hash){throw 'Bytes changed'}
-if(!$app.MainWindowHandle -or $app.HasExited){throw 'WinUI did not start'}
 Write-Host 'Local hydration verified'
+. ./eng/desktop-scenario.ps1
+if(!$app.MainWindowHandle -or $app.HasExited){throw 'WinUI did not start'}
