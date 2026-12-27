@@ -60,7 +60,7 @@ function Assert-Reinstall {
     Stop-DesktopFixture
     Invoke-MsiTransaction x upgraded ''
     if(Test-Path "$install\Assets\AppIcon.ico"){throw 'Uninstalled icon remained'}
-    Assert-SecondEdition
+    if($Mode -eq 'msi'){Assert-SecondEdition}
     if((Read-Shell read) -ne 'Absent'){throw 'Root registered after uninstall'}
     Assert-Content $localFile "$source\sample.txt" $original
     Assert-Content $otherFile "$source2\sample.txt" $other

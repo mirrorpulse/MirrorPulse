@@ -142,9 +142,11 @@ public static class MirrorPulseShellSyncRootRegistrar
                 actual.PopulationPolicy != StorageProviderPopulationPolicy.Full ||
                 !string.Equals(actual.Path.Path, path, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The actual Shell root policy does not match content synchronization.");
+            RecordDesktopReadback("Register=OK readback=OK");
         }
         catch (COMException exception) when (exception.HResult == unchecked((int)0x80070490) && !HasPackageIdentity())
         {
+            RecordDesktopReadback("Register=OK readback=80070490");
             // Unpackaged development Hosts can register successfully while Shell cannot
             // resolve the registration ID. The coordinator still requires CFAPI's actual
             // None policy; packaged Hosts must also pass the Shell readback.
@@ -156,6 +158,12 @@ public static class MirrorPulseShellSyncRootRegistrar
                 exception);
         }
         return alreadyRegistered;
+    }
+
+    private static void RecordDesktopReadback(string result)
+    {
+        if (Environment.GetEnvironmentVariable("DESKTOP_READBACK") == "1" && !HasPackageIdentity())
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), $"desktop-{ProductInfo.Edition.IdentityPrefix}.txt"), result + Environment.NewLine);
     }
 
     /// <summary>Checks an existing Shell root against its exact current public registration identities.</summary>

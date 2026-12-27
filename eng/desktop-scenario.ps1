@@ -51,8 +51,10 @@ Test-Availability
 $member=Get-Sample
 if(!$member.memberId){throw 'Missing member identity'}
 Write-Host "Local and source verified SHA256=$original second=$other"
-& powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
-$navigation=$LASTEXITCODE -eq 0
+if($Mode -ne 'standard'){
+    & powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
+    $navigation=$LASTEXITCODE -eq 0
+}
 Assert-Root
 $old=(Invoke-Client @('--no-start','host','status')).processId
 $null=Invoke-Client @('host','restart')
@@ -60,7 +62,7 @@ $new=(Invoke-Client @('--no-start','host','status')).processId
 if(!$new -or $old -eq $new){throw 'Host did not restart'}
 Assert-Root
 Assert-Content $localFile "$source\sample.txt" $original
-if($Mode -eq 'msi'){Assert-Upgrade}
+if($Mode -in 'msi','standard'){Assert-Upgrade}
 Wait-Until 'ready for explicit removal' {
     $summary=(Invoke-Client @('--no-start','config','--preview-removal')).removalPreview
     $summary.inventorySha256 -and !$summary.unsynced
@@ -71,11 +73,11 @@ if($detach.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){t
 Assert-Content $localFile "$source\sample.txt" $original
 Assert-Content $otherFile "$source2\sample.txt" $other
 Write-Host 'Explicit unregister preserved local files and both sources'
-if($Mode -eq 'msi'){Assert-Reinstall}
+if($Mode -in 'msi','standard'){Assert-Reinstall}
 $null=Invoke-Client @('--timeout','180','config','--remount','--confirm')
 Assert-Root
 Assert-Content $localFile "$source\sample.txt" $original
-if($Mode -eq 'msi'){
+if($Mode -in 'msi','standard'){
     $resumed=Invoke-Client @('--timeout','120','host','start')
     if($resumed.processId -le 0 -or $resumed.state -notin 'Running','Degraded'){throw 'Remount did not resume Host'}
     Assert-Unpackaged (Get-Process -Id $resumed.processId) 'host\MirrorPulse.Host.exe'
@@ -91,8 +93,10 @@ if($Mode -eq 'msi'){
         $again.MainWindowHandle -ne [IntPtr]::Zero
     }
     Assert-Unpackaged $again 'MirrorPulse.App.exe'
-    & powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
-    if($LASTEXITCODE){throw 'Reinstalled Explorer integration failed'}
+    if($Mode -eq 'msi'){
+        & powershell.exe -NoProfile -NonInteractive -STA -File ./eng/desktop-navigation.ps1 -Folder "$root\Photos"
+        if($LASTEXITCODE){throw 'Reinstalled Explorer integration failed'}
+    }
     Assert-Root
 }
 $null=Invoke-Client @('instance','disable','--instance-id',$instance.createdInstanceId)

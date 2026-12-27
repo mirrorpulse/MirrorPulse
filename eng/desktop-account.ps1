@@ -19,6 +19,8 @@ if ($Child) {
     $env:DOTNET_MULTILEVEL_LOOKUP='0'
     $env:DOTNET_DISABLE_GUI_ERRORS='1'
     $env:DOTNET_ROOT=Join-Path $env:USERPROFILE EmptyRuntime
+    $env:DESKTOP_READBACK='1'
+    $env:RUNNER_TEMP=$env:TEMP
     Set-Location $PSScriptRoot
     $install=Join-Path $env:LOCALAPPDATA 'Programs\MirrorPulse'
     . ./desktop-lifecycle.ps1
@@ -62,25 +64,30 @@ if ($Child) {
             Write-Output "$($process.Name) local $($dll.ModuleName)"
         }
     }
-    $package=Get-ChildItem artifacts -Recurse -Filter *.mpadapter
-    $job=Invoke-Client @('adapter','install','--package',$package.FullName,'--wait')
-    $folder=New-Item -ItemType Directory "$env:USERPROFILE\Source"
-    Set-Content "$folder\test.txt" 'Offline signed Local'
-    $null=Invoke-Client @('instance','create','--install-id',$job.resultReference,'--name','Photos','--root','local=Photos','--config',"sourceDirectory=$folder")
-    $file="$env:USERPROFILE\MirrorPulse\Photos\test.txt"
-    for($i=0;$i -lt 60 -and !(Test-Path $file);$i++){Start-Sleep 1}
-    if((Get-FileHash $file).Hash -ne (Get-FileHash "$folder\test.txt").Hash){throw 'Worker read mismatch'}
-    Write-Output 'Offline Local hydration verified'
-    Stop-Process -InputObject $app
-    $null=Invoke-Client @('host','stop')
-    if(!$owner.WaitForExit(30000)){throw 'Host still running'}
-    Invoke-MsiTransaction i upgraded '1.0.2'
-    $null=Invoke-Client @('host','start')
-    $summary=(Invoke-Client @('config','--preview-removal')).removalPreview
-    $null=Invoke-Client @('--timeout','180','config','--remove-placeholders',$summary.inventorySha256,'--confirm')
-    Invoke-MsiTransaction x upgraded ''
-    if((Get-FileHash $file).Hash -ne (Get-FileHash "$folder\test.txt").Hash){throw 'Uninstall lost bytes'}
-    Write-Output 'Verified standard-user upgrade and removal'
+    . ./installed-process-images.ps1
+    Initialize-InstalledProcessImageReader
+    function Assert-Unpackaged($Process,$Relative){
+        [uint32]$size=0
+        $code=[MirrorPulse.InstalledProcessImageNative]::GetPackageFullName($Process.SafeHandle,[ref]$size,$null)
+        if($code -ne 15700 -or $Process.Path -ine "$install\$Relative"){throw "Unexpected $Relative identity"}
+        Write-Host "$Relative at installed path, no package ($code)"
+    }
+    function Read-Shell([string]$Action){
+        & dotnet artifacts/probe/MirrorPulse.CfSharp.CrashProbe.dll --edition-shell-registration standard $Action
+        if($LASTEXITCODE){throw 'Standard user Shell verification'}
+    }
+    Assert-Unpackaged $app 'MirrorPulse.App.exe'
+    Assert-Unpackaged $owner 'host\MirrorPulse.Host.exe'
+    $script:originalIconHash=(Get-FileHash "$install\Assets\AppIcon.ico").Hash
+    $Mode='standard'
+    $root=Join-Path $env:USERPROFILE MirrorPulse
+    $start=[Diagnostics.ProcessStartInfo]::new($appPath)
+    $start.WorkingDirectory=$install
+    . ./desktop-scenario.ps1
+    $trace=Get-Content "$env:TEMP\desktop-MirrorPulse.txt"
+    Write-Output $trace
+    if(@($trace).Count -lt 2 -or $trace -match '80070490'){throw 'Immediate readback unavailable'}
+    Write-Output 'Standard user full data cycle verified'
     return
 }
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REF -ne 'refs/heads/codex/desktop-deployment-probe' -or $env:RUNNER_ARCH -ne 'ARM64'){throw 'Disposable ARM64 VM required'}
@@ -88,8 +95,8 @@ $test='MpTestUser'
 if((Get-LocalUser -Name $test -ErrorAction SilentlyContinue) -or (Test-Path 'C:\Users\MpTestUser')){throw 'Existing user'}
 $stage=Join-Path $env:PUBLIC 'DesktopComparison'
 $null=New-Item -ItemType Directory "$stage\artifacts"
-Copy-Item ./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1 $stage
-Copy-Item artifacts/desktop.msi,artifacts/upgraded.msi,artifacts/edition-local "$stage\artifacts" -Recurse
+Copy-Item ./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1,./eng/desktop-scenario.ps1,./eng/installed-process-images.ps1 $stage
+Copy-Item artifacts/desktop.msi,artifacts/upgraded.msi,artifacts/edition-local,artifacts/probe "$stage\artifacts" -Recurse
 $password=ConvertTo-SecureString ([guid]::NewGuid().ToString('N')+'!qZ9') -AsPlainText -Force
 $user=New-LocalUser -Name $test -Password $password -AccountExpires (Get-Date).AddHours(1)
 $rules=@()
@@ -105,7 +112,8 @@ try {
     $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child -ExpectedSid $($user.SID.Value)" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
     $done=$runnerProcess.WaitForExit(300000)
     Get-Content "$env:TEMP\standard-output.txt"
-    if(!$done -or $runnerProcess.ExitCode -ne 0){Get-Content "$env:TEMP\standard-errors.txt" -TotalCount 12;throw 'Standard account test failed'}
+    Get-Content "$env:TEMP\standard-errors.txt" -Tail 15
+    if(!$done -or $runnerProcess.ExitCode -ne 0){throw 'Standard account test failed'}
 } finally {
     foreach($rule in $rules){Remove-NetFirewallRule -Name $rule.Name}
     Remove-LocalUser -SID $user.SID
