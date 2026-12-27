@@ -32,6 +32,10 @@ on:
         default: false
   workflow_dispatch:
     inputs:
+      tutorial_images:
+        description: Capture the empty setup pages in a signed direct Local or standard first-use run
+        type: boolean
+        default: false
       first_use_locale:
         description: Reinstall and check a signed localized first deployment (standalone)
         type: choice
@@ -72,6 +76,8 @@ on:
       - eng/installed-app-runtime.ps1
       - Directory.Packages.props
       - eng/verify-edition-coexistence.ps1
+      - docs/editions/Sample.props
+      - docs/help/*.md
       - eng/activate-edition-package.ps1
       - eng/verify-conflict-link.ps1
       - eng/verify-installed-navigation.ps1
@@ -141,6 +147,7 @@ jobs:
         shell: pwsh
         env:
           REMOVAL_SCENARIO: ${{ inputs.removal_scenario }}
+          TUTORIAL_IMAGES: ${{ inputs.tutorial_images }}
           RUN_INSTALLED_SOAK: ${{ inputs.run_installed_soak }}
           VERIFY_SIGNED_DIRECT_LOCAL: ${{ inputs.verify_signed_direct_local }}
           FIRST_USE_LOCALE: ${{ inputs.first_use_locale }}
@@ -177,6 +184,14 @@ jobs:
           if ($env:RUN_INSTALLED_SOAK -ceq 'true') { $arguments.RunInstalledSoak = $true }
           if ($env:REMOVAL_SCENARIO) { $arguments.RemovalScenario = $env:REMOVAL_SCENARIO }
           ./eng/verify-edition-coexistence.ps1 @arguments
+      - name: Retain tutorial pages for editorial review
+        if: inputs.tutorial_images
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: tutorial-pages
+          path: artifacts/tutorial-pages/*.png
+          if-no-files-found: error
+          retention-days: 5
       - name: Retain edition coexistence observations
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

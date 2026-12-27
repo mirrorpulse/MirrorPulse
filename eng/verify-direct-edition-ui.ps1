@@ -21,6 +21,43 @@ try {
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     if ($window.Current.ProcessId -ne $ProcessId) { throw 'The UI window belongs to another process.' }
 
+    function Save-TutorialPage([string]$Page) {
+        if ($env:TUTORIAL_IMAGES -cne 'true') { return }
+        if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+            $VerifyRegisteredRoot -or $process.HasExited -or $window.Current.ProcessId -ne $ProcessId) {
+            throw 'Tutorial images require an empty setup on a disposable hosted desktop.'
+        }
+        if (-not ('TutorialWindow' -as [type])) {
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TutorialWindow {
+    [DllImport("user32.dll")]
+    public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+}
+'@
+        }
+        # Render only this verified app window, before entering any deployment data.
+        Start-Sleep -Milliseconds 600
+        $bounds = $window.Current.BoundingRectangle
+        $image = [Drawing.Bitmap]::new([int]$bounds.Width, [int]$bounds.Height)
+        try {
+            $canvas = [Drawing.Graphics]::FromImage($image)
+            try {
+                $dc = $canvas.GetHdc()
+                try {
+                    if (![TutorialWindow]::PrintWindow($process.MainWindowHandle, $dc, 2)) {
+                        throw 'Could not render the setup window.'
+                    }
+                } finally { $canvas.ReleaseHdc($dc) }
+            } finally { $canvas.Dispose() }
+            $directory = [IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '../artifacts/tutorial-pages'))
+            $edition = if ($StandardSyncPath) { 'standard' } else { 'custom' }
+            $image.Save((Join-Path $directory.FullName "$edition-$Page.png"), [Drawing.Imaging.ImageFormat]::Png)
+        } finally { $image.Dispose() }
+    }
+
     function Find-Control([string]$AutomationId) {
         $condition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $AutomationId)
@@ -69,6 +106,8 @@ try {
             $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize(1100, 740)
             Invoke-Control 'ShellSettings'
             Invoke-Control 'OpenQuickStart'
+            $null = Find-Control 'SetupLater'
+            Save-TutorialPage 'welcome'
             Invoke-Control 'SetupLater'
             $null = Find-Control 'HomeCounts'
             Invoke-Control 'ShellSettings'
@@ -96,7 +135,15 @@ try {
             Invoke-Control 'AdapterInstanceCancel'
             Open-LocalSetupForm
         } else {
+            $null = Find-Control 'SetupConfigure'
+            Save-TutorialPage 'welcome'
             Invoke-Control 'SetupConfigure'
+        }
+        if ($env:TUTORIAL_IMAGES -ceq 'true') {
+            if ((Read-ValuePattern 'AdapterField.sourceDirectory').Current.Value) {
+                throw 'The tutorial requires an empty source field.'
+            }
+            Save-TutorialPage 'configuration'
         }
         foreach ($field in $fields.GetEnumerator()) {
             (Read-ValuePattern $field.Key).SetValue($field.Value)
