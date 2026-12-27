@@ -62,7 +62,7 @@ $LASTEXITCODE
 
 Lisez le code de sortie après chaque commande. 0 indique une requête réussie. Pour 3, vérifiez le démarrage de l’hôte. Pour 5, renouvelez les identifiants dans le formulaire. Pour 6, vérifiez les droits sur la source. Pour 11, consultez l’opération initiale avant de réessayer. Hors connexion, conservez vos modifications et attendez le retour du réseau pour ouvrir les fichiers en ligne.
 
-Co`mp`arez le chemin, le déploiement et les versions. `Retry` relance l’opération initiale. `DeleteLocal` garde une copie de récupération sans modifier le serveur. `DeleteRemote` affecte les autres appareils. Si une action manque, lisez le motif et gardez les deux copies. Ne confirmez jamais une autre révision.
+Comparez le chemin, le déploiement et les versions. `Retry` relance l’opération initiale. `DeleteLocal` garde une copie de récupération sans modifier le serveur. `DeleteRemote` affecte les autres appareils. Si une action manque, lisez le motif et gardez les deux copies. Ne confirmez jamais une autre révision.
 
 ## Mise à jour, migration et désinstallation
 

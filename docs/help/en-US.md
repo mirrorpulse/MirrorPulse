@@ -57,7 +57,7 @@ $LASTEXITCODE
 
 Read the exit code immediately after each command. 0 means the query succeeded. For 3 check that the Host is running. For 5 renew credentials in the deployment form. For 6 check access to the source. For 11 check the original operation before repeating it. Offline, keep local edits and reconnect before fetching online files.
 
-Co`mp`are the path, deployment and versions. `Retry` resubmits the original operation. `DeleteLocal` keeps a recovery copy and leaves the server unchanged. `DeleteRemote` affects other devices. If a choice is unavailable, read the reason and preserve both copies. Never confirm a different revision.
+Compare the path, deployment and versions. `Retry` resubmits the original operation. `DeleteLocal` keeps a recovery copy and leaves the server unchanged. `DeleteRemote` affects other devices. If a choice is unavailable, read the reason and preserve both copies. Never confirm a different revision.
 
 ## Update, migrate or uninstall
 

@@ -61,7 +61,7 @@ $LASTEXITCODE
 
 Consulta el código de salida tras cada comando. 0 indica que la consulta tuvo éxito. Con 3 comprueba que el Host esté activo. Con 5 renueva las credenciales en el formulario. Con 6 revisa los permisos del origen. Con 11 consulta la operación original antes de repetirla. Sin conexión, conserva los cambios y espera para abrir los archivos que solo están en línea.
 
-Co`mp`ara la ruta, la i`mp`lementación y las versiones. `Retry` repite la operación original. `DeleteLocal` conserva una copia de recuperación y no modifica el servidor. `DeleteRemote` afecta a otros dispositivos. Si falta una opción, consulta el motivo y conserva ambas copias. No confirmes una revisión distinta.
+Compara la ruta, la implementación y las versiones. `Retry` repite la operación original. `DeleteLocal` conserva una copia de recuperación y no modifica el servidor. `DeleteRemote` afecta a otros dispositivos. Si falta una opción, consulta el motivo y conserva ambas copias. No confirmes una revisión distinta.
 
 ## Actualizar, migrar o desinstalar
 
