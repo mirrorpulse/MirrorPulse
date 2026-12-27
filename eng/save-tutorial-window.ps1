@@ -38,23 +38,19 @@ try {
     } finally { $canvas.Dispose() }
     $directory = [IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '../artifacts/tutorial-pages'))
     $path = Join-Path $directory.FullName "$Page.png"
-    if ($Page -eq 'standard-conflict') {
-        # PrintWindow includes invisible resize margins. Publish only the visible DWM frame.
-        $outer = [TutorialWindow+Rect]::new()
-        $frame = [TutorialWindow+Rect]::new()
-        if (![TutorialWindow]::GetWindowRect($Handle, [ref]$outer) -or
-            [TutorialWindow]::DwmGetWindowAttribute($Handle, 9, [ref]$frame, 16) -ne 0) {
-            throw 'Could not measure the visible conflict window.'
-        }
-        $region = [Drawing.Rectangle]::FromLTRB(($frame.Left - $outer.Left), ($frame.Top - $outer.Top),
-            ($frame.Right - $outer.Left), ($frame.Bottom - $outer.Top))
-        if ($region.X -lt 0 -or $region.Y -lt 0 -or $region.Right -gt $image.Width -or
-            $region.Bottom -gt $image.Height -or $region.Width -le 0 -or $region.Height -le 0) {
-            throw 'Conflict frame exceeds the captured window.'
-        }
-        $visible = $image.Clone($region, $image.PixelFormat)
-        try { $visible.Save($path, [Drawing.Imaging.ImageFormat]::Png) } finally { $visible.Dispose() }
-    } else {
-        $image.Save($path, [Drawing.Imaging.ImageFormat]::Png)
+    # PrintWindow includes invisible resize margins. Publish only the visible DWM frame.
+    $outer = [TutorialWindow+Rect]::new()
+    $frame = [TutorialWindow+Rect]::new()
+    if (![TutorialWindow]::GetWindowRect($Handle, [ref]$outer) -or
+        [TutorialWindow]::DwmGetWindowAttribute($Handle, 9, [ref]$frame, 16) -ne 0) {
+        throw 'Could not measure the visible tutorial window.'
     }
+    $region = [Drawing.Rectangle]::FromLTRB(($frame.Left - $outer.Left), ($frame.Top - $outer.Top),
+        ($frame.Right - $outer.Left), ($frame.Bottom - $outer.Top))
+    if ($region.X -lt 0 -or $region.Y -lt 0 -or $region.Right -gt $image.Width -or
+        $region.Bottom -gt $image.Height -or $region.Width -le 0 -or $region.Height -le 0) {
+        throw 'Tutorial frame exceeds the captured window.'
+    }
+    $visible = $image.Clone($region, $image.PixelFormat)
+    try { $visible.Save($path, [Drawing.Imaging.ImageFormat]::Png) } finally { $visible.Dispose() }
 } finally { $image.Dispose() }
