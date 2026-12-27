@@ -770,7 +770,7 @@ namespace MirrorPulse {
     Add-Type -AssemblyName System.Drawing
     $iconStream = [IO.File]::Create((Join-Path $testAssets 'AppIcon.ico'))
     try { [Drawing.SystemIcons]::Information.Save($iconStream) } finally { $iconStream.Dispose() }
-    [xml]$sample = Get-Content -LiteralPath (Join-Path $workspace 'docs/editions/Sample.props') -Raw
+    [xml]$editionProfile = Get-Content -LiteralPath (Join-Path $workspace 'docs/editions/Sample.props') -Raw
     if ($directPackage) {
         $stagedPackage = Join-Path $scratch 'local.mpadapter'
         Copy-Item -LiteralPath $directPackage.FullName -Destination $stagedPackage
@@ -781,13 +781,13 @@ namespace MirrorPulse {
         if (Test-Path -LiteralPath $signature -PathType Leaf) {
             Copy-Item -LiteralPath $signature -Destination ($stagedPackage + '.signature.json')
         }
-        $sample.Project.PropertyGroup.MirrorPulseEditionDirectAdapter = 'true'
-        $group = $sample.Project.AppendChild($sample.CreateElement('ItemGroup'))
-        $item = $group.AppendChild($sample.CreateElement('MirrorPulseEditionDefaultAdapter'))
+        $editionProfile.Project.PropertyGroup.MirrorPulseEditionDirectAdapter = 'true'
+        $group = $editionProfile.Project.AppendChild($editionProfile.CreateElement('ItemGroup'))
+        $item = $group.AppendChild($editionProfile.CreateElement('MirrorPulseEditionDefaultAdapter'))
         $item.SetAttribute('Include', $stagedPackage)
         $item.SetAttribute('AdapterId', $localAdapterId)
     }
-    $sample.Save($profile)
+    $editionProfile.Save($profile)
     $customBuild = @("-p:MirrorPulseEditionProfile=$profile", "-p:ArtifactsPath=$(Join-Path $scratch 'ed')")
     $standardBuild = @()
     if ($StandardAdapterBundleDirectory) {
