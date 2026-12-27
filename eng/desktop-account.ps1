@@ -92,10 +92,10 @@ try {
     if(!(Get-NetFirewallProfile | Where-Object Enabled) -or $rules.Count -ne 3){throw 'Offline isolation unavailable'}
     Write-Host 'Outbound blocked for installed App, CLI and Host'
     $credential=[pscredential]::new("$env:COMPUTERNAME\$test",$password)
-    $child=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
-    $done=$child.WaitForExit(300000)
+    $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
+    $done=$runnerProcess.WaitForExit(300000)
     Get-Content "$env:TEMP\standard-output.txt"
-    if(!$done -or $child.ExitCode -ne 0){Get-Content "$env:TEMP\standard-errors.txt" -TotalCount 12;throw 'Standard account test failed'}
+    if(!$done -or $runnerProcess.ExitCode -ne 0){Get-Content "$env:TEMP\standard-errors.txt" -TotalCount 12;throw 'Standard account test failed'}
 } finally {
     foreach($rule in $rules){Remove-NetFirewallRule -Name $rule.Name}
     Remove-LocalUser -SID $user.SID
