@@ -43,7 +43,15 @@ if($Mode -ne 'folder'){
     Set-Content "$out\revision.txt" '1.0.1'
     Invoke-Checked ./artifacts/wix/wix.exe @('build','-acceptEula','wix7','-arch',$Arch,'artifacts/desktop.wxs','-o','artifacts/desktop.msi')
     Get-FileHash artifacts/desktop.msi | Select-Object -ExpandProperty Hash
-    if($Mode -eq 'build'){return}
+    if($Mode -eq 'build'){
+        $env:MIRRORPULSE_OFFICIAL_AGGREGATE=(Resolve-Path artifacts/edition-local).Path
+        $case=(Get-Content eng/test-suites.json -Raw | ConvertFrom-Json).required.signedWorkers[0]
+        if($case -notlike '*SignedLocalReleaseListsHydratesAndUploadsThroughHostAndCfSharp'){throw 'Unexpected suite'}
+        Invoke-Checked dotnet @('test','tests/MirrorPulse.Core.Tests','--no-restore','-c','Release','--filter',"FullyQualifiedName=$case",'--logger','trx;LogFileName=worker.trx','--results-directory','artifacts')
+        [xml]$report=Get-Content artifacts/worker.trx -Raw
+        if($report.TestRun.ResultSummary.Counters.passed -ne '1' -or $report.TestRun.ResultSummary.Counters.total -ne '1'){throw 'Signed x64 Worker missing'}
+        return
+    }
     (Get-Content artifacts/desktop.wxs -Raw).Replace('Version="1.0.1"','Version="1.0.2"') | Set-Content artifacts/upgraded.wxs
     Set-Content "$out\revision.txt" '1.0.2'
     Invoke-Checked ./artifacts/wix/wix.exe @('build','-acceptEula','wix7','-arch',$Arch,'artifacts/upgraded.wxs','-o','artifacts/upgraded.msi')
@@ -115,6 +123,9 @@ if($launched){
     }
     if('Microsoft.UI.Xaml.dll' -notin $uiRuntime.ModuleName -or 'coreclr.dll' -notin $uiRuntime.ModuleName){throw 'Runtime proof missing'}
 }
+. ./eng/desktop-edition.ps1
+Start-SecondEdition
 . ./eng/desktop-scenario.ps1
+Assert-SecondEdition
 if(!$navigation){throw 'Explorer navigation missing'}
 if(!$launched){throw 'WinUI did not start'}

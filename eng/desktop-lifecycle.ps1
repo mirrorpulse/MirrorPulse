@@ -59,6 +59,7 @@ function Assert-Reinstall {
     if($cfg.removalState -ne 'Disconnected'){throw 'Lost disconnected state'}
     Stop-DesktopFixture
     Invoke-MsiTransaction x upgraded ''
+    Assert-SecondEdition
     if((Read-Shell read) -ne 'Absent'){throw 'Root registered after uninstall'}
     Assert-Content $localFile "$source\sample.txt" $original
     Assert-Content $otherFile "$source2\sample.txt" $other
