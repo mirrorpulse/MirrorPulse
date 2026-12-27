@@ -22,6 +22,8 @@ jobs:
       - run: npm ci --ignore-scripts --prefix eng/docs
       - run: node eng/docs/build.mjs
       - run: node eng/docs/check.mjs artifacts/docs/mp
+      - name: Exercise concurrent writers against a local bare repository
+        run: bash eng/docs/test-publish.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: product-help
