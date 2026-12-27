@@ -8,9 +8,12 @@ if ($Child) {
         'S-1-5-32-544' -in $identity.Groups.Value){throw 'Administrative membership not permitted'}
     Write-Output 'Verified disposable account SID and absence of Administrators membership'
     $env:USERNAME='MpTestUser'
-    $env:LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData')
     $env:USERPROFILE=[Environment]::GetFolderPath('UserProfile')
     if($env:USERPROFILE -ine 'C:\Users\MpTestUser'){throw 'Unexpected user profile'}
+    $env:HOMEPATH='\Users\MpTestUser'
+    $env:APPDATA=Join-Path $env:USERPROFILE 'AppData\Roaming'
+    $env:LOCALAPPDATA=Join-Path $env:USERPROFILE 'AppData\Local'
+    if([Environment]::GetFolderPath('LocalApplicationData') -ine $env:LOCALAPPDATA){throw 'Mismatched known folder'}
     $env:TEMP=$env:TMP=Join-Path $env:LOCALAPPDATA Temp
     New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
     $env:DOTNET_MULTILEVEL_LOOKUP='0'
@@ -37,7 +40,10 @@ if ($Child) {
         if($app.HasExited){throw "Window failed $($app.ExitCode)"}
         if($app.MainWindowHandle -ne [IntPtr]::Zero){break}
     }
-    if($app.MainWindowHandle -eq [IntPtr]::Zero){throw 'No standard-user window'}
+    if($app.MainWindowHandle -eq [IntPtr]::Zero){
+        Get-Content "$env:TEMP\desktop-probe-startup.txt" -ErrorAction SilentlyContinue
+        throw 'No standard-user window'
+    }
     Write-Output "Standard user WinUI $($app.MainWindowHandle)"
     function Invoke-Client([string[]]$Arguments){
         $result=& "$install\mp.exe" --json @Arguments 2>&1
