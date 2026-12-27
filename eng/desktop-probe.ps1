@@ -48,6 +48,10 @@ if($Mode -ne 'folder'){
     Set-Content "$out\revision.txt" '1.0.2'
     Invoke-Checked ./artifacts/wix/wix.exe @('build','-acceptEula','wix7','-arch',$Arch,'artifacts/upgraded.wxs','-o','artifacts/upgraded.msi')
     Get-FileHash artifacts/upgraded.msi | Select-Object -ExpandProperty Hash
+    if($Mode -eq 'standard'){
+        ./eng/desktop-account.ps1
+        return
+    }
     Invoke-MsiTransaction i desktop '1.0.1'
 }else{
     New-Item -ItemType Directory -Path $install -Force | Out-Null

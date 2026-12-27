@@ -23,7 +23,7 @@ public static class DesktopMsi {
 }
 '@
 function Invoke-MsiTransaction([string]$Verb,[string]$Name,[string]$Expected){
-    $p=Start-Process msiexec.exe -ArgumentList "/$Verb artifacts\$Name.msi /qn /norestart /L*v artifacts\$Name-$Verb.log" -Wait -PassThru
+    $p=Start-Process msiexec.exe -ArgumentList "/$Verb artifacts\$Name.msi /qn /norestart /L*v $env:TEMP\$Name-$Verb.log" -Wait -PassThru
     if($p.ExitCode){throw "$Verb $Name failed $($p.ExitCode)"}
     $version=[DesktopMsi]::Version()
     if($Verb -eq 'x'){
