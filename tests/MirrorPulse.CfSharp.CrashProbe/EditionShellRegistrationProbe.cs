@@ -44,6 +44,28 @@ internal static class EditionShellRegistrationProbe
         var definition = new MirrorPulseSyncRootDefinition(path, "0.1.0", provider, identity);
         MirrorPulseShellRegistrationProfile profile = MirrorPulseShellSyncRootRegistrar.CreateCurrentUserProfile(definition);
         profile = profile with { RegistrationId = string.Concat(prefix, profile.RegistrationId.AsSpan("MirrorPulse".Length)) };
+        if (Environment.GetEnvironmentVariable("DESKTOP_READBACK") == "1")
+        {
+            var roots = StorageProviderSyncRootManager.GetCurrentSyncRoots();
+            Console.Error.WriteLine($"Enumerated ID={roots.Count(r => r.Id == profile.RegistrationId)}, path={roots.Count(r => r.Path?.Path == path)}");
+            try
+            {
+                var registered = StorageProviderSyncRootManager.GetSyncRootInformationForId(profile.RegistrationId);
+                Console.Error.WriteLine($"Readback path={registered.Path.Path == path}, provider={registered.ProviderId}, pin={registered.AllowPinning}, policy={registered.InSyncPolicy}, population={registered.PopulationPolicy}");
+                if (registered.InSyncPolicy != MirrorPulseShellSyncRootRegistrar.ContentInSyncPolicy ||
+                    registered.PopulationPolicy != StorageProviderPopulationPolicy.Full)
+                    throw new InvalidDataException("Shell registration policies changed.");
+            }
+            catch (System.Runtime.InteropServices.COMException error)
+            {
+                Console.Error.WriteLine($"Readback HRESULT={error.HResult:X8}");
+            }
+            if (Directory.Exists(path))
+            {
+                var binding = ReadNativeBinding(path);
+                Console.Error.WriteLine($"Native binding HRESULT={binding.HResult:X8}, present={binding.FileId != 0}");
+            }
+        }
         if (!IsRegistered(profile.RegistrationId))
         {
             if (Directory.Exists(path)) RequireNoCloudRegistration(path);

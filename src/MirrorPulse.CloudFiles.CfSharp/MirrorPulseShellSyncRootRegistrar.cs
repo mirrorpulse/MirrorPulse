@@ -35,7 +35,11 @@ public static class MirrorPulseShellSyncRootRegistrar
 
     internal static string HostIconResource()
     {
-        if (!HasPackageIdentity()) return DefaultIconResource;
+        if (!HasPackageIdentity())
+        {
+            string installed = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Assets", "AppIcon.ico"));
+            return File.Exists(installed) ? installed + ",0" : DefaultIconResource;
+        }
         // Resolve the current package on each Host start, including after MSIX upgrades.
         string path = Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, "Assets", "AppIcon.ico");
         if (!File.Exists(path)) throw new InvalidDataException("The installed edition is missing its Explorer icon.");

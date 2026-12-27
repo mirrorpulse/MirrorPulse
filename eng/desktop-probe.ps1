@@ -17,6 +17,8 @@ $opts=@('-c','Release','--no-restore','-r',$rid,'--self-contained','true')
 Invoke-Checked dotnet (@('publish','src/MirrorPulse.App')+$opts+@('-p:WindowsPackageType=None','-p:EnableMsixTooling=false','-p:WindowsAppSDKSelfContained=true','-p:EnableWinAppRunSupport=false','-o',$out))
 Invoke-Checked dotnet (@('publish','src/MirrorPulse.Cli')+$opts+@('-o',$out))
 Invoke-Checked dotnet (@('publish','src/MirrorPulse.Host')+$opts+@('-o',"$out\host"))
+New-Item -ItemType Directory "$out\Assets" -Force | Out-Null
+Copy-Item src/MirrorPulse.App/Assets/* "$out\Assets" -Recurse -Force
 foreach($item in 'MirrorPulse.App.exe','mp.exe','host\MirrorPulse.Host.exe','Assets\AppIcon.ico','Microsoft.UI.Xaml.dll','coreclr.dll','host\coreclr.dll'){
     if(!(Test-Path "$out\$item")){throw "Missing $item"}
 }
@@ -55,6 +57,7 @@ function Invoke-Client([string[]]$Arguments){
     if($LASTEXITCODE){throw "CLI $($Arguments[0]) failed: $result"}
     ($result | Out-String | ConvertFrom-Json).data
 }
+$env:DESKTOP_READBACK='1'
 if((Read-Shell read) -ne 'Absent'){throw 'Stale registration'}
 $env:DOTNET_MULTILEVEL_LOOKUP='0'
 $app=Start-Process "$install\MirrorPulse.App.exe" -PassThru
@@ -64,9 +67,22 @@ for($i=0; $i -lt 60 -and !$app.HasExited; $i++){
     Start-Sleep -Milliseconds 500
 }
 Write-Host "WinUI window=$($app.MainWindowHandle) exit=$($app.ExitCode)"
-$info=Invoke-Client @('host','start')
-Write-Host "Shell: $(Read-Shell read)"
-Write-Host "Icon: $(Read-Shell icon)"
+try { $info=Invoke-Client @('host','start') } finally { $registered=Read-Shell read; Write-Host "Shell: $registered" }
+if($registered -ne 'Present'){throw 'Shell missing'}
+$icon=Read-Shell icon
+Write-Host "Icon: $icon"
+if($icon -ine "$install\Assets\AppIcon.ico,0"){throw 'Wrong icon'}
+. ./eng/installed-process-images.ps1
+Initialize-InstalledProcessImageReader
+function Assert-Unpackaged($Process,$Relative){
+    [uint32]$size=0
+    $code=[MirrorPulse.InstalledProcessImageNative]::GetPackageFullName($Process.SafeHandle,[ref]$size,$null)
+    if($code -ne 15700 -or $Process.Path -ine "$install\$Relative"){throw "Identity mismatch $Relative code=$code"}
+    Write-Host "$Relative at installed path, no package ($code)"
+}
+$owner=Invoke-Client @('--no-start','host','status')
+Assert-Unpackaged (Get-Process -Id $owner.processId) 'host\MirrorPulse.Host.exe'
+if(!$app.HasExited){Assert-Unpackaged $app 'MirrorPulse.App.exe'}
 $package=@(Get-ChildItem artifacts/edition-local -Recurse -Filter *.mpadapter)
 if($package.Count -ne 1){throw 'Expected signed Local'}
 $job=Invoke-Client @('adapter','install','--package',$package[0].FullName,'--wait')
