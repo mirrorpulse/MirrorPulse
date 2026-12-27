@@ -109,6 +109,14 @@ public sealed class EditionAdapterTests
                 Assert.AreEqual(pinned.CredentialReferences.Single(), pinned.CredentialBindings!["token"]);
                 Assert.AreEqual(topology.Instances.Single().ConfigurationRevision, pinned.ConfigurationRevision);
                 Assert.AreEqual(topology.Roots.Single().RootId, upgraded.Roots.Single().RootId);
+                string downgrade = Path.Combine(host, "older.mpadapter");
+                await WritePackageAsync(downgrade, BundledId, signer, "0.9.0");
+                await Assert.ThrowsExactlyAsync<InvalidDataException>(() => reopened.InstallSignedAdapterAsync(
+                    downgrade, downgrade + ".signature.json", installed, "win-x64", signer, Signer));
+                var retained = await reopened.ReadAdapterTopologyAsync();
+                Assert.HasCount(2, retained.Installations);
+                Assert.AreEqual(importId, retained.Instances.Single().InstallId);
+                Assert.HasCount(2, Directory.EnumerateFileSystemEntries(installed));
             }
             else
             {
