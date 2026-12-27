@@ -33,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       tutorial_images:
-        description: Capture setup pages and, with standard first use and desktop languages, synthetic conflict and Explorer windows
+        description: Capture setup and pinned Explorer with standard first use. Add desktop languages for conflict instead of Explorer.
         type: boolean
         default: false
       first_use_locale:

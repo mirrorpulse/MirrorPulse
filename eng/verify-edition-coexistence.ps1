@@ -1672,23 +1672,14 @@ namespace MirrorPulse {
             Show-EditionWindow $standard
         }
         Verify-EditionDisplayLanguages $standard $review
-        if ($StandardAdapterBundleDirectory -and $env:TUTORIAL_IMAGES -ceq 'true' -and $env:RUNNER_ENVIRONMENT -ceq 'github-hosted' -and $env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {
-            $shell = New-Object -ComObject Shell.Application
-            $shell.Open($firstPath)
-            foreach ($attempt in 1..20) {
-                Start-Sleep -Milliseconds 500
-                $folder = @($shell.Windows() | Where-Object { $_.FullName -ieq "$env:WINDIR\explorer.exe" -and $_.Document.Folder.Self.Path -ieq $firstPath })
-                if ($folder.Count -eq 1) {
-                    $folder[0].Document.CurrentViewMode = 4
-                    Start-Sleep -Seconds 2
-                    if ($folder[0].Document.Folder.Self.Path -ieq $firstPath) {
-                        & (Join-Path $PSScriptRoot 'save-tutorial-window.ps1') $folder[0].HWND standard-explorer
-                        $folder[0].Quit()
-                    }
-                    break
-                }
-            }
-        }
+    }
+    if ($StandardAdapterBundleDirectory -and $env:TUTORIAL_IMAGES -ceq 'true' -and !$VerifyDesktopLanguages) {
+        $evidence.phase = 'Render the signed deployment in Explorer'
+        $null = Invoke-EditionCli $standard @('--no-start','sync','pin','--path',$memberPath,'--wait','--operation-id',[guid]::NewGuid().ToString('D'))
+        $item = Invoke-EditionCli $standard @('--no-start','namespace','member','inspect',$memberPath)
+        if ($item.pinState -cne 'Pinned' -or $item.contentAvailability -cne 'FullyAvailable') { throw 'Tutorial file was not pinned.' }
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -STA -File (Join-Path $PSScriptRoot 'save-tutorial-explorer.ps1') -Folder $firstPath
+        if ($LASTEXITCODE) { throw 'Explorer tutorial rendering failed.' }
     }
     if ($VerifyDesktopAccessibility) {
         $evidence.phase = 'Verify Windows accessibility preferences'
