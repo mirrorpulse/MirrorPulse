@@ -21,11 +21,14 @@ function Start-SecondEdition {
         Copy-Item $payload $target -Recurse
     }
     $null=Invoke-Checked "$target\sample-drive.exe" @('--json','host','start')
+    $script:originalIconHash=(Get-FileHash "$install\Assets\AppIcon.ico").Hash
+    $script:sampleIconHash=(Get-FileHash "$target\Assets\AppIcon.ico").Hash
+    if($script:sampleIconHash -eq $script:originalIconHash){throw 'Identical edition icons'}
     Assert-SecondEdition
 }
 function Assert-SecondEdition {
     $expected=Join-Path $env:LOCALAPPDATA 'Programs\MirrorPulse.sample-drive\Assets\AppIcon.ico'
     $otherIcon=Invoke-Checked dotnet @($probe,'--edition-shell-registration','custom','icon')
-    if($otherIcon -ine "$expected,0" -or (Get-FileHash $expected).Hash -eq (Get-FileHash "$install\Assets\AppIcon.ico").Hash){throw 'Edition icon isolation'}
+    if($otherIcon -ine "$expected,0" -or (Get-FileHash $expected).Hash -ne $script:sampleIconHash){throw 'Edition icon isolation'}
     Write-Host 'Independent Sample Drive root, CFAPI identity and icon confirmed'
 }
