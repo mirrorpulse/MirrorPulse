@@ -45,3 +45,28 @@ leer y escribir en su carpeta de datos. Si el disco está lleno, libera espacio
 fuera de esa carpeta. Pulsa **Actualizar** en la misma ventana. Si el problema
 persiste, facilita al equipo de soporte solo el código de error y la versión de
 la aplicación. Mantén en privado la configuración y las copias de seguridad.
+
+## Comprobar la sincronización sin cambiar archivos
+
+Abre la aplicación y PowerShell con la misma cuenta de Windows. Sustituye `mp` por el alias de la edición personalizada. Busca la etiqueta de la lista de raíces en la carpeta de sincronización. Incluso una implementación única tiene su propia subcarpeta. Mantén los resultados en privado.
+
+```powershell
+mp --json --no-start host status
+$LASTEXITCODE
+mp --json --no-start root list
+$LASTEXITCODE
+mp --json --no-start conflict list
+$LASTEXITCODE
+```
+
+Consulta el código de salida tras cada comando. 0 indica que la consulta tuvo éxito. Con 3 comprueba que el Host esté activo. Con 5 renueva las credenciales en el formulario. Con 6 revisa los permisos del origen. Con 11 consulta la operación original antes de repetirla. Sin conexión, conserva los cambios y espera para abrir los archivos que solo están en línea.
+
+Co`mp`ara la ruta, la i`mp`lementación y las versiones. `Retry` repite la operación original. `DeleteLocal` conserva una copia de recuperación y no modifica el servidor. `DeleteRemote` afecta a otros dispositivos. Si falta una opción, consulta el motivo y conserva ambas copias. No confirmes una revisión distinta.
+
+## Actualizar, migrar o desinstalar
+
+Guarda una copia independiente y actualiza la misma edición sin desinstalarla. Revisa cada implementación al cambiar la versión del Adapter. Si falla la migración, detente y conserva la base de datos y sus diarios juntos. Protege las credenciales y los diagnósticos. Solo los servicios configurados reciben archivos sincronizados. MirrorPulse no envía telemetría.
+
+Reconecta los orígenes, termina las operaciones y cierra los editores. En Configuración, elige preparar la desinstalación. Verifica que puedas abrir los archivos localmente antes de quitar la edición en Configuración de Windows. Para desconectar temporalmente, consulta la vista previa. Liberar archivos verificados disponibles solo en línea quita los marcadores locales y conserva el contenido remoto. No modifiques los archivos hasta volver a montar la carpeta. Si falla la verificación, conserva ambas copias y contacta con soporte.
+
+[CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)

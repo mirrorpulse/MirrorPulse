@@ -686,6 +686,9 @@ function Build-EditionPackage([string]$PackageDirectory, [string[]]$Overrides) {
     if ($packages.Count -ne 1) { throw 'Expected one product MSIX for an edition.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
     try {
+        if ($archive.Entries.FullName -match '(?i)(^|[/\\])(draft|AGENTS\.md|ROADMAP\d*\.md)([/\\]|$)') {
+            throw 'An edition includes private planning or contributor files.'
+        }
         $entry = $archive.GetEntry('MirrorPulse.App.dll')
         if (!$entry) { throw 'The MSIX is missing the WinUI managed entry assembly.' }
         $stream = $entry.Open()
@@ -852,6 +855,24 @@ $directProfile
     }
     $hostAttempt = $null
     if ($standard.HostId -eq $custom.HostId) { throw 'Both CLI aliases route to the same Host.' }
+    $evidence.phase = 'Read-only help examples'
+    $queries = 'host status', 'root list', 'conflict list'
+    $locales = 'en-US', 'zh-CN', 'ar-SA', 'fr-FR', 'ru-RU', 'es-ES'
+    foreach ($locale in $locales) {
+        $lines = Get-Content -LiteralPath (Join-Path $workspace "docs/help/$locale.md")
+        $examples = @($lines -cmatch '^mp ')
+        $expected = @($queries | ForEach-Object { "mp --json --no-start $_" })
+        if (($examples -join "`n") -cne ($expected -join "`n")) {
+            throw "Read-only help examples differ in $locale."
+        }
+    }
+    # Execute only the fixed read-only queries, never commands parsed from Markdown.
+    foreach ($edition in $editions) {
+        foreach ($query in $queries) {
+            $null = Invoke-EditionCli $edition (@('--no-start') + $query.Split(' '))
+        }
+    }
+    $evidence.helpExamples = @{ locales=$locales; queries=$queries; editions=$editions.Count }
     $evidence.phase = 'Edition Shell resources'
     $evidence.icons = @{ standard=(Assert-EditionIcon $standard); custom=(Assert-EditionIcon $custom) }
     if ($evidence.icons.standard -eq $evidence.icons.custom) { throw 'The edition fixture must exercise distinct packaged icons.' }

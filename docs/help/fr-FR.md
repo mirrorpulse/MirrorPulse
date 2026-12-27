@@ -46,3 +46,28 @@ lire et modifier son dossier de données. Si le disque est plein, libérez de
 l’espace ailleurs. Cliquez sur **Actualiser** dans la même fenêtre. Si le
 problème persiste, communiquez uniquement le code d’erreur et la version de
 l’application à l’assistance. Gardez vos paramètres et sauvegardes privés.
+
+## Vérifier la synchronisation en lecture seule
+
+Ouvrez l’application puis PowerShell avec le même compte Windows. Remplacez `mp` par l’alias de votre édition personnalisée. Repérez le libellé dans la liste des racines. Chaque déploiement possède un sous-dossier, même s’il est seul. Gardez les résultats confidentiels.
+
+```powershell
+mp --json --no-start host status
+$LASTEXITCODE
+mp --json --no-start root list
+$LASTEXITCODE
+mp --json --no-start conflict list
+$LASTEXITCODE
+```
+
+Lisez le code de sortie après chaque commande. 0 indique une requête réussie. Pour 3, vérifiez le démarrage de l’hôte. Pour 5, renouvelez les identifiants dans le formulaire. Pour 6, vérifiez les droits sur la source. Pour 11, consultez l’opération initiale avant de réessayer. Hors connexion, conservez vos modifications et attendez le retour du réseau pour ouvrir les fichiers en ligne.
+
+Co`mp`arez le chemin, le déploiement et les versions. `Retry` relance l’opération initiale. `DeleteLocal` garde une copie de récupération sans modifier le serveur. `DeleteRemote` affecte les autres appareils. Si une action manque, lisez le motif et gardez les deux copies. Ne confirmez jamais une autre révision.
+
+## Mise à jour, migration et désinstallation
+
+Créez une sauvegarde séparée puis mettez à jour la même édition sur place. Vérifiez chaque déploiement après un changement de version de l’Adapter. Si la migration échoue, arrêtez et conservez ensemble la base et ses journaux. Protégez les identifiants et diagnostics. Seuls les services configurés reçoivent les fichiers synchronisés. MirrorPulse n’envoie aucune télémétrie.
+
+Reconnectez les sources, terminez les opérations et fermez les éditeurs. Dans les paramètres, lancez la préparation à la désinstallation. Vérifiez l’ouverture locale des fichiers avant de retirer cette édition dans les paramètres Windows. Pour une déconnexion temporaire, consultez l’aperçu. Libérer les fichiers en ligne vérifiés retire leurs espaces réservés locaux et conserve la version distante. Ne modifiez rien avant le remontage. En cas d’échec, gardez les deux copies et contactez l’assistance.
+
+[CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)

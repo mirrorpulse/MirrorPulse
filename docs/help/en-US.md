@@ -41,3 +41,28 @@ locked `config.json`, close it. Check that the app can read and write its data
 folder. If the drive is full, free space outside that folder. Choose **Refresh**
 in the same window. If the problem persists, share only the error code and
 app version with support. Keep your configuration and backups private.
+
+## Check sync without changing files
+
+Open the app, then use PowerShell under the same Windows account. For a custom edition replace `mp` with its alias. Use the label from the root list to find the deployment under the sync folder. Even a single deployment uses a subfolder. Keep output private.
+
+```powershell
+mp --json --no-start host status
+$LASTEXITCODE
+mp --json --no-start root list
+$LASTEXITCODE
+mp --json --no-start conflict list
+$LASTEXITCODE
+```
+
+Read the exit code immediately after each command. 0 means the query succeeded. For 3 check that the Host is running. For 5 renew credentials in the deployment form. For 6 check access to the source. For 11 check the original operation before repeating it. Offline, keep local edits and reconnect before fetching online files.
+
+Co`mp`are the path, deployment and versions. `Retry` resubmits the original operation. `DeleteLocal` keeps a recovery copy and leaves the server unchanged. `DeleteRemote` affects other devices. If a choice is unavailable, read the reason and preserve both copies. Never confirm a different revision.
+
+## Update, migrate or uninstall
+
+Keep a separate backup and update the same edition in place. Check each deployment after switching Adapter versions. If a catalog cannot be upgraded, stop and preserve the database and journals together. Keep credentials and diagnostics private. Only configured services receive the files you sync. MirrorPulse sends no telemetry.
+
+Before uninstalling, reconnect sources, finish pending work and close editors. Choose Prepare to uninstall in Settings. Check that files open locally before removing this edition in Windows Settings. For temporary disconnection, preview removal first. Releasing verified online-only files removes their local placeholders and keeps remote content. Leave retained files unchanged until remount. If verification fails, keep both copies and contact support.
+
+[CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
