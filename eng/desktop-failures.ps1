@@ -91,7 +91,8 @@ function Assert-InstallerFailures {
         }
         Write-Host "$mode state $($state | ConvertTo-Json -Compress)"
         if ($state.version -ne '1.0.0' -or $state.Values -contains $false) {
-            Select-String -Path $log -Pattern 'InstallExecute\. Return|RemoveExistingProducts\. Return|RollbackDisabled|DisableRollback|Return value 3|Error [0-9]{4}|RollbackInfo|Rolling back|Rollback:|\\.App\\.dll' |
+            Write-Host "Original product $product, current related product $([DesktopMsi]::Product())"
+            Select-String -Path $log -Pattern 'ProductCode =|ProductRegister|ProductPublish|InstallExecute\. Return|RemoveExistingProducts\. Return|RollbackDisabled|DisableRollback|Return value 3|Error [0-9]{4}|RollbackInfo|Rolling back|Rollback:|\\.App\\.dll' |
                 Select-Object -Last 25 | ForEach-Object { Write-Host $_.Line.Substring(0, [Math]::Min(240, $_.Line.Length)) }
             throw "Failed $mode transaction did not restore the original state."
         }

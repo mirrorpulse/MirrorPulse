@@ -65,6 +65,8 @@
       <Error Id="1722" Message="[PrepareRemoval]" />
     </UI>
     <InstallExecuteSequence>
+      <!-- Replace files inside the transaction, leaving product publication to InstallFinalize. -->
+      <InstallExecute Sequence="5900" />
       <!-- Check the single feature after costing, before Restart Manager can
            stop a live Host. REMOVE alone can still be unset at this point. -->
       <Custom Action="RequireDisconnectedEdition" Before="InstallValidate"
