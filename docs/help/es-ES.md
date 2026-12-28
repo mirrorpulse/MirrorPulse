@@ -72,3 +72,7 @@ Guarda una copia independiente y actualiza la misma edición sin desinstalarla. 
 Reconecta los orígenes, termina las operaciones y cierra los editores. En Configuración, elige preparar la desinstalación. Verifica que puedas abrir los archivos localmente antes de quitar la edición en Configuración de Windows. Para desconectar temporalmente, consulta la vista previa. Liberar archivos verificados disponibles solo en línea quita los marcadores locales y conserva el contenido remoto. No modifiques los archivos hasta volver a montar la carpeta. Si falla la verificación, conserva ambas copias y contacta con soporte.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+
+## Actualizaciones y privacidad
+
+Mientras se ejecuta, la aplicación consulta las versiones públicas en GitHub como máximo una vez cada 24 horas, incluidos los intentos fallidos. GitHub recibe tu dirección IP y una solicitud que identifica el repositorio y la aplicación. No se envían nombres de archivos, credenciales ni datos sincronizados. Desactiva la opción en Acerca de o con `mp update disable`. Usa `mp update check` para consultar manualmente. La versión preliminar acepta versiones preliminares y estables. El canal estable solo acepta versiones estables. Descarga el MSI para tu procesador en la página de la versión. Mantén activada la protección de Windows. Si el archivo no está firmado, verifica el origen y el SHA-256 publicado antes de decidir si lo ejecutas.

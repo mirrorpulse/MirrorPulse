@@ -90,3 +90,9 @@ Dans le démarrage rapide, choisissez Local et un dossier jetable hors des deux 
 ![Sample Drive](images/custom-configuration.png)
 
 [Guide technique](fr-FR-engineering.md) · [CLI](../cli.md)
+
+## Mises à jour et confidentialité
+
+La vérification est désactivée dans l’exemple. Pour votre édition, ajoutez cette ligne dans `PropertyGroup` et remplacez `owner/repository` par votre dépôt GitHub public. Omettez la ligne pour désactiver la vérification. N’utilisez pas le dépôt standard.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`

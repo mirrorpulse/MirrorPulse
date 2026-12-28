@@ -367,6 +367,14 @@ namespace MirrorPulse.Acceptance
             Invoke-NavigationControl 'ShellAbout'
             $version = Wait-NavigationControl 'AboutPackage'
             $check = Wait-NavigationControl 'ShowReleaseChannel'
+            $daily = Wait-NavigationControl 'AutomaticChecks'
+            $manual = Wait-NavigationControl 'CheckForUpdates'
+            if ($daily.Current.Name -cne (Get-LocalizedLabel 'Release.Automatic') -or
+                $manual.Current.Name -cne (Get-LocalizedLabel 'Release.Check') -or
+                !$manual.Current.IsEnabled -or !$daily.Current.IsEnabled -or
+                !$manual.Current.IsKeyboardFocusable -or !$daily.Current.IsKeyboardFocusable) {
+                throw 'The standard edition lost localized or keyboard-accessible update controls.'
+            }
             if ($check.Current.Name -cne (Get-LocalizedLabel 'Release.Channel') -or
                 $version.Current.Name -cnotmatch '^MirrorPulse\s+\u00b7\s+[0-9]+(?:\.[0-9]+){3}$') {
                 throw 'The localized About page lost its label or exact package identity.'

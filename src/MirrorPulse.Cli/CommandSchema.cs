@@ -7,6 +7,10 @@ internal sealed class CommandSchema
     private const string Usage = """
         help
         version
+        update check
+        update status
+        update enable
+        update disable
         completion SHELL
         status
         host status

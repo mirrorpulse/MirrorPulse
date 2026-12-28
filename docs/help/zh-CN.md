@@ -59,3 +59,7 @@ $LASTEXITCODE
 卸载前重新连接来源，等候待办完成并关闭编辑器。在设置中选择「准备卸载」，确认文件可在本地打开，再从 Windows 设置移除此版。临时断开请先预览。释放已验证的纯在线文件只移除本地占位符，远端内容保留。重新装载前不要修改保留的文件。核验失败时保留两份内容并联系支持。
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+
+## 更新与隐私
+
+应用运行时默认每 24 小时最多检查一次公开的 GitHub Releases，失败也计入。GitHub 会收到 IP 地址及标明仓库和应用的请求。检查不会发送文件名、凭据或同步数据。在“关于”中关闭，或运行 `mp update disable`。用 `mp update check` 手动重查。预览版接收预览和正式版，正式版只接收正式版。请打开发行页，自行下载适合处理器的 MSI。保持 Windows 防护开启。若文件未签名，先核对来源及公开的 SHA-256，再决定是否运行。

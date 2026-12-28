@@ -47,6 +47,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <InfoBar x:Name="OperationBar" IsOpen="False" IsClosable="False"
@@ -62,7 +63,13 @@
                                 Content="{x:Bind text:AppLanguage.Get('Startup.Backup')}" Click="RecoverStartup_Click" />
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <Frame x:Name="RootFrame" Grid.Row="2" />
+                <InfoBar x:Name="ReleaseNotice" Grid.Row="2" IsOpen="False"
+                         AutomationProperties.AutomationId="UpdateAvailable" AutomationProperties.LiveSetting="Polite">
+                    <InfoBar.ActionButton>
+                        <HyperlinkButton x:Name="ReleaseLink" Content="{x:Bind text:AppLanguage.Get('Release.Open')}" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Frame x:Name="RootFrame" Grid.Row="3" />
             </Grid>
         </NavigationView>
         <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />

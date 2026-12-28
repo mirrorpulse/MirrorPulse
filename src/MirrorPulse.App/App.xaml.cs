@@ -120,6 +120,7 @@ public partial class App : Application
         if (!NavigateFromActivation(_pendingActivation)) window.NavigateHome();
         _pendingActivation = null;
         DesktopStartupDiagnostics.Stage = "Ready";
+        _ = window.MonitorReleasesAsync();
     }
 
     internal void HandleActivation(DesktopActivation activation)

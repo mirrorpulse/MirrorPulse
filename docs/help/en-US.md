@@ -68,3 +68,7 @@ Keep a separate backup and update the same edition in place. Check each deployme
 Before uninstalling, reconnect sources, finish pending work and close editors. Choose Prepare to uninstall in Settings. Check that files open locally before removing this edition in Windows Settings. For temporary disconnection, preview removal first. Releasing verified online-only files removes their local placeholders and keeps remote content. Leave retained files unchanged until remount. If verification fails, keep both copies and contact support.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+
+## Updates and privacy
+
+While the app runs, it checks public GitHub Releases at most once every 24 hours, including failed attempts. GitHub receives your IP address and a request identifying the repository and app. No file names, credentials or sync data are sent. Turn this off in About or run `mp update disable`. Use `mp update check` to check manually. Preview accepts previews and stable releases. Stable accepts only stable releases. Open the release page to download the MSI for your processor. Keep Windows protection enabled. If the file is unsigned, verify the source and published SHA-256 before deciding whether to run it.

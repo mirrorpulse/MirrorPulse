@@ -1667,4 +1667,18 @@
   <data name="Release.GitHub" xml:space="preserve"><value>تجد ملفات التثبيت وملاحظات الإصدار على GitHub Releases.</value></data>
   <data name="Release.Independent" xml:space="preserve"><value>تواصل مع ناشر هذه النسخة للحصول على التحديثات.</value></data>
   <data name="Release.Open" xml:space="preserve"><value>عرض الإصدارات على GitHub</value></data>
+  <data name="Release.Automatic" xml:space="preserve"><value>التحقق يوميًا من وجود تحديثات</value></data>
+  <data name="Release.Check" xml:space="preserve"><value>التحقق من وجود تحديثات</value></data>
+  <data name="Release.Checking" xml:space="preserve"><value>جارٍ التحقق من GitHub Releases…</value></data>
+  <data name="Release.Available" xml:space="preserve"><value>يتوفر الإصدار {0}.</value></data>
+  <data name="Release.Current" xml:space="preserve"><value>لديك أحدث إصدار.</value></data>
+  <data name="Release.NoRelease" xml:space="preserve"><value>لا يوجد إصدار متوافق مع هذه القناة وهذا المعالج.</value></data>
+  <data name="Release.Offline" xml:space="preserve"><value>تعذّر الاتصال بـ GitHub. تحقّق من اتصالك.</value></data>
+  <data name="Release.RateLimited" xml:space="preserve"><value>فرض GitHub حدًا على الطلبات. حاول لاحقًا.</value></data>
+  <data name="Release.InvalidResponse" xml:space="preserve"><value>معلومات الإصدار غير صالحة.</value></data>
+  <data name="Release.Unavailable" xml:space="preserve"><value>خدمة التحديث غير متاحة.</value></data>
+  <data name="Release.Disabled" xml:space="preserve"><value>لم يتم تحديد مصدر تحديث لهذه النسخة.</value></data>
+  <data name="Release.Enabled" xml:space="preserve"><value>التحقق اليومي مفعّل.</value></data>
+  <data name="Release.Manual" xml:space="preserve"><value>يتم التحقق يدويًا فقط.</value></data>
+  <data name="Release.PreferenceError" xml:space="preserve"><value>تعذّر الوصول إلى إعداد التحديث.</value></data>
 </root>

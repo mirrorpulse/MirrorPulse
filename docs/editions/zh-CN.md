@@ -90,3 +90,9 @@ if (!(Test-Path $msi.FullName)) { throw 'MSI' }
 ![Sample Drive](images/custom-configuration.png)
 
 [工程版指南](zh-CN-engineering.md) · [CLI](../cli.md)
+
+## 更新与隐私
+
+示例默认关闭更新检查。为自己的定制版启用时，在配置文件的 `PropertyGroup` 内加入下行，把 `owner/repository` 换成自己的公开 GitHub 仓库。省略此行即可关闭检查。请勿指向普通版仓库。
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`

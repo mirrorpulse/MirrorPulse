@@ -8,6 +8,11 @@ directories, WebDAV, and SMB.
 
 ## Getting started
 
+Check [GitHub Releases](https://github.com/mirrorpulse/MirrorPulse/releases)
+for published installers. If no matching MSI is listed, a public build is
+not yet available for your architecture. About and `mp update check` show
+compatible releases without automatically installing them.
+
 Read the first-use guide in [English](docs/help/en-US.md),
 [中文](docs/help/zh-CN.md), [العربية](docs/help/ar-SA.md),
 [français](docs/help/fr-FR.md), [русский](docs/help/ru-RU.md), or

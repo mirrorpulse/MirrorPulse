@@ -1,8 +1,9 @@
 using System.Globalization;
-using MirrorPulse.Core;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Localization;
+using MirrorPulse.Core.Packaging;
 
 namespace MirrorPulse.Cli;
 
@@ -145,6 +146,37 @@ public sealed class MirrorPulseCliApplication
                 8, "mp.platform.unsupported", MirrorPulseControlPlatform.Requirement,
                 parsed.Options.Json, error, cancellationToken).ConfigureAwait(false);
             return 8;
+        }
+
+        if (parsed.Command is { Name: "update check" or "update status" or "update enable" or "update disable" } update)
+        {
+            var source = DesktopUpdates.Current.Releases;
+            if (source is not null && update.Name is "update enable" or "update disable")
+                DesktopUpdatePreferences.Automatic = update.Name == "update enable";
+            bool automatic = DesktopUpdatePreferences.Automatic;
+            var result = update.Name == "update check"
+                ? await DesktopUpdates.Current.CheckAsync(cancellationToken).ConfigureAwait(false)
+                : null;
+            string state = result?.State.ToString() ?? (source is null ? "Disabled" : automatic ? "Enabled" : "Manual");
+            string updateMessage = string.Empty;
+            if (output is LocalizedOutput localized)
+            {
+                var text = localized.Text;
+                updateMessage = result?.Version is { } version
+                    ? text.Format("Release.Available", text.LeftToRight(version)) + Environment.NewLine + text.LeftToRight(result.ReleasePage!.AbsoluteUri)
+                    : text.Get("Release." + state);
+            }
+            await MirrorPulseCliOutputFormatter.WriteDataAsync(new
+            {
+                State = state,
+                Automatic = automatic,
+                Installed = ProductVersion,
+                Version = result?.Version,
+                ReleasePage = result?.ReleasePage,
+                Source = source
+            }, updateMessage, parsed.Options.Json, output, cancellationToken).ConfigureAwait(false);
+            return result?.State is DesktopUpdateState.Offline or DesktopUpdateState.RateLimited or
+                DesktopUpdateState.InvalidResponse or DesktopUpdateState.Unavailable ? 1 : 0;
         }
 
         bool isHostCommand = parsed.Command!.Path.Count >= 2 &&

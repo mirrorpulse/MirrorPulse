@@ -90,3 +90,9 @@ if (!(Test-Path $msi.FullName)) { throw 'MSI' }
 ![Sample Drive](images/custom-configuration.png)
 
 [Руководство по сборке](ru-RU-engineering.md) · [CLI](../cli.md)
+
+## Обновления и конфиденциальность
+
+В примере проверка отключена. Для своей редакции добавьте эту строку в `PropertyGroup` и замените `owner/repository` на свой открытый репозиторий GitHub. Удалите строку для отключения проверки. Не используйте репозиторий стандартной редакции.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`

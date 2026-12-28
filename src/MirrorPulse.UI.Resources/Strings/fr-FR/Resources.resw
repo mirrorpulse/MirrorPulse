@@ -1667,4 +1667,18 @@
   <data name="Release.GitHub" xml:space="preserve"><value>Consultez GitHub Releases pour les téléchargements et les notes de version.</value></data>
   <data name="Release.Independent" xml:space="preserve"><value>Contactez le fournisseur de cette édition pour les mises à jour.</value></data>
   <data name="Release.Open" xml:space="preserve"><value>Ouvrir les versions GitHub</value></data>
+  <data name="Release.Automatic" xml:space="preserve"><value>Vérifier les mises à jour chaque jour</value></data>
+  <data name="Release.Check" xml:space="preserve"><value>Rechercher des mises à jour</value></data>
+  <data name="Release.Checking" xml:space="preserve"><value>Consultation de GitHub Releases…</value></data>
+  <data name="Release.Available" xml:space="preserve"><value>La version {0} est disponible.</value></data>
+  <data name="Release.Current" xml:space="preserve"><value>Votre version est à jour.</value></data>
+  <data name="Release.NoRelease" xml:space="preserve"><value>Aucune version compatible avec ce canal et ce processeur.</value></data>
+  <data name="Release.Offline" xml:space="preserve"><value>Impossible de joindre GitHub. Vérifiez votre connexion.</value></data>
+  <data name="Release.RateLimited" xml:space="preserve"><value>GitHub limite les requêtes. Réessayez plus tard.</value></data>
+  <data name="Release.InvalidResponse" xml:space="preserve"><value>Les informations de version sont incorrectes.</value></data>
+  <data name="Release.Unavailable" xml:space="preserve"><value>Le service de mise à jour est indisponible.</value></data>
+  <data name="Release.Disabled" xml:space="preserve"><value>Cette édition ne dispose pas de source de mise à jour.</value></data>
+  <data name="Release.Enabled" xml:space="preserve"><value>La vérification quotidienne est activée.</value></data>
+  <data name="Release.Manual" xml:space="preserve"><value>Vérification manuelle uniquement.</value></data>
+  <data name="Release.PreferenceError" xml:space="preserve"><value>Impossible d’accéder au réglage de mise à jour.</value></data>
 </root>

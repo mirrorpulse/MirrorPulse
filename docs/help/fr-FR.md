@@ -73,3 +73,7 @@ Créez une sauvegarde séparée puis mettez à jour la même édition sur place.
 Reconnectez les sources, terminez les opérations et fermez les éditeurs. Dans les paramètres, lancez la préparation à la désinstallation. Vérifiez l’ouverture locale des fichiers avant de retirer cette édition dans les paramètres Windows. Pour une déconnexion temporaire, consultez l’aperçu. Libérer les fichiers en ligne vérifiés retire leurs espaces réservés locaux et conserve la version distante. Ne modifiez rien avant le remontage. En cas d’échec, gardez les deux copies et contactez l’assistance.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+
+## Mises à jour et confidentialité
+
+Lorsque l’application fonctionne, elle consulte les versions publiques sur GitHub au plus une fois par période de 24 heures, échecs compris. GitHub reçoit votre adresse IP et une requête identifiant le dépôt et l’application. Aucun nom de fichier, identifiant ou contenu synchronisé n’est envoyé. Désactivez cette option dans À propos ou avec `mp update disable`. Lancez `mp update check` pour vérifier manuellement. La préversion accepte les versions stables et les préversions. Le canal stable accepte uniquement les versions stables. Téléchargez le MSI adapté au processeur depuis la page de la version. Gardez les protections Windows actives. Si le fichier est non signé, vérifiez la source et le SHA-256 publié avant de décider de l’exécuter.

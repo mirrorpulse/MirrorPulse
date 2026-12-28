@@ -26,6 +26,15 @@ if ($Child) {
     Write-Output 'Standard user, new profile'
     $priorPath=[Environment]::GetEnvironmentVariable('Path','User')
     Invoke-MsiTransaction i desktop '1.0.0-preview.1'
+    $cli = Join-Path $install 'mp.exe'
+    $settings = (& $cli --json update status | ConvertFrom-Json).data
+    if ($LASTEXITCODE -or !$settings.automatic -or $settings.installed -cne '1.0.0-preview.1' -or
+        $settings.source -cne 'https://github.com/mirrorpulse/MirrorPulse/releases') { throw 'Incorrect initial release settings.' }
+    $manual = (& $cli --json update disable | ConvertFrom-Json).data
+    if ($LASTEXITCODE -or $manual.automatic -or $manual.state -cne 'Manual') { throw 'Could not disable automatic checks.' }
+    $offline = (& $cli --json update check | ConvertFrom-Json).data
+    if ($LASTEXITCODE -ne 1 -or $offline.state -cne 'Offline' -or $offline.releasePage) { throw 'Offline update result was ambiguous.' }
+    Write-Host 'Preview version, daily default, persisted opt-out and explicit offline check verified.'
     $appPath=Join-Path $install 'MirrorPulse.App.exe'
     $bad=Join-Path $install coreclr.dll
     if(!(Test-Path $appPath)){throw 'Installation path'}
@@ -103,6 +112,11 @@ if ($Child) {
     $start=[Diagnostics.ProcessStartInfo]::new($appPath)
     $start.WorkingDirectory=$install
     . ./desktop-scenario.ps1
+    $updated = Invoke-Client @('update','status')
+    if ($updated.automatic -or $updated.installed -cne '1.0.0' -or $updated.state -cne 'Manual') {
+        throw 'Upgrade or reinstall reset the update preference.'
+    }
+    if (!(Invoke-Client @('update','enable')).automatic) { throw 'Could not re-enable daily checks.' }
     Write-Output 'Standard user full data cycle verified'
     return
 }
@@ -131,6 +145,10 @@ try {
     Get-Content "$env:TEMP\standard-output.txt"
     Get-Content "$env:TEMP\standard-errors.txt" -Tail 15
     if(!$done -or $runnerProcess.ExitCode -ne 0){throw 'Standard account test failed'}
+    if ((Test-Path 'HKCU:\Software\MirrorPulse\Editions\standard\Install') -or
+        (Test-Path "$env:LOCALAPPDATA\Programs\MirrorPulse\mp.exe")) {
+        throw 'The other Windows account inherited the installation.'
+    }
 } finally {
     foreach($rule in $rules){Remove-NetFirewallRule -Name $rule.Name}
     Remove-LocalUser -SID $user.SID

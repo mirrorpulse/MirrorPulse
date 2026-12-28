@@ -1667,4 +1667,18 @@
   <data name="Release.GitHub" xml:space="preserve"><value>Visit GitHub Releases for downloads and release notes.</value></data>
   <data name="Release.Independent" xml:space="preserve"><value>Contact the publisher of this edition for updates.</value></data>
   <data name="Release.Open" xml:space="preserve"><value>Open GitHub Releases</value></data>
+  <data name="Release.Automatic" xml:space="preserve"><value>Check for updates daily</value></data>
+  <data name="Release.Check" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Release.Checking" xml:space="preserve"><value>Checking GitHub Releases…</value></data>
+  <data name="Release.Available" xml:space="preserve"><value>Version {0} is available.</value></data>
+  <data name="Release.Current" xml:space="preserve"><value>You’re up to date.</value></data>
+  <data name="Release.NoRelease" xml:space="preserve"><value>No compatible release is available for this channel and processor.</value></data>
+  <data name="Release.Offline" xml:space="preserve"><value>Could not connect to GitHub. Check your connection.</value></data>
+  <data name="Release.RateLimited" xml:space="preserve"><value>GitHub has limited requests. Try again later.</value></data>
+  <data name="Release.InvalidResponse" xml:space="preserve"><value>The release information is invalid.</value></data>
+  <data name="Release.Unavailable" xml:space="preserve"><value>The release service is unavailable.</value></data>
+  <data name="Release.Disabled" xml:space="preserve"><value>This edition has no update source.</value></data>
+  <data name="Release.Enabled" xml:space="preserve"><value>Daily update checks are on.</value></data>
+  <data name="Release.Manual" xml:space="preserve"><value>Updates are checked manually.</value></data>
+  <data name="Release.PreferenceError" xml:space="preserve"><value>Could not access the update preference.</value></data>
 </root>
