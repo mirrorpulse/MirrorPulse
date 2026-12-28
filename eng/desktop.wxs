@@ -2,7 +2,7 @@
   <Package Name="$(Name)" Manufacturer="$(Publisher)" Version="$(Version)"
            Scope="perUser" UpgradeCode="$(Provider)">
     <MediaTemplate EmbedCab="yes" />
-    <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="[NewerInstalled]" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="[NewerInstalled]" />
     <Property Id="CurrentUserOnly" Value="Install for the current Windows account only." />
     <Property Id="NativeRequired" Value="Choose the installer matching your Windows architecture." />
     <Property Id="DesktopRequired" Value="Windows 11 version 24H2 or later is required." />

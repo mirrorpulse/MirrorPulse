@@ -29,10 +29,10 @@ while ($entry = $sequence.Fetch()) {
     $guards[$action] = $entry.GetType().InvokeMember('StringData', 'GetProperty', $null, $entry, @(2))
     $actions[$action] = $entry.GetType().InvokeMember('IntegerData', 'GetProperty', $null, $entry, @(3))
 }
-if ($actions.InstallExecute -le $actions.InstallFiles -or $actions.RemoveExistingProducts -le $actions.InstallExecute -or
-    $actions.RemoveExistingProducts -ge $actions.RegisterProduct -or
-    $actions.RemoveExistingProducts -ge $actions.PublishProduct -or $actions.PublishProduct -ge $actions.InstallFinalize) {
-    throw 'The old installation must be removed after replacement files, before committing the rollback transaction.'
+if ($actions.RemoveExistingProducts -le $actions.InstallInitialize -or $actions.RemoveExistingProducts -ge $actions.ProcessComponents -or
+    $actions.InstallExecute -le $actions.WriteRegistryValues -or $actions.InstallExecute -ge $actions.RegisterProduct -or
+    $actions.InstallExecute -ge $actions.PublishProduct -or $actions.PublishProduct -ge $actions.InstallFinalize) {
+    throw 'Retire the old edition in the transaction and execute file changes before publishing the replacement.'
 }
 $view = $database.OpenView('SELECT `Condition` FROM `LaunchCondition`')
 $view.Execute()
