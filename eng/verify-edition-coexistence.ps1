@@ -778,7 +778,7 @@ try {
         $standard.WindowId = Start-EditionWindow $standard
         & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') `
             -ProcessId $standard.WindowId -SelectInitialLocation
-        if ($LASTEXITCODE) { throw 'First launch did not reach Home through the location prompt.' }
+        if ($LASTEXITCODE) { throw 'First launch did not reach Quick Start through the location prompt.' }
         $standard.HostId = Wait-EditionReady $standard ([DateTime]::UtcNow.AddSeconds(60))
         if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing selected Shell root.' }
         Stop-EditionFromWindow $standard
@@ -1213,7 +1213,7 @@ try {
             throw 'The CLI could not confirm the exact WinUI export.'
         }
         $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state
-            dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
+            keyboard=$navigation.keyboard; dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
             emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel }
         Show-EditionWindow $custom
     }

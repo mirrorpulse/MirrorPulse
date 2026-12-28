@@ -50,4 +50,4 @@ independent Worker with the [Adapter template](https://github.com/mirrorpulse/ad
 
 ## Pull requests
 
-Target `develop`. Include the verification command and explain any known limitation or CfSharp issue. Release, signing, and Microsoft Store changes require explicit evidence in the pull request.
+Target `develop`. Include the verification command and explain any known limitation or CfSharp issue. GitHub Releases, signing, and MSI installer changes require explicit evidence in the pull request.

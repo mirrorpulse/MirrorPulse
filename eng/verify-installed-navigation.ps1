@@ -117,25 +117,12 @@ namespace MirrorPulse.Acceptance
         public static extern IntPtr GetForegroundWindow();
 
         [DllImport("user32.dll")]
-        private static extern IntPtr WindowFromPoint(long point);
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetAncestor(IntPtr window, uint flags);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetCursorPos(int x, int y);
-
-        [DllImport("user32.dll")]
-        private static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
-
-        public static bool ActivateTitleBar(IntPtr window, int x, int y)
+        public static void BringIntoView(IntPtr window)
         {
-            long point = ((long)y << 32) | (uint)x;
-            if (GetAncestor(WindowFromPoint(point), 2) != window || !SetCursorPos(x, y)) return false;
-            if (GetAncestor(WindowFromPoint(point), 2) != window) return false;
-            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
-            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
-            return true;
+            // Place the test window at a visible origin even on small virtual displays.
+            SetWindowPos(window, IntPtr.Zero, 16, 16, 0, 0, 0x0001 | 0x0040);
         }
     }
 }
@@ -253,7 +240,10 @@ namespace MirrorPulse.Acceptance
             throw 'Unexpected default synchronization folder.'
         }
         Invoke-ButtonByName (Get-LocalizedLabel 'Common.Next')
-        $null = Wait-NavigationControl 'HomeCounts'
+        # An empty catalog opens Quick Start before Home. Leave the welcome
+        # choice untouched for the next launch and the normal navigation test.
+        $null = Wait-NavigationControl 'SetupDataFlow'
+        $null = Wait-NavigationControl 'SetupLater'
         return
     }
 
@@ -562,19 +552,13 @@ namespace MirrorPulse.Acceptance
     $narrow = Set-NarrowWindow
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms
-    function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut) {
-        # Both editions have visible windows. UIA can invoke background controls,
-        # but keyboard accelerators require an active window after the resize.
+    $interactive = [Environment]::UserInteractive
+    $keyboard = if ($interactive) { 'Interactive' } else { 'NoInteractiveWindowStation' }
+    function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut, [string]$Route) {
         $deadline = [DateTime]::UtcNow.AddSeconds(12)
         $focused = $false
-        $clicked = $false
-        $scale = (Get-WindowDpi) / 96.0
+        [MirrorPulse.Acceptance.NavigationDesktop]::BringIntoView($process.MainWindowHandle)
         do {
-            if (!$clicked -and [MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -ne $process.MainWindowHandle) {
-                $bounds = $window.Current.BoundingRectangle
-                $clicked = [MirrorPulse.Acceptance.NavigationDesktop]::ActivateTitleBar(
-                    $process.MainWindowHandle, ($bounds.Left + $bounds.Width / 2), ($bounds.Top + 22 * $scale))
-            }
             $null = [MirrorPulse.Acceptance.NavigationDesktop]::SetForegroundWindow($process.MainWindowHandle)
             $control = Wait-NavigationControl $ControlId
             $scroll = $null
@@ -584,16 +568,22 @@ namespace MirrorPulse.Acceptance
             }
             $control.SetFocus()
             Start-Sleep -Milliseconds 150
+            if (!$interactive -and $control.Current.HasKeyboardFocus -and !$control.Current.IsOffscreen) {
+                # Service desktops cannot receive SendKeys. Exercise both destinations
+                # through UIA, and explicitly report the missing physical shortcut run.
+                Invoke-NavigationControl $Route
+                return
+            }
             $target = $element::FocusedElement
             $focused = $control.Current.HasKeyboardFocus -and $target.Current.ProcessId -eq $ProcessId -and
                 $target.Current.AutomationId -ceq $ControlId
         } until ($focused -or [DateTime]::UtcNow -ge $deadline)
         if (!$focused) {
-            throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen), clicked=$clicked, foreground=$([MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle), focus=$($control.Current.HasKeyboardFocus)."
+            throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen), interactive=$interactive, foreground=$([MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle), focus=$($control.Current.HasKeyboardFocus)."
         }
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
     }
-    Invoke-NavigationShortcut 'ExportDiagnostics' '^1'
+    Invoke-NavigationShortcut 'ExportDiagnostics' '^1' 'ShellHome'
     $expectedCounts = @($ExpectedHomeCounts.Split(',') | ForEach-Object {
         [long]::Parse($_, [Globalization.CultureInfo]::InvariantCulture)
     })
@@ -606,7 +596,7 @@ namespace MirrorPulse.Acceptance
         if ([DateTime]::UtcNow -ge $deadline) { throw 'The installed home page did not agree with the CLI Host counts.' }
         Start-Sleep -Milliseconds 150
     } while ($true)
-    Invoke-NavigationShortcut 'GetStarted' '%{LEFT}'
+    Invoke-NavigationShortcut 'GetStarted' '%{LEFT}' 'ShellSettings'
     Invoke-NavigationControl 'ExportDiagnostics'
     $until = [DateTime]::UtcNow.AddSeconds(45)
     do {
@@ -616,7 +606,7 @@ namespace MirrorPulse.Acceptance
                 $id = [guid]::ParseExact($Matches[1], 'D')
                 if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
                 Resize-Window 1100 740
-                return (@{ operationId=$id.ToString('D'); channel=$channel; homeCounts=$expectedCounts
+                return (@{ operationId=$id.ToString('D'); keyboard=$keyboard; channel=$channel; homeCounts=$expectedCounts
                     dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
             }
         }
