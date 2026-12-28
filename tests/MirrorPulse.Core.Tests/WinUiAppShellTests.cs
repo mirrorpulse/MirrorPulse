@@ -4,6 +4,18 @@ namespace MirrorPulse.Core.Tests;
 public sealed class WinUiAppShellTests
 {
     [TestMethod]
+    public void ShellRetainsHomeAndBackKeyboardAccelerators()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        var window = System.Xml.Linq.XDocument.Load(Path.Combine(root, "MainWindow.xaml"));
+        var bindings = window.Descendants().Single(node => node.Name.LocalName == "NavigationView.KeyboardAccelerators")
+            .Elements().Select(node => ((string?)node.Attribute("Key"), (string?)node.Attribute("Modifiers"), (string?)node.Attribute("Invoked")))
+            .ToArray();
+        Assert.IsTrue(bindings.Contains(("Number1", "Control", "Route_Invoked")));
+        Assert.IsTrue(bindings.Contains(("Left", "Menu", "Back_Invoked")));
+    }
+
+    [TestMethod]
     public void WinUiAppShellUsesSelfContainedWindowsAppSdkAndBothSupportedRuntimes()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));

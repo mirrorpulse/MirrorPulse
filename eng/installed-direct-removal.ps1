@@ -398,9 +398,30 @@ function Test-PopulatedReinstall {
     Wait-DirectHostAdmission 'reinstallObservation'
     Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
     $evidence.phase = 'Remove the standard edition while reinstalled custom stays live'
-    $review = (Invoke-EditionCli $standard @('--no-start','config','--preview-removal')).removalPreview
-    $null = Invoke-EditionCli $standard @('--timeout','180','--no-start','config','--remove-placeholders',$review.inventorySha256,'--confirm')
+    # The long-list fixture deliberately left 24 disabled deployments. A
+    # populated removal inventory must refuse roots without an admitted Worker.
+    $refusal = & $standard.AliasPath --json --no-start config --preview-removal 2>&1
+    if (!$LASTEXITCODE -or ($refusal | Out-String | ConvertFrom-Json).code -cne 'mp.registration.Preview') {
+        throw 'The disabled deployments did not refuse populated removal at preview.'
+    }
+    $pending = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
+    if ($pending.Count -ne 24 -or @($pending | Where-Object enabled).Count -or
+        (Compare-Object $rows.instanceId $pending.instanceId)) { throw 'Unexpected long-list inventory.' }
+    $report.disabledPreviewRefused = $true
+    $evidence.phase = 'Retire the disabled long-list fixtures before empty-root removal'
+    foreach ($row in $pending) {
+        $null = Invoke-EditionCli $standard @('--no-start','instance','remove','--instance-id',$row.instanceId,'--confirm')
+    }
+    $empty = Invoke-EditionCli $standard @('--no-start','adapter','list')
+    if (@($empty.instances).Count -or @($empty.roots).Count) { throw 'The standard catalog still has deployments.' }
+    Stop-EditionFromWindow $standard
+    $evidence.phase = 'Disconnect the empty standard root while custom stays live'
+    $standard.HostId = (Invoke-EditionCli $standard @('--timeout','120','host','start')).processId
+    $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
     Wait-EditionHostExit $standard
+    if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Absent') {
+        throw 'The standard edition did not disconnect its own empty root.'
+    }
     Invoke-InstallerTransaction x $standard.Installed.ProductCode
     $report.standardHandlersAfter = Assert-EditionHandlers $standard absent
     $report.customHandlersReinstalled = Assert-EditionHandlers $custom present

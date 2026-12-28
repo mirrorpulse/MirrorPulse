@@ -3,6 +3,10 @@ name: Direct MSI removal on disposable ARM64 desktops
 on:
   workflow_dispatch:
     inputs:
+      running_only:
+        description: Check active uninstall refusal, populated reinstall and reverse uninstall in isolation
+        type: boolean
+        default: false
       remount_only:
         description: Check both populated disconnect and remount modes during diagnosis
         type: boolean
@@ -31,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ fromJSON(inputs.remount_only && '["remount","release","prepared"]' || '["running","stopped","offline","remount","release","prepared"]') }}
+        scenario: ${{ fromJSON(inputs.running_only && '["running"]' || inputs.remount_only && '["remount","release","prepared"]' || '["running","stopped","offline","remount","release","prepared"]') }}
     uses: ./.github/workflows/edition-coexistence.yml
     with:
       verify_signed_direct_local: true

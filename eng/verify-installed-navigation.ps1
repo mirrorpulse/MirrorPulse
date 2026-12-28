@@ -553,7 +553,8 @@ namespace MirrorPulse.Acceptance
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms
     $interactive = [Environment]::UserInteractive
-    $keyboard = if ($interactive) { 'Interactive' } else { 'NoInteractiveWindowStation' }
+    $keyboard = @{}
+    $hosted = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_ARCH -eq 'ARM64'
     function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut, [string]$Route) {
         $deadline = [DateTime]::UtcNow.AddSeconds(12)
         $focused = $false
@@ -568,20 +569,24 @@ namespace MirrorPulse.Acceptance
             }
             $control.SetFocus()
             Start-Sleep -Milliseconds 150
-            if (!$interactive -and $control.Current.HasKeyboardFocus -and !$control.Current.IsOffscreen) {
-                # Service desktops cannot receive SendKeys. Exercise both destinations
-                # through UIA, and explicitly report the missing physical shortcut run.
-                Invoke-NavigationControl $Route
-                return
-            }
             $target = $element::FocusedElement
-            $focused = $control.Current.HasKeyboardFocus -and $target.Current.ProcessId -eq $ProcessId -and
+            $foreground = [MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle
+            $focused = $foreground -and $control.Current.HasKeyboardFocus -and $target.Current.ProcessId -eq $ProcessId -and
                 $target.Current.AutomationId -ceq $ControlId
         } until ($focused -or [DateTime]::UtcNow -ge $deadline)
         if (!$focused) {
+            if ($hosted -and !$foreground -and $control.Current.HasKeyboardFocus -and
+                !$control.Current.IsOffscreen -and $control.Current.ProcessId -eq $ProcessId) {
+                # Never send global keys to a different foreground application.
+                # Report UIA separately so the physical desktop check remains outstanding.
+                $keyboard[$ControlId] = 'UIAutomationOnlyNoForeground'
+                Invoke-NavigationControl $Route
+                return
+            }
             throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen), interactive=$interactive, foreground=$([MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle), focus=$($control.Current.HasKeyboardFocus)."
         }
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
+        $keyboard[$ControlId] = 'SendKeys'
     }
     Invoke-NavigationShortcut 'ExportDiagnostics' '^1' 'ShellHome'
     $expectedCounts = @($ExpectedHomeCounts.Split(',') | ForEach-Object {
