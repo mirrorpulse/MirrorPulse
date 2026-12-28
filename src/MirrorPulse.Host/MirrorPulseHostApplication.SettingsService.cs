@@ -130,7 +130,9 @@ public sealed partial class MirrorPulseHostApplication
                 var topology = await owner._catalog.ReadAdapterTopologyAsync(token).ConfigureAwait(false);
                 var status = await owner.ReadStatusAsync(token).ConfigureAwait(false);
                 if (!owner.IsRunning || settings.StartupState == "Unavailable" || settings.StartWithWindows ||
-                    topology.Instances.Count != 0 || topology.Roots.Count != 0 ||
+                    // Retired labels remain reserved in the catalog. Physical emptiness
+                    // and ownership are checked both before and after callback drainage.
+                    topology.Instances.Count != 0 || topology.Roots.Any(root => !root.IsRetired) ||
                     status.PendingUploads != 0 || status.PendingRemoteConflicts != 0 ||
                     status.PendingUploadConflicts != 0 || status.BlockedOperationCount != 0 || status.BackgroundFailures is not null)
                     throw new InvalidOperationException("Disable sign-in startup and clear deployments and pending work before disconnecting an empty edition.");

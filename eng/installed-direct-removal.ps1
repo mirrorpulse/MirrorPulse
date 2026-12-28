@@ -420,6 +420,13 @@ function Test-PopulatedReinstall {
     Stop-EditionFromWindow $standard
     $evidence.phase = 'Disconnect the empty standard root while custom stays live'
     $standard.HostId = (Invoke-EditionCli $standard @('--timeout','120','host','start')).processId
+    $ready = Wait-EditionReady $standard ([DateTime]::UtcNow.AddSeconds(60)) -WaitForAdmission
+    if ($ready -ne $standard.HostId) { throw 'Unexpected standard session after retiring deployments.' }
+    $summary = Invoke-EditionCli $standard @('--no-start','config')
+    if (@(Get-ChildItem -Force -LiteralPath $summary.syncRootPath).Count) {
+        throw 'Retired deployments retained physical entries. Do not disconnect as empty.'
+    }
+    $evidence.phase = 'Verify empty-root disconnect with retired catalog labels'
     $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
     Wait-EditionHostExit $standard
     if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Absent') {

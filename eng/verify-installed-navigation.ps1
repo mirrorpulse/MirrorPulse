@@ -611,15 +611,21 @@ namespace MirrorPulse.Acceptance
     Invoke-NavigationControl 'ExportDiagnostics'
     $until = [DateTime]::UtcNow.AddSeconds(45)
     do {
-        $items = $window.FindAll($tree, [System.Windows.Automation.Condition]::TrueCondition)
-        foreach ($item in $items) {
-            if ($item.Current.AutomationId -cmatch '^ExportResult\.completed\.([0-9a-f-]{36})$') {
-                $id = [guid]::ParseExact($Matches[1], 'D')
-                if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
-                Resize-Window 1100 740
-                return (@{ operationId=$id.ToString('D'); keyboard=$keyboard; channel=$channel; homeCounts=$expectedCounts
-                    dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
+        # WinUI can replace peers during the export status transition. Retry
+        # only the observation, never the export request or receipt check.
+        try {
+            $items = $window.FindAll($tree, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($item in $items) {
+                if ($item.Current.AutomationId -cmatch '^ExportResult\.completed\.([0-9a-f-]{36})$') {
+                    $id = [guid]::ParseExact($Matches[1], 'D')
+                    if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
+                    Resize-Window 1100 740
+                    return (@{ operationId=$id.ToString('D'); keyboard=$keyboard; channel=$channel; homeCounts=$expectedCounts
+                        dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
+                }
             }
+        } catch [System.Windows.Automation.ElementNotAvailableException] {
+            if ($process.HasExited -or [DateTime]::UtcNow -ge $until) { throw }
         }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $until)
