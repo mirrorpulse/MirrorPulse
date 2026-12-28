@@ -117,6 +117,38 @@ public sealed class DesktopUpdatesTests
         Assert.IsFalse(DesktopUpdatePreferences.IsDue(now.AddDays(-1), now.ToUnixTimeSeconds()));
     }
 
+    [TestMethod]
+    public async Task BackgroundPollPersistsAttemptsAndSuppressesRepeatedNotices()
+    {
+        var settings = new Dictionary<string, object>(StringComparer.Ordinal);
+        var start = DateTimeOffset.UtcNow;
+        int requests = 0;
+        using var client = new HttpClient(new Handler(_ => ++requests switch
+        {
+            1 => throw new HttpRequestException(),
+            2 or 3 => Page(Release("1.0.1")),
+            _ => Page(Release("1.0.2"))
+        }));
+        var source = new DesktopUpdates(client, ProductInfo.Edition, null, "arm64", "1.0.0");
+        Task<DesktopUpdateResult?> Poll(int hours) => DesktopUpdatePreferences.PollAsync(
+            source, start.AddHours(hours), key => settings.GetValueOrDefault(key),
+            (key, value) => settings[key] = value, CancellationToken.None);
+
+        Assert.IsNull(await Poll(0));
+        Assert.IsNull(await Poll(23));
+        Assert.AreEqual(1, requests);
+        Assert.AreEqual("1.0.1", (await Poll(24))?.Version);
+        settings["LastReleaseNotice"] = "1.0.1";
+        Assert.IsNull(await Poll(48));
+        settings["AutomaticReleaseChecks"] = 0;
+        Assert.IsNull(await Poll(72));
+        Assert.AreEqual(3, requests);
+        Assert.AreEqual("1.0.2", (await source.CheckAsync()).Version);
+        settings["AutomaticReleaseChecks"] = 1;
+        Assert.AreEqual("1.0.2", (await Poll(72))?.Version);
+        Assert.AreEqual(5, requests);
+    }
+
     private sealed class Handler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

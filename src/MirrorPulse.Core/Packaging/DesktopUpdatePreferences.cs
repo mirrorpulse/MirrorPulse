@@ -17,16 +17,36 @@ public static class DesktopUpdatePreferences
     internal static bool IsDue(DateTimeOffset now, long? previous) =>
         previous is null || now.ToUnixTimeSeconds() - previous >= 86400;
 
-    // Only the single running desktop instance schedules automatic checks.
-    // Record attempts before I/O so a restart or offline failure cannot create a retry loop.
-    public static async Task<DesktopUpdateResult?> PollAsync(CancellationToken cancellationToken)
+    // AppInstance selects a window per session. Serialize the short reservation
+    // across sessions of the same account, without holding a mutex during HTTP.
+    public static Task<DesktopUpdateResult?> PollAsync(CancellationToken cancellationToken) =>
+        PollAsync(DesktopUpdates.Current, DateTimeOffset.UtcNow, Read, Write, cancellationToken);
+
+    internal static async Task<DesktopUpdateResult?> PollAsync(DesktopUpdates source, DateTimeOffset now,
+        Func<string, object?> read, Action<string, object> write, CancellationToken cancellationToken)
     {
-        var now = DateTimeOffset.UtcNow;
-        if (!Automatic || !IsDue(now, Read(LastAttempt) as long?))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source.Releases is null)
             return null;
-        Write(LastAttempt, now.ToUnixTimeSeconds());
-        var result = await DesktopUpdates.Current.CheckAsync(cancellationToken).ConfigureAwait(false);
-        if (!Automatic || result.State != DesktopUpdateState.Available || result.Version == Read(LastNotice) as string)
+
+        using var gate = new Mutex(false, ProductInfo.Edition.IdentityPrefix + "-ReleaseCheck",
+            new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
+        try
+        {
+            if (!gate.WaitOne(TimeSpan.Zero)) return null;
+        }
+        catch (AbandonedMutexException) { }
+        try
+        {
+            if (read(Enabled) is not (null or 1) || !IsDue(now, read(LastAttempt) as long?))
+                return null;
+            write(LastAttempt, now.ToUnixTimeSeconds());
+        }
+        finally { gate.ReleaseMutex(); }
+
+        var result = await source.CheckAsync(cancellationToken).ConfigureAwait(false);
+        if (read(Enabled) is not (null or 1) || result.State != DesktopUpdateState.Available ||
+            result.Version == read(LastNotice) as string)
             return null;
         return result;
     }
