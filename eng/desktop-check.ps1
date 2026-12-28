@@ -20,6 +20,16 @@ $database = $session.GetType().InvokeMember('Database', 'GetProperty', $null, $s
 function Set-TestProperty([string]$Name, [string]$Value) {
     $session.GetType().InvokeMember('Property', 'SetProperty', $null, $session, @($Name, $Value))
 }
+$sequence = $database.OpenView('SELECT * FROM `InstallExecuteSequence`')
+$sequence.Execute()
+$actions = @{}
+while ($entry = $sequence.Fetch()) {
+    $action = $entry.GetType().InvokeMember('StringData', 'GetProperty', $null, $entry, @(1))
+    $actions[$action] = $entry.GetType().InvokeMember('IntegerData', 'GetProperty', $null, $entry, @(3))
+}
+if ($actions.RemoveExistingProducts -le $actions.InstallInitialize -or $actions.RemoveExistingProducts -ge $actions.InstallFiles) {
+    throw 'The old installation must be removed within the rollback transaction, before installing replacement files.'
+}
 $view = $database.OpenView('SELECT `Condition` FROM `LaunchCondition`')
 $view.Execute()
 $conditions = @(while ($row = $view.Fetch()) { $row.GetType().InvokeMember('StringData', 'GetProperty', $null, $row, @(1)) })

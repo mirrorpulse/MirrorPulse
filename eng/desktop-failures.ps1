@@ -1,0 +1,74 @@
+# Disposable account only. Alter independent copies, never the candidate package.
+function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSet('capacity','rollback')]$Mode) {
+    [IO.File]::Copy($Original, $Destination, $false)
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $db = $installer.OpenDatabase($Destination, 1)
+    function Invoke-Statement([string]$Sql) {
+        $view = $db.OpenView($Sql)
+        try { $view.Execute() } finally { $view.Close() }
+    }
+    try {
+        if ($Mode -eq 'capacity') {
+            # Charge 512 GiB in the costing model without allocating disk space.
+            Invoke-Statement 'CREATE TABLE `ReserveCost` (`ReserveKey` CHAR(72) NOT NULL, `Component_` CHAR(72) NOT NULL, `ReserveFolder` CHAR(72), `ReserveLocal` LONG NOT NULL, `ReserveSource` LONG NOT NULL PRIMARY KEY `ReserveKey`)'
+            foreach ($i in 1..512) {
+                Invoke-Statement ("INSERT INTO ReserveCost (ReserveKey, Component_, ReserveFolder, ReserveLocal, ReserveSource) VALUES ('Cost$i','DesktopIntegration','EditionDir',1073741824,0)")
+            }
+        } else {
+            # Execute the replacement files, then fail before commit to exercise native rollback.
+            Invoke-Statement "INSERT INTO InstallExecuteSequence (Action, Sequence) VALUES ('InstallExecute', 6590)"
+            Invoke-Statement "INSERT INTO CustomAction (Action, Type, Target) VALUES ('AbortBeforeCommit', 19, 'Fixture interrupted before commit')"
+            Invoke-Statement "INSERT INTO InstallExecuteSequence (Action, Sequence) VALUES ('AbortBeforeCommit', 6591)"
+        }
+        $db.Commit()
+    } finally {
+        $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($db)
+    }
+}
+
+function Test-UpgradeCredential([string]$Mode) {
+    & dotnet artifacts/probe/MirrorPulse.CfSharp.CrashProbe.dll --desktop-upgrade-credential $Mode $credentialId
+    if ($LASTEXITCODE) { throw "Upgrade credential fixture failed: $Mode" }
+}
+
+function Assert-InstallerFailures {
+    $original = (Resolve-Path artifacts/upgraded.msi).Path
+    $hash = (Get-FileHash $original).Hash
+    $catalog = "$env:LOCALAPPDATA\MirrorPulse\state\product.db"
+    $before = (Get-FileHash $catalog).Hash
+    $binary = (Get-FileHash "$install\MirrorPulse.App.dll").Hash
+    foreach ($mode in 'locked','capacity','rollback') {
+        $copy = Join-Path $env:TEMP "$mode.msi"
+        $log = Join-Path $env:TEMP "$mode.log"
+        $lock = $null
+        if ($mode -eq 'locked') {
+            [IO.File]::Copy($original, $copy, $false)
+            $lock = [IO.File]::Open($copy, 'Open', 'Read', 'None')
+        } else {
+            New-FailurePackage $original $copy $mode
+        }
+        try {
+            $attempt = Start-Process msiexec.exe -ArgumentList "/i `"$copy`" /qn /norestart /L*v `"$log`"" -Wait -PassThru
+        } finally {
+            if ($lock) { $lock.Dispose() }
+        }
+        $trace = Get-Content -LiteralPath $log -Raw
+        $expected = switch ($mode) {
+            locked { $attempt.ExitCode -eq 1619 }
+            capacity { $attempt.ExitCode -in 1603,112 -and $trace -match 'OutOfDiskSpace|Error 1307|Error 1308|Error 1503|Disk space is insufficient' }
+            rollback { $attempt.ExitCode -eq 1603 -and $trace -match 'AbortBeforeCommit. Return value 3' -and $trace -match 'Rollback:' }
+        }
+        if (!$expected) {
+            Select-String -Path $log -Pattern 'Return value 3|OutOfDiskSpace|Error [0-9]{4}|Rollback:' | Select-Object -First 5 | Out-Host
+            throw "Failure not exercised: $mode, exit $($attempt.ExitCode)"
+        }
+        if ([DesktopMsi]::Version() -ne '1.0.0' -or (Get-FileHash "$install\MirrorPulse.App.dll").Hash -cne $binary -or
+            (Get-FileHash $catalog).Hash -cne $before -or (Get-FileHash $otherFile).Hash -cne $pendingDigest -or
+            (Get-FileHash "$source2\sample.txt").Hash -cne $other -or (Get-FileHash $original).Hash -cne $hash) {
+            throw "Failed $mode transaction altered the preview, catalog, pending bytes, source or original package."
+        }
+        Test-UpgradeCredential read
+        Assert-Root
+        Write-Host "Verified $mode failure ($($attempt.ExitCode)), retained preview, catalog, credential and queued bytes."
+    }
+}

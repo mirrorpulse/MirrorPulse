@@ -37,7 +37,7 @@ function Invoke-MsiTransaction([string]$Verb,[string]$Name,[string]$Expected){
     }
     Write-Host "MSI $Verb $Name user-unmanaged version=$version"
 }
-function Stop-DesktopFixture {
+function Stop-DesktopFixture([switch]$Interrupt) {
     if(!$app.HasExited){
         Assert-Unpackaged $app 'MirrorPulse.App.exe'
         Stop-Process -InputObject $app
@@ -45,11 +45,25 @@ function Stop-DesktopFixture {
     }
     $running=Get-Process -Id (Invoke-Client @('--no-start','host','status')).processId
     Assert-Unpackaged $running 'host\MirrorPulse.Host.exe'
-    $null=Invoke-Client @('--no-start','host','stop')
+    if ($Interrupt) { Stop-Process -InputObject $running }
+    else { $null=Invoke-Client @('--no-start','host','stop') }
     if(!$running.WaitForExit(30000)){throw 'Host did not exit'}
 }
 function Assert-Upgrade {
-    Stop-DesktopFixture
+    . (Join-Path $PSScriptRoot desktop-failures.ps1)
+    $script:credentialId = [guid]::NewGuid().ToString('D')
+    Test-UpgradeCredential seed
+    $null = Invoke-Client @('instance','disable','--instance-id',$instance2.createdInstanceId)
+    Wait-Until 'second deployment offline for interrupted upgrade' {
+        $row = (Invoke-Client @('--no-start','status')).instances | Where-Object instanceId -eq $instance2.createdInstanceId
+        $row -and !$row.enabled -and !$row.workerConnected
+    }
+    [IO.File]::AppendAllText($otherFile, 'queued across upgrade')
+    $pendingDigest = (Get-FileHash $otherFile).Hash
+    Wait-Until 'durable pending work before abrupt Host interruption' {
+        (Invoke-Client @('--no-start','status')).pendingUploads -gt 0
+    }
+    Stop-DesktopFixture -Interrupt
     $blocked=Start-Process msiexec.exe -ArgumentList '/x artifacts\desktop.msi /qn /norestart' -Wait -PassThru
     if($blocked.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.0'){throw 'Active registration did not block removal'}
     Assert-Root
@@ -64,12 +78,25 @@ function Assert-Upgrade {
         if (!(Test-Path $icon)) { Move-Item -LiteralPath $backup -Destination $icon }
     }
     Assert-Root
+    Assert-InstallerFailures
     Invoke-MsiTransaction i upgraded '1.0.0'
+    Test-UpgradeCredential read
     $downgrade = Start-Process msiexec.exe -ArgumentList '/i artifacts\desktop.msi /qn /norestart' -Wait -PassThru
     if ($downgrade.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.255') {
         throw 'Downgrade was not refused or changed the installed version.'
     }
     $null=Invoke-Client @('host','start')
+    Wait-Until 'pending upload recovered from old journal' {
+        (Invoke-Client @('--no-start','status')).pendingUploads -gt 0
+    }
+    if ((Get-FileHash $otherFile).Hash -cne $pendingDigest -or (Get-FileHash "$source2\sample.txt").Hash -cne $other) {
+        throw 'Interrupted upgrade changed the offline edit or the original source.'
+    }
+    $null = Invoke-Client @('instance','enable','--instance-id',$instance2.createdInstanceId)
+    Wait-Until 'only the recovered bytes reached the second source' {
+        (Get-FileHash "$source2\sample.txt").Hash -ceq $pendingDigest -and (Invoke-Client @('--no-start','status')).pendingUploads -eq 0
+    }
+    $script:other = $pendingDigest
     Assert-Root
     Assert-Content $localFile "$source\sample.txt" $original
     Assert-Content $otherFile "$source2\sample.txt" $other
@@ -94,6 +121,8 @@ function Assert-Reinstall {
     if((Get-FileHash "$install\Assets\AppIcon.ico").Hash -ne $script:originalIconHash){throw 'Reinstalled icon changed'}
     $cfg=Invoke-Client @('config')
     if($cfg.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){throw 'Reinstall automatically remounted'}
+    . (Join-Path $PSScriptRoot desktop-failures.ps1)
+    Test-UpgradeCredential read
     Write-Host 'Reinstall kept the intentional disconnect'
 }
 

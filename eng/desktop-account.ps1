@@ -126,7 +126,7 @@ if((Get-LocalUser -Name $test -ErrorAction SilentlyContinue) -or (Test-Path 'C:\
 $stage=Join-Path $env:PUBLIC 'DesktopComparison'
 $null=New-Item -ItemType Directory "$stage\artifacts"
 $null=New-Item -ItemType Directory "$stage\other-owner"
-Copy-Item ./eng/desktop-version.ps1,./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1,./eng/desktop-scenario.ps1,./eng/installed-process-images.ps1 $stage
+Copy-Item ./eng/desktop-failures.ps1,./eng/desktop-version.ps1,./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1,./eng/desktop-scenario.ps1,./eng/installed-process-images.ps1 $stage
 Copy-Item artifacts/desktop.msi,artifacts/upgraded.msi,artifacts/edition-local,artifacts/probe "$stage\artifacts" -Recurse
 $password=ConvertTo-SecureString ([guid]::NewGuid().ToString('N')+'!qZ9') -AsPlainText -Force
 $user=New-LocalUser -Name $test -Password $password -AccountExpires (Get-Date).AddHours(1)
@@ -141,7 +141,7 @@ try {
     Write-Host 'Outbound blocked for installed App, CLI and Host'
     $credential=[pscredential]::new("$env:COMPUTERNAME\$test",$password)
     $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child -ExpectedSid $($user.SID.Value)" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
-    $done=$runnerProcess.WaitForExit(300000)
+    $done=$runnerProcess.WaitForExit(480000)
     Get-Content "$env:TEMP\standard-output.txt"
     Get-Content "$env:TEMP\standard-errors.txt" -Tail 15
     if(!$done -or $runnerProcess.ExitCode -ne 0){throw 'Standard account test failed'}
