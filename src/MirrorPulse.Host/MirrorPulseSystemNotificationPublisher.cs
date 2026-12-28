@@ -1,25 +1,28 @@
-using Microsoft.Windows.AppNotifications;
+using Microsoft.Win32;
+using MirrorPulse.Core;
 using MirrorPulse.Core.Conflicts;
 using MirrorPulse.Core.Localization;
-using Windows.Storage;
+using Windows.Data.Xml.Dom;
 using Windows.System.UserProfile;
+using Windows.UI.Notifications;
 
 namespace MirrorPulse.Host;
 
 /// <summary>Publishes conflict notifications even when the WinUI process is not open.</summary>
 public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
 {
-    private bool _registered;
+    private readonly ToastNotifier? _notifier;
     private bool _disposed;
 
     public MirrorPulseSystemNotificationPublisher()
     {
         try
         {
-            AppNotificationManager.Default.Register();
-            _registered = true;
+            // The MSI shortcut owns this stable ID. Notification actions use
+            // the edition protocol, even when the Host has since exited.
+            _notifier = ToastNotificationManager.CreateToastNotifier(ProductInfo.Edition.IdentityPrefix + ".Desktop");
         }
-        catch (Exception)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
             // Notification support is optional on development and restricted Windows hosts.
         }
@@ -32,7 +35,7 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
         ArgumentNullException.ThrowIfNull(conflict);
         cancellationToken.ThrowIfCancellationRequested();
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_registered)
+        if (_notifier is null)
         {
             return ValueTask.CompletedTask;
         }
@@ -41,8 +44,9 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
         {
             var text = ProductText.Select(ReadLanguagePreference(), GlobalizationPreferences.Languages);
             string xml = ConflictToast.Render(conflict.ConflictId, conflict.RelativePath, text);
-            var notification = new AppNotification(xml) { Tag = conflict.ConflictId.ToString("N") };
-            AppNotificationManager.Default.Show(notification);
+            var document = new XmlDocument();
+            document.LoadXml(xml);
+            _notifier.Show(new ToastNotification(document) { Tag = conflict.ConflictId.ToString("N") });
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -53,31 +57,9 @@ public sealed class MirrorPulseSystemNotificationPublisher : IDisposable
 
     private static string? ReadLanguagePreference()
     {
-        string? preferred = null;
-        try
-        {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(ProductText.DisplayLanguagePreference, out var value))
-                preferred = value as string;
-        }
-        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-            // A development Host can run without package preferences.
-        }
-        return preferred;
+        using var preferences = Registry.CurrentUser.OpenSubKey(ProductInfo.Edition.UserRegistryKey);
+        return preferences?.GetValue(ProductText.DisplayLanguagePreference) as string;
     }
 
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (_registered)
-        {
-            AppNotificationManager.Default.Unregister();
-        }
-
-        _disposed = true;
-    }
+    public void Dispose() => _disposed = true;
 }

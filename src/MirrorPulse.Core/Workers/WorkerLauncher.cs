@@ -93,7 +93,7 @@ public static class WorkerProcessLauncher
             throw new InvalidDataException("The Worker launch does not match the selected installation.");
         await SignedProcessAdapterInstaller.VerifyInstalledAsync(installation, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        WorkerProcessHandle Launch() => Start(request, resolvePackagedPaths: PackagedWorkerPaths.HasPackage);
+        WorkerProcessHandle Launch() => Start(request, resolvePackagedPaths: true);
         if (installation.PublisherKeySha256 is null) return Launch();
         return trust?.WhileTrusted(installation, Launch)
             ?? throw new UnauthorizedAccessException("No publisher policy is available for this installation.");

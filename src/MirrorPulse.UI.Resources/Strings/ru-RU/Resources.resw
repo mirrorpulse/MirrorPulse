@@ -186,38 +186,8 @@
   <data name="Settings.QuitFailed" xml:space="preserve">
     <value>Не удалось подтвердить остановку синхронизации. Повторите попытку.</value>
   </data>
-  <data name="Store.Version" xml:space="preserve">
+  <data name="Release.Version" xml:space="preserve">
     <value>Версия {0}</value>
-  </data>
-  <data name="Store.Check" xml:space="preserve">
-    <value>Проверить обновления</value>
-  </data>
-  <data name="Store.Open" xml:space="preserve">
-    <value>Открыть Microsoft Store</value>
-  </data>
-  <data name="Store.Checking" xml:space="preserve">
-    <value>Проверка Microsoft Store…</value>
-  </data>
-  <data name="Store.StoreUnavailable" xml:space="preserve">
-    <value>Microsoft Store недоступен на этом устройстве.</value>
-  </data>
-  <data name="Store.NotListed" xml:space="preserve">
-    <value>Для этой установки не подтверждена страница в Microsoft Store.</value>
-  </data>
-  <data name="Store.Offline" xml:space="preserve">
-    <value>Подключитесь к интернету, чтобы проверить обновления.</value>
-  </data>
-  <data name="Store.Failed" xml:space="preserve">
-    <value>Не удалось проверить обновления в магазине. Повторите попытку позже.</value>
-  </data>
-  <data name="Store.Current" xml:space="preserve">
-    <value>В Microsoft Store нет обновлений для этой редакции.</value>
-  </data>
-  <data name="Store.Available" xml:space="preserve">
-    <value>В Microsoft Store доступно обновление этой редакции.</value>
-  </data>
-  <data name="Store.Cancelled" xml:space="preserve">
-    <value>Проверка обновлений отменена.</value>
   </data>
   <data name="Notice.Title" xml:space="preserve">
     <value>Конфликт файла требует внимания</value>
@@ -763,7 +733,7 @@
     <value>Не удалось запустить синхронизацию</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>Проверенная копия каталога находится в закрытой папке состояния этого выпуска. Не передавайте её другим. В копии нет содержимого файлов. При удалении выпуска копия удаляется.</value>
+    <value>Проверенная копия каталога находится в закрытой папке состояния этого выпуска. Не передавайте её другим. Копия не содержит данных файлов и сохраняется после удаления приложения.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>Ожидают отправки: {0} · удалённые конфликты: {1} · заблокированные операции: {2} · конфликты отправки: {3} · подключения: {4} · требуют внимания: {5}</value>
@@ -1689,4 +1659,12 @@
   <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
     <value>Новая версия не поддерживает эту конфигурацию. Для развёртывания сохранена предыдущая версия.</value>
   </data>
+  <data name="Location.Folder" xml:space="preserve"><value>Папка синхронизации</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>Подключите исходный диск и верните папку синхронизации на прежнее место. Сохраните каталог и файлы и повторите попытку.</value></data>
+  <data name="Location.Help" xml:space="preserve"><value>Выберите пустую папку на локальном диске NTFS. После обновления и переустановки эта редакция продолжит её использовать.</value></data>
+  <data name="Location.Invalid" xml:space="preserve"><value>Проверьте диск, владельца и путь. Выберите пустую папку вне других папок синхронизации.</value></data>
+  <data name="Release.Channel" xml:space="preserve"><value>Показать канал выпуска</value></data>
+  <data name="Release.GitHub" xml:space="preserve"><value>Установочные файлы и описание версий доступны на GitHub Releases.</value></data>
+  <data name="Release.Independent" xml:space="preserve"><value>Для получения обновлений обратитесь к издателю этой редакции.</value></data>
+  <data name="Release.Open" xml:space="preserve"><value>Посмотреть выпуски на GitHub</value></data>
 </root>

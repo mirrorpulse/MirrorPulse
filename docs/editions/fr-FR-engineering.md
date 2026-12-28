@@ -4,9 +4,9 @@
 
 [Créer sa première édition personnalisée](fr-FR.md) · [Sample.props](Sample.props)
 
-Le profil contient des instructions de compilation. Vérifiez-le avant importation. Gardez l’identité, le GUID, l’éditeur et l’alias stables. Augmentez la version à quatre composantes pour chaque mise à jour. Séparez les sorties par édition et architecture. Adaptez le runtime des commandes initiales pour compiler les deux cibles. Vérifiez chaque paquet signé sur son architecture.
+Vérifiez le profil comme du code. Le GUID du fournisseur définit la chaîne de mise à niveau MSI. Augmentez la version et utilisez un dossier neuf par compilation et architecture. `-Version X.Y.Z`
 
-`Directory.Build.props` → `src/MirrorPulse.App/MirrorPulse.EditionPackaging.targets` · `win-x64` / `win-arm64`
+`Directory.Build.props` → `eng/build-msi.ps1` → `eng/desktop.wxs` · `win-x64` / `win-arm64`
 
 ## MirrorPulseEditionDirectAdapter
 
@@ -19,9 +19,9 @@ Pour la navigation directe, activez true et insérez ce groupe avant la balise f
 </ItemGroup>
 ```
 
-## ARM64 · MSIX
+## ARM64 · MSI
 
-Pour l’essai local, ouvrez PowerShell 7 en administrateur à la racine du dépôt sur une machine ARM64 jetable. Installez GitHub CLI et connectez-vous pour les téléchargements publics. Examinez les scripts avant d’approuver le certificat. Utilisez une copie vierge sans données personnelles. Cet essai utilise le profil du dépôt. Pour votre marque, utilisez votre identité, votre magasin de certificats et un profil vérifié.
+Utilisez une machine de test ARM64 vierge avec PowerShell 7 et GitHub CLI connecté. Acceptez la licence WiX avant de compiler et installer les deux MSI pour votre compte. [WiX 7](https://docs.firegiant.com/wix/osmf/)
 
 ```powershell
 Set-Location C:\MP

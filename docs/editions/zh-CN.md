@@ -16,9 +16,9 @@ Set-Location C:\MP
 (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
 ```
 
-## 2 · .NET SDK + MSIX
+## 2 · .NET SDK + MSI
 
-安装该版本的 Windows ARM64 SDK、带 MSIX 打包工具的 Windows SDK，并在 Visual Studio Installer 安装 Windows 应用开发工作负载。重新打开 PowerShell 7，核对 SDK 版本一致后再继续。下面的命令建立工作副本并复制整套图片。
+安装上述 ARM64 .NET SDK 和 Windows SDK，重新打开 PowerShell 7。构建前请自行阅读并接受下方许可。 [WiX 7](https://docs.firegiant.com/wix/osmf/) · `-AcceptWix7`
 
 ```powershell
 Set-Location C:\MP
@@ -42,15 +42,12 @@ notepad.exe artifacts\brand\Sample.props
 | 窗口名称 · `MirrorPulseEditionName` | `MirrorPulse` | `Sample Drive` |
 | 不带 .exe 的命令 · `MirrorPulseEditionCommand` | `mp` | `sample-drive` |
 | 资源管理器提供程序 · `MirrorPulseEditionProviderId` | `d194eacd-c38c-49df-a238-49871f9c8d1b` | `7e2494ee-f27a-44cd-a564-15dc2eee476e` |
-| MSIX 身份 · `MirrorPulseEditionPackageName` | `0B72358D-6DC9-479D-8C28-F0232B42A0B3` | `MirrorPulse.SampleDrive` |
-| 证书主体 · `MirrorPulseEditionPublisher` | `CN=AppPublisher` | `CN=AppPublisher` |
-| 发布者显示名 · `MirrorPulseEditionPublisherName` | `AppPublisher` | `MirrorPulse Team` |
+| 发布者显示名 · `MirrorPulseEditionPublisherName` | `MirrorPulse Team` | `MirrorPulse Team` |
 | 素材文件夹 · `MirrorPulseEditionAssetsDirectory` | `src/MirrorPulse.App/Assets` | `EditionAssets` |
 | 直接导航 · `MirrorPulseEditionDirectAdapter` | `false` | `false` |
-| 包版本 · `MirrorPulseEditionPackageVersion` | `1.0.0.0` | `1.0.0.0 → 1.0.1.0` |
 | 内置 Adapter · `MirrorPulseEditionDefaultAdapter` | `Local + WebDAV + SMB` | `0 → Local` |
 
-自有品牌请更换标识、命令和发布者。用 `[guid]::NewGuid()` 生成一次提供程序标识，升级时沿用。示例使用测试发布者。替换九个素材文件时保持名称、格式和尺寸。先备份原配置文件。  内部标识以小写字母开头，只用小写字母和数字，分组间用单个短横线，总长不超过 48。避开保留值 `standard` 和 `mp`。包名使用 3 至 50 个 ASCII 字母、数字、点或短横线。Publisher 必须与证书主体完全一致。表末两项为可选覆盖值。包版本写入 PropertyGroup，内置 Adapter 按工程版指南写入 ItemGroup。第二个包需要普通导航。配置页向下滚动即可保存。
+选择独立的版型 ID 和命令，以小写字母开头，仅使用小写字母、数字和组间单个连字符，最多 48 个字符。生成一次提供程序 GUID，之后三者保持不变。填写发布者并替换图标。 `[guid]::NewGuid()` · `EditionAssets\AppIcon.ico` · ⛔ `standard` / `mp`
 
 ## 4 · 只构建，暂不安装
 
@@ -63,9 +60,9 @@ pwsh ./eng/restore-adapter-sdk.ps1
 if ($LASTEXITCODE) { throw 'SDK restore' }
 dotnet restore MirrorPulse.sln --locked-mode @brand
 if ($LASTEXITCODE) { throw 'restore' }
-dotnet build src/MirrorPulse.App/MirrorPulse.App.csproj -c Release -r $rid --no-restore @brand
-if ($LASTEXITCODE) { throw 'build' }
-"OK $output"
+$msi = ./eng/build-msi.ps1 -Architecture $rid.Substring(4) -Destination "$output/installer" -Version 1.0.1 -BuildProperties $brand -AcceptWix7
+if (!(Test-Path $msi.FullName)) { throw 'MSI' }
+"OK $($msi.FullName)"
 ```
 
 最后一行应显示成功。产物留在品牌目录中。还原失败请检查网络和 SDK 版本，图标缺失请恢复整套素材，身份报错则恢复示例后每次只改一项。不要关闭签名或锁定校验。
@@ -76,7 +73,7 @@ if ($LASTEXITCODE) { throw 'build' }
 
 [Installed edition coexistence](https://github.com/mirrorpulse/MirrorPulse/actions/workflows/edition-coexistence.yml) · `verify_signed_direct_local` / `verify_standard_first_use`
 
-运行器为 CN=AppPublisher 创建临时代码签名证书，仅在测试机上信任它，构建并安装两个 MSIX，核对独立命令、图标和同步根。直达测试会升级两个版型，移除再重装普通版，并持续核对定制版部署。清理阶段移除测试包和临时证书。下载下方列出的产物，核对两个标志均为 true 并比较升级版本。出错时查看 phase，修正后使用新运行器重试。
+核对两版命令、图标和目录独立。下方两个标志必须均为 true。直达测试还需比较升级版本。失败时查看报告中的 phase。
 
 `edition-coexistence-arm64/edition-coexistence.json` · `verified` · `cleanedUp` · `directLocal.upgrade` · `standardUpgrade`
 

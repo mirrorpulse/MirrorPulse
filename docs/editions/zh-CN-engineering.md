@@ -4,9 +4,9 @@
 
 [第一次构建定制版](zh-CN.md) · [Sample.props](Sample.props)
 
-配置文件会参与构建，导入前需审查。身份、提供程序 GUID、发布者与别名要保持稳定。升级使用更高的四段包版本。每个版型和架构使用独立输出目录。修改首次构建命令中的运行时以构建两个目标。分发前在对应架构上验证签名包。
+将配置文件视作构建代码审查。提供程序 GUID 决定 MSI 升级链。升级时递增版本号，每次为每个架构使用新的输出目录。 `-Version X.Y.Z`
 
-`Directory.Build.props` → `src/MirrorPulse.App/MirrorPulse.EditionPackaging.targets` · `win-x64` / `win-arm64`
+`Directory.Build.props` → `eng/build-msi.ps1` → `eng/desktop.wxs` · `win-x64` / `win-arm64`
 
 ## MirrorPulseEditionDirectAdapter
 
@@ -19,9 +19,9 @@
 </ItemGroup>
 ```
 
-## ARM64 · MSIX
+## ARM64 · MSI
 
-本机安装演练仅限一次性 ARM64 测试机，在仓根以管理员身份运行 PowerShell 7。安装 GitHub CLI 并登录，以下载公开发布资产。授予证书信任前先检查脚本。使用不含用户数据的干净检出。此演练使用仓库中的配置。独立品牌交付请使用自有签名身份、证书存储和审查后的配置。
+仅在可还原的干净 ARM64 测试机执行。使用 PowerShell 7 并登录 GitHub CLI。先确认 WiX 许可，脚本将为当前用户构建和安装两个 MSI。 [WiX 7](https://docs.firegiant.com/wix/osmf/)
 
 ```powershell
 Set-Location C:\MP

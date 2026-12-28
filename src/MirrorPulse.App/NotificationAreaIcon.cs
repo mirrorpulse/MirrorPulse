@@ -51,8 +51,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     {
         Size = (uint)Marshal.SizeOf<NotifyIconData>(),
         Window = _window,
-        // MSIX upgrades change the executable path. Shell GUID registrations
-        // can retain the old path, so use the live edition window and icon ID.
+        // Bind the icon to the live edition window across Explorer restarts.
         Id = TrayProtocol.IconId,
         Tip = string.Empty,
         Info = string.Empty,

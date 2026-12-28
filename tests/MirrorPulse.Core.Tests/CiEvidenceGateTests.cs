@@ -14,6 +14,7 @@ public sealed class CiEvidenceGateTests
     [DataRow("changed", false)]
     [DataRow("traversal", false)]
     [DataRow("installed-valid", true)]
+    [DataRow("installed-no-registration", false)]
     [DataRow("installed-server", false)]
     [DataRow("installed-old-build", false)]
     [DataRow("native-valid", true)]
@@ -62,7 +63,7 @@ public sealed class CiEvidenceGateTests
                     cliAlias = true,
                     hostAutoStart = true,
                     uninstalled = true,
-                    cloudFilesExtension = true,
+                    cloudFilesRegistration = scenario != "installed-no-registration",
                     adapterAssociation = true,
                     minimumVersion = "10.0.26100.0",
                     osVersion = scenario == "installed-old-build" ? "10.0.22631.0" : "10.0.26100.0",

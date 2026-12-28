@@ -35,9 +35,8 @@ public static class MirrorPulseShellSyncRootRegistrar
 
     internal static string HostIconResource()
     {
-        if (!HasPackageIdentity()) return DefaultIconResource;
-        // Resolve the current package on each Host start, including after MSIX upgrades.
-        string path = Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, "Assets", "AppIcon.ico");
+        if (!IsInstalledHost()) return DefaultIconResource;
+        string path = Path.Combine(ProductInfo.Edition.InstallationDirectory, "Assets", "AppIcon.ico");
         if (!File.Exists(path)) throw new InvalidDataException("The installed edition is missing its Explorer icon.");
         return path + ",0";
     }
@@ -139,11 +138,11 @@ public static class MirrorPulseShellSyncRootRegistrar
                 !string.Equals(actual.Path.Path, path, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The actual Shell root policy does not match content synchronization.");
         }
-        catch (COMException exception) when (exception.HResult == unchecked((int)0x80070490) && !HasPackageIdentity())
+        catch (COMException exception) when (exception.HResult == unchecked((int)0x80070490) && !IsInstalledHost())
         {
             // Unpackaged development Hosts can register successfully while Shell cannot
             // resolve the registration ID. The coordinator still requires CFAPI's actual
-            // None policy; packaged Hosts must also pass the Shell readback.
+            // None policy; installed Hosts must also pass the Shell readback.
         }
         catch (COMException exception)
         {
@@ -167,12 +166,9 @@ public static class MirrorPulseShellSyncRootRegistrar
         });
     }
 
-    private static bool HasPackageIdentity()
-    {
-        try { _ = Windows.ApplicationModel.Package.Current.Id.Name; return true; }
-        catch (InvalidOperationException) { return false; }
-        catch (COMException exception) when (exception.HResult == unchecked((int)0x80073D54)) { return false; }
-    }
+    private static bool IsInstalledHost() =>
+        string.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+            Path.Combine(ProductInfo.Edition.InstallationDirectory, "host"), StringComparison.OrdinalIgnoreCase);
 
     public static bool TryGetRegisteredPath(string registrationId, out string? path)
     {

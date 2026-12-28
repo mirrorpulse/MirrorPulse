@@ -91,7 +91,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
                 }
                 else await File.WriteAllTextAsync(path, "{}");
             }
-            string package = Path.Combine(packageDirectory, "fixture.msix");
+            string package = Path.Combine(packageDirectory, "fixture.zip");
             using (var zip = ZipFile.Open(package, ZipArchiveMode.Create))
             {
                 foreach (string relative in paths)
@@ -113,7 +113,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
                 }
             }
             if (scenario == "different-installed-bytes") await File.AppendAllTextAsync(Path.Combine(install, "MirrorPulse.Core.dll"), "changed");
-            // An adjacent signing file is deliberately outside the retained MSIX selection.
+            // An adjacent signing file is deliberately outside the retained payload selection.
             await File.WriteAllTextAsync(Path.Combine(packageDirectory, "TestSigning.pfx"), "PRIVATE_TEST_SENTINEL");
             string runtime = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
             await File.WriteAllTextAsync(Path.Combine(directory, "input.json"), JsonSerializer.Serialize(new { source, runtime, package, install }));
@@ -130,7 +130,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
                         if($Scenario -ceq 'linked-package') {
                             $link=Join-Path $Directory 'linked-package'
                             New-Item -ItemType Junction -Path $link -Target (Split-Path -Parent $package)|Out-Null
-                            $package=Join-Path $link 'fixture.msix'
+                            $package=Join-Path $link 'fixture.zip'
                         }
                         $before=Start-InstalledRuntimeOriginals -Workspace $Directory -PackagePath $package -InstallLocation $data.install -OutputDirectory $output -Runtime $data.runtime -SourceSha $data.source
                         switch($Scenario) {
@@ -149,7 +149,7 @@ public sealed partial class InstalledStartupDiagnosticsTests
                         $collected=Get-Content -LiteralPath (Join-Path $output 'collected.json') -Raw|ConvertFrom-Json -DateKind String
                         if($after.inputCount -ne 25 -or $prepared.inputs.Count -ne 25 -or $prepared.productExecutionRequestedByCollector -or
                             $collected.fullP085Accepted -or $collected.fullS06Accepted -or -not $collected.actualProcessImageBindingSeparatelyRequired -or
-                            -not $collected.actualInputBytesBeforeAndAfterUnchanged -or -not $collected.installedInputsMatchOriginalMsixMembers -or
+                            -not $collected.actualInputBytesBeforeAndAfterUnchanged -or -not $collected.installedInputsMatchOriginalPayloadMembers -or
                             $collected.preparedSha256 -cne $before.preparedSha256) {throw 'Complete source/input receipts or separate execution authority were lost.'}
                         foreach($binding in @($prepared.package,$prepared.collector,$prepared.sdkPin)+@($prepared.inputs)) {
                             if((Get-FileHash -LiteralPath (Join-Path $output $binding.archivePath)).Hash -cne $binding.sha256) {throw 'An original byte binding changed.'}
@@ -158,16 +158,16 @@ public sealed partial class InstalledStartupDiagnosticsTests
                         $expected=@{'foreign-source'='another source revision';'foreign-library'='another source revision';'foreign-sdk'='another source revision';'renamed'='renamed from another assembly';
                             'missing-version'='one unambiguous source version';'duplicate-version'='one unambiguous source version';'missing-member'='exact required';
                             'duplicate-member'='ambiguous or unsafe';'unsafe-member'='ambiguous or unsafe';'private-key-entry'='ambiguous or unsafe';
-                            'different-installed-bytes'='differs from its exact MSIX member';'wrong-native-architecture'='wrong native architecture';
+                            'different-installed-bytes'='differs from its exact payload member';'wrong-native-architecture'='wrong native architecture';
                             'changed-after'='changed during execution';'changed-retained'='changed during execution';'changed-package'='changed during execution';
                             'changed-sdk-pin'='changed during execution';
-                            'changed-prepared'='original prepared input receipt';'linked-package'='reparse point';'reused-output'='fresh exact MSIX'}
+                            'changed-prepared'='original prepared input receipt';'linked-package'='reparse point';'reused-output'='fresh exact payload'}
                         if($null -eq $failure -or -not $failure.Contains($expected[$Scenario]) -or (Test-Path -LiteralPath (Join-Path $output 'collected.json'))) {
                             throw ('The specific original boundary did not refuse: '+$Scenario+'; '+$failure)
                         }
                     }
                     if(@(Get-ChildItem -LiteralPath $output -Recurse -File -Filter '*.pfx' -ErrorAction SilentlyContinue).Count -or
-                        ($Scenario -ceq 'private-key-entry' -and (Test-Path -LiteralPath (Join-Path $output 'package.msix')))) {throw 'Signing files entered retained runtime originals.'}
+                        ($Scenario -ceq 'private-key-entry' -and (Test-Path -LiteralPath (Join-Path $output 'package.zip')))) {throw 'Signing files entered retained runtime originals.'}
                 } finally {if($null -ne $link -and (Test-Path -LiteralPath $link)){Remove-Item -LiteralPath $link -Force}}
                 """);
             await RunProbeAsync(script, directory, scenario);

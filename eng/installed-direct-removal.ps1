@@ -38,7 +38,7 @@ function Get-EditionRegistrationCount($Edition) {
 }
 
 function Assert-EditionHandlers($Edition, [ValidateSet('present','absent')][string]$Expected) {
-    $result = & dotnet $probeAssembly --edition-handlers $Edition.Fixture $Edition.Installed.PackageFamilyName $Expected
+    $result = & dotnet $probeAssembly --edition-handlers $Edition.Fixture $Edition.Installed.EditionId $Expected
     if ($LASTEXITCODE -ne 0) { throw "Unexpected $($Edition.Fixture) handlers ($Expected): $result" }
     return $result
 }
@@ -261,10 +261,58 @@ function Invoke-InstalledDirectRemoval {
     $residentAcl = (Get-Acl -LiteralPath $managed).Sddl
     $report.rootProtectedBefore = $rootAcl.AreAccessRulesProtected
     $report.deploymentProtectedBefore = $deploymentAcl.AreAccessRulesProtected
-    $evidence.phase = if ($preparedForUninstall) { 'Remove the prepared custom package' } else { 'Remove the custom package without unregistering' }
-    Remove-AppxPackage -Package $custom.Installed.PackageFullName -ErrorAction Stop
+    if (!$preparedForUninstall) {
+        $evidence.phase = 'Require an explicit disconnect before direct uninstall'
+        $blocked = Start-Process msiexec.exe -ArgumentList "/x $($custom.Installed.ProductCode) /qn /norestart" -Wait -PassThru
+        if ($blocked.ExitCode -ne 1603 -or !(Get-InstalledEdition $custom) -or
+            (Invoke-ShellCheck $custom) -cne 'Present' -or (Get-EditionHost $standard) -ne $standard.HostId -or
+            (Compare-Object $before @(Get-RemoteInventory $remote)) -or [IO.File]::ReadAllText($managed) -cne $content -or
+            $rootAcl.Sddl -cne (Get-Acl -LiteralPath $rootPath).Sddl -or
+            $deploymentAcl.Sddl -cne (Get-Acl -LiteralPath $mediaRoot).Sddl -or
+            $residentAcl -cne (Get-Acl -LiteralPath $managed).Sddl) {
+            throw 'The unprepared uninstall was not safely refused.'
+        }
+        $report.unpreparedRemovalRefused = $true
+        $report.handlersRetained = Assert-EditionHandlers $custom present
+        if ($RemovalScenario -in 'offline','stopped') {
+            if ([IO.File]::ReadAllText($dirty) -cne $pending -or
+                (Test-Path -LiteralPath (Join-Path $remote 'pending-local.txt')) -or
+                (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue)) {
+                throw 'Refusal changed pending local data or restarted an offline Host.'
+            }
+            if ($RemovalScenario -eq 'offline') {
+                # Windows can conceal reparse attributes from an ordinary process.
+                # Inspect the original native ranges without reading the file content.
+                $after = & dotnet $probeAssembly --inspect-partial-edition-removal $scratch
+                if ($LASTEXITCODE) { throw 'The original clean partial range was lost.' }
+                $report.partialAfterRefusal = $after | ConvertFrom-Json
+                foreach ($field in 'binding','identity','bytes','length','partial') {
+                    if ($report.partialAfterRefusal.$field -cne $report.partialBeforeRemoval.$field) {
+                        throw "Changed partial file observation after refusal ($field)."
+                    }
+                }
+            }
+            $report.pendingPreserved = $true
+            return
+        }
+        $evidence.phase = 'Check the running Host after refused removal'
+        $afterRefusal = Invoke-EditionCli $custom @('--no-start','host','status')
+        Assert-EditionHostIdentity $custom $afterRefusal
+        if ($afterRefusal.processId -ne $custom.HostId -or $afterRefusal.state -notin 'Running','Degraded') {
+            throw 'Refusal disturbed the active Host.'
+        }
+        $report.hostRetainedAfterRefusal = $true
+        $evidence.phase = 'Disconnect safely with the current inventory after refusal'
+        $review = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).removalPreview
+        $detached = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remove-placeholders',$review.inventorySha256,'--confirm')
+        if ($detached.removalState -ne 'Disconnected') { throw 'Missing disconnect receipt.' }
+        Wait-EditionHostExit $custom
+        if ((Invoke-ShellCheck $custom) -cne 'Absent') { throw 'Registration remained before MSI removal.' }
+    }
+    $evidence.phase = 'Remove the disconnected edition'
+    Invoke-InstallerTransaction x $custom.Installed.ProductCode
     $evidence.phase = 'Measure direct removal before fixture cleanup'
-    $report.packageAbsent = !(Get-AppxPackage -Name $custom.PackageName)
+    $report.packageAbsent = !(Get-InstalledEdition $custom)
     $report.registrationKeysAfter = Get-EditionRegistrationCount $custom
     if ($report.registrationKeysAfter -or (Get-EditionRegistrationCount $standard) -ne $standardKeys) {
         throw 'Custom removal left a registration or changed the standard registration.'
@@ -294,7 +342,7 @@ function Invoke-InstalledDirectRemoval {
         ((Test-Path -LiteralPath $dirty) -and [IO.File]::ReadAllText($dirty) -ceq $pending)
     if (!$report.packageAbsent -or !$report.aliasAbsent -or !$report.hostExited -or !$report.remoteUnchanged -or
         !$report.otherEditionLive -or $report.shell -cne 'Absent' -or $report.remainingReparsePoints -or
-        $report.remainingDataRoots -or !$report.residentPreserved -or !$report.streamPreserved -or !$report.pendingPreserved) {
+        $report.remainingDataRoots -ne 1 -or !$report.residentPreserved -or !$report.streamPreserved -or !$report.pendingPreserved) {
         throw 'Direct removal did not preserve user data and clear managed state.'
     }
     $evidence.phase = 'Verify ordinary directory access after package removal'
@@ -318,63 +366,92 @@ function Invoke-InstalledDirectRemoval {
     }
 }
 
-# Run after all direct-uninstall assertions and before fixture cleanup. No
-# registration helper or shutdown command may prepare the reverse uninstall.
+# Reinstall must retain the catalog and the user's explicit disconnect decision.
 function Test-PopulatedReinstall {
     $report = $evidence.directRemoval
-    $evidence.phase = 'Reinstall over retained user files without a catalog'
+    $evidence.phase = 'Reinstall over retained files and a disconnected catalog'
     $retained = @(Get-RemoteInventory $rootPath)
     $originals = @(Get-RemoteInventory $source)
     if (!$retained.Count -or (Get-FileHash -LiteralPath $upgrade.FullName).Hash -cne $upgradeHash) {
-        throw 'Missing retained data or original signed package.'
+        throw 'Missing retained data or original MSI.'
     }
-    $family = $custom.Installed.PackageFamilyName
-    Add-AppxPackage -Path $upgrade.FullName -ErrorAction Stop
-    $custom.Installed = Get-AppxPackage -Name $custom.PackageName
-    if (!$custom.Installed -or $custom.Installed.PackageFamilyName -cne $family) {
-        throw 'Reinstall changed the package identity.'
+    Invoke-InstallerTransaction i $upgrade.FullName
+    $custom.Installed = Get-InstalledEdition $custom
+    $paused = Invoke-EditionCli $custom @('--timeout','120','config')
+    if ($paused.removalState -cne 'Disconnected' -or (Invoke-ShellCheck $custom) -cne 'Absent') {
+        throw 'Reinstallation silently reconnected a retired root.'
     }
-    $null = Invoke-EditionCli $custom @('--timeout','120','host','start')
-    $custom.HostId = Get-EditionHost $custom
-    $review = $null
-    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(90)
-    do {
-        $page = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
-        $review = @($page.items | Where-Object {
-            $_.relativePath -ceq $directLabel -and $_.reason -ceq 'NamespaceIdentityReviewRequired'
-        })
-        if ($review.Count) { break }
-        Start-Sleep -Milliseconds 500
-    } while ([DateTimeOffset]::UtcNow -lt $deadline)
-    $status = Invoke-EditionCli $custom @('--no-start','status')
-    if ($review.Count -ne 1 -or !$review[0].operationId -or @($status.instances | Where-Object { $_ }).Count -or
-        $status.pendingUploads -ne 0 -or (Invoke-ShellCheck $custom) -cne 'Present' -or
-        (Compare-Object $retained @(Get-RemoteInventory $rootPath)) -or
-        (Compare-Object $originals @(Get-RemoteInventory $source)) -or
-        (Get-EditionHost $standard) -ne $standard.HostId) {
-        throw 'Reinstall failed to isolate the retained directory or disturbed existing data.'
-    }
+    $extra = Join-Path $mediaRoot 'review-on-reinstall.txt'
+    [IO.File]::WriteAllText($extra,'local only')
+    $review = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).detachedReview
+    if ($review.conflictCount -ne 1 -or $review.conflicts[0].reason -ne 'Added' -or
+        $review.conflicts[0].relativePath -cne "$directLabel/review-on-reinstall.txt" -or
+        (Compare-Object $originals @(Get-RemoteInventory $source))) { throw 'Detached file was not isolated.' }
+    [IO.File]::Move($extra, (Join-Path $scratch 'retained-local-copy.txt'))
+    if (Compare-Object $retained @(Get-RemoteInventory $rootPath)) { throw 'Reinstall changed user files.' }
     $report.retainedDirectoryHeldForReview = $true
-
-    $evidence.phase = 'Remove running standard edition while reinstalled custom stays live'
-    $roots = @(Get-EditionDataRoots $standard)
-    if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing standard registration.' }
-    Remove-AppxPackage -Package $standard.Installed.PackageFullName -ErrorAction Stop
+    $null = Invoke-EditionCli $custom @('--timeout','180','config','--remount','--confirm')
+    $evidence.phase = 'Start and verify the reinstalled Host after remount'
+    $resumed = Invoke-EditionCli $custom @('--timeout','120','host','start')
+    Assert-EditionProcess $custom $resumed.processId 'host\MirrorPulse.Host.exe'
+    $custom.HostId = $resumed.processId
+    Wait-DirectHostAdmission 'reinstallObservation'
+    Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
+    $evidence.phase = 'Remove the standard edition while reinstalled custom stays live'
+    Stop-EditionFromWindow $standard
+    $evidence.phase = 'Disconnect the empty standard root while custom stays live'
+    $standard.HostId = (Invoke-EditionCli $standard @('--timeout','120','host','start')).processId
+    $ready = Wait-EditionReady $standard ([DateTime]::UtcNow.AddSeconds(60)) -WaitForAdmission
+    if ($ready -ne $standard.HostId) { throw 'Unexpected standard session before reverse uninstall.' }
+    $summary = Invoke-EditionCli $standard @('--no-start','config')
+    if (@(Get-ChildItem -Force -LiteralPath $summary.syncRootPath).Count) {
+        throw 'Reverse uninstall requires a physically empty standard folder.'
+    }
+    $evidence.phase = 'Verify empty-root disconnect before reverse uninstall'
+    $disconnected = Invoke-EditionCli $standard @('--no-start','config','--unregister-empty-root','--confirm')
+    Wait-EditionHostExit $standard
+    if ($disconnected.unregisteredHostProcessId -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Absent') {
+        throw 'The standard edition did not disconnect its own empty root.'
+    }
+    Invoke-InstallerTransaction x $standard.Installed.ProductCode
     $report.standardHandlersAfter = Assert-EditionHandlers $standard absent
     $report.customHandlersReinstalled = Assert-EditionHandlers $custom present
-    $report.standardRegistrationKeysAfter = Get-EditionRegistrationCount $standard
-    if ($report.standardRegistrationKeysAfter -or (Get-EditionRegistrationCount $custom) -ne $report.registrationKeysBefore) {
-        throw 'Standard removal left a registration or changed the custom registration.'
-    }
-    $again = Invoke-EditionCli $custom @('--no-start','sync','blocked','--limit','100')
-    if ((Get-AppxPackage -Name $standard.PackageName) -or (Test-Path -LiteralPath $standard.AliasPath) -or
-        (Get-Process -Id $standard.HostId -ErrorAction SilentlyContinue) -or
-        @($roots | Where-Object { Test-Path -LiteralPath $_ }).Count -or
-        (Invoke-ShellCheck $standard) -cne 'Absent' -or (Invoke-ShellCheck $custom) -cne 'Present' -or
-        (Get-EditionHost $custom) -ne $custom.HostId -or $review[0].operationId -cnotin $again.items.operationId -or
-        (Compare-Object $retained @(Get-RemoteInventory $rootPath)) -or
+    if ((Get-InstalledEdition $standard) -or (Test-Path -LiteralPath $standard.AliasPath) -or
+        (Get-EditionRegistrationCount $standard) -or (Invoke-ShellCheck $standard) -cne 'Absent' -or
+        (Get-EditionHost $custom) -ne $custom.HostId -or (Invoke-ShellCheck $custom) -cne 'Present' -or
         (Compare-Object $originals @(Get-RemoteInventory $source))) {
-        throw 'Reverse removal left managed state or disturbed retained user data.'
+        throw 'Reverse uninstall disturbed the retained edition or source files.'
     }
     $report.reverseDirectRemoval = $true
+}
+
+function Test-RetiredDeploymentRefusal {
+    # Inspection is read-only. Confirmation requires an admitted Worker for every root.
+    $review = (Invoke-EditionCli $standard @('--no-start','config','--preview-removal')).removalPreview
+    if ($review.inventorySha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Missing disabled inventory digest.' }
+    $evidence.phase = 'Confirm disabled deployment refusal without stopping the standard Host'
+    $refusal = & $standard.AliasPath --json --no-start config --remove-placeholders $review.inventorySha256 --confirm 2>&1
+    if (!$LASTEXITCODE -or ($refusal | Out-String | ConvertFrom-Json).code -cne 'mp.registration.Preview' -or
+        (Get-EditionHost $standard) -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Present') {
+        throw 'Disabled deployment confirmation must fail without affecting the original session.'
+    }
+    $pending = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
+    if ($pending.Count -ne 24 -or @($pending | Where-Object enabled).Count -or
+        (Compare-Object $rows.instanceId $pending.instanceId)) { throw 'Unexpected long-list inventory.' }
+    $evidence.longList.disabledConfirmationRefused = $true
+    $evidence.phase = 'Retire the disabled long-list fixtures and verify retained folders block empty-root removal'
+    foreach ($row in $pending) {
+        $null = Invoke-EditionCli $standard @('--no-start','instance','remove','--instance-id',$row.instanceId,'--confirm')
+    }
+    $empty = Invoke-EditionCli $standard @('--no-start','adapter','list')
+    if (@($empty.instances).Count -or @($empty.roots).Count) { throw 'The standard catalog still has deployments.' }
+    $summary = Invoke-EditionCli $standard @('--no-start','config')
+    $before = @(Get-ChildItem -Force -LiteralPath $summary.syncRootPath | Select-Object -ExpandProperty Name)
+    if (!$before.Count) { throw 'The retirement fixture did not retain any entries.' }
+    $null = & $standard.AliasPath --json --no-start config --unregister-empty-root --confirm 2>&1
+    $exitCode = $LASTEXITCODE
+    $after = @(Get-ChildItem -Force -LiteralPath $summary.syncRootPath | Select-Object -ExpandProperty Name)
+    if (!$exitCode -or (Compare-Object $before $after) -or (Get-EditionHost $standard) -ne $standard.HostId -or
+        (Invoke-ShellCheck $standard) -cne 'Present') { throw 'A nonempty retired root was disturbed.' }
+    $evidence.longList.retainedEntriesAfterRefusal = $after.Count
 }

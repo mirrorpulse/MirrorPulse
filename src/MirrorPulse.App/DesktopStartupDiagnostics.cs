@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
+using MirrorPulse.Core;
 
 namespace MirrorPulse.App;
 
@@ -45,24 +45,15 @@ internal static class DesktopStartupDiagnostics
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            // Packaged startup may fail before local application data is available.
+            // Desktop startup may fail before local application data is available.
         }
     }
 
     private static string? ResolveStatusPath()
     {
         // Do not depend on WinRT or XAML to report a failure in their initialization.
-        var family = new char[65];
-        var length = (uint)family.Length;
-        if (GetCurrentPackageFamilyName(ref length, family) != 0 || length is <= 1 or > 65)
-            return null;
-        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (local.Length == 0) return null;
-        string directory = Path.Combine(local, "Packages", new string(family, 0, (int)length - 1), "LocalState");
+        string directory = Path.Combine(ProductInfo.Edition.DataDirectory, "diagnostics");
         Directory.CreateDirectory(directory);
         return Path.Combine(directory, "desktop-startup-status.txt");
     }
-
-    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern int GetCurrentPackageFamilyName(ref uint length, [Out] char[] family);
 }

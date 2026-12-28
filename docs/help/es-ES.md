@@ -1,5 +1,7 @@
 # Primeros pasos con MirrorPulse
 
+Descarga el MSI de tu arquitectura desde [GitHub Releases](https://github.com/mirrorpulse/MirrorPulse/releases). Instalación solo para tu cuenta. Al iniciar elige una carpeta NTFS local vacía separada de los orígenes.
+
 Instala la edición adecuada para tu PC con Windows 11 y ábrela desde Inicio.
 Consulta las [versiones y arquitecturas de Windows admitidas](../windows-support.md).
 

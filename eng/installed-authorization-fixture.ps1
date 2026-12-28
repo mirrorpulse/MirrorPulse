@@ -21,14 +21,14 @@ function Invoke-InstalledAuthorization($Edition) {
     $dataRoot = $data[0]
     $topology = Invoke-EditionCli $Edition @('--no-start','adapter','list')
     if ($topology.installations.Count -ne 0 -or $topology.instances.Count -ne 0) { throw 'The authorization catalog is not empty.' }
-    $logo = Join-Path $workspace 'src/MirrorPulse.App/Assets/Square44x44Logo.scale-200.png'
+    $logo = Join-Path $workspace 'src/MirrorPulse.App/Assets/AdapterFixture.png'
     $seed = & dotnet $probeAssembly --desktop-authorization-package $workspaceFixture $logo
     if ($LASTEXITCODE -ne 0) { throw 'Could not build the signed authorization fixture.' }
     $fixture = $seed | ConvertFrom-Json
     $package = Join-Path $workspaceFixture 'authorization.mpadapter'
     $key = Join-Path $workspaceFixture 'publisher.pem'
     function Test-SignedActivation([string]$Mode) {
-        $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $Edition.Installed.PackageFamilyName -PackagePath $package
+        $fileApp = & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'activate-edition-package.ps1') -Family $Edition.Installed.EditionId -PackagePath $package
         if ($LASTEXITCODE -or @($fileApp).Count -ne 1 -or [int]$fileApp -ne $Edition.WindowId) {
             throw 'The signed package did not activate the existing window.'
         }

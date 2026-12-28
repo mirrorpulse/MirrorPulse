@@ -50,7 +50,7 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $manifest = [ordered]@{
         schemaVersion=1; sourceSha=$sourceSha; runId=$env:GITHUB_RUN_ID; attempt=$env:GITHUB_RUN_ATTEMPT
-        startedUtc=[DateTimeOffset]::UtcNow; hostPackage=$Edition.Installed.PackageFullName
+        startedUtc=[DateTimeOffset]::UtcNow; hostPackage=$Edition.Installed.ProductCode
         adapterSha256=$DirectLocalPackageSha256; architecture=$env:RUNNER_ARCH; minimumSeconds=7200
         baseline=$baseline; cycles=[Collections.Generic.List[object]]::new(); verified=$false
     }

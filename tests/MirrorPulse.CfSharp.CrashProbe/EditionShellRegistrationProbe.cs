@@ -11,24 +11,27 @@ namespace MirrorPulse.CfSharp.CrashProbe;
 [SupportedOSPlatform("windows10.0.26100")]
 internal static class EditionShellRegistrationProbe
 {
-    internal static async Task<int> CheckHandlersAsync(string edition, string family, bool expected)
+    internal static int CheckHandlers(string edition, string id, bool expected)
     {
-        var protocol = edition switch
+        var (prefix, owner) = edition switch
         {
-            "standard" => "mirrorpulse-standard",
-            "custom" => "mirrorpulse-sample-drive",
+            "standard" => ("MirrorPulse", "standard"),
+            "custom" => ("MirrorPulse.sample-drive", "sample-drive"),
             _ => throw new ArgumentException("Unknown edition fixture.", nameof(edition))
         };
-        // Query the Shell, independently of the package manifest and default association.
-        // Do not expose any unrelated handlers in the retained evidence.
-        var links = await Windows.System.Launcher.FindUriSchemeHandlersAsync(protocol);
-        var files = await Windows.System.Launcher.FindFileHandlersAsync(".mpadapter");
-        bool Matches(Windows.ApplicationModel.AppInfo app) =>
-            string.Equals(app.PackageFamilyName, family, StringComparison.OrdinalIgnoreCase);
-        bool link = links.Any(Matches);
-        bool file = files.Any(Matches);
-        Console.WriteLine($"Protocol={link} FileAssociation={file}");
-        return link == expected && file == expected ? 0 : 1;
+        if (owner != id) return 2;
+        string image = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs", prefix, "MirrorPulse.App.exe");
+        string command = $"\"{image}\" --open \"%1\"";
+        using var classes = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes");
+        using var protocol = classes?.OpenSubKey($@"mirrorpulse-{id}\shell\open\command");
+        using var file = classes?.OpenSubKey($@"{prefix}.Adapter\shell\open\command");
+        using var choices = classes?.OpenSubKey(@".mpadapter\OpenWithProgids");
+        bool listed = choices?.GetValue($"{prefix}.Adapter") is not null;
+        bool link = command.Equals(protocol?.GetValue(null));
+        bool handler = command.Equals(file?.GetValue(null));
+        Console.WriteLine($"Protocol={link} FileAssociation={handler}");
+        return expected ? (link && handler && listed ? 0 : 1) : (protocol is null && file is null && !listed ? 0 : 1);
     }
 
     internal static int Run(string edition, bool unregister, bool inspectIcon)
@@ -40,6 +43,8 @@ internal static class EditionShellRegistrationProbe
             _ => throw new ArgumentException("Unknown edition fixture.", nameof(edition)),
         };
         string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), prefix);
+        if (!unregister && edition == "standard" && Environment.GetEnvironmentVariable("MIRRORPULSE_TEST_SHELL_PATH") is { } selected)
+            path = selected;
         byte[] identity = Encoding.UTF8.GetBytes($"{prefix}/cloud-files/v1");
         var definition = new MirrorPulseSyncRootDefinition(path, "0.1.0", provider, identity);
         MirrorPulseShellRegistrationProfile profile = MirrorPulseShellSyncRootRegistrar.CreateCurrentUserProfile(definition);

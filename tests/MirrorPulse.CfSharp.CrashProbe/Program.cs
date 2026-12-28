@@ -4,6 +4,24 @@ using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 
+if (args is ["--desktop-toast", var idText] && Guid.TryParse(idText, out var conflict))
+{
+    var history = Windows.UI.Notifications.ToastNotificationManager.History;
+    for (int attempt = 0; attempt < 30; attempt++)
+    {
+        var notice = history.GetHistory("MirrorPulse.Desktop").FirstOrDefault(t => t.Tag == conflict.ToString("N"));
+        if (notice is not null)
+        {
+            var toast = notice.Content.DocumentElement;
+            return toast.GetAttribute("activationType") == "protocol" &&
+                toast.GetAttribute("launch") == $"mirrorpulse-standard://conflict/{conflict:D}" ? 0 : 1;
+        }
+        await Task.Delay(500);
+    }
+    Console.Error.WriteLine("Conflict was absent from the Windows toast history.");
+    return 1;
+}
+
 if (args is ["--desktop-authorization-package", var authorizationDirectory, var fixtureLogo])
 {
     await DesktopAuthorizationProbe.BuildPackageAsync(authorizationDirectory, fixtureLogo);
@@ -28,7 +46,7 @@ if (args is ["--desktop-authorization-finish", var authorizationSync, var author
 if (args is ["--edition-handlers", var handlerEdition, var packageFamily, var expectation])
 {
     if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || expectation is not ("present" or "absent")) return 2;
-    return await EditionShellRegistrationProbe.CheckHandlersAsync(handlerEdition, packageFamily, expectation == "present");
+    return EditionShellRegistrationProbe.CheckHandlers(handlerEdition, packageFamily, expectation == "present");
 }
 
 if (args is ["--edition-shell-registration", var edition, var action])
@@ -42,10 +60,10 @@ if (args is ["--edition-shell-registration", var edition, var action])
     }
 }
 
-if (args is ["--seed-partial-edition-removal", var fixtureDirectory])
+if (args is ["--seed-partial-edition-removal" or "--inspect-partial-edition-removal", var fixtureDirectory])
 {
     if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return 2;
-    try { return await InstalledRemovalPartialProbe.RunAsync(fixtureDirectory); }
+    try { return await InstalledRemovalPartialProbe.RunAsync(fixtureDirectory, args[0] == "--inspect-partial-edition-removal"); }
     catch (Exception error)
     {
         Console.Error.WriteLine($"Partial removal fixture failed: {error.GetType().Name}, HRESULT {error.HResult:X8}.");

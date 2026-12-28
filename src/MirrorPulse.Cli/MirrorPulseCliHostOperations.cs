@@ -1178,7 +1178,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
         GetOptionalOption(arguments, name) ??
         throw new ArgumentException($"The --{name} option is required.");
 
-    private static string? GetOptionalOption(IReadOnlyList<string> arguments, string name)
+    internal static string? GetOptionalOption(IReadOnlyList<string> arguments, string name)
     {
         string prefix = "--" + name + "=";
         for (int index = 0; index < arguments.Count; index++)

@@ -17,6 +17,16 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseControlContractTests
 {
     [TestMethod]
+    public void UnavailableSyncLocationOffersRecoveryWithoutCatalogReplacement()
+    {
+        var failure = MirrorPulseHostStartupCoordinator.StartupExit(MirrorPulseHostStartupCoordinator.SyncLocationUnavailableExitCode);
+        Assert.AreEqual(MirrorPulseControlErrorCodes.SyncLocationUnavailable, failure.Code);
+        Assert.AreEqual(ErrorCategory.Storage, failure.Category);
+        Assert.IsTrue(failure.Retryable);
+        Assert.IsFalse(ControlMessageText.CanOfferCatalogBackup(failure.Code));
+    }
+
+    [TestMethod]
     public void EarlyHostExitMapsOnlyReservedCatalogResultsToLocalGuidance()
     {
         foreach (var kind in Enum.GetValues<CatalogRecoveryKind>())

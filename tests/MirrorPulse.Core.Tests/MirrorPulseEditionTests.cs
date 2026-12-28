@@ -27,6 +27,14 @@ public sealed class MirrorPulseEditionTests
         Assert.AreEqual("MIRRORPULSE_EDITION_SAMPLE_DRIVE_", edition.EnvironmentPrefix);
         Assert.AreEqual(edition.IdentityPrefix, renamed.IdentityPrefix);
         Assert.AreEqual(edition.ProviderId, renamed.ProviderId);
+        Assert.AreEqual(edition.UserRegistryKey, renamed.UserRegistryKey);
+        Assert.AreEqual(edition.Protocol, renamed.Protocol);
+        Assert.AreEqual(edition.InstallationDirectory, renamed.InstallationDirectory);
+        Assert.AreEqual(edition.DataDirectory, renamed.DataDirectory);
+        Assert.AreNotEqual(ProductInfo.Edition.Protocol, edition.Protocol);
+        Assert.AreNotEqual(ProductInfo.Edition.UserRegistryKey, edition.UserRegistryKey);
+        Assert.AreNotEqual(ProductInfo.Edition.InstallationDirectory, edition.InstallationDirectory);
+        Assert.AreNotEqual(ProductInfo.Edition.DataDirectory, edition.DataDirectory);
         Assert.AreNotEqual(edition.DisplayName, renamed.DisplayName);
         Assert.AreNotEqual(edition.IdentityPrefix, ProductInfo.Edition.IdentityPrefix);
     }

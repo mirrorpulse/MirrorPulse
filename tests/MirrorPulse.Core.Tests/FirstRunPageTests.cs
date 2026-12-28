@@ -96,7 +96,7 @@ public sealed class FirstRunPageTests
                 CollectionAssert.AreEquivalent(Parameters(translated), Parameters(PseudoLocalizationValidator.Expand(translated)));
                 CollectionAssert.AreEquivalent(Parameters(entry.Value), Parameters(translated), $"{locale} {entry.Key}");
                 bool sharedSpelling = (locale.Value, entry.Key) is
-                    ("fr-FR", "Store.Version" or "Conflict.Action") or ("es-ES", "Conflict.Side.Local" or "Cli.No");
+                    ("fr-FR", "Release.Version" or "Conflict.Action") or ("es-ES", "Conflict.Side.Local" or "Cli.No");
                 if (locale.Value != "en-US" && !identicalAllowed.Contains(entry.Key) && !sharedSpelling)
                     Assert.AreNotEqual(entry.Value, translated, $"{locale} {entry.Key}");
             }

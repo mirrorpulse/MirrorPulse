@@ -1,9 +1,6 @@
 {
   "profiles": {
-    "MirrorPulse.App (Package)": {
-      "commandName": "MsixPackage"
-    },
-    "MirrorPulse.App (Unpackaged)": {
+    "MirrorPulse.App": {
       "commandName": "Project"
     }
   }

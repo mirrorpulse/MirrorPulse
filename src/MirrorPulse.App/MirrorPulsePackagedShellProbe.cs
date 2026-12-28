@@ -1,7 +1,7 @@
 #if MIRRORPULSE_SHELL_PROBE
 using System.Security.Principal;
 using MirrorPulse.CloudFiles.CfSharp;
-using Windows.ApplicationModel;
+using MirrorPulse.Core;
 using Windows.Storage;
 using Windows.Storage.Provider;
 
@@ -14,7 +14,9 @@ internal static class MirrorPulsePackagedShellProbe
         MirrorPulsePackagedShellProbeProgress.Record(resultPath, MirrorPulsePackagedShellProbeStage.ProbeEntered);
         try
         {
-            if (Package.Current.Id.Name != "0B72358D-6DC9-479D-8C28-F0232B42A0B3")
+            if (ProductInfo.Edition.Id != "standard" ||
+                !string.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory),
+                    ProductInfo.Edition.InstallationDirectory, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("The Shell probe process has the wrong package identity.");
             }

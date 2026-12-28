@@ -31,7 +31,7 @@ Synchronization communicates with user-authorized storage. Diagnostic export
 is local and must be reviewed before it is shared.
 
 Do not commit tokens, passwords or private signing material. Adapter inventory
-signatures, MSIX testing certificates and Microsoft Store signing serve
+signatures and MSI release verification serve
 different purposes. Signing proves package provenance and integrity, not
 that executable code is harmless.
 

@@ -16,9 +16,9 @@ Set-Location C:\MP
 (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
 ```
 
-## 2 · .NET SDK + MSIX
+## 2 · .NET SDK + MSI
 
-Install that Windows ARM64 SDK, the Windows SDK with MSIX packaging tools and the Windows application development workload in Visual Studio Installer. Reopen PowerShell 7. Confirm the SDK numbers match before continuing. The next commands create your working copy and copy the complete image set.
+Install the indicated ARM64 .NET SDK and Windows SDK. Reopen PowerShell 7. Review and accept the license before running the build. [WiX 7](https://docs.firegiant.com/wix/osmf/) · `-AcceptWix7`
 
 ```powershell
 Set-Location C:\MP
@@ -42,15 +42,12 @@ In Explorer choose View → Show → File name extensions. Open the file below i
 | Window name · `MirrorPulseEditionName` | `MirrorPulse` | `Sample Drive` |
 | Command without .exe · `MirrorPulseEditionCommand` | `mp` | `sample-drive` |
 | Explorer provider · `MirrorPulseEditionProviderId` | `d194eacd-c38c-49df-a238-49871f9c8d1b` | `7e2494ee-f27a-44cd-a564-15dc2eee476e` |
-| MSIX identity · `MirrorPulseEditionPackageName` | `0B72358D-6DC9-479D-8C28-F0232B42A0B3` | `MirrorPulse.SampleDrive` |
-| Certificate subject · `MirrorPulseEditionPublisher` | `CN=AppPublisher` | `CN=AppPublisher` |
-| Publisher label · `MirrorPulseEditionPublisherName` | `AppPublisher` | `MirrorPulse Team` |
+| Publisher label · `MirrorPulseEditionPublisherName` | `MirrorPulse Team` | `MirrorPulse Team` |
 | Artwork folder · `MirrorPulseEditionAssetsDirectory` | `src/MirrorPulse.App/Assets` | `EditionAssets` |
 | Direct navigation · `MirrorPulseEditionDirectAdapter` | `false` | `false` |
-| Package version · `MirrorPulseEditionPackageVersion` | `1.0.0.0` | `1.0.0.0 → 1.0.1.0` |
 | Bundled Adapter · `MirrorPulseEditionDefaultAdapter` | `Local + WebDAV + SMB` | `0 → Local` |
 
-For your own brand choose new IDs, a unique command and your own publisher. Generate the provider ID once with `[guid]::NewGuid()` and keep it for upgrades. The sample uses the test publisher. Copy your artwork over the nine files, keeping names, formats and sizes. Keep a backup of the original profile.  Start the ID with a lowercase letter. Use lowercase letters and digits separated into groups by single hyphens, up to 48 characters. Reserve `standard` and `mp`. For the package name use 3–50 ASCII letters, digits, periods or hyphens. Match Publisher exactly to the certificate subject. The last two rows are optional overrides. Put the version in PropertyGroup and the Adapter in ItemGroup as in the engineering guide. A second package requires normal navigation. Scroll down to save the form.
+Use a unique ID and command starting with a lowercase letter, with lowercase letters, digits and single internal hyphens (48 characters maximum). Generate the provider GUID once. Keep these three values stable. Set your publisher and replace the icon. `[guid]::NewGuid()` · `EditionAssets\AppIcon.ico` · ⛔ `standard` / `mp`
 
 ## 4 · Build without installing
 
@@ -63,9 +60,9 @@ pwsh ./eng/restore-adapter-sdk.ps1
 if ($LASTEXITCODE) { throw 'SDK restore' }
 dotnet restore MirrorPulse.sln --locked-mode @brand
 if ($LASTEXITCODE) { throw 'restore' }
-dotnet build src/MirrorPulse.App/MirrorPulse.App.csproj -c Release -r $rid --no-restore @brand
-if ($LASTEXITCODE) { throw 'build' }
-"OK $output"
+$msi = ./eng/build-msi.ps1 -Architecture $rid.Substring(4) -Destination "$output/installer" -Version 1.0.1 -BuildProperties $brand -AcceptWix7
+if (!(Test-Path $msi.FullName)) { throw 'MSI' }
+"OK $($msi.FullName)"
 ```
 
 The final line must report success. The output stays in the brand folder. If restore fails, check network access and the SDK version. If a logo is missing, restore the complete asset folder. For an identity error, restore the profile and change one field at a time. Keep all signature and lock checks enabled.
@@ -76,7 +73,7 @@ Use a clean hosted Windows ARM64 runner in a trusted copy with Actions enabled. 
 
 [Installed edition coexistence](https://github.com/mirrorpulse/MirrorPulse/actions/workflows/edition-coexistence.yml) · `verify_signed_direct_local` / `verify_standard_first_use`
 
-The runner creates a temporary code-signing certificate for CN=AppPublisher, trusts it on that machine, builds and installs both MSIX packages and checks separate aliases, icons and sync roots. The direct run upgrades the editions, removes and reinstalls the standard edition and checks the custom deployment throughout. Cleanup removes the test packages and temporary certificate. Download the artifact below. Confirm both flags are true and compare the upgrade versions. If a step fails, read the phase, fix the cause and use a fresh runner.
+Check separate commands, icons and folders. Both flags must be true. Compare versions after the direct upgrade. Inspect the phase on failure.
 
 `edition-coexistence-arm64/edition-coexistence.json` · `verified` · `cleanedUp` · `directLocal.upgrade` · `standardUpgrade`
 

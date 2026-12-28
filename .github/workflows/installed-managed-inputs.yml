@@ -11,6 +11,8 @@ on:
     branches:
       - develop
     paths:
+      - eng/desktop.wxs
+      - eng/build-msi.ps1
       - .github/workflows/installed-managed-inputs.yml
       - eng/adapter-sdk.lock.json
       - eng/installed-managed-modules.ps1
@@ -18,9 +20,9 @@ on:
       - eng/installed-runtime-originals.ps1
       - eng/installed-startup-diagnostics.ps1
       - eng/prepare-installed-cfsharp-comparison.ps1
-      - eng/installed-app-runtime.ps1
+      - eng/installed-msi.ps1
       - Directory.Packages.props
-      - eng/verify-msix-cloudfiles.ps1
+      - eng/verify-msi-cloudfiles.ps1
       - tests/MirrorPulse.Core.Tests/InstalledStartupDiagnosticsTests.ManagedModules.cs
       - tests/MirrorPulse.Core.Tests/InstalledStartupDiagnosticsTests.RuntimeOriginals.cs
 
@@ -72,7 +74,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path artifacts/evidence -Force | Out-Null
-          pwsh ./eng/verify-msix-cloudfiles.ps1 -Runtime win-arm64 -VerifyShell -EvidencePath artifacts/evidence/installed.json
+          pwsh ./eng/verify-msi-cloudfiles.ps1 -Runtime win-arm64 -VerifyShell -EvidencePath artifacts/evidence/installed.json
           if ($LASTEXITCODE -ne 0) { throw 'Actual installed managed input qualification failed; original evidence is retained.' }
 
       - name: Preserve original installed verification results and failures
@@ -88,5 +90,5 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: installed-managed-arm64-originals${{ matrix.target.artifact_suffix }}
-          path: artifacts/test-results/installed-msix-originals/**
+          path: artifacts/test-results/installed-msi-originals/**
           if-no-files-found: ignore

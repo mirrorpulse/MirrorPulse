@@ -167,7 +167,7 @@ try {
         Invoke-Control 'ShellAbout'
         if ((Find-Control 'AboutProduct').Current.Name -cne 'Sample Drive' -or
             (Find-Control 'AboutTeam').Current.Name -cne 'MirrorPulse Team' -or
-            (Find-Control 'AboutPackage').Current.Name -cnotlike 'MirrorPulse.SampleDrive *') {
+            (Find-Control 'AboutPackage').Current.Name -cnotlike 'MirrorPulse.sample-drive *') {
             throw 'The direct edition About page did not identify the installed custom package.'
         }
         Invoke-Control 'ShellSettings'

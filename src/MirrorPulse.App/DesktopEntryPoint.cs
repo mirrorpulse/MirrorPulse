@@ -36,10 +36,11 @@ internal static class DesktopEntryPoint
         var owner = AppInstance.FindOrRegisterForKey(ProductInfo.Edition.IdentityPrefix);
         if (!owner.IsCurrent)
         {
-            if (activation is null || activation.Kind == ExtendedActivationKind.StartupTask) return;
+            var request = DesktopActivation.Capture(activation);
+            if (activation is null || request.Startup) return;
             // The shell may have given this process permission to foreground a window.
             AllowSetForegroundWindow(owner.ProcessId);
-            if (activation.Kind == ExtendedActivationKind.Launch)
+            if (activation.Kind == ExtendedActivationKind.Launch && request.ConflictId is null && request.PackagePath is null)
             {
                 DesktopStartupDiagnostics.Stage = "WakeWindow";
                 WakeWindow(owner.ProcessId);

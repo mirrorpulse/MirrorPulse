@@ -24,7 +24,7 @@ function Get-InstalledRuntimeEntries([IO.Compression.ZipArchive]$Archive) {
         if ($path.Length -eq 0 -or $path.Length -gt 1024 -or $path.Contains('\') -or $path.Contains(':') -or
             $path.StartsWith('/') -or @($path.Split('/') | Where-Object { $_ -in @('', '.', '..') }).Count -or $entries.ContainsKey($path) -or
             [IO.Path]::GetExtension($path) -iin @('.pfx', '.p12', '.key', '.snk')) {
-            throw 'The MSIX archive contains an ambiguous or unsafe entry.'
+            throw 'The payload archive contains an ambiguous or unsafe entry.'
         }
         $entries.Add($path, $entry)
     }
@@ -37,7 +37,7 @@ function Get-InstalledRuntimeEntries([IO.Compression.ZipArchive]$Archive) {
     }
     foreach ($path in $required) {
         if (-not $entries.ContainsKey($path) -or $entries[$path].FullName -cne $path -or $entries[$path].Length -le 0) {
-            throw 'The MSIX is missing an exact required App, CLI or Host runtime input.'
+            throw 'The payload is missing an exact required App, CLI or Host runtime input.'
         }
     }
     $names = @(@($required) + @($entries.Keys | Where-Object { $_ -cmatch '^(host/)?MirrorPulse\.[A-Za-z0-9.]+\.dll$' }) |
@@ -122,12 +122,12 @@ function Start-InstalledRuntimeOriginals {
         [Parameter(Mandatory)][ValidateSet('win-x64', 'win-arm64')][string]$Runtime,
         [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$SourceSha)
     $output = Get-InstalledOriginalPath $OutputDirectory $Workspace
-    if ((Test-Path -LiteralPath $output) -or [IO.Path]::GetExtension($PackagePath) -cne '.msix') { throw 'Preserve original installed input evidence; a fresh exact MSIX is required.' }
+    if ((Test-Path -LiteralPath $output) -or [IO.Path]::GetExtension($PackagePath) -cne '.zip') { throw 'Preserve original installed input evidence; a fresh exact payload is required.' }
     $packageSourceRoot = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($PackagePath))
     $packageSource = Get-InstalledOriginalPath $PackagePath $packageSourceRoot
-    if ((Get-Item -LiteralPath $packageSource).Length -gt 512MB) { throw 'The original MSIX exceeds its retention bound.' }
+    if ((Get-Item -LiteralPath $packageSource).Length -gt 512MB) { throw 'The original payload exceeds its retention bound.' }
     # The read lease excludes replacement/writes through preflight and copying. Retain only
-    # the selected MSIX after rejecting key entries, never the signing directory or PFX.
+    # the selected payload after rejecting key entries, never the signing directory or PFX.
     $archive = [IO.Compression.ZipFile]::OpenRead($packageSource)
     try {
         $runtimeEntries = @(Get-InstalledRuntimeEntries $archive)
@@ -138,13 +138,13 @@ function Start-InstalledRuntimeOriginals {
             $sdk.version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+(?:-preview\.[1-9][0-9]*)?\z' -or
             $sdk.sourceSha -cnotmatch '\A[0-9a-f]{40}\z') { throw 'Installed inputs require the checked-out Adapter SDK version and source pin.' }
         $sdkVersion = "$($sdk.version)+$($sdk.sourceSha)"
-        $package = Copy-InstalledRuntimeOriginal $PackagePath $packageSourceRoot (Join-Path $output 'package.msix') $Workspace $output 512MB
+        $package = Copy-InstalledRuntimeOriginal $PackagePath $packageSourceRoot (Join-Path $output 'package.zip') $Workspace $output 512MB
         $inputs = @(foreach ($entry in $runtimeEntries) {
             if ($entry.Length -gt 128MB) { throw 'A packaged runtime input exceeds its bound.' }
             $record = Copy-InstalledRuntimeOriginal (Join-Path $InstallLocation $entry.FullName) $InstallLocation (Join-Path $output ('inputs/' + $entry.FullName)) $Workspace $output
             $stream = $entry.Open()
             try { $packedHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) } finally { $stream.Dispose() }
-            if ($record.sha256 -cne $packedHash -or $record.length -ne $entry.Length) { throw 'An actual installed input differs from its exact MSIX member.' }
+            if ($record.sha256 -cne $packedHash -or $record.length -ne $entry.Length) { throw 'An actual installed input differs from its exact payload member.' }
             $record.relativePath = $entry.FullName
             if ([IO.Path]::GetExtension($entry.FullName) -cin @('.dll', '.exe')) {
                 $record.metadata = Get-InstalledInputMetadata (Join-Path $output $record.archivePath) $Runtime $SourceSha $sdkVersion
@@ -182,7 +182,7 @@ function Complete-InstalledRuntimeOriginals {
             (Get-Item -LiteralPath $source).Length -ne $binding.length -or (Get-Item -LiteralPath $retained).Length -ne $binding.length) { throw 'An actual installed input or retained original changed during execution.' }
     }
     [ordered]@{ schemaVersion = 1; sourceSha = $SourceSha; runtime = $prepared.runtime; preparedSha256 = $PreparedSha256
-        packageSha256 = $prepared.package.sha256; inputCount = $prepared.inputs.Count; installedInputsMatchOriginalMsixMembers = $true
+        packageSha256 = $prepared.package.sha256; inputCount = $prepared.inputs.Count; installedInputsMatchOriginalPayloadMembers = $true
         actualInputBytesBeforeAndAfterUnchanged = $true; productExecutionRequestedByCollector = $false
         actualProcessImageBindingSeparatelyRequired = $true; fullP085Accepted = $false; fullS06Accepted = $false
         completedUtc = [DateTimeOffset]::UtcNow.ToString('o') } |

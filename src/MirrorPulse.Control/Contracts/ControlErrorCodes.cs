@@ -22,6 +22,7 @@ public static class MirrorPulseControlErrorCodes
     public const string HostUnavailable = "mp.control.hostUnavailable";
     public const string HostExecutableNotFound = "mp.control.hostExecutableNotFound";
     public const string HostPathUntrusted = "mp.control.hostPathUntrusted";
+    public const string SyncLocationUnavailable = "mp.control.syncLocationUnavailable";
     public const string HostStartFailed = "mp.control.hostStartFailed";
     public const string HostStartTimeout = "mp.control.hostStartTimeout";
     public const string RequestTimeout = "mp.control.requestTimeout";
@@ -55,6 +56,7 @@ public static class MirrorPulseControlErrorCodes
             FirstDeploymentAlreadyExists => "A deployment already exists. Open it from Home.",
             UnknownCommand or ProtocolVersionUnsupported => "The Host does not support this request. Check the installed version.",
             FrameTooLarge => "The control message exceeds the size limit.",
+            SyncLocationUnavailable => "Reconnect the original drive and sync folder and retry.",
             HostUnavailable => "The Host or its storage is unavailable.",
             HostExecutableNotFound or HostPathUntrusted or HostStartFailed => "Check the MirrorPulse Host installation.",
             HostStartTimeout or RequestTimeout => "The control request timed out.",

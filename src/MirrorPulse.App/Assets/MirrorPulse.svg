@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>MirrorPulse — Mirror Fold</title>
+  <defs>
+    <linearGradient id="left" x1=".6" y1="0" x2=".3" y2="1">
+      <stop stop-color="#103592"/><stop offset=".55" stop-color="#127dea"/><stop offset="1" stop-color="#20c5fb"/>
+    </linearGradient>
+    <linearGradient id="right" x1=".3" y1=".1" x2=".8" y2="1">
+      <stop stop-color="#37149a"/><stop offset=".65" stop-color="#8045f5"/><stop offset="1" stop-color="#cd83ff"/>
+    </linearGradient>
+    <linearGradient id="rise" x1="1" y1=".15" x2=".13" y2=".87">
+      <stop stop-color="#df9cff"/><stop offset=".48" stop-color="#9361ff"/><stop offset="1" stop-color="#3724af"/>
+    </linearGradient>
+    <linearGradient id="fall" x1="0" y1=".1" x2=".91" y2="1">
+      <stop stop-color="#68f6fa"/><stop offset=".45" stop-color="#20adff"/><stop offset="1" stop-color="#4350fa"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#left)" d="M18 28L48 37L35 99C32 114 3 114 6 96Z"/>
+  <path fill="url(#right)" d="M110 28L80 37L93 99C96 114 125 114 122 96Z"/>
+  <path fill="url(#rise)" d="M51 70L83 24C92 11 108 17 111 32L115 56Q109 37 99 51L76 86C68 98 57 94 51 85Z"/>
+  <path fill="url(#fall)" d="M13 56L17 32C20 17 36 11 45 24L74 66Q80 75 88 68L76 86C70 96 58 96 51 85L29 51Q19 37 13 56Z"/>
+  <path fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2" d="M19 30C23 17 36 14 45 26L73 67Q78 74 84 71"/>
+</svg>

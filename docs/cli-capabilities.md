@@ -11,7 +11,7 @@ multiple independent instances.
 | File access and synchronization | Browse directories, read files on demand, and synchronize supported content changes. Disabled sources remain visible and ordinary synchronization stays paused. Local metadata-only changes are outside the content sync policy. |
 | Moves and transfers | Managed commands cover local file and directory moves and transfers between independent instances. Directory transfers require compatible source and destination Adapters. Transfers between roots of the same instance are unavailable. |
 | Conflicts | List, inspect, defer, and submit a resolution. A submitted decision can remain pending. Retry, DeleteLocal and DeleteRemote require original upload evidence. Inspect the current actions and refusal reasons with `conflict show`. |
-| Windows integration | The MSIX exposes the `mp` app execution alias. Each installed edition has its own opt-in Windows startup task. Opening the app starts its Host. Closing the window keeps synchronization running. Use `sync pin` and `sync free-space` to set the availability of a managed file. |
+| Windows integration | The MSI adds the edition directory to the user PATH. Each edition has an opt-in Windows startup entry. Opening the app starts its Host. Closing the window keeps synchronization running. Use `sync pin` and `sync free-space` to set the availability of a managed file. |
 | Maintenance | Preview deployment removal before confirming it. Local folders remain offline and the remote source stays intact. A populated edition requires a [current preview, local retention and explicit remount](cli.md#disconnect-and-reconnect-a-populated-edition). Empty-root unregistration is temporary. |
 | Operations | Watch, reconnect and request cancellation with a persistent operation ID. Already published changes remain in effect. |
 | Diagnostics | Export a local archive on request. MirrorPulse does not upload it automatically. |
@@ -38,4 +38,4 @@ has its own folder under that edition’s sync root.
 | Settings → placeholder management | `mp config --preview-removal`, `mp config --remount --confirm` | Review the [disconnect procedure](cli.md#disconnect-and-reconnect-a-populated-edition) before changing registration. |
 | Settings → diagnostics | `mp diagnostics --preview` | Review the archive contents before choosing what to export. |
 | Settings → exit and stop syncing | `mp host stop` | The app action closes the window and stops its Host. The CLI stops the Host only. Later commands can start it again unless you pass `--no-start`. |
-| About | `mp --version` | About also shows the package identity, MirrorPulse Team attribution, offline help and Store update checks. Market is a preview page. |
+| About | `mp --version` | About also shows the edition identity, MirrorPulse Team attribution, offline help and the edition release channel. Market is a preview page. |

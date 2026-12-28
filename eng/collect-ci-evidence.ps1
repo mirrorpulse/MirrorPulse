@@ -147,11 +147,11 @@ if ($InstalledPath) {
     $installed = Get-Content -LiteralPath $InstalledPath -Raw | ConvertFrom-Json
     if ($installed.schemaVersion -ne 1 -or $installed.runtime -ne $Runtime -or $installed.installedIdentity -ne $true -or
         $installed.cliAlias -ne $true -or $installed.hostAutoStart -ne $true -or $installed.uninstalled -ne $true -or
-        $installed.cloudFilesExtension -ne $true -or $installed.adapterAssociation -ne $true -or
+        $installed.cloudFilesRegistration -ne $true -or $installed.adapterAssociation -ne $true -or
         $installed.packageSha256 -notmatch '^[0-9a-f]{64}$' -or $installed.osProductType -ne 1 -or
         $installed.osVersion -notmatch '^10\.0\.\d+\.\d+$' -or
         [version]$installed.osVersion -lt [version]'10.0.26100.0' -or $installed.minimumVersion -ne '10.0.26100.0') {
-        throw "The installed MSIX evidence is incomplete or is not from a supported desktop build."
+        throw "The installed MSI evidence is incomplete or is not from a supported desktop build."
     }
     $shellRegistered = $installed.shellRegistration -is [bool] -and $installed.shellRegistration
     $shellEntryPointVerified = $installed.shellEntryPointVerified -is [bool] -and $installed.shellEntryPointVerified
@@ -159,8 +159,8 @@ if ($InstalledPath) {
         $installed.sourceSha -cne $sourceSha -or ($env:GITHUB_RUN_ID -and $installed.runId -cne $env:GITHUB_RUN_ID))) {
         throw "The installed Shell registration and entry-point proof must come from this source and workflow run."
     }
-    $checks += [ordered]@{name="installed-msix";executed=$true;packageSha256=$installed.packageSha256;installedIdentity=$true;cliAlias=$true;hostAutoStart=$true;uninstalled=$true;cloudFilesExtension=$true;adapterAssociation=$true;shellRegistration=$shellRegistered;shellEntryPointVerified=$shellEntryPointVerified;osVersion=$installed.osVersion;osProductType=1;minimumVersion=$installed.minimumVersion}
-} elseif ($RequireInstalled -or $RequireInstalledShell) { throw "The installed MSIX evidence is missing." }
+    $checks += [ordered]@{name="installed-msi";executed=$true;packageSha256=$installed.packageSha256;installedIdentity=$true;cliAlias=$true;hostAutoStart=$true;uninstalled=$true;cloudFilesRegistration=$true;adapterAssociation=$true;shellRegistration=$shellRegistered;shellEntryPointVerified=$shellEntryPointVerified;osVersion=$installed.osVersion;osProductType=1;minimumVersion=$installed.minimumVersion}
+} elseif ($RequireInstalled -or $RequireInstalledShell) { throw "The installed MSI evidence is missing." }
 if ($RejectedPath) {
     $rejected = Get-Content -LiteralPath $RejectedPath -Raw | ConvertFrom-Json
     if ($rejected.schemaVersion -ne 1 -or $rejected.runtime -ne $Runtime -or $rejected.osProductType -notin @(2,3) -or

@@ -31,7 +31,7 @@ test right-to-left layout with embedded commands and paths.
 
 - Make each commit independently reviewable and state the behavior it changes.
 - Prefer focused tests that exercise a real boundary. Use a clean Windows test
-  user for Cloud Files registration or installed MSIX checks.
+  user for Cloud Files registration or installed MSI checks.
 - Run the relevant locked restore, Release build, tests, and formatting gate.
   Desktop acceptance uses a clean Windows 11 ARM64 environment. Verify
   x64 builds, signed packages, publication, and actual Worker execution.

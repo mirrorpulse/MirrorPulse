@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
     [ValidateSet('Reject','Cancel','Review')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
+    [switch]$SelectInitialLocation,
     [string]$NoticePath,
     [string]$NoticeIds,
     [ValidateRange(1,50)][int]$NoticeCount = 1,
@@ -108,6 +109,21 @@ namespace MirrorPulse.Acceptance
     {
         [DllImport("user32.dll", ExactSpelling = true)]
         public static extern uint GetDpiForWindow(IntPtr window);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        public static extern bool SetForegroundWindow(IntPtr window);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+        public static void BringIntoView(IntPtr window)
+        {
+            // Place the test window at a visible origin even on small virtual displays.
+            SetWindowPos(window, IntPtr.Zero, 16, 16, 0, 0, 0x0001 | 0x0040);
+        }
     }
 }
 '@
@@ -138,21 +154,21 @@ namespace MirrorPulse.Acceptance
         throw 'Narrow navigation was not exercised.'
     }
 
-    function Wait-StoreOutcome {
+    function Wait-ReleaseOutcome {
         $outcomes = [System.Windows.Automation.OrCondition]::new(
-            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.NotListed'),
-            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'StoreUpdateState.StoreUnavailable'))
+            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'ReleaseChannel.GitHub'),
+            [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'ReleaseChannel.Independent'))
         $deadline = [DateTime]::UtcNow.AddSeconds(35)
         do {
-            if ($process.HasExited) { throw 'The app exited during the Store update check.' }
+            if ($process.HasExited) { throw 'The app exited during the release channel check.' }
             $result = $window.FindFirst($tree, $outcomes)
-            if ($result) { return $result.Current.AutomationId.Substring('StoreUpdateState.'.Length) }
+            if ($result) { return $result.Current.AutomationId.Substring('ReleaseChannel.'.Length) }
             Start-Sleep -Milliseconds 150
         } while ([DateTime]::UtcNow -lt $deadline)
-        throw 'The sideloaded edition did not give a Store availability result.'
+        throw 'The sideloaded edition did not give a release channel.'
     }
 
-    function Test-StoreLiveRegion {
+    function Test-ReleaseLiveRegion {
         $references = @($element.Assembly.Location,[System.Windows.Automation.AutomationElementIdentifiers].Assembly.Location)
         Add-Type -ReferencedAssemblies $references -TypeDefinition @'
 using System;
@@ -184,7 +200,7 @@ namespace MirrorPulse.Acceptance
             try
             {
                 var current = element.Current;
-                if (current.ProcessId == processId && current.AutomationId.StartsWith("StoreUpdateState.", StringComparison.Ordinal))
+                if (current.ProcessId == processId && current.AutomationId.StartsWith("ReleaseChannel.", StringComparison.Ordinal))
                     observed[current.AutomationId] = current.Name;
             }
             catch (ElementNotAvailableException) { }
@@ -205,16 +221,30 @@ namespace MirrorPulse.Acceptance
 '@
         $listener = [MirrorPulse.Acceptance.StatusListener]::new($window, $ProcessId)
         try {
-            Invoke-NavigationControl 'StoreUpdateCheck'
-            $state = Wait-StoreOutcome
-            $label = Get-LocalizedLabel "Store.$state"
+            Invoke-NavigationControl 'ShowReleaseChannel'
+            $state = Wait-ReleaseOutcome
+            $label = Get-LocalizedLabel "Release.$state"
             $deadline = [DateTime]::UtcNow.AddSeconds(5)
             do {
-                if ($listener.Contains("StoreUpdateState.$state", $label)) { return }
+                if ($listener.Contains("ReleaseChannel.$state", $label)) { return }
                 Start-Sleep -Milliseconds 150
             } while ([DateTime]::UtcNow -lt $deadline)
-            throw 'The localized Store outcome did not emit its UI Automation live-region event.'
+            throw 'The localized release channel did not emit its UI Automation live-region event.'
         } finally { $listener.Dispose() }
+    }
+
+    if ($SelectInitialLocation) {
+        $location = Wait-NavigationControl 'InitialSyncLocation'
+        $value = $location.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        if ($value.Current.Value -ine (Join-Path $env:USERPROFILE 'MirrorPulse')) {
+            throw 'Unexpected default synchronization folder.'
+        }
+        Invoke-ButtonByName (Get-LocalizedLabel 'Common.Next')
+        # An empty catalog opens Quick Start before Home. Leave the welcome
+        # choice untouched for the next launch and the normal navigation test.
+        $null = Wait-NavigationControl 'SetupDataFlow'
+        $null = Wait-NavigationControl 'SetupLater'
+        return
     }
 
     if ($SettingsRecovery) {
@@ -336,9 +366,9 @@ namespace MirrorPulse.Acceptance
             }
             Invoke-NavigationControl 'ShellAbout'
             $version = Wait-NavigationControl 'AboutPackage'
-            $check = Wait-NavigationControl 'StoreUpdateCheck'
-            if ($check.Current.Name -cne (Get-LocalizedLabel 'Store.Check') -or
-                $version.Current.Name -cnotmatch '^[0-9A-F-]{36}\s+\u00b7\s+[0-9]+(?:\.[0-9]+){3}$') {
+            $check = Wait-NavigationControl 'ShowReleaseChannel'
+            if ($check.Current.Name -cne (Get-LocalizedLabel 'Release.Channel') -or
+                $version.Current.Name -cnotmatch '^MirrorPulse\s+\u00b7\s+[0-9]+(?:\.[0-9]+){3}$') {
                 throw 'The localized About page lost its label or exact package identity.'
             }
             $product = Wait-NavigationControl 'AboutProduct'
@@ -358,7 +388,7 @@ namespace MirrorPulse.Acceptance
                 return "$CurrentLanguage|$direction|narrow"
             }
             if ($CurrentLanguage -ceq 'ar-SA') {
-                Test-StoreLiveRegion
+                Test-ReleaseLiveRegion
             }
             $helpPanel = Wait-NavigationControl 'SyncHelp'
             $helpPanel.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
@@ -507,14 +537,14 @@ namespace MirrorPulse.Acceptance
     Invoke-NavigationControl 'ShellAbout'
     if ((Wait-NavigationControl 'AboutTeam').Current.Name -cne 'MirrorPulse Team' -or
         (Wait-NavigationControl 'AboutProduct').Current.Name -cne 'MirrorPulse' -or
-        (Wait-NavigationControl 'AboutPackage').Current.Name -notlike '0B72358D-6DC9-479D-8C28-F0232B42A0B3*') {
+        (Wait-NavigationControl 'AboutPackage').Current.Name -notlike 'MirrorPulse*') {
         throw 'The About page did not identify the installed standard edition.'
     }
-    Invoke-NavigationControl 'StoreUpdateCheck'
-    $storeState = Wait-StoreOutcome
+    Invoke-NavigationControl 'ShowReleaseChannel'
+    $channel = Wait-ReleaseOutcome
     $listing = $window.FindFirst($tree, [System.Windows.Automation.PropertyCondition]::new(
-        $element::AutomationIdProperty, 'OpenStoreListing'))
-    if ($listing -and -not $listing.Current.IsOffscreen) { throw 'The sideloaded edition offered a Store listing.' }
+        $element::AutomationIdProperty, 'OpenReleasePage'))
+    if (!$listing -or $channel -cne 'GitHub') { throw 'Missing standard release page.' }
     Invoke-NavigationControl 'ShellSettings'
     foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
         $null = Wait-NavigationControl $id
@@ -522,19 +552,49 @@ namespace MirrorPulse.Acceptance
     $narrow = Set-NarrowWindow
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms
-    function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut) {
-        $control = Wait-NavigationControl $ControlId
-        $control.SetFocus()
-        $deadline = [DateTime]::UtcNow.AddSeconds(5)
-        while (-not $control.Current.HasKeyboardFocus -and [DateTime]::UtcNow -lt $deadline) {
-            Start-Sleep -Milliseconds 100
-        }
-        if (-not $control.Current.HasKeyboardFocus -or $element::FocusedElement.Current.ProcessId -ne $ProcessId) {
-            throw "Keyboard focus is outside the expected installed control $ControlId."
+    $interactive = [Environment]::UserInteractive
+    $keyboard = @{}
+    $hosted = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_ARCH -eq 'ARM64'
+    function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut, [string]$Route) {
+        $deadline = [DateTime]::UtcNow.AddSeconds(12)
+        $focused = $false
+        [MirrorPulse.Acceptance.NavigationDesktop]::BringIntoView($process.MainWindowHandle)
+        do {
+            $null = [MirrorPulse.Acceptance.NavigationDesktop]::SetForegroundWindow($process.MainWindowHandle)
+            $control = Wait-NavigationControl $ControlId
+            $scroll = $null
+            if ($control.Current.IsOffscreen -and
+                $control.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scroll)) {
+                $scroll.ScrollIntoView()
+            }
+            $control.SetFocus()
+            Start-Sleep -Milliseconds 150
+            $target = $element::FocusedElement
+            $foreground = [MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle
+            $focused = $foreground -and $control.Current.HasKeyboardFocus -and $target.Current.ProcessId -eq $ProcessId -and
+                $target.Current.AutomationId -ceq $ControlId
+        } until ($focused -or [DateTime]::UtcNow -ge $deadline)
+        if (!$focused) {
+            if ($hosted -and !$foreground -and $control.Current.HasKeyboardFocus -and
+                !$control.Current.IsOffscreen -and $control.Current.ProcessId -eq $ProcessId) {
+                # Never send global keys to a different foreground application.
+                # Report UIA separately so the physical desktop check remains outstanding.
+                $keyboard[$ControlId] = 'UIAutomationOnlyNoForeground'
+                # Minimal mode collapses the navigation pane. Reopen the wide
+                # pane for selection, then verify the destination at 540 DIP.
+                Resize-Window 1100 740
+                Invoke-NavigationControl $Route
+                $destination = if ($Route -ceq 'ShellHome') { 'HomeCounts' } else { 'ExportDiagnostics' }
+                $null = Wait-NavigationControl $destination
+                $null = Set-NarrowWindow
+                return
+            }
+            throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen), interactive=$interactive, foreground=$([MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle), focus=$($control.Current.HasKeyboardFocus)."
         }
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
+        $keyboard[$ControlId] = 'SendKeys'
     }
-    Invoke-NavigationShortcut 'ExportDiagnostics' '^1'
+    Invoke-NavigationShortcut 'ExportDiagnostics' '^1' 'ShellHome'
     $expectedCounts = @($ExpectedHomeCounts.Split(',') | ForEach-Object {
         [long]::Parse($_, [Globalization.CultureInfo]::InvariantCulture)
     })
@@ -547,19 +607,25 @@ namespace MirrorPulse.Acceptance
         if ([DateTime]::UtcNow -ge $deadline) { throw 'The installed home page did not agree with the CLI Host counts.' }
         Start-Sleep -Milliseconds 150
     } while ($true)
-    Invoke-NavigationShortcut 'GetStarted' '%{LEFT}'
+    Invoke-NavigationShortcut 'GetStarted' '%{LEFT}' 'ShellSettings'
     Invoke-NavigationControl 'ExportDiagnostics'
     $until = [DateTime]::UtcNow.AddSeconds(45)
     do {
-        $items = $window.FindAll($tree, [System.Windows.Automation.Condition]::TrueCondition)
-        foreach ($item in $items) {
-            if ($item.Current.AutomationId -cmatch '^ExportResult\.completed\.([0-9a-f-]{36})$') {
-                $id = [guid]::ParseExact($Matches[1], 'D')
-                if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
-                Resize-Window 1100 740
-                return (@{ operationId=$id.ToString('D'); storeState=$storeState; homeCounts=$expectedCounts
-                    dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
+        # WinUI can replace peers during the export status transition. Retry
+        # only the observation, never the export request or receipt check.
+        try {
+            $items = $window.FindAll($tree, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($item in $items) {
+                if ($item.Current.AutomationId -cmatch '^ExportResult\.completed\.([0-9a-f-]{36})$') {
+                    $id = [guid]::ParseExact($Matches[1], 'D')
+                    if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
+                    Resize-Window 1100 740
+                    return (@{ operationId=$id.ToString('D'); keyboard=$keyboard; channel=$channel; homeCounts=$expectedCounts
+                        dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
+                }
             }
+        } catch [System.Windows.Automation.ElementNotAvailableException] {
+            if ($process.HasExited -or [DateTime]::UtcNow -ge $until) { throw }
         }
         Start-Sleep -Milliseconds 250
     } while ([DateTime]::UtcNow -lt $until)

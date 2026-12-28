@@ -41,16 +41,15 @@ foreach ($project in $projects) {
 }
 
 [xml]$app = Get-Content -LiteralPath (Join-Path $repositoryRoot "src/MirrorPulse.App/MirrorPulse.App.csproj") -Raw
-[xml]$manifest = Get-Content -LiteralPath (Join-Path $repositoryRoot "src/MirrorPulse.App/Package.appxmanifest") -Raw
+[xml]$manifest = Get-Content -LiteralPath (Join-Path $repositoryRoot "eng/desktop.wxs") -Raw
 $minimum = "10.0.26100.0"
 $minima = @($app.SelectNodes("//TargetPlatformMinVersion"))
-$families = @($manifest.Package.Dependencies.TargetDeviceFamily)
+$launch = $manifest.Wix.Package.Launch.Condition
 $policy = Get-Content -LiteralPath (Join-Path $repositoryRoot "src/MirrorPulse.Core/Configuration/MirrorPulsePlatform.cs") -Raw
 if ($minima.Count -ne 1 -or $minima[0].InnerText -ne $minimum -or
-    $families.Count -ne 1 -or $families[0].Name -ne "Windows.Desktop" -or
-    $families[0].MinVersion -ne $minimum -or $families[0].MaxVersionTested -ne $minimum -or
+    $launch -notmatch 'DETECTEDBUILD >= 26100' -or $manifest.Wix.Package.Scope -ne 'perUser' -or
     $policy -notmatch ('MinimumVersion\s*=\s*"' + [regex]::Escape($minimum) + '"')) {
-    throw "Product runtime and Desktop MSIX minimum must agree on Windows 11 24H2 ($minimum)."
+    throw "Product runtime and desktop MSI minimum must agree on Windows 11 24H2 ($minimum)."
 }
 foreach ($name in @("MirrorPulse.App", "MirrorPulse.Host", "MirrorPulse.Cli")) {
     [xml]$project = Get-Content -LiteralPath (Join-Path $repositoryRoot "src/$name/$name.csproj") -Raw

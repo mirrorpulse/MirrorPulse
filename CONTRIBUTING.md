@@ -33,7 +33,7 @@ pwsh ./eng/verify-format.ps1
 
 The build script verifies the locked Adapter SDK, restores the solution, and
 runs a Release build and the ordinary tests. Native Cloud Files registration
-and installed MSIX checks require a clean test account on a
+and installed MSI checks require a clean test account on a
 [supported Windows release](docs/windows-support.md).
 
 The build restores the exact SDK archive pinned in `eng/adapter-sdk.lock.json`
@@ -50,4 +50,4 @@ independent Worker with the [Adapter template](https://github.com/mirrorpulse/ad
 
 ## Pull requests
 
-Target `develop`. Include the verification command and explain any known limitation or CfSharp issue. Release, signing, and Microsoft Store changes require explicit evidence in the pull request.
+Target `develop`. Include the verification command and explain any known limitation or CfSharp issue. GitHub Releases, signing, and MSI installer changes require explicit evidence in the pull request.

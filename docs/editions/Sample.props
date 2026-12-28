@@ -5,8 +5,6 @@
     <MirrorPulseEditionName>Sample Drive</MirrorPulseEditionName>
     <MirrorPulseEditionProviderId>7e2494ee-f27a-44cd-a564-15dc2eee476e</MirrorPulseEditionProviderId>
     <MirrorPulseEditionCommand>sample-drive</MirrorPulseEditionCommand>
-    <MirrorPulseEditionPackageName>MirrorPulse.SampleDrive</MirrorPulseEditionPackageName>
-    <MirrorPulseEditionPublisher>CN=AppPublisher</MirrorPulseEditionPublisher>
     <MirrorPulseEditionPublisherName>MirrorPulse Team</MirrorPulseEditionPublisherName>
     <MirrorPulseEditionDirectAdapter>false</MirrorPulseEditionDirectAdapter>
   </PropertyGroup>

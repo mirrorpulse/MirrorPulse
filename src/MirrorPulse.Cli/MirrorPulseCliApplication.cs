@@ -7,7 +7,7 @@ using MirrorPulse.Core.Localization;
 namespace MirrorPulse.Cli;
 
 /// <summary>
-/// Minimal command-line entry point shared by the development executable and MSIX alias.
+/// Minimal command-line entry point shared by the development executable and installed command.
 /// </summary>
 public sealed class MirrorPulseCliApplication
 {
@@ -155,6 +155,20 @@ public sealed class MirrorPulseCliApplication
         hostOperations ??= owned!;
         if (isHostCommand)
         {
+            if (MirrorPulseCliHostOperations.GetOptionalOption(parsed.Command.Arguments, "sync-root") is { } root)
+            {
+                try
+                {
+                    await using var startup = new MirrorPulseHostStartupCoordinator(
+                        options: MirrorPulseCliHostPathResolver.CreateDefault(parsed.Options.DeveloperMode));
+                    await startup.SelectSyncDirectoryAsync(root, cancellationToken).ConfigureAwait(false);
+                }
+                catch (MirrorPulseControlException exception)
+                {
+                    return await MirrorPulseCliHostOperationsError.WriteAsync(exception.Error, parsed.Options.Json,
+                        error, cancellationToken).ConfigureAwait(false);
+                }
+            }
             return await hostOperations.RunHostCommandAsync(
                 parsed.Command.Path[1],
                 parsed.Options.Json,

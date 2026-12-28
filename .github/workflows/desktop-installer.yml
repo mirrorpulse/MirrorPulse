@@ -1,0 +1,125 @@
+name: Desktop installer
+on:
+  workflow_dispatch:
+    inputs:
+      native_only:
+        description: Run the full native Cloud Files suite on fresh x64 and ARM64 machines
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/desktop-installer.yml
+      - .github/workflows/edition-coexistence.yml
+      - eng/desktop*
+      - eng/build-msi.ps1
+      - eng/installed-msi.ps1
+      - eng/verify-edition-coexistence.ps1
+      - docs/editions/Sample.props
+      - Directory.Build.*
+      - Directory.Packages.props
+      - src/MirrorPulse.App/**
+      - src/MirrorPulse.Cli/**
+      - src/MirrorPulse.Host/**
+      - src/MirrorPulse.Core/MirrorPulseEdition.cs
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseShellSyncRootRegistrar.cs
+# A newer PR revision replaces only that PR's previous validation.
+# Keep push evidence and independent manual acceptance runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+jobs:
+  coexistence:
+    if: ${{ !inputs.native_only }}
+    uses: ./.github/workflows/edition-coexistence.yml
+  desktop:
+    if: ${{ !inputs.native_only }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: windows-11-arm }
+          - { arch: x64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - name: Acquire locked dependencies
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./eng/restore-adapter-sdk.ps1
+          ./eng/resolve-official-adapter-releases.ps1
+          ./eng/aggregate-official-adapters.ps1 -ReleaseLockPath artifacts/official-adapter-releases.json -OutputDirectory artifacts/edition-local -AdapterIds com.mirrorpulse.adapter.local
+      - name: Build and exercise desktop deployment
+        shell: pwsh
+        run: |
+          dotnet restore MirrorPulse.sln --locked-mode
+          if ($LASTEXITCODE) { throw 'Restore failed.' }
+          $package = ./eng/build-msi.ps1 -Architecture ${{ matrix.arch }} -Destination artifacts/initial -Version 1.0.1 -AcceptWix7
+          Copy-Item $package.FullName artifacts/desktop.msi
+          if ('${{ matrix.arch }}' -eq 'arm64') {
+            dotnet build tests/MirrorPulse.CfSharp.CrashProbe -c Release --no-restore -o artifacts/probe
+            if ($LASTEXITCODE) { throw 'Probe build failed.' }
+            $upgrade = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/update -Version 1.0.2 -AcceptWix7
+            Copy-Item $upgrade.FullName artifacts/upgraded.msi
+            ./eng/desktop-account.ps1
+          } else {
+            $env:MIRRORPULSE_OFFICIAL_AGGREGATE = (Resolve-Path artifacts/edition-local).Path
+            $case = (Get-Content eng/test-suites.json -Raw | ConvertFrom-Json).required.signedWorkers[0]
+            if ($case -notlike '*SignedLocalReleaseListsHydratesAndUploadsThroughHostAndCfSharp') { throw 'Unexpected suite' }
+            dotnet test tests/MirrorPulse.Core.Tests --no-restore -c Release --filter "FullyQualifiedName=$case" --logger "trx;LogFileName=worker.trx" --results-directory artifacts
+            if ($LASTEXITCODE) { throw 'Signed x64 Worker failed' }
+            [xml]$report = Get-Content artifacts/worker.trx -Raw
+            if ($report.TestRun.ResultSummary.Counters.passed -ne '1' -or $report.TestRun.ResultSummary.Counters.total -ne '1') { throw 'Signed x64 Worker missing' }
+          }
+
+  native:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_only
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: Arm64, os: windows-11-arm }
+          - { arch: X64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - name: Build the native test boundary
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          ./eng/restore-adapter-sdk.ps1
+          dotnet restore tests/MirrorPulse.CloudFiles.CfSharp.Tests --locked-mode
+          if ($LASTEXITCODE) { throw 'Native restore failed.' }
+          dotnet build tests/MirrorPulse.CloudFiles.CfSharp.Tests -c Release --no-restore
+      - name: Run the complete native gate
+        env:
+          MIRRORPULSE_NAMESPACE_TEST_ARCHITECTURE: ${{ matrix.arch }}
+        run: |
+          ./eng/prepare-native-ci-volume.ps1
+          ./eng/verify-native.ps1
+      - name: Preserve original test results and executing inputs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: desktop-native-${{ matrix.arch }}
+          path: |
+            artifacts/test-results/native/**
+            artifacts/test-results/native-originals/**
+          if-no-files-found: error

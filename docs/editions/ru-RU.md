@@ -16,9 +16,9 @@ Set-Location C:\MP
 (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
 ```
 
-## 2 · .NET SDK + MSIX
+## 2 · .NET SDK + MSI
 
-Установите эту версию для Windows ARM64, Windows SDK с инструментами упаковки MSIX и рабочую нагрузку для разработки приложений Windows в Visual Studio Installer. Снова откройте PowerShell 7 и сверьте версии. Следующие команды создают рабочую копию и копируют весь набор изображений.
+Установите указанную версию .NET SDK ARM64 и Windows SDK. Снова откройте PowerShell 7. Перед сборкой прочитайте и примите лицензию. [WiX 7](https://docs.firegiant.com/wix/osmf/) · `-AcceptWix7`
 
 ```powershell
 Set-Location C:\MP
@@ -42,15 +42,12 @@ notepad.exe artifacts\brand\Sample.props
 | Заголовок окна · `MirrorPulseEditionName` | `MirrorPulse` | `Sample Drive` |
 | Команда без .exe · `MirrorPulseEditionCommand` | `mp` | `sample-drive` |
 | Поставщик Проводника · `MirrorPulseEditionProviderId` | `d194eacd-c38c-49df-a238-49871f9c8d1b` | `7e2494ee-f27a-44cd-a564-15dc2eee476e` |
-| Идентификатор MSIX · `MirrorPulseEditionPackageName` | `0B72358D-6DC9-479D-8C28-F0232B42A0B3` | `MirrorPulse.SampleDrive` |
-| Субъект сертификата · `MirrorPulseEditionPublisher` | `CN=AppPublisher` | `CN=AppPublisher` |
-| Имя издателя · `MirrorPulseEditionPublisherName` | `AppPublisher` | `MirrorPulse Team` |
+| Имя издателя · `MirrorPulseEditionPublisherName` | `MirrorPulse Team` | `MirrorPulse Team` |
 | Папка изображений · `MirrorPulseEditionAssetsDirectory` | `src/MirrorPulse.App/Assets` | `EditionAssets` |
 | Прямая навигация · `MirrorPulseEditionDirectAdapter` | `false` | `false` |
-| Версия пакета · `MirrorPulseEditionPackageVersion` | `1.0.0.0` | `1.0.0.0 → 1.0.1.0` |
 | Встроенный адаптер · `MirrorPulseEditionDefaultAdapter` | `Local + WebDAV + SMB` | `0 → Local` |
 
-Для своей марки задайте собственные идентификаторы, команду и издателя. Один раз создайте код поставщика командой `[guid]::NewGuid()` и сохраняйте его при обновлении. В примере указан тестовый издатель. Заменяйте девять изображений с сохранением имён, форматов и размеров. Сохраните копию исходного профиля.  Начните код со строчной буквы. Используйте строчные латинские буквы и цифры, разделяя группы одним дефисом, до 48 символов. Значения `standard` и `mp` зарезервированы. Имя пакета содержит 3–50 букв ASCII, цифр, точек или дефисов. Publisher должен совпадать с субъектом сертификата. Последние две строки необязательны. Запишите версию в PropertyGroup, а адаптер в ItemGroup по техническому руководству. Для второго пакета нужна обычная навигация. Прокрутите форму вниз для сохранения.
+Выберите уникальные идентификатор и команду. Начните со строчной латинской буквы, используйте строчные буквы, цифры и одиночные дефисы между группами, до 48 символов. Создайте GUID один раз. Сохраните все три значения. Укажите издателя и замените значок. `[guid]::NewGuid()` · `EditionAssets\AppIcon.ico` · ⛔ `standard` / `mp`
 
 ## 4 · Сборка без установки
 
@@ -63,9 +60,9 @@ pwsh ./eng/restore-adapter-sdk.ps1
 if ($LASTEXITCODE) { throw 'SDK restore' }
 dotnet restore MirrorPulse.sln --locked-mode @brand
 if ($LASTEXITCODE) { throw 'restore' }
-dotnet build src/MirrorPulse.App/MirrorPulse.App.csproj -c Release -r $rid --no-restore @brand
-if ($LASTEXITCODE) { throw 'build' }
-"OK $output"
+$msi = ./eng/build-msi.ps1 -Architecture $rid.Substring(4) -Destination "$output/installer" -Version 1.0.1 -BuildProperties $brand -AcceptWix7
+if (!(Test-Path $msi.FullName)) { throw 'MSI' }
+"OK $($msi.FullName)"
 ```
 
 Проверьте успешное завершение в последней строке. Результаты останутся в папке марки. Если восстановление не удалось, проверьте сеть и SDK. При отсутствии значка восстановите все изображения. При ошибке идентификации восстановите профиль и меняйте по одному полю. Сохраните проверку подписей и закреплённых зависимостей.
@@ -76,7 +73,7 @@ if ($LASTEXITCODE) { throw 'build' }
 
 [Installed edition coexistence](https://github.com/mirrorpulse/MirrorPulse/actions/workflows/edition-coexistence.yml) · `verify_signed_direct_local` / `verify_standard_first_use`
 
-Исполнитель создаёт временный сертификат подписи кода для CN=AppPublisher, добавляет его в доверенные на тестовой машине, собирает и устанавливает два MSIX и проверяет отдельные псевдонимы, значки и корни. Первый тест обновляет обе редакции, удаляет и переустанавливает стандартную, проверяя сохранность собственного подключения. Очистка удаляет пакеты и сертификат. Скачайте указанный артефакт, проверьте оба значения true и сравните версии. При ошибке посмотрите phase и после исправления повторите на чистой машине.
+Проверьте отдельные команды, значки и папки. Оба флага должны иметь значение true. Сравните версии после обновления в прямом режиме. При ошибке проверьте этап.
 
 `edition-coexistence-arm64/edition-coexistence.json` · `verified` · `cleanedUp` · `directLocal.upgrade` · `standardUpgrade`
 

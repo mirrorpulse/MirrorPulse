@@ -186,38 +186,8 @@
   <data name="Settings.QuitFailed" xml:space="preserve">
     <value>无法确认同步已停止。请重试。</value>
   </data>
-  <data name="Store.Version" xml:space="preserve">
+  <data name="Release.Version" xml:space="preserve">
     <value>版本 {0}</value>
-  </data>
-  <data name="Store.Check" xml:space="preserve">
-    <value>检查更新</value>
-  </data>
-  <data name="Store.Open" xml:space="preserve">
-    <value>打开 Microsoft Store</value>
-  </data>
-  <data name="Store.Checking" xml:space="preserve">
-    <value>正在查询 Microsoft Store…</value>
-  </data>
-  <data name="Store.StoreUnavailable" xml:space="preserve">
-    <value>此设备上的 Microsoft Store 不可用。</value>
-  </data>
-  <data name="Store.NotListed" xml:space="preserve">
-    <value>无法确认此安装对应的 Microsoft Store 商品。</value>
-  </data>
-  <data name="Store.Offline" xml:space="preserve">
-    <value>请连接互联网后检查更新。</value>
-  </data>
-  <data name="Store.Failed" xml:space="preserve">
-    <value>无法完成商店更新检查。请稍后重试。</value>
-  </data>
-  <data name="Store.Current" xml:space="preserve">
-    <value>Microsoft Store 暂无此版本的更新。</value>
-  </data>
-  <data name="Store.Available" xml:space="preserve">
-    <value>此版本可通过 Microsoft Store 更新。</value>
-  </data>
-  <data name="Store.Cancelled" xml:space="preserve">
-    <value>已取消检查更新。</value>
   </data>
   <data name="Notice.Title" xml:space="preserve">
     <value>文件冲突待处理</value>
@@ -763,7 +733,7 @@
     <value>无法启动同步</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>已验证的目录库副本保存在此版本的私有状态目录。请勿共享。它不含文件内容，并将在卸载此版本时移除。</value>
+    <value>已验证的目录库副本保存在此版本的私有状态目录。请勿共享。副本不含文件内容，卸载后仍会保留。</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>待上传 {0} · 远端冲突 {1} · 阻塞操作 {2} · 上传冲突 {3} · 部署 {4} · 待处理部署 {5}</value>
@@ -1689,4 +1659,12 @@
   <data name="Error.UpdateConfigurationRejected" xml:space="preserve">
     <value>新版本无法使用此配置。该部署已保留原版本。</value>
   </data>
+  <data name="Location.Folder" xml:space="preserve"><value>同步文件夹</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>请重新连接原磁盘，确认原同步文件夹仍在原位置。保留目录库和文件，然后重试。</value></data>
+  <data name="Location.Help" xml:space="preserve"><value>请选择本地 NTFS 磁盘上的空文件夹。升级和重装后，此版本仍会使用该位置。</value></data>
+  <data name="Location.Invalid" xml:space="preserve"><value>请检查磁盘、文件夹所有权和路径。请选择与其他同步目录互不重叠的空文件夹。</value></data>
+  <data name="Release.Channel" xml:space="preserve"><value>查看发布渠道</value></data>
+  <data name="Release.GitHub" xml:space="preserve"><value>前往 GitHub Releases 下载安装包并查看发行说明。</value></data>
+  <data name="Release.Independent" xml:space="preserve"><value>请联系此版本的发布者获取更新。</value></data>
+  <data name="Release.Open" xml:space="preserve"><value>查看 GitHub 发行版</value></data>
 </root>

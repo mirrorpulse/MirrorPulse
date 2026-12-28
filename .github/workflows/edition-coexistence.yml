@@ -73,7 +73,7 @@ on:
     branches: [develop]
     paths:
       - .github/workflows/edition-coexistence.yml
-      - eng/installed-app-runtime.ps1
+      - eng/installed-msi.ps1
       - Directory.Packages.props
       - eng/verify-edition-coexistence.ps1
       - docs/editions/Sample.props
@@ -92,7 +92,7 @@ on:
       - eng/verify-installed-authorization-ui.ps1
       - Directory.Build.props
       - src/MirrorPulse.App/MirrorPulse.App.csproj
-      - src/MirrorPulse.App/MirrorPulse.EditionPackaging.targets
+      - eng/build-msi.ps1
       - src/MirrorPulse.App/InstanceConfigurationPage*
       - src/MirrorPulse.App/InstalledAdaptersPage.xaml
       - src/MirrorPulse.App/MainPage.xaml
@@ -104,11 +104,11 @@ on:
       - src/MirrorPulse.App/AppControl.cs
       - src/MirrorPulse.App/StartupSettingsPage.xaml*
       - src/MirrorPulse.App/AboutPage.xaml*
-      - src/MirrorPulse.App/StoreUpdateCheck.cs
+      - src/MirrorPulse.App/DesktopReleaseChannel.cs
       - src/MirrorPulse.App/AppLanguage.cs
       - src/MirrorPulse.UI.Resources/Strings/**
       - src/MirrorPulse.App/SyncStatusPage.xaml
-      - src/MirrorPulse.App/Package.appxmanifest
+      - eng/desktop.wxs
       - src/MirrorPulse.Core/Host/MirrorPulseAppStatusPipe.cs
       - src/MirrorPulse.Core/MirrorPulseEdition.cs
       - tests/MirrorPulse.CfSharp.CrashProbe/EditionShellRegistrationProbe.cs

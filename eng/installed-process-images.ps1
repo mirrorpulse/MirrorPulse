@@ -58,7 +58,14 @@ function Get-InstalledProcessImageBinding {
     [uint32]$packageLength=0
     $packageCode=[MirrorPulse.InstalledProcessImageNative]::GetPackageFullName($Process.SafeHandle,[ref]$packageLength,$null)
     $packageMatched=$false
-    if ($ExpectedPackageFullName.Length -gt 0) {
+    if ($Role -cne 'Fixture') {
+        $product = (Get-ItemProperty -LiteralPath 'HKCU:\Software\MirrorPulse\Editions\standard\Install').Product
+        if ($packageCode -ne 15700 -or $product -cne $ExpectedPackageFullName -or
+            $Prepared.installLocation -ine (Join-Path $env:LOCALAPPDATA 'Programs\MirrorPulse')) {
+            throw 'The unpackaged process does not belong to the active MSI product.'
+        }
+        $packageMatched=$true
+    } elseif ($ExpectedPackageFullName.Length -gt 0) {
         if ($packageCode -ne 122 -or $packageLength -lt 2 -or $packageLength -gt 4096) { throw 'The actual process has no matching installed package identity.' }
         $packageName=[Text.StringBuilder]::new([int]$packageLength)
         $packageCode=[MirrorPulse.InstalledProcessImageNative]::GetPackageFullName($Process.SafeHandle,[ref]$packageLength,$packageName)
@@ -67,7 +74,7 @@ function Get-InstalledProcessImageBinding {
     } elseif ($Role -cne 'Fixture' -or $packageCode -ne 15700) { throw 'Only an unpackaged ordinary test fixture may omit package identity.' }
     $hash=(Get-FileHash -LiteralPath $expected).Hash
     if ($hash -cne $selected[0].sha256 -or (Get-Item -LiteralPath $expected).Length -ne $selected[0].length) {
-        throw 'The executing installed image differs from its original selected MSIX input.'
+        throw 'The executing installed image differs from its original selected desktop input.'
     }
     $Process.Refresh()
     if ($Process.HasExited -or $Process.Id -ne $actualId -or $Process.StartTime.ToUniversalTime() -ne $startedAt) {

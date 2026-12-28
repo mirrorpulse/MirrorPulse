@@ -2,27 +2,57 @@
 param([Parameter(Mandatory)][string]$Family, [Parameter(Mandatory)][string]$PackagePath)
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$null = [Windows.System.Launcher, Windows.System, ContentType=WindowsRuntime]
-$null = [Windows.System.LauncherOptions, Windows.System, ContentType=WindowsRuntime]
-$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
-$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-    $_.Name -ceq 'AsTask' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 -and
-    $_.GetParameters()[0].ParameterType.Name -ceq 'IAsyncOperation`1'
-} | Select-Object -First 1
-$options = [Windows.System.LauncherOptions]::new()
-$options.TargetApplicationPackageFamilyName = $Family
-$file = $asTask.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @(
-    [Windows.Storage.StorageFile]::GetFileFromPathAsync($PackagePath)))
-if (!$file.Wait(10000)) { throw 'The test package did not open.' }
-$installed = Get-AppxPackage | Where-Object PackageFamilyName -CEQ $Family
-if (@($installed).Count -ne 1) { throw 'Expected one installed edition for file activation.' }
-$expectedImage = Join-Path $installed.InstallLocation 'MirrorPulse.App.exe'
-$launch = [Windows.System.Launcher]::LaunchFileAsync($file.Result, $options)
-$task = $asTask.MakeGenericMethod([bool]).Invoke($null, @($launch))
-if (!$task.Wait(20000) -or !$task.Result) { throw 'Windows did not activate the selected package handler.' }
-# Keep the file and launcher alive until the receiving app has consumed the WinRT payload.
+$prefix = switch ($Family) {
+    'standard' { 'MirrorPulse' }
+    'sample-drive' { 'MirrorPulse.sample-drive' }
+    default { throw 'Unknown fixture.' }
+}
+$expectedImage = Join-Path $env:LOCALAPPDATA "Programs\$prefix\MirrorPulse.App.exe"
+$command = (Get-Item -LiteralPath "HKCU:\Software\Classes\$prefix.Adapter\shell\open\command").GetValue('')
+if ($command -ine ('"' + $expectedImage + '" --open "%1"') -or !(Test-Path -LiteralPath $PackagePath -PathType Leaf)) {
+    throw 'Expected the installed edition file association and a real Adapter.'
+}
+# Ask the Shell to open this file with the selected edition, without changing
+# the user's default association or reconstructing its registered command.
+if (!(Test-Path 'HKCU:\Software\Classes\.mpadapter\OpenWithProgids') -or
+    "$prefix.Adapter" -notin (Get-Item 'HKCU:\Software\Classes\.mpadapter\OpenWithProgids').GetValueNames()) {
+    throw 'The edition is missing from Open With.'
+}
+if (!('MirrorPulse.OpenWith' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+namespace MirrorPulse {
+    public static class OpenWith {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct ExecuteInfo {
+            public uint size, mask;
+            public IntPtr hwnd;
+            public string verb, file, parameters, directory;
+            public int show;
+            public IntPtr instance, idList;
+            public string className;
+            public IntPtr classKey;
+            public uint hotKey;
+            public IntPtr icon, process;
+        }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        private static extern bool ShellExecuteExW(ref ExecuteInfo info);
+        public static void Open(string path, string progId) {
+            var info = new ExecuteInfo {
+                size = (uint)Marshal.SizeOf<ExecuteInfo>(),
+                mask = 0x401, // SEE_MASK_CLASSNAME | SEE_MASK_FLAG_NO_UI
+                verb = "open", file = path, className = progId, show = 1
+            };
+            if (!ShellExecuteExW(ref info))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+    }
+}
+"@
+}
+[MirrorPulse.OpenWith]::Open($PackagePath, "$prefix.Adapter")
 $condition = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'PackagePathTextBox')
 $deadline = [DateTime]::UtcNow.AddSeconds(30)
@@ -47,8 +77,6 @@ do {
                 if ($target -and $target.Current.IsEnabled) {
                     $value = $target.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
                     if ($value -ieq $PackagePath) {
-                        [GC]::KeepAlive($launch)
-                        [GC]::KeepAlive($file)
                         return $receiver.Id
                     }
                 }
