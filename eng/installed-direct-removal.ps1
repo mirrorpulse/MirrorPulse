@@ -398,16 +398,19 @@ function Test-PopulatedReinstall {
     Wait-DirectHostAdmission 'reinstallObservation'
     Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
     $evidence.phase = 'Remove the standard edition while reinstalled custom stays live'
-    # The long-list fixture deliberately left 24 disabled deployments. A
-    # populated removal inventory must refuse roots without an admitted Worker.
-    $refusal = & $standard.AliasPath --json --no-start config --preview-removal 2>&1
-    if (!$LASTEXITCODE -or ($refusal | Out-String | ConvertFrom-Json).code -cne 'mp.registration.Preview') {
-        throw 'The disabled deployments did not refuse populated removal at preview.'
+    # Inspection is read-only. Confirmation requires an admitted Worker for every root.
+    $review = (Invoke-EditionCli $standard @('--no-start','config','--preview-removal')).removalPreview
+    if ($review.inventorySha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Missing disabled inventory digest.' }
+    $evidence.phase = 'Confirm disabled deployment refusal without stopping the standard Host'
+    $refusal = & $standard.AliasPath --json --no-start config --remove-placeholders $review.inventorySha256 --confirm 2>&1
+    if (!$LASTEXITCODE -or ($refusal | Out-String | ConvertFrom-Json).code -cne 'mp.registration.Preview' -or
+        (Get-EditionHost $standard) -ne $standard.HostId -or (Invoke-ShellCheck $standard) -cne 'Present') {
+        throw 'Disabled deployment confirmation must fail without affecting the original session.'
     }
     $pending = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
     if ($pending.Count -ne 24 -or @($pending | Where-Object enabled).Count -or
         (Compare-Object $rows.instanceId $pending.instanceId)) { throw 'Unexpected long-list inventory.' }
-    $report.disabledPreviewRefused = $true
+    $report.disabledConfirmationRefused = $true
     $evidence.phase = 'Retire the disabled long-list fixtures before empty-root removal'
     foreach ($row in $pending) {
         $null = Invoke-EditionCli $standard @('--no-start','instance','remove','--instance-id',$row.instanceId,'--confirm')

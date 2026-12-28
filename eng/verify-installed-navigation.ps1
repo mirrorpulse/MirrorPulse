@@ -580,7 +580,13 @@ namespace MirrorPulse.Acceptance
                 # Never send global keys to a different foreground application.
                 # Report UIA separately so the physical desktop check remains outstanding.
                 $keyboard[$ControlId] = 'UIAutomationOnlyNoForeground'
+                # Minimal mode collapses the navigation pane. Reopen the wide
+                # pane for selection, then verify the destination at 540 DIP.
+                Resize-Window 1100 740
                 Invoke-NavigationControl $Route
+                $destination = if ($Route -ceq 'ShellHome') { 'HomeCounts' } else { 'ExportDiagnostics' }
+                $null = Wait-NavigationControl $destination
+                $null = Set-NarrowWindow
                 return
             }
             throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen), interactive=$interactive, foreground=$([MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle), focus=$($control.Current.HasKeyboardFocus)."

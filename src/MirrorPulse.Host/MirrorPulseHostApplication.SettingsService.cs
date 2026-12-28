@@ -89,6 +89,10 @@ public sealed partial class MirrorPulseHostApplication
                         status.BackgroundFailures is not null || await owner._catalog.HasDisconnectBlockerAsync(token).ConfigureAwait(false))
                         throw new InvalidOperationException("Resolve pending work before disconnecting this edition.");
                     stage = RegistrationStage.Preview;
+                    // Disabled sources cannot prove remote copies. Reject before entering
+                    // Stopping so a failed confirmation cannot terminate other sessions.
+                    if (owner._topology.Roots.Count == 0 || owner._topology.Instances.Any(instance => !instance.Enabled))
+                        throw new InvalidOperationException("Enable all deployments or disconnect the empty root separately.");
                     var preview = await owner._session.PreviewRemovalAsync(token).ConfigureAwait(false);
                     if (preview.InventorySha256 != digest || preview.Unknown != 0 || preview.Unsynced != 0)
                         throw new InvalidOperationException("Inspect this edition again and resolve pending changes.");
