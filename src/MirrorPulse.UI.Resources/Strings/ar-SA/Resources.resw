@@ -733,7 +733,7 @@
     <value>تعذّر بدء المزامنة</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>توجد نسخة متحقّق منها من الفهرس في مجلد الحالة الخاص بهذا الإصدار. احتفظ بها سرية. لا تتضمن محتويات الملفات وستُزال عند إلغاء تثبيت هذا الإصدار.</value>
+    <value>توجد نسخة متحقّق منها من الفهرس في مجلد الحالة الخاص بهذا الإصدار. احتفظ بها سرية. لا تتضمن محتويات الملفات وتبقى بعد إلغاء التثبيت.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>الرفع المعلّق: {0} · التعارضات البعيدة: {1} · العمليات المحظورة: {2} · تعارضات الرفع: {3} · عمليات النشر: {4} · تحتاج إلى مراجعة: {5}</value>
@@ -1660,6 +1660,7 @@
     <value>تعذّر استخدام هذا التكوين مع الإصدار الجديد. احتفظ النشر بالإصدار السابق.</value>
   </data>
   <data name="Location.Folder" xml:space="preserve"><value>مجلد المزامنة</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>أعد توصيل القرص الأصلي وأعد مجلد المزامنة إلى موقعه الأصلي. احتفظ بالفهرس والملفات ثم أعد المحاولة.</value></data>
   <data name="Location.Help" xml:space="preserve"><value>اختر مجلدًا فارغًا على قرص محلي بنظام NTFS. سيستمر هذا الإصدار في استخدامه بعد التحديث وإعادة التثبيت.</value></data>
   <data name="Location.Invalid" xml:space="preserve"><value>تحقق من القرص والمالك والمسار. اختر مجلدًا فارغًا خارج مجلدات المزامنة الأخرى.</value></data>
   <data name="Release.Channel" xml:space="preserve"><value>عرض قناة الإصدار</value></data>

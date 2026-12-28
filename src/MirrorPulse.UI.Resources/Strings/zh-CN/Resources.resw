@@ -733,7 +733,7 @@
     <value>无法启动同步</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>已验证的目录库副本保存在此版本的私有状态目录。请勿共享。它不含文件内容，并将在卸载此版本时移除。</value>
+    <value>已验证的目录库副本保存在此版本的私有状态目录。请勿共享。副本不含文件内容，卸载后仍会保留。</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>待上传 {0} · 远端冲突 {1} · 阻塞操作 {2} · 上传冲突 {3} · 部署 {4} · 待处理部署 {5}</value>
@@ -1660,6 +1660,7 @@
     <value>新版本无法使用此配置。该部署已保留原版本。</value>
   </data>
   <data name="Location.Folder" xml:space="preserve"><value>同步文件夹</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>请重新连接原磁盘，确认原同步文件夹仍在原位置。保留目录库和文件，然后重试。</value></data>
   <data name="Location.Help" xml:space="preserve"><value>请选择本地 NTFS 磁盘上的空文件夹。升级和重装后，此版本仍会使用该位置。</value></data>
   <data name="Location.Invalid" xml:space="preserve"><value>请检查磁盘、文件夹所有权和路径。请选择与其他同步目录互不重叠的空文件夹。</value></data>
   <data name="Release.Channel" xml:space="preserve"><value>查看发布渠道</value></data>

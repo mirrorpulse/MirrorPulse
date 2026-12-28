@@ -24,9 +24,19 @@ internal static class PackagedWorkerPaths
         return (actualExecutable, actualRoot);
     }
 
+    // Session caches can exceed MAX_PATH even when the executable is short.
+    // Use the extended form only for the native open, after normalizing the DOS path.
+    private static string DirectoryHandlePath(string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (full.Length < 3 || !char.IsAsciiLetter(full[0]) || full[1] != ':' || full[2] != '\\')
+            throw new IOException("Expected a directory on a local Windows volume.");
+        return @"\\?\" + full;
+    }
+
     internal static string ReadDirectoryPath(string path)
     {
-        using SafeFileHandle directory = CreateFile(path, 0,
+        using SafeFileHandle directory = CreateFile(DirectoryHandlePath(path), 0,
             FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);
         if (directory.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
         return ReadPath(directory);
@@ -34,7 +44,7 @@ internal static class PackagedWorkerPaths
 
     internal static SafeFileHandle RetainDirectory(string path)
     {
-        var handle = CreateFile(path, 0, FileShare.ReadWrite, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);
+        var handle = CreateFile(DirectoryHandlePath(path), 0, FileShare.ReadWrite, IntPtr.Zero, FileMode.Open, FileFlagBackupSemantics, IntPtr.Zero);
         if (handle.IsInvalid) throw new IOException("The destination directory cannot be retained.", new Win32Exception(Marshal.GetLastWin32Error()));
         try
         {

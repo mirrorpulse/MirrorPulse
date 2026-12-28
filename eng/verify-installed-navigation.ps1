@@ -108,6 +108,9 @@ namespace MirrorPulse.Acceptance
     {
         [DllImport("user32.dll", ExactSpelling = true)]
         public static extern uint GetDpiForWindow(IntPtr window);
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        public static extern bool SetForegroundWindow(IntPtr window);
     }
 }
 '@
@@ -523,14 +526,26 @@ namespace MirrorPulse.Acceptance
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms
     function Invoke-NavigationShortcut([string]$ControlId, [string]$Shortcut) {
-        $control = Wait-NavigationControl $ControlId
-        $control.SetFocus()
-        $deadline = [DateTime]::UtcNow.AddSeconds(5)
-        while (-not $control.Current.HasKeyboardFocus -and [DateTime]::UtcNow -lt $deadline) {
-            Start-Sleep -Milliseconds 100
-        }
-        if (-not $control.Current.HasKeyboardFocus -or $element::FocusedElement.Current.ProcessId -ne $ProcessId) {
-            throw "Keyboard focus is outside the expected installed control $ControlId."
+        # Both editions have visible windows. UIA can invoke background controls,
+        # but keyboard accelerators require an active window after the resize.
+        $deadline = [DateTime]::UtcNow.AddSeconds(12)
+        $focused = $false
+        do {
+            $null = [MirrorPulse.Acceptance.NavigationDesktop]::SetForegroundWindow($process.MainWindowHandle)
+            $control = Wait-NavigationControl $ControlId
+            $scroll = $null
+            if ($control.Current.IsOffscreen -and
+                $control.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scroll)) {
+                $scroll.ScrollIntoView()
+            }
+            $control.SetFocus()
+            Start-Sleep -Milliseconds 150
+            $target = $element::FocusedElement
+            $focused = $control.Current.HasKeyboardFocus -and $target.Current.ProcessId -eq $ProcessId -and
+                $target.Current.AutomationId -ceq $ControlId
+        } until ($focused -or [DateTime]::UtcNow -ge $deadline)
+        if (!$focused) {
+            throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen)."
         }
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
     }

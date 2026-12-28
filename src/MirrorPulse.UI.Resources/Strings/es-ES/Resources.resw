@@ -733,7 +733,7 @@
     <value>No se pudo iniciar la sincronización</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>Hay una copia verificada del catálogo en la carpeta de estado privada de esta edición. Mantenla en privado. No contiene datos de los archivos y se eliminará al desinstalar esta edición.</value>
+    <value>Hay una copia verificada del catálogo en la carpeta de estado privada de esta edición. Mantenla en privado. No contiene datos de los archivos y se conserva tras la desinstalación.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>Subidas pendientes: {0} · conflictos remotos: {1} · operaciones bloqueadas: {2} · conflictos de subida: {3} · despliegues: {4} · requieren atención: {5}</value>
@@ -1660,6 +1660,7 @@
     <value>La nueva versión no pudo usar esta configuración. La implementación conserva su versión anterior.</value>
   </data>
   <data name="Location.Folder" xml:space="preserve"><value>Carpeta de sincronización</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>Vuelve a conectar la unidad original y restaura la carpeta de sincronización en su ubicación original. Conserva el catálogo y los archivos y vuelve a intentarlo.</value></data>
   <data name="Location.Help" xml:space="preserve"><value>Elige una carpeta vacía en un disco NTFS local. Esta edición la conservará tras actualizar o reinstalar.</value></data>
   <data name="Location.Invalid" xml:space="preserve"><value>Comprueba el disco, el propietario y la ruta. Elige una carpeta vacía fuera de otras carpetas de sincronización.</value></data>
   <data name="Release.Channel" xml:space="preserve"><value>Ver canal de distribución</value></data>

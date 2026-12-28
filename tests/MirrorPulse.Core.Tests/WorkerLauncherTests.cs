@@ -28,6 +28,26 @@ public sealed class WorkerLauncherTests
     }
 
     [TestMethod]
+    public void InstalledWorkerCanOpenDeepSessionCacheDirectories()
+    {
+        string root = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var segments = Enumerable.Repeat(new string('a', 55), 5).ToArray();
+            string cache = Path.Combine(root, Path.Combine(segments));
+            string executable = Path.Combine(root, "worker.exe");
+            var request = new WorkerLaunchRequest(InstanceId.New(), WorkerSessionId.New(), executable, root,
+                [], new Dictionary<string, string> { ["MP_TRANSFER_CACHE_DIR"] = cache });
+            var environment = WorkerEnvironmentPolicy.Create(request, resolvePackagedPaths: true);
+            Assert.IsGreaterThan(260, cache.Length);
+            Assert.AreEqual(PackagedWorkerPaths.ReadDirectoryPath(root) + cache[root.Length..],
+                environment["MP_TRANSFER_CACHE_DIR"], ignoreCase: true);
+            Assert.AreEqual(Path.Combine(environment["MP_TRANSFER_CACHE_DIR"], "temporary"), environment["TEMP"]);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
     public async Task LauncherStartsProcessWithInstanceMetadata()
     {
         var request = new WorkerLaunchRequest(

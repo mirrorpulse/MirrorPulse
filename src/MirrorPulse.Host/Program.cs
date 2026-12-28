@@ -53,7 +53,7 @@ catch (Exception failure) when (failure is not OutOfMemoryException)
     }
     catch (Exception error) when (error is not OutOfMemoryException) { }
     Console.Error.WriteLine("Cannot verify this edition's sync directory.");
-    return 1;
+    return installed ? MirrorPulse.Control.Client.MirrorPulseHostStartupCoordinator.SyncLocationUnavailableExitCode : 1;
 }
 
 try

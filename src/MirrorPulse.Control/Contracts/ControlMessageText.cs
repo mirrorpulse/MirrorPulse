@@ -21,6 +21,7 @@ public static class ControlMessageText
         string key = code switch
         {
             "mp.control.invalidResponse" => "Error.InvalidResponse",
+            MirrorPulseControlErrorCodes.SyncLocationUnavailable => "Location.Recover",
             ConfigurationReadException.Code => "Error.ConfigurationRead",
             MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists => "Error.FirstDeployment",
             MirrorPulseControlErrorCodes.UnverifiedAdapter => "Install.Unverified",

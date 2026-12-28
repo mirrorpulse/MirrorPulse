@@ -733,7 +733,7 @@
     <value>Synchronization could not start</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>A verified catalog copy is in this edition’s private state folder. Keep it private. The copy contains no file contents and will be removed if this edition is uninstalled.</value>
+    <value>A verified catalog copy is in this edition’s private state folder. Keep it private. It contains no file contents and remains after uninstall.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>Pending uploads: {0}; remote conflicts: {1}; blocked operations: {2}; upload conflicts: {3}; instances: {4}; needs attention: {5}</value>
@@ -1660,6 +1660,7 @@
     <value>The new version could not use this configuration. The deployment kept its previous version.</value>
   </data>
   <data name="Location.Folder" xml:space="preserve"><value>Sync folder</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>Reconnect the original drive and restore the sync folder at its original location. Keep the catalog and files intact, then retry.</value></data>
   <data name="Location.Help" xml:space="preserve"><value>Choose an empty folder on a local NTFS drive. This edition will use it after upgrades and reinstalls.</value></data>
   <data name="Location.Invalid" xml:space="preserve"><value>Check the drive, ownership and folder location. Choose an empty folder outside other sync roots.</value></data>
   <data name="Release.Channel" xml:space="preserve"><value>Show release channel</value></data>

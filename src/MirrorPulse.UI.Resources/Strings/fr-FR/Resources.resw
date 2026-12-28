@@ -733,7 +733,7 @@
     <value>Impossible de démarrer la synchronisation</value>
   </data>
   <data name="Startup.BackupComplete" xml:space="preserve">
-    <value>Une copie vérifiée du catalogue se trouve dans le dossier d’état privé de cette édition. Gardez-la confidentielle. Elle ne contient pas le contenu des fichiers et sera supprimée lors de la désinstallation.</value>
+    <value>Une copie vérifiée du catalogue se trouve dans le dossier d’état privé de cette édition. Gardez-la confidentielle. Elle ne contient pas le contenu des fichiers et reste après la désinstallation.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
     <value>Téléversements en attente : {0} · conflits distants : {1} · opérations bloquées : {2} · conflits de téléversement : {3} · déploiements : {4} · à vérifier : {5}</value>
@@ -1660,6 +1660,7 @@
     <value>La nouvelle version ne prend pas en charge cette configuration. Le déploiement conserve la version précédente.</value>
   </data>
   <data name="Location.Folder" xml:space="preserve"><value>Dossier de synchronisation</value></data>
+  <data name="Location.Recover" xml:space="preserve"><value>Reconnectez le disque et remettez le dossier de synchronisation à son emplacement initial. Conservez le catalogue et les fichiers, puis réessayez.</value></data>
   <data name="Location.Help" xml:space="preserve"><value>Choisissez un dossier vide sur un disque NTFS local. Cette édition le conservera après mise à jour ou réinstallation.</value></data>
   <data name="Location.Invalid" xml:space="preserve"><value>Vérifiez le disque, le propriétaire et le chemin. Choisissez un dossier vide en dehors des autres dossiers synchronisés.</value></data>
   <data name="Release.Channel" xml:space="preserve"><value>Afficher le canal de diffusion</value></data>

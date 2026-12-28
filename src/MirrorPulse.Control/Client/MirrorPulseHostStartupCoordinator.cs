@@ -48,8 +48,14 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
     private Process? _startedProcess;
     private bool _disposed;
 
+    public const int SyncLocationUnavailableExitCode = 49;
+
     internal static ControlError StartupExit(int exitCode)
     {
+        if (exitCode == SyncLocationUnavailableExitCode)
+            return new(MirrorPulseControlErrorCodes.SyncLocationUnavailable,
+                "Reconnect the original drive and sync folder. Keep the catalog and files together and retry.",
+                Core.Contracts.ErrorCategory.Storage, retryable: true);
         if (exitCode == ConfigurationReadException.HostExitCode)
             return new(ConfigurationReadException.Code, ConfigurationReadException.Guidance, Core.Contracts.ErrorCategory.Storage,
                 retryable: true);
@@ -74,7 +80,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
     public string PipeName => _locator.PipeName;
 
     public const string BackupComplete = "A verified catalog copy is in this edition’s private state folder (product.db.recovery-*.backup). " +
-        "Keep it private. It contains no file content backup and will be removed with the app.";
+        "Keep it private. It contains no file content backup and remains after uninstall.";
 
     public Task BackupCatalogAsync(CancellationToken token) => RunMaintenanceAsync(["--backup-catalog"], token);
 
