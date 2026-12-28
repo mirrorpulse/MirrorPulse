@@ -1,5 +1,7 @@
 # 开始使用 MirrorPulse
 
+按架构下载 MSI，前往 [GitHub Releases](https://github.com/mirrorpulse/MirrorPulse/releases). 仅为当前用户安装。首次启动请选择与源目录分开的本地 NTFS 空文件夹。
+
 在 Windows 11 上安装与设备匹配的版本，然后从「开始」菜单打开。请核对
 [支持的 Windows 版本和架构](../windows-support.md)。
 

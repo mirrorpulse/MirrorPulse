@@ -63,6 +63,7 @@ function Assert-Reinstall {
     $cfg=Invoke-Client @('config')
     if($cfg.removalState -ne 'Disconnected'){throw 'Lost disconnected state'}
     Stop-DesktopFixture
+    Assert-LocationRecovery
     Invoke-MsiTransaction x upgraded ''
     if(([string][Environment]::GetEnvironmentVariable('Path','User')).TrimEnd(';') -cne ([string]$priorPath).TrimEnd(';')){
         throw 'Removal changed the existing user PATH'
@@ -77,4 +78,29 @@ function Assert-Reinstall {
     $cfg=Invoke-Client @('config')
     if($cfg.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){throw 'Reinstall automatically remounted'}
     Write-Host 'Reinstall kept the intentional disconnect'
+}
+
+function Assert-LocationRecovery {
+    if ($root -cne (Join-Path $env:USERPROFILE '同步 Files') -or (Read-Shell read) -ne 'Absent') {
+        throw 'Recovery requires the disconnected disposable test folder.'
+    }
+    $saved = "$root-$([guid]::NewGuid().ToString('N'))"
+    $key = 'HKCU:\Software\MirrorPulse\Editions\standard'
+    $before = Get-ItemPropertyValue $key SyncLocation
+    [IO.Directory]::Move($root, $saved)
+    try {
+        $null = & "$install\mp.exe" --json host start 2>$null
+        if (!$LASTEXITCODE -or (Test-Path $root)) { throw 'An unavailable location was silently recreated.' }
+        $null = New-Item -ItemType Directory -Path $root
+        $null = & "$install\mp.exe" --json host start 2>$null
+        if (!$LASTEXITCODE -or (Get-ItemPropertyValue $key SyncLocation) -cne $before) {
+            throw 'A substitute directory was accepted.'
+        }
+    } finally {
+        if (Test-Path -LiteralPath $root) { [IO.Directory]::Delete($root, $false) }
+        [IO.Directory]::Move($saved, $root)
+    }
+    Assert-Content $localFile "$source\sample.txt" $original
+    Assert-Content $otherFile "$source2\sample.txt" $other
+    Write-Host 'Unavailable and substituted folders refused, original identity and bytes restored'
 }

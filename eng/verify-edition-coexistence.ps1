@@ -182,7 +182,7 @@ function Start-EditionHostsConcurrently($Editions) {
                 $failure = $client.errors.GetAwaiter().GetResult() | ConvertFrom-Json -ErrorAction SilentlyContinue
                 foreach ($candidate in $Editions) {
                     $path = Join-Path $user $candidate.Prefix
-                    $bound = Get-ItemPropertyValue "HKCU:\Software\MirrorPulse\Editions\$($candidate.PackageName)" SyncLocation -ErrorAction SilentlyContinue
+                    $bound = [Microsoft.Win32.Registry]::GetValue("HKEY_CURRENT_USER\Software\MirrorPulse\Editions\$($candidate.PackageName)", "SyncLocation", $null)
                     $owner = if (Test-Path $path) { (Get-Acl $path).GetOwner([Security.Principal.SecurityIdentifier]).Value -eq $sid }
                     Write-Host "Edition $($candidate.Fixture) directory user-owned=$owner location-bound=$([bool]$bound)"
                 }
@@ -1427,6 +1427,8 @@ try {
         $previousPackage = $custom.Installed
         $previousVersion = [version]$previousPackage.Version
         $nextVersion = [version]::new($previousVersion.Major, $previousVersion.Minor, ($previousVersion.Build + 1), 0)
+        $editionProfile.Project.PropertyGroup.MirrorPulseEditionName = 'Sample Drive Plus'
+        $editionProfile.Save($profile)
         $upgrade = Build-EditionPackage (Join-Path $scratch 'upgrade') ($customBuild + "-p:MirrorPulseEditionPackageVersion=$nextVersion")
         $upgradeHash = (Get-FileHash -LiteralPath $upgrade.FullName).Hash
         Stop-EditionFromWindow $custom
@@ -1438,6 +1440,13 @@ try {
         if (!$custom.Installed -or [version]$custom.Installed.Version -ne $nextVersion -or
             $custom.Installed.EditionId -cne $previousPackage.EditionId -or
             $custom.Installed.Architecture.ToString() -ine $architecture) { throw 'The same custom family did not upgrade to the new version.' }
+        $programs = [Environment]::GetFolderPath('Programs')
+        if (!(Test-Path (Join-Path $programs 'Sample Drive Plus.lnk')) -or
+            (Test-Path (Join-Path $programs 'Sample Drive.lnk')) -or
+            $custom.Installed.InstallLocation -ine $previousPackage.InstallLocation) {
+            throw 'Changing the display name must replace the shortcut and preserve the installation directory.'
+        }
+        $custom.Name = 'Sample Drive Plus'
         # The upgraded Host reopens the complete retained history, including all soak cycles.
         # Bound cold startup like a recovery restart, then verify the live owner independently.
         $upgradeStartup = [Diagnostics.Stopwatch]::StartNew()
@@ -1456,7 +1465,7 @@ try {
         if ((Assert-EditionIcon $custom) -cne $evidence.icons.custom -or
             (Assert-EditionIcon $standard) -cne $evidence.icons.standard) { throw 'Upgrade changed the edition icons.' }
         if ([IO.File]::ReadAllText($managed) -cne $content) { throw 'Upgrade changed pinned bytes.' }
-        $evidence.directLocal.upgrade = @{ pinnedBytesVerified=$true; previousVersion=$previousVersion.ToString(); installedVersion=$nextVersion.ToString()
+        $evidence.directLocal.upgrade = @{ displayNameChanged=$true; pinnedBytesVerified=$true; previousVersion=$previousVersion.ToString(); installedVersion=$nextVersion.ToString()
             packageSha256=$upgradeHash; retainedDeployment=$true; standardStillRunning=$true }
     }
 

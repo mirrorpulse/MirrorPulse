@@ -1,8 +1,22 @@
 name: Desktop installer
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/desktop-msi]
+  pull_request:
+    paths:
+      - .github/workflows/desktop-installer.yml
+      - .github/workflows/edition-coexistence.yml
+      - eng/desktop*
+      - eng/build-msi.ps1
+      - eng/installed-msi.ps1
+      - eng/verify-edition-coexistence.ps1
+      - docs/editions/Sample.props
+      - Directory.Build.*
+      - Directory.Packages.props
+      - src/MirrorPulse.App/**
+      - src/MirrorPulse.Cli/**
+      - src/MirrorPulse.Host/**
+      - src/MirrorPulse.Core/MirrorPulseEdition.cs
+      - src/MirrorPulse.CloudFiles.CfSharp/MirrorPulseShellSyncRootRegistrar.cs
 permissions:
   contents: read
 jobs:

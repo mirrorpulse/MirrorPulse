@@ -11,6 +11,8 @@ on:
     branches:
       - develop
     paths:
+      - eng/desktop.wxs
+      - eng/build-msi.ps1
       - .github/workflows/installed-managed-inputs.yml
       - eng/adapter-sdk.lock.json
       - eng/installed-managed-modules.ps1

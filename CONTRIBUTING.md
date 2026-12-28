@@ -33,7 +33,7 @@ pwsh ./eng/verify-format.ps1
 
 The build script verifies the locked Adapter SDK, restores the solution, and
 runs a Release build and the ordinary tests. Native Cloud Files registration
-and installed MSIX checks require a clean test account on a
+and installed MSI checks require a clean test account on a
 [supported Windows release](docs/windows-support.md).
 
 The build restores the exact SDK archive pinned in `eng/adapter-sdk.lock.json`

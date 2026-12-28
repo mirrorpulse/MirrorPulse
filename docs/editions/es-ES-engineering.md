@@ -4,9 +4,9 @@
 
 [Crear tu primera edición personalizada](es-ES.md) · [Sample.props](Sample.props)
 
-El perfil contiene instrucciones de compilación. Revísalo antes de importarlo. Conserva la identidad, el GUID, el editor y el alias. Aumenta la versión de cuatro componentes al actualizar. Separa las salidas por edición y arquitectura. Cambia el runtime en los comandos iniciales para compilar ambos destinos. Verifica cada paquete firmado en su arquitectura.
+Revisa el perfil como código. El GUID del proveedor identifica la cadena de actualización MSI. Incrementa la versión y usa una carpeta nueva para cada compilación y arquitectura. `-Version X.Y.Z`
 
-`Directory.Build.props` → `src/MirrorPulse.App/MirrorPulse.EditionPackaging.targets` · `win-x64` / `win-arm64`
+`Directory.Build.props` → `eng/build-msi.ps1` → `eng/desktop.wxs` · `win-x64` / `win-arm64`
 
 ## MirrorPulseEditionDirectAdapter
 
@@ -19,9 +19,9 @@ Para navegación directa cambia el indicador a true e inserta este grupo antes d
 </ItemGroup>
 ```
 
-## ARM64 · MSIX
+## ARM64 · MSI
 
-Para probar la instalación local abre PowerShell 7 como administrador en la raíz del repositorio en una máquina ARM64 desechable. Instala GitHub CLI e inicia sesión para descargar las versiones públicas. Revisa los scripts antes de confiar en el certificado. Usa una copia limpia sin datos personales. La prueba utiliza el perfil del repositorio. Para distribuir tu marca usa identidad, almacén de certificados y perfil revisado propios.
+Usa una máquina de prueba ARM64 limpia con PowerShell 7 y una sesión de GitHub CLI. Acepta la licencia WiX antes de compilar e instalar ambos MSI para tu cuenta. [WiX 7](https://docs.firegiant.com/wix/osmf/)
 
 ```powershell
 Set-Location C:\MP

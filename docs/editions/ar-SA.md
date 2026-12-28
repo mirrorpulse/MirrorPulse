@@ -16,9 +16,9 @@ Set-Location C:\MP
 (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
 ```
 
-## 2 · .NET SDK + MSIX
+## 2 · .NET SDK + MSI
 
-ثبّت ذلك الإصدار لنظام Windows ARM64 وثبّت Windows SDK بأدوات حزم MSIX وحزمة تطوير تطبيقات Windows من Visual Studio Installer. أعد فتح PowerShell 7 وتحقق من تطابق الإصدارات. تنشئ الأوامر نسخة للعمل وتنسخ كل الصور.
+ثبّت إصدار ‎.NET SDK ARM64 المحدد وWindows SDK. أعد فتح PowerShell 7. اقرأ الترخيص ووافق عليه قبل البناء. [WiX 7](https://docs.firegiant.com/wix/osmf/) · `-AcceptWix7`
 
 ```powershell
 Set-Location C:\MP
@@ -42,15 +42,12 @@ notepad.exe artifacts\brand\Sample.props
 | اسم النافذة · `MirrorPulseEditionName` | `MirrorPulse` | `Sample Drive` |
 | الأمر بلا ‎.exe · `MirrorPulseEditionCommand` | `mp` | `sample-drive` |
 | موفر المستكشف · `MirrorPulseEditionProviderId` | `d194eacd-c38c-49df-a238-49871f9c8d1b` | `7e2494ee-f27a-44cd-a564-15dc2eee476e` |
-| هوية MSIX · `MirrorPulseEditionPackageName` | `0B72358D-6DC9-479D-8C28-F0232B42A0B3` | `MirrorPulse.SampleDrive` |
-| موضوع الشهادة · `MirrorPulseEditionPublisher` | `CN=AppPublisher` | `CN=AppPublisher` |
-| اسم الناشر · `MirrorPulseEditionPublisherName` | `AppPublisher` | `MirrorPulse Team` |
+| اسم الناشر · `MirrorPulseEditionPublisherName` | `MirrorPulse Team` | `MirrorPulse Team` |
 | مجلد الصور · `MirrorPulseEditionAssetsDirectory` | `src/MirrorPulse.App/Assets` | `EditionAssets` |
 | التنقل المباشر · `MirrorPulseEditionDirectAdapter` | `false` | `false` |
-| إصدار الحزمة · `MirrorPulseEditionPackageVersion` | `1.0.0.0` | `1.0.0.0 → 1.0.1.0` |
 | المحوّل المضمن · `MirrorPulseEditionDefaultAdapter` | `Local + WebDAV + SMB` | `0 → Local` |
 
-لعلامتك اختر معرفات وأمرًا وناشرًا خاصًا بك. أنشئ معرف الموفر مرة واحدة باستخدام `[guid]::NewGuid()` واحتفظ به عند التحديث. يستخدم المثال ناشرًا تجريبيًا. استبدل الصور التسع مع الحفاظ على الأسماء والتنسيقات والأبعاد. احفظ نسخة من الملف الأصلي.  ابدأ المعرف بحرف لاتيني صغير واستخدم حروفًا صغيرة وأرقامًا تفصل بين مجموعاتها شرطة واحدة بحد أقصى 48 محرفًا. تجنب القيمتين المحجوزتين `standard` و`mp`. يتكون اسم الحزمة من 3 إلى 50 حرفًا من ASCII أو أرقام أو نقاط أو شرطات. طابق Publisher مع موضوع الشهادة. الصفان الأخيران اختياريان. ضع الإصدار في PropertyGroup والمحوّل في ItemGroup وفق الدليل الهندسي. تتطلب الحزمة الثانية التنقل العادي. مرّر لأسفل لحفظ النموذج.
+اختر معرّفًا وأمرًا فريدين يبدأ كل منهما بحرف لاتيني صغير، واستخدم حروفًا صغيرة وأرقامًا وشرطات مفردة بين المجموعات بحد أقصى 48 محرفًا. أنشئ GUID مرة واحدة واحتفظ بالقيم الثلاث. أدخل اسم الناشر واستبدل الأيقونة. `[guid]::NewGuid()` · `EditionAssets\AppIcon.ico` · ⛔ `standard` / `mp`
 
 ## 4 · البناء دون تثبيت
 
@@ -63,9 +60,9 @@ pwsh ./eng/restore-adapter-sdk.ps1
 if ($LASTEXITCODE) { throw 'SDK restore' }
 dotnet restore MirrorPulse.sln --locked-mode @brand
 if ($LASTEXITCODE) { throw 'restore' }
-dotnet build src/MirrorPulse.App/MirrorPulse.App.csproj -c Release -r $rid --no-restore @brand
-if ($LASTEXITCODE) { throw 'build' }
-"OK $output"
+$msi = ./eng/build-msi.ps1 -Architecture $rid.Substring(4) -Destination "$output/installer" -Version 1.0.1 -BuildProperties $brand -AcceptWix7
+if (!(Test-Path $msi.FullName)) { throw 'MSI' }
+"OK $($msi.FullName)"
 ```
 
 تحقق من نجاح العملية في السطر الأخير. تبقى النتائج في مجلد العلامة. عند فشل الاستعادة افحص الشبكة وإصدار SDK. إذا فقدت أيقونة فأعد مجلد الصور كله. عند خطأ الهوية أعد الملف وغيّر حقلًا واحدًا في كل مرة. أبقِ فحوص التوقيع وقفل التبعيات مفعلة.
@@ -76,7 +73,7 @@ if ($LASTEXITCODE) { throw 'build' }
 
 [Installed edition coexistence](https://github.com/mirrorpulse/MirrorPulse/actions/workflows/edition-coexistence.yml) · `verify_signed_direct_local` / `verify_standard_first_use`
 
-ينشئ المشغّل شهادة مؤقتة لتوقيع التعليمات البرمجية باسم CN=AppPublisher ويثق بها على جهاز الاختبار ويبني حزمتَي MSIX ويثبتهما ويتحقق من استقلال الأسماء المستعارة والأيقونات والجذور. يحدّث الاختبار الأول الإصدارين ويزيل العادي ثم يعيد تثبيته مع فحص النشر المخصص. تزيل عملية التنظيف الحزم والشهادة. نزّل الملف المذكور وتأكد من أن كلا المؤشرين true وقارن الإصدارات. عند الفشل راجع phase وأصلح السبب ثم أعد التجربة على جهاز نظيف.
+تحقق من استقلال الأوامر والأيقونات والمجلدات. يجب أن تكون قيمة المؤشرين true. قارن الإصدارين بعد الترقية في الوضع المباشر وراجع المرحلة عند الفشل.
 
 `edition-coexistence-arm64/edition-coexistence.json` · `verified` · `cleanedUp` · `directLocal.upgrade` · `standardUpgrade`
 

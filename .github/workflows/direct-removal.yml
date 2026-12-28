@@ -10,6 +10,8 @@ on:
   push:
     branches: [develop]
     paths:
+      - eng/desktop.wxs
+      - eng/build-msi.ps1
       - .github/workflows/direct-removal.yml
       - eng/installed-direct-removal.ps1
       - eng/verify-edition-coexistence.ps1

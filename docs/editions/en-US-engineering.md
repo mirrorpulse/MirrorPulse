@@ -4,9 +4,9 @@
 
 [Build your first custom edition](en-US.md) · [Sample.props](Sample.props)
 
-Treat the profile as trusted build code. Review it before import. Keep identity, provider GUID, publisher and alias stable. Set a higher four-part package version for upgrades. Use separate output folders per edition and architecture. Build both targets by changing the runtime in the first-build commands. Verify a signed package on the corresponding architecture before distribution.
+Review profiles as build code. The provider GUID identifies the MSI upgrade chain. Increment the version and use a fresh output folder per architecture and build. `-Version X.Y.Z`
 
-`Directory.Build.props` → `src/MirrorPulse.App/MirrorPulse.EditionPackaging.targets` · `win-x64` / `win-arm64`
+`Directory.Build.props` → `eng/build-msi.ps1` → `eng/desktop.wxs` · `win-x64` / `win-arm64`
 
 ## MirrorPulseEditionDirectAdapter
 
@@ -19,9 +19,9 @@ For direct navigation, set the direct flag to true and insert this item group be
 </ItemGroup>
 ```
 
-## ARM64 · MSIX
+## ARM64 · MSI
 
-For a local installation exercise run the following from the repository root in an elevated PowerShell 7 on a disposable ARM64 machine only. Install GitHub CLI and sign in for public release downloads. Review the scripts before granting certificate trust. Use a clean checkout without user data. This exercises the checked-in profile. For a separate branded deliverable use your own signing identity, certificate store and reviewed profile.
+Run only on a clean disposable ARM64 machine with PowerShell 7 and authenticated GitHub CLI. Review the WiX license before building and installing both per-user MSIs. [WiX 7](https://docs.firegiant.com/wix/osmf/)
 
 ```powershell
 Set-Location C:\MP

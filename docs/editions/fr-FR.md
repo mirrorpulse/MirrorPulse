@@ -16,9 +16,9 @@ Set-Location C:\MP
 (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
 ```
 
-## 2 · .NET SDK + MSIX
+## 2 · .NET SDK + MSI
 
-Installez cette version pour Windows ARM64, le SDK Windows avec les outils MSIX et la charge de travail de développement d’applications Windows dans Visual Studio Installer. Rouvrez PowerShell 7 et vérifiez les versions avant de poursuivre. Ces commandes créent votre copie et dupliquent toutes les images.
+Installez le SDK .NET ARM64 indiqué et le SDK Windows. Rouvrez PowerShell 7. Lisez et acceptez la licence avant la compilation. [WiX 7](https://docs.firegiant.com/wix/osmf/) · `-AcceptWix7`
 
 ```powershell
 Set-Location C:\MP
@@ -42,15 +42,12 @@ Dans l’Explorateur, activez Affichage → Afficher → Extensions de noms de f
 | Nom de fenêtre · `MirrorPulseEditionName` | `MirrorPulse` | `Sample Drive` |
 | Commande sans .exe · `MirrorPulseEditionCommand` | `mp` | `sample-drive` |
 | Fournisseur de l’Explorateur · `MirrorPulseEditionProviderId` | `d194eacd-c38c-49df-a238-49871f9c8d1b` | `7e2494ee-f27a-44cd-a564-15dc2eee476e` |
-| Identité MSIX · `MirrorPulseEditionPackageName` | `0B72358D-6DC9-479D-8C28-F0232B42A0B3` | `MirrorPulse.SampleDrive` |
-| Sujet du certificat · `MirrorPulseEditionPublisher` | `CN=AppPublisher` | `CN=AppPublisher` |
-| Éditeur affiché · `MirrorPulseEditionPublisherName` | `AppPublisher` | `MirrorPulse Team` |
+| Éditeur affiché · `MirrorPulseEditionPublisherName` | `MirrorPulse Team` | `MirrorPulse Team` |
 | Dossier des images · `MirrorPulseEditionAssetsDirectory` | `src/MirrorPulse.App/Assets` | `EditionAssets` |
 | Navigation directe · `MirrorPulseEditionDirectAdapter` | `false` | `false` |
-| Version du paquet · `MirrorPulseEditionPackageVersion` | `1.0.0.0` | `1.0.0.0 → 1.0.1.0` |
 | Adapter intégré · `MirrorPulseEditionDefaultAdapter` | `Local + WebDAV + SMB` | `0 → Local` |
 
-Choisissez des identifiants, une commande et un éditeur propres à votre marque. Générez une seule fois l’identifiant du fournisseur avec `[guid]::NewGuid()` et conservez-le. L’exemple utilise un éditeur de test. Remplacez les neuf images en gardant noms, formats et dimensions. Sauvegardez le profil initial.  Commencez l’ID par une minuscule et utilisez des minuscules et chiffres en groupes séparés par un tiret, 48 caractères maximum. Réservez `standard` et `mp`. Pour le nom du paquet, utilisez 3 à 50 lettres ASCII, chiffres, points ou tirets. Publisher doit correspondre au sujet du certificat. Les deux dernières lignes sont facultatives. Placez la version dans PropertyGroup et l’Adapter dans ItemGroup selon le guide technique. Un second paquet exige la navigation normale. Faites défiler le formulaire pour enregistrer.
+Choisissez un identifiant et une commande uniques commençant par une minuscule, avec minuscules, chiffres et traits d’union simples internes (48 caractères maximum). Générez le GUID une fois. Conservez les trois valeurs. Indiquez l’éditeur et remplacez l’icône. `[guid]::NewGuid()` · `EditionAssets\AppIcon.ico` · ⛔ `standard` / `mp`
 
 ## 4 · Compiler sans installer
 
@@ -63,9 +60,9 @@ pwsh ./eng/restore-adapter-sdk.ps1
 if ($LASTEXITCODE) { throw 'SDK restore' }
 dotnet restore MirrorPulse.sln --locked-mode @brand
 if ($LASTEXITCODE) { throw 'restore' }
-dotnet build src/MirrorPulse.App/MirrorPulse.App.csproj -c Release -r $rid --no-restore @brand
-if ($LASTEXITCODE) { throw 'build' }
-"OK $output"
+$msi = ./eng/build-msi.ps1 -Architecture $rid.Substring(4) -Destination "$output/installer" -Version 1.0.1 -BuildProperties $brand -AcceptWix7
+if (!(Test-Path $msi.FullName)) { throw 'MSI' }
+"OK $($msi.FullName)"
 ```
 
 Vérifiez le succès à la dernière ligne. Les résultats restent dans le dossier de la marque. Si la restauration échoue, vérifiez le réseau et le SDK. Restaurez toutes les images en cas d’icône manquante. En cas d’erreur d’identité, restaurez le profil et changez un champ à la fois. Gardez les contrôles de signature et de verrouillage.
@@ -76,7 +73,7 @@ Utilisez un exécuteur Windows ARM64 hébergé vierge dans un dépôt fiable ave
 
 [Installed edition coexistence](https://github.com/mirrorpulse/MirrorPulse/actions/workflows/edition-coexistence.yml) · `verify_signed_direct_local` / `verify_standard_first_use`
 
-L’exécuteur crée un certificat temporaire de signature de code pour CN=AppPublisher, l’approuve sur la machine de test, compile et installe les deux MSIX et vérifie les alias, icônes et racines distincts. Le premier essai met à jour les éditions, retire puis réinstalle l’édition standard et surveille le déploiement personnalisé. Le nettoyage retire les paquets et le certificat. Téléchargez l’artefact indiqué, vérifiez les deux indicateurs true et comparez les versions. En cas d’échec, consultez phase et recommencez après correction sur une machine vierge.
+Vérifiez les commandes, icônes et dossiers distincts. Les deux indicateurs doivent valoir true. Comparez les versions après la mise à niveau directe. En cas d’échec consultez la phase.
 
 `edition-coexistence-arm64/edition-coexistence.json` · `verified` · `cleanedUp` · `directLocal.upgrade` · `standardUpgrade`
 

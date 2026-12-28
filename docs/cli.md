@@ -1,6 +1,6 @@
 # MirrorPulse CLI
 
-The Windows package exposes `mp` as an app execution alias. Open PowerShell and
+The MSI adds `mp` to your user PATH. Open a new PowerShell window and
 run `mp --help`. Use the package that matches your system architecture. See
 [Windows support](windows-support.md) and [capabilities and limits](cli-capabilities.md).
 
@@ -249,8 +249,7 @@ lifecycle and automatically registers again on startup.
 
 ### Namespace recovery
 
-Use an in-place upgrade to retain deployments. Uninstalling the MSIX can remove
-the deployment catalog while leaving folders on disk. A fresh installation
+Before first use choose a folder in the app or run `mp host start --sync-root "D:\My files"` with an empty local NTFS folder. Reconnect the original drive if unavailable. Prepare for removal in Settings before uninstalling. The MSI retains the catalog and user files. A fresh installation
 refuses to adopt unknown folders in the sync root. Keep the original data and
 contact support before changing any retained folders or registration.
 
