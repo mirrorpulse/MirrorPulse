@@ -1177,13 +1177,18 @@ try {
     }
 
     $evidence.phase = 'Concurrent application activation'
-    Show-EditionWindow $standard
     Show-EditionWindow $custom
+    Show-EditionWindow $standard
     Assert-EditionProcess $custom $custom.WindowId 'MirrorPulse.App.exe'
     Assert-EditionProcess $standard $standard.WindowId 'MirrorPulse.App.exe'
     if ($standard.WindowId -eq $custom.WindowId) { throw 'Both application activations returned the same process.' }
     $evidence.concurrentApps = $true
     if (!$directPackage -and !$VerifyInstalledAuthorization) {
+        # A foreground custom window can own keyboard focus even when UIA
+        # successfully navigates the other edition in the background.
+        $evidence.phase = 'Return the custom window to the tray before keyboard input'
+        Hide-EditionWindow $custom $custom.WindowId
+        Show-EditionWindow $standard
         $evidence.phase = 'Observe an installed WinUI operation from the CLI'
         $homeStatus = Invoke-EditionCli $standard @('--no-start','status')
         $expectedCounts = @($homeStatus.pendingUploads,$homeStatus.pendingRemoteConflicts,$homeStatus.pendingUploadConflicts)
@@ -1210,6 +1215,7 @@ try {
         $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state
             dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
             emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel }
+        Show-EditionWindow $custom
     }
 
     if ($StandardAdapterBundleDirectory) {

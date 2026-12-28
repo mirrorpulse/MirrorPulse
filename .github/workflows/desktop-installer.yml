@@ -1,6 +1,11 @@
 name: Desktop installer
 on:
   workflow_dispatch:
+    inputs:
+      native_only:
+        description: Run the full native Cloud Files suite on fresh x64 and ARM64 machines
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/desktop-installer.yml
@@ -27,8 +32,10 @@ permissions:
   contents: read
 jobs:
   coexistence:
+    if: ${{ !inputs.native_only }}
     uses: ./.github/workflows/edition-coexistence.yml
   desktop:
+    if: ${{ !inputs.native_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -74,3 +81,45 @@ jobs:
             [xml]$report = Get-Content artifacts/worker.trx -Raw
             if ($report.TestRun.ResultSummary.Counters.passed -ne '1' -or $report.TestRun.ResultSummary.Counters.total -ne '1') { throw 'Signed x64 Worker missing' }
           }
+
+  native:
+    if: github.event_name == 'workflow_dispatch' && inputs.native_only
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: Arm64, os: windows-11-arm }
+          - { arch: X64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - name: Build the native test boundary
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          ./eng/restore-adapter-sdk.ps1
+          dotnet restore tests/MirrorPulse.CloudFiles.CfSharp.Tests --locked-mode
+          if ($LASTEXITCODE) { throw 'Native restore failed.' }
+          dotnet build tests/MirrorPulse.CloudFiles.CfSharp.Tests -c Release --no-restore
+      - name: Run the complete native gate
+        env:
+          MIRRORPULSE_NAMESPACE_TEST_ARCHITECTURE: ${{ matrix.arch }}
+        run: |
+          ./eng/prepare-native-ci-volume.ps1
+          ./eng/verify-native.ps1
+      - name: Preserve original test results and executing inputs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: desktop-native-${{ matrix.arch }}
+          path: |
+            artifacts/test-results/native/**
+            artifacts/test-results/native-originals/**
+          if-no-files-found: error
