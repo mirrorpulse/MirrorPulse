@@ -5,7 +5,10 @@ function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSe
     $db = $installer.OpenDatabase($Destination, 1)
     function Invoke-Statement([string]$Sql) {
         $view = $db.OpenView($Sql)
-        try { $view.Execute() } finally { $view.Close() }
+        try { $view.Execute() } finally {
+            $view.Close()
+            $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+        }
     }
     try {
         if ($Mode -eq 'capacity') {
@@ -23,6 +26,7 @@ function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSe
         $db.Commit()
     } finally {
         $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($db)
+        $null = [Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
     }
 }
 
@@ -46,6 +50,7 @@ function Assert-InstallerFailures {
             $lock = [IO.File]::Open($copy, 'Open', 'Read', 'None')
         } else {
             New-FailurePackage $original $copy $mode
+            [IO.File]::Open($copy, 'Open', 'Read', 'None').Dispose()
         }
         try {
             $attempt = Start-Process msiexec.exe -ArgumentList "/i `"$copy`" /qn /norestart /L*v `"$log`"" -Wait -PassThru
