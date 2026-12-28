@@ -37,6 +37,7 @@ $view.Execute()
 $conditions = @(while ($row = $view.Fetch()) { $row.GetType().InvokeMember('StringData', 'GetProperty', $null, $row, @(1)) })
 if (!$conditions.Count) { throw 'No launch conditions' }
 Set-TestProperty 'Installed' ''
+Set-TestProperty 'ALLUSERS' ''
 Set-TestProperty 'VersionNT64' '603'
 Set-TestProperty 'MsiNTProductType' '1'
 foreach ($machine in 'ARM64','AMD64','') {
@@ -61,6 +62,11 @@ Set-TestProperty 'DETECTEDBUILD' '26100'
 Set-TestProperty 'NATIVEMACHINE' (@{arm64='ARM64';x64='AMD64'}[$Architecture])
 if (!($conditions | Where-Object { $session.EvaluateCondition($_) -eq 0 })) { throw 'Server accepted.' }
 Set-TestProperty 'MsiNTProductType' '1'
+foreach ($scope in '1','2') {
+    Set-TestProperty 'ALLUSERS' $scope
+    if (!($conditions | Where-Object { $session.EvaluateCondition($_) -eq 0 })) { throw "Machine scope $scope accepted." }
+}
+Set-TestProperty 'ALLUSERS' ''
 Set-TestProperty 'WIX_DOWNGRADE_DETECTED' '{00000000-0000-0000-0000-000000000001}'
 if (!($conditions | Where-Object { $session.EvaluateCondition($_) -eq 0 })) { throw 'Downgrade accepted.' }
 $locales = [ordered]@{En='1033'; Zh='2052'; Fr='1036'; Es='3082'; Ru='1049'; Ar='1025'}
@@ -75,7 +81,7 @@ foreach ($locale in $locales.Keys) {
             if ($suffix -ne $locale -or $session.DoAction($select) -ne 1) { throw "Wrong language selected: $suffix" }
         }
     }
-    foreach ($field in 'NativeRequired','DesktopRequired','NewerInstalled','PrepareRemoval') {
+    foreach ($field in 'CurrentUserOnly','NativeRequired','DesktopRequired','NewerInstalled','PrepareRemoval') {
         if ($locale -ne 'En') {
             $assign = "$field$locale"
             if ($actions[$assign] -le $actions["SetLanguage$locale"] -or $actions[$assign] -ge $actions.LaunchConditions -or
@@ -88,4 +94,4 @@ foreach ($locale in $locales.Keys) {
         $labels[$message] = $true
     }
 }
-Write-Host "Verified server and downgrade refusal and $($labels.Count) installer messages in six languages."
+Write-Host "Verified current-user scope, server and downgrade refusal and $($labels.Count) installer messages in six languages."

@@ -25,6 +25,11 @@ if ($Child) {
     . ./desktop-lifecycle.ps1
     Write-Output 'Standard user, new profile'
     $priorPath=[Environment]::GetEnvironmentVariable('Path','User')
+    $machine = Start-Process msiexec.exe -ArgumentList '/i artifacts\desktop.msi ALLUSERS=1 /qn /norestart' -Wait -PassThru
+    if (!$machine.ExitCode -or [DesktopMsi]::Version() -or (Test-Path $install)) {
+        throw 'The installer accepted a machine-wide override.'
+    }
+    Write-Host "Machine-wide override refused with exit $($machine.ExitCode)"
     Invoke-MsiTransaction i desktop '1.0.0-preview.1'
     $cli = Join-Path $install 'mp.exe'
     $settings = (& $cli --json update status | ConvertFrom-Json).data
