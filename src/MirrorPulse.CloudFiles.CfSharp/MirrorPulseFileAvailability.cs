@@ -99,6 +99,10 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
             }
         }).ConfigureAwait(false), cancellationToken);
 
+    // A reader can retain its oplock briefly after first hydration. Bound the
+    // total backoff to 1.85 seconds and revalidate before every native call.
+    private static readonly int[] ReleaseRetryDelaysMs = [100, 250, 500, 1000];
+
     internal static async ValueTask<T> ApplyWithOplockRetryAsync<T>(bool pin, Func<ValueTask> validate, Func<ValueTask<T>> apply)
     {
         const int CannotBreakOplock = unchecked((int)0x80070322);
@@ -109,10 +113,10 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
             {
                 return await apply().ConfigureAwait(false);
             }
-            catch (Exception error) when (!pin && attempt < 2 && error.HResult == CannotBreakOplock &&
+            catch (Exception error) when (!pin && attempt < ReleaseRetryDelaysMs.Length && error.HResult == CannotBreakOplock &&
                 error is not CloudAvailabilityTransitionException { PartialResult.ContentStateApplied: true })
             {
-                await Task.Delay(attempt == 0 ? 100 : 250).ConfigureAwait(false);
+                await Task.Delay(ReleaseRetryDelaysMs[attempt]).ConfigureAwait(false);
             }
         }
     }

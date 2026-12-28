@@ -10,8 +10,10 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseAvailabilityPinBridgeTests
 {
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(3)]
     [SupportedOSPlatform("windows10.0.26100")]
-    public async Task ReleaseRechecksEvidenceBeforeRetryingAnOplockFailure()
+    public async Task ReleaseRechecksEvidenceBeforeRetryingAnOplockFailure(int busyCalls)
     {
         var checks = 0;
         var calls = 0;
@@ -20,31 +22,33 @@ public sealed class MirrorPulseAvailabilityPinBridgeTests
             () =>
             {
                 Assert.AreEqual(++calls, checks);
-                return calls == 1 ? ValueTask.FromException<int>(new IOException("busy", unchecked((int)0x80070322))) :
+                return calls <= busyCalls ? ValueTask.FromException<int>(new IOException("busy", unchecked((int)0x80070322))) :
                     ValueTask.FromResult(42);
             });
         Assert.AreEqual(42, result);
-        Assert.AreEqual(2, calls);
+        Assert.AreEqual(busyCalls + 1, calls);
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(3)]
     [SupportedOSPlatform("windows10.0.26100")]
-    public async Task NewEvidenceStopsReleaseBeforeSecondWrite()
+    public async Task NewEvidenceStopsReleaseBeforeAnotherWrite(int validAttempts)
     {
         var calls = 0;
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
             MirrorPulseFileAvailability.ApplyWithOplockRetryAsync(false,
-                () => calls == 0 ? ValueTask.CompletedTask : throw new InvalidOperationException("changed"),
+                () => calls < validAttempts ? ValueTask.CompletedTask : throw new InvalidOperationException("changed"),
                 () =>
                 {
                     calls++;
                     return ValueTask.FromException<int>(new IOException("busy", unchecked((int)0x80070322)));
                 }).AsTask());
-        Assert.AreEqual(1, calls);
+        Assert.AreEqual(validAttempts, calls);
     }
 
     [TestMethod]
-    [DataRow(false, 802, 3)]
+    [DataRow(false, 802, 5)]
     [DataRow(true, 802, 1)]
     [DataRow(false, 5, 1)]
     [SupportedOSPlatform("windows10.0.26100")]
