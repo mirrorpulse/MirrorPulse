@@ -23,8 +23,10 @@ function Set-TestProperty([string]$Name, [string]$Value) {
 $sequence = $database.OpenView('SELECT * FROM `InstallExecuteSequence`')
 $sequence.Execute()
 $actions = @{}
+$guards = @{}
 while ($entry = $sequence.Fetch()) {
     $action = $entry.GetType().InvokeMember('StringData', 'GetProperty', $null, $entry, @(1))
+    $guards[$action] = $entry.GetType().InvokeMember('StringData', 'GetProperty', $null, $entry, @(2))
     $actions[$action] = $entry.GetType().InvokeMember('IntegerData', 'GetProperty', $null, $entry, @(3))
 }
 if ($actions.RemoveExistingProducts -le $actions.InstallInitialize -or $actions.RemoveExistingProducts -ge $actions.InstallFiles) {
@@ -36,6 +38,7 @@ $conditions = @(while ($row = $view.Fetch()) { $row.GetType().InvokeMember('Stri
 if (!$conditions.Count) { throw 'No launch conditions' }
 Set-TestProperty 'Installed' ''
 Set-TestProperty 'VersionNT64' '603'
+Set-TestProperty 'MsiNTProductType' '1'
 foreach ($machine in 'ARM64','AMD64','') {
     foreach ($build in '26099','26100','26200','') {
         Set-TestProperty 'NATIVEMACHINE' $machine
@@ -51,3 +54,38 @@ foreach ($machine in 'ARM64','AMD64','') {
     }
 }
 Write-Host "Verified release order, build floor and native $Architecture launch conditions."
+
+# Use the actual property-setting actions from the MSI, never run the install sequence.
+Set-TestProperty 'MsiNTProductType' '3'
+Set-TestProperty 'DETECTEDBUILD' '26100'
+Set-TestProperty 'NATIVEMACHINE' (@{arm64='ARM64';x64='AMD64'}[$Architecture])
+if (!($conditions | Where-Object { $session.EvaluateCondition($_) -eq 0 })) { throw 'Server accepted.' }
+Set-TestProperty 'MsiNTProductType' '1'
+Set-TestProperty 'WIX_DOWNGRADE_DETECTED' '{00000000-0000-0000-0000-000000000001}'
+if (!($conditions | Where-Object { $session.EvaluateCondition($_) -eq 0 })) { throw 'Downgrade accepted.' }
+$locales = [ordered]@{En='1033'; Zh='2052'; Fr='1036'; Es='3082'; Ru='1049'; Ar='1025'}
+$labels = @{}
+foreach ($locale in $locales.Keys) {
+    Set-TestProperty 'UserLanguageID' $locales[$locale]
+    foreach ($suffix in $locales.Keys | Where-Object { $_ -ne 'En' }) {
+        Set-TestProperty "Language$suffix" ''
+        $select = "SetLanguage$suffix"
+        if (!$guards[$select] -or $actions[$select] -ge $actions.LaunchConditions) { throw "Missing selector $select." }
+        if ($session.EvaluateCondition($guards[$select]) -eq 1) {
+            if ($suffix -ne $locale -or $session.DoAction($select) -ne 1) { throw "Wrong language selected: $suffix" }
+        }
+    }
+    foreach ($field in 'NativeRequired','DesktopRequired','NewerInstalled','PrepareRemoval') {
+        if ($locale -ne 'En') {
+            $assign = "$field$locale"
+            if ($actions[$assign] -le $actions["SetLanguage$locale"] -or $actions[$assign] -ge $actions.LaunchConditions -or
+                $session.EvaluateCondition($guards[$assign]) -ne 1 -or $session.DoAction($assign) -ne 1) {
+                throw "Missing or unordered message $assign"
+            }
+        }
+        $message = $session.GetType().InvokeMember('Property', 'GetProperty', $null, $session, @($field))
+        if (!$message -or $message -match '[?\uFFFD]' -or $labels.ContainsKey($message)) { throw "Missing or duplicate $locale $field" }
+        $labels[$message] = $true
+    }
+}
+Write-Host "Verified server and downgrade refusal and $($labels.Count) installer messages in six languages."

@@ -2,7 +2,36 @@
   <Package Name="$(Name)" Manufacturer="$(Publisher)" Version="$(Version)"
            Scope="perUser" UpgradeCode="$(Provider)">
     <MediaTemplate EmbedCab="yes" />
-    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="[NewerInstalled]" />
+    <Property Id="NativeRequired" Value="Choose the installer matching your Windows architecture." />
+    <Property Id="DesktopRequired" Value="Windows 11 version 24H2 or later is required." />
+    <Property Id="NewerInstalled" Value="A newer version is already installed." />
+    <Property Id="PrepareRemoval" Value="Prepare to uninstall in Settings, then try again." />
+    <SetProperty Id="LanguageZh" Value="1" Before="AppSearch" Sequence="both" Condition="UserLanguageID = 2052 OR UserLanguageID = 4100" />
+    <SetProperty Id="NativeRequired" Action="NativeRequiredZh" Before="LaunchConditions" Sequence="both" Condition="LanguageZh" Value="请选择与 Windows 处理器架构匹配的安装包。" />
+    <SetProperty Id="DesktopRequired" Action="DesktopRequiredZh" Before="LaunchConditions" Sequence="both" Condition="LanguageZh" Value="需要 Windows 11 24H2 或更高版本。" />
+    <SetProperty Id="NewerInstalled" Action="NewerInstalledZh" Before="LaunchConditions" Sequence="both" Condition="LanguageZh" Value="已安装较新版本，无法降级。" />
+    <SetProperty Id="PrepareRemoval" Action="PrepareRemovalZh" Before="LaunchConditions" Sequence="both" Condition="LanguageZh" Value="请先在设置中准备卸载，然后重试。" />
+    <SetProperty Id="LanguageFr" Value="1" Before="AppSearch" Sequence="both" Condition="UserLanguageID = 1036 OR UserLanguageID = 3084 OR UserLanguageID = 2060 OR UserLanguageID = 4108" />
+    <SetProperty Id="NativeRequired" Action="NativeRequiredFr" Before="LaunchConditions" Sequence="both" Condition="LanguageFr" Value="Choisissez le programme adapté à votre processeur." />
+    <SetProperty Id="DesktopRequired" Action="DesktopRequiredFr" Before="LaunchConditions" Sequence="both" Condition="LanguageFr" Value="Windows 11 version 24H2 ou ultérieure est requis." />
+    <SetProperty Id="NewerInstalled" Action="NewerInstalledFr" Before="LaunchConditions" Sequence="both" Condition="LanguageFr" Value="Une version plus récente est déjà installée." />
+    <SetProperty Id="PrepareRemoval" Action="PrepareRemovalFr" Before="LaunchConditions" Sequence="both" Condition="LanguageFr" Value="Préparez la désinstallation dans les paramètres et réessayez." />
+    <SetProperty Id="LanguageEs" Value="1" Before="AppSearch" Sequence="both" Condition="UserLanguageID = 3082 OR UserLanguageID = 1034 OR UserLanguageID = 2058 OR UserLanguageID = 11274" />
+    <SetProperty Id="NativeRequired" Action="NativeRequiredEs" Before="LaunchConditions" Sequence="both" Condition="LanguageEs" Value="Elige el instalador para la arquitectura de tu equipo." />
+    <SetProperty Id="DesktopRequired" Action="DesktopRequiredEs" Before="LaunchConditions" Sequence="both" Condition="LanguageEs" Value="Se necesita Windows 11 24H2 o posterior." />
+    <SetProperty Id="NewerInstalled" Action="NewerInstalledEs" Before="LaunchConditions" Sequence="both" Condition="LanguageEs" Value="Ya hay una versión más reciente instalada." />
+    <SetProperty Id="PrepareRemoval" Action="PrepareRemovalEs" Before="LaunchConditions" Sequence="both" Condition="LanguageEs" Value="Prepara la desinstalación en Configuración y vuelve a intentarlo." />
+    <SetProperty Id="LanguageRu" Value="1" Before="AppSearch" Sequence="both" Condition="UserLanguageID = 1049" />
+    <SetProperty Id="NativeRequired" Action="NativeRequiredRu" Before="LaunchConditions" Sequence="both" Condition="LanguageRu" Value="Выберите установщик для архитектуры вашего компьютера." />
+    <SetProperty Id="DesktopRequired" Action="DesktopRequiredRu" Before="LaunchConditions" Sequence="both" Condition="LanguageRu" Value="Требуется Windows 11 версии 24H2 или новее." />
+    <SetProperty Id="NewerInstalled" Action="NewerInstalledRu" Before="LaunchConditions" Sequence="both" Condition="LanguageRu" Value="Уже установлена более новая версия." />
+    <SetProperty Id="PrepareRemoval" Action="PrepareRemovalRu" Before="LaunchConditions" Sequence="both" Condition="LanguageRu" Value="Подготовьте удаление в настройках и повторите попытку." />
+    <SetProperty Id="LanguageAr" Value="1" Before="AppSearch" Sequence="both" Condition="UserLanguageID = 1025 OR UserLanguageID = 2049 OR UserLanguageID = 3073 OR UserLanguageID = 4097 OR UserLanguageID = 5121 OR UserLanguageID = 6145 OR UserLanguageID = 7169 OR UserLanguageID = 8193 OR UserLanguageID = 9217 OR UserLanguageID = 10241 OR UserLanguageID = 11265 OR UserLanguageID = 12289 OR UserLanguageID = 13313 OR UserLanguageID = 14337 OR UserLanguageID = 15361 OR UserLanguageID = 16385" />
+    <SetProperty Id="NativeRequired" Action="NativeRequiredAr" Before="LaunchConditions" Sequence="both" Condition="LanguageAr" Value="اختر برنامج التثبيت المناسب لمعالج جهازك." />
+    <SetProperty Id="DesktopRequired" Action="DesktopRequiredAr" Before="LaunchConditions" Sequence="both" Condition="LanguageAr" Value="يلزم Windows 11 إصدار 24H2 أو أحدث." />
+    <SetProperty Id="NewerInstalled" Action="NewerInstalledAr" Before="LaunchConditions" Sequence="both" Condition="LanguageAr" Value="هناك إصدار أحدث مثبّت بالفعل." />
+    <SetProperty Id="PrepareRemoval" Action="PrepareRemovalAr" Before="LaunchConditions" Sequence="both" Condition="LanguageAr" Value="حضّر لإلغاء التثبيت في الإعدادات ثم أعد المحاولة." />
     <Property Id="DETECTEDBUILD">
       <RegistrySearch Id="ReadWindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
@@ -12,9 +41,9 @@
                       Name="PROCESSOR_ARCHITECTURE" Type="raw" Bitness="always64" />
     </Property>
     <Launch Condition="Installed OR NATIVEMACHINE = &quot;$(NativeMachine)&quot;"
-            Message="Choose the installer matching your Windows architecture." />
-    <Launch Condition="Installed OR (VersionNT64 AND DETECTEDBUILD &gt;= 26100)"
-            Message="Windows 11 version 24H2 or later is required." />
+            Message="[NativeRequired]" />
+    <Launch Condition="Installed OR (VersionNT64 AND MsiNTProductType = 1 AND DETECTEDBUILD &gt;= 26100)"
+            Message="[DesktopRequired]" />
     <Icon Id="Edition.ico" SourceFile="$(Payload)\Assets\AppIcon.ico" />
     <Property Id="ARPPRODUCTICON" Value="Edition.ico" />
     <StandardDirectory Id="LocalAppDataFolder">
@@ -25,6 +54,9 @@
     <StandardDirectory Id="ProgramMenuFolder" />
     <CustomAction Id="RequireDisconnectedEdition" Directory="EditionDir" Execute="immediate" Return="check"
                   ExeCommand="&quot;[EditionDir]host\MirrorPulse.Host.exe&quot; --verify-removal" />
+    <UI>
+      <Error Id="1722" Message="[PrepareRemoval]" />
+    </UI>
     <InstallExecuteSequence>
       <!-- Check the single feature after costing, before Restart Manager can
            stop a live Host. REMOVE alone can still be unset at this point. -->

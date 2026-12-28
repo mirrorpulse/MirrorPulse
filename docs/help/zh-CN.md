@@ -63,3 +63,18 @@ $LASTEXITCODE
 ## 更新与隐私
 
 应用运行时默认每 24 小时最多检查一次公开的 GitHub Releases，失败也计入。GitHub 会收到 IP 地址及标明仓库和应用的请求。检查不会发送文件名、凭据或同步数据。在“关于”中关闭，或运行 `mp update disable`。用 `mp update check` 手动重查。预览版接收预览和正式版，正式版只接收正式版。请打开发行页，自行下载适合处理器的 MSI。保持 Windows 防护开启。若文件未签名，先核对来源及公开的 SHA-256，再决定是否运行。
+
+## 修复、恢复和彻底清理
+
+安装损坏时先退出并停止同步。用原账户重新打开同一 MSI 并选择修复，或将 `msiexec /fa "C:\Path\MirrorPulse.msi"` 中的路径换成实际路径后运行。升级失败后先核对 `mp --version` 和文件，再重试。不要用旧版打开新版目录库。
+
+旧测试版 MSIX 需单独迁移。处理完所有待同步项，另存全部文件，包括仅在线内容。断开后核对备份再卸载旧版。安装 MSI 后选空目录并逐一重新授权。不要复制运行中的数据库，也不要假设可以原地转换。
+
+退役部署留下非空文件夹时，请保留原目录和磁盘。重新连接来源，另做备份并逐项比对。不要清空目录或强行按空根注销。仍有占位符或待同步更改时保留安装，联系支持人员恢复原部署。
+
+卸载默认保留配置和受保护的凭据以便重装。只有在确实要彻底清理、已核实断开并完成卸载后，才备份私有状态，手动选中下方对应版型的目录和当前用户注册表项。再次核实身份后再决定是否删除。保留同步目录和来源。无法确认时请保留两项。
+
+| 版型 | 数据 | 注册表 |
+|---|---|---|
+| `standard` | `%LOCALAPPDATA%\MirrorPulse` | `HKCU\Software\MirrorPulse\Editions\standard` |
+| `sample-drive` | `%LOCALAPPDATA%\MirrorPulse.sample-drive` | `HKCU\Software\MirrorPulse\Editions\sample-drive` |

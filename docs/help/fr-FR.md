@@ -77,3 +77,18 @@ Reconnectez les sources, terminez les opérations et fermez les éditeurs. Dans 
 ## Mises à jour et confidentialité
 
 Lorsque l’application fonctionne, elle consulte les versions publiques sur GitHub au plus une fois par période de 24 heures, échecs compris. GitHub reçoit votre adresse IP et une requête identifiant le dépôt et l’application. Aucun nom de fichier, identifiant ou contenu synchronisé n’est envoyé. Désactivez cette option dans À propos ou avec `mp update disable`. Lancez `mp update check` pour vérifier manuellement. La préversion accepte les versions stables et les préversions. Le canal stable accepte uniquement les versions stables. Téléchargez le MSI adapté au processeur depuis la page de la version. Gardez les protections Windows actives. Si le fichier est non signé, vérifiez la source et le SHA-256 publié avant de décider de l’exécuter.
+
+## Réparation, récupération et suppression définitive
+
+Quittez et arrêtez la synchronisation. Rouvrez le même MSI avec le même compte et choisissez Réparer ou adaptez le chemin dans `msiexec /fa "C:\Path\MirrorPulse.msi"`. Après un échec, vérifiez `mp --version` et vos fichiers avant de réessayer. Évitez toute rétrogradation du catalogue.
+
+Pour migrer un ancien test MSIX, terminez les transferts, sauvegardez tous les fichiers, même ceux en ligne, déconnectez puis vérifiez les copies avant de désinstaller. Avec le MSI, choisissez un dossier vide et renouvelez les autorisations. Ne copiez jamais une base active. La conversion sur place n’est pas automatique.
+
+Si un déploiement retiré laisse un dossier non vide, conservez le dossier et le disque. Reconnectez la source et comparez une sauvegarde distincte. Ne videz pas le dossier et ne forcez pas le retrait de la racine. S’il reste des espaces réservés ou des modifications en attente, gardez l’application et contactez le support.
+
+La désinstallation conserve les paramètres et les identifiants protégés. Pour un nettoyage définitif, après déconnexion vérifiée et désinstallation, sauvegardez les données privées et sélectionnez explicitement le dossier et la clé du registre de cette seule édition. Vérifiez avant de supprimer. Gardez le dossier synchronisé et la source. En cas de doute, conservez les paramètres.
+
+| Édition | Données | Registre |
+|---|---|---|
+| `standard` | `%LOCALAPPDATA%\MirrorPulse` | `HKCU\Software\MirrorPulse\Editions\standard` |
+| `sample-drive` | `%LOCALAPPDATA%\MirrorPulse.sample-drive` | `HKCU\Software\MirrorPulse\Editions\sample-drive` |
