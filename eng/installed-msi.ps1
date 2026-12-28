@@ -1,3 +1,5 @@
+. (Join-Path $PSScriptRoot desktop-version.ps1)
+
 function Invoke-InstallerTransaction([string]$Action, [string]$Target) {
     $log = Join-Path $scratch ("msi-" + [guid]::NewGuid().ToString("N") + ".log")
     $process = Start-Process msiexec.exe -ArgumentList "/$Action ""$Target"" /qn /norestart /L*v ""$log""" -Wait -PassThru
@@ -16,7 +18,8 @@ function Get-InstalledEdition($Edition) {
         throw 'Unexpected installed application path or MSI product code.'
     }
     $version = [Reflection.AssemblyName]::GetAssemblyName("$location\MirrorPulse.App.dll").Version
-    if ($version.ToString(3) -ne $registration.Version) { throw 'Installed binaries disagree with MSI registration.' }
+    $semantic = [Diagnostics.FileVersionInfo]::GetVersionInfo("$location\MirrorPulse.App.dll").ProductVersion.Split('+')[0]
+    if ((ConvertTo-DesktopMsiVersion $semantic) -ne $registration.Version -or $version.ToString(3) -ne $semantic.Split('-')[0]) { throw 'Installed binaries disagree with MSI registration.' }
     $stream = [IO.File]::OpenRead($registration.App)
     try {
         $reader = [IO.BinaryReader]::new($stream)
@@ -36,5 +39,5 @@ function Build-EditionPackage([string]$PackageDirectory, [string[]]$Overrides) {
         if ($item -match '^-p:MirrorPulseEditionPackageVersion=(.*)$') { $version = [version]$Matches[1] }
         else { $item }
     })
-    & (Join-Path $PSScriptRoot 'build-msi.ps1') -Destination $PackageDirectory -Version $version -Architecture $architecture.ToLowerInvariant() -BuildProperties $properties -AcceptWix7
+    & (Join-Path $PSScriptRoot 'build-msi.ps1') -Destination $PackageDirectory -Version $version.ToString(3) -Architecture $architecture.ToLowerInvariant() -BuildProperties $properties -AcceptWix7
 }

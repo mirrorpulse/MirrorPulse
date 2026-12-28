@@ -47,7 +47,7 @@ $minima = @($app.SelectNodes("//TargetPlatformMinVersion"))
 $launch = $manifest.Wix.Package.Launch.Condition
 $policy = Get-Content -LiteralPath (Join-Path $repositoryRoot "src/MirrorPulse.Core/Configuration/MirrorPulsePlatform.cs") -Raw
 if ($minima.Count -ne 1 -or $minima[0].InnerText -ne $minimum -or
-    $launch -notmatch 'DETECTEDBUILD >= 26100' -or $manifest.Wix.Package.Scope -ne 'perUser' -or
+    !($launch -match 'DETECTEDBUILD >= 26100') -or $manifest.Wix.Package.Scope -ne 'perUser' -or
     $policy -notmatch ('MinimumVersion\s*=\s*"' + [regex]::Escape($minimum) + '"')) {
     throw "Product runtime and desktop MSI minimum must agree on Windows 11 24H2 ($minimum)."
 }

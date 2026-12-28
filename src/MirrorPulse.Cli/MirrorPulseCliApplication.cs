@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Reflection;
+using MirrorPulse.Core;
 using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core.Localization;
@@ -11,8 +11,7 @@ namespace MirrorPulse.Cli;
 /// </summary>
 public sealed class MirrorPulseCliApplication
 {
-    public static string ProductVersion =>
-        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+    public static string ProductVersion => ProductInfo.ReleaseVersion;
 
     internal static string CommandName => typeof(MirrorPulseCliApplication).Assembly.GetName().Name ?? "mp";
 

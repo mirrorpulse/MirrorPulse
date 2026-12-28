@@ -2,16 +2,17 @@
 param(
     [Parameter(Mandatory)][ValidateSet('arm64','x64')][string]$Architecture,
     [Parameter(Mandatory)][string]$Destination,
-    [Parameter(Mandatory)][version]$Version,
+    [Parameter(Mandatory)][string]$Version,
     [string[]]$BuildProperties = @(),
     [switch]$AcceptWix7
 )
 $ErrorActionPreference = 'Stop'
 if (!$AcceptWix7) { throw 'Review the WiX v7 license before building. Use -AcceptWix7 only if accepted.' }
-if ($Version.Major -gt 255 -or $Version.Minor -gt 255 -or $Version.Build -lt 0 -or $Version.Build -gt 65535 -or $Version.Revision -gt 0) {
-    throw 'MSI requires three version fields in the ranges 0..255, 0..255 and 0..65535.'
-}
-$release = $Version.ToString(3)
+. (Join-Path $PSScriptRoot desktop-version.ps1)
+$release = $Version
+$msiVersion = ConvertTo-DesktopMsiVersion $release
+$Architecture = $Architecture.ToLowerInvariant()
+$nativeMachine = if ($Architecture -eq 'arm64') { 'ARM64' } else { 'AMD64' }
 $destination = [IO.Path]::GetFullPath($Destination)
 $payload = Join-Path $destination payload
 if (Test-Path $payload) { throw 'Use a fresh staging directory for each edition and version.' }
@@ -60,6 +61,6 @@ if (!(Test-Path $wix)) {
 $msi = Join-Path $destination "$prefix-$release-$Architecture.msi"
 Invoke-DesktopBuild $wix @('build','-acceptEula','wix7','-arch',$Architecture,
     '-d',"Payload=$payload",'-d',"Provider=$provider",'-d',"Edition=$id",'-d',"Prefix=$prefix",
-    '-d',"Publisher=$publisher",'-d',"Name=$name",'-d',"Version=$release",
+    '-d',"Publisher=$publisher",'-d',"Name=$name",'-d',"Version=$msiVersion",'-d',"NativeMachine=$nativeMachine",
     (Join-Path $PSScriptRoot desktop.wxs),'-o',$msi)
 Get-Item -LiteralPath $msi

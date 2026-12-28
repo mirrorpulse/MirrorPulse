@@ -7,6 +7,12 @@
       <RegistrySearch Id="ReadWindowsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Bitness="always64" />
     </Property>
+    <Property Id="NATIVEMACHINE">
+      <RegistrySearch Id="ReadNativeMachine" Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+                      Name="PROCESSOR_ARCHITECTURE" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR NATIVEMACHINE = &quot;$(NativeMachine)&quot;"
+            Message="Choose the installer matching your Windows architecture." />
     <Launch Condition="Installed OR (VersionNT64 AND DETECTEDBUILD &gt;= 26100)"
             Message="Windows 11 version 24H2 or later is required." />
     <Icon Id="Edition.ico" SourceFile="$(Payload)\Assets\AppIcon.ico" />

@@ -12,7 +12,7 @@ public sealed partial class AboutPage : Page
         InitializeComponent();
         ProductTitle.Text = ProductInfo.Name;
         var version = typeof(App).Assembly.GetName().Version;
-        AppVersion.Text = AppLanguage.Format("Release.Version", AppLanguage.Text.LeftToRight(version?.ToString(3) ?? "—"));
+        AppVersion.Text = AppLanguage.Format("Release.Version", AppLanguage.Text.LeftToRight(ProductInfo.ReleaseVersion));
         PackageIdentity.Text = $"{ProductInfo.Edition.IdentityPrefix}  ·  {version}";
     }
 

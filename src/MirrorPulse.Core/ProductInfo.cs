@@ -11,6 +11,10 @@ public static class ProductInfo
 
     public static string Name => Edition.DisplayName;
 
+    public static string ReleaseVersion { get; } = typeof(ProductInfo).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? throw new InvalidOperationException("Missing product release version.");
+
     private static MirrorPulseEdition ReadEdition()
     {
         var metadata = typeof(ProductInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()

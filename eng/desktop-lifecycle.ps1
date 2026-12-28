@@ -1,3 +1,4 @@
+. (Join-Path $PSScriptRoot desktop-version.ps1)
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -30,7 +31,8 @@ function Invoke-MsiTransaction([string]$Verb,[string]$Name,[string]$Expected){
     $version=[DesktopMsi]::Version()
     if($Verb -eq 'x'){
         if($version -or (Test-Path "$install\mp.exe")){throw 'Per-user removal incomplete'}
-    }elseif($version -ne $Expected -or [Reflection.AssemblyName]::GetAssemblyName("$install\MirrorPulse.App.dll").Version.ToString(3) -ne $Expected){
+    }elseif($version -ne (ConvertTo-DesktopMsiVersion $Expected) -or
+        [Diagnostics.FileVersionInfo]::GetVersionInfo("$install\MirrorPulse.App.dll").ProductVersion.Split('+')[0] -cne $Expected){
         throw "Per-user registration mismatch $version"
     }
     Write-Host "MSI $Verb $Name user-unmanaged version=$version"
@@ -49,9 +51,24 @@ function Stop-DesktopFixture {
 function Assert-Upgrade {
     Stop-DesktopFixture
     $blocked=Start-Process msiexec.exe -ArgumentList '/x artifacts\desktop.msi /qn /norestart' -Wait -PassThru
-    if($blocked.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.1'){throw 'Active registration did not block removal'}
+    if($blocked.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.0'){throw 'Active registration did not block removal'}
     Assert-Root
-    Invoke-MsiTransaction i upgraded '1.0.2'
+    $icon = Join-Path $install 'Assets\AppIcon.ico'
+    $digest = (Get-FileHash $icon).Hash
+    $backup = Join-Path $env:TEMP 'repair-icon.ico'
+    Move-Item -LiteralPath $icon -Destination $backup
+    try {
+        Invoke-MsiTransaction fa desktop '1.0.0-preview.1'
+        if ((Get-FileHash $icon).Hash -cne $digest) { throw 'Repair did not restore the original icon.' }
+    } finally {
+        if (!(Test-Path $icon)) { Move-Item -LiteralPath $backup -Destination $icon }
+    }
+    Assert-Root
+    Invoke-MsiTransaction i upgraded '1.0.0'
+    $downgrade = Start-Process msiexec.exe -ArgumentList '/i artifacts\desktop.msi /qn /norestart' -Wait -PassThru
+    if ($downgrade.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.255') {
+        throw 'Downgrade was not refused or changed the installed version.'
+    }
     $null=Invoke-Client @('host','start')
     Assert-Root
     Assert-Content $localFile "$source\sample.txt" $original
@@ -73,7 +90,7 @@ function Assert-Reinstall {
     if((Read-Shell read) -ne 'Absent'){throw 'Root registered after uninstall'}
     Assert-Content $localFile "$source\sample.txt" $original
     Assert-Content $otherFile "$source2\sample.txt" $other
-    Invoke-MsiTransaction i upgraded '1.0.2'
+    Invoke-MsiTransaction i upgraded '1.0.0'
     if((Get-FileHash "$install\Assets\AppIcon.ico").Hash -ne $script:originalIconHash){throw 'Reinstalled icon changed'}
     $cfg=Invoke-Client @('config')
     if($cfg.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){throw 'Reinstall automatically remounted'}
