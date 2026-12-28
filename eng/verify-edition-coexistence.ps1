@@ -773,6 +773,17 @@ try {
         }
     }
 
+    if ($StandardAdapterBundleDirectory) {
+        $evidence.phase = 'Choose the initial sync folder before the first CLI launch'
+        $standard.WindowId = Start-EditionWindow $standard
+        & powershell.exe -NoLogo -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'verify-installed-navigation.ps1') `
+            -ProcessId $standard.WindowId -SelectInitialLocation
+        if ($LASTEXITCODE) { throw 'First launch did not reach Home through the location prompt.' }
+        $standard.HostId = Wait-EditionReady $standard ([DateTime]::UtcNow.AddSeconds(60))
+        if ((Invoke-ShellCheck $standard) -cne 'Present') { throw 'Missing selected Shell root.' }
+        Stop-EditionFromWindow $standard
+        $evidence.initialLocationConfirmedInWinUI = $true
+    }
     $evidence.phase = 'Concurrent cold starts of both installed editions'
     $hostAttempt = [DateTimeOffset]::UtcNow
     $evidence.coldStart = @(Start-EditionHostsConcurrently $editions)

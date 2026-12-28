@@ -23,6 +23,7 @@ public sealed partial class MainWindow
             Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), edition.IdentityPrefix),
             FlowDirection = FlowDirection.LeftToRight,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(path, "InitialSyncLocation");
         var browse = new Button { Content = AppLanguage.Get("Common.Browse") };
         var status = new TextBlock { Text = AppLanguage.Get("Location.Help"), TextWrapping = TextWrapping.Wrap };
         var dialog = new ContentDialog

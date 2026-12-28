@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][int]$ProcessId, [string]$PackagePath, [switch]$LongList,
     [ValidateSet('Reject','Cancel','Review')][string]$InstallMode, [switch]$ReleaseOnlinePlaceholders, [switch]$PrepareUninstall,
     [switch]$Quit,
+    [switch]$SelectInitialLocation,
     [string]$NoticePath,
     [string]$NoticeIds,
     [ValidateRange(1,50)][int]$NoticeCount = 1,
@@ -218,6 +219,17 @@ namespace MirrorPulse.Acceptance
             } while ([DateTime]::UtcNow -lt $deadline)
             throw 'The localized release channel did not emit its UI Automation live-region event.'
         } finally { $listener.Dispose() }
+    }
+
+    if ($SelectInitialLocation) {
+        $location = Wait-NavigationControl 'InitialSyncLocation'
+        $value = $location.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        if ($value.Current.Value -ine (Join-Path $env:USERPROFILE 'MirrorPulse')) {
+            throw 'Unexpected default synchronization folder.'
+        }
+        Invoke-ButtonByName (Get-LocalizedLabel 'Common.Next')
+        $null = Wait-NavigationControl 'HomeCounts'
+        return
     }
 
     if ($SettingsRecovery) {

@@ -61,6 +61,12 @@ on:
       - main
       - develop
 
+# A newer PR revision replaces only that PR's previous validation.
+# Keep push evidence and independent manual acceptance runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
