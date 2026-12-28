@@ -8,6 +8,10 @@ public static class DesktopMsi {
     static extern uint MsiEnumRelatedProducts(string code,uint reserved,uint index,StringBuilder product);
     [DllImport("msi.dll",CharSet=CharSet.Unicode)]
     static extern uint MsiGetProductInfoEx(string product,string sid,uint context,string name,StringBuilder value,ref uint size);
+    public static string Product() {
+        var product=new StringBuilder(39);
+        return MsiEnumRelatedProducts("{D194EACD-C38C-49DF-A238-49871F9C8D1B}",0,0,product)==0 ? product.ToString() : null;
+    }
     public static string Version() {
         var product=new StringBuilder(39);
         const string upgrade="{D194EACD-C38C-49DF-A238-49871F9C8D1B}";

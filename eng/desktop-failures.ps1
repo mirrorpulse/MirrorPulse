@@ -19,7 +19,6 @@ function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSe
             }
         } else {
             # Execute the replacement files, then fail before commit to exercise native rollback.
-            Invoke-Statement "INSERT INTO InstallExecuteSequence (Action, Sequence) VALUES ('InstallExecute', 6590)"
             Invoke-Statement "INSERT INTO CustomAction (Action, Type, Target) VALUES ('AbortBeforeCommit', 19, 'Fixture interrupted before commit')"
             Invoke-Statement "INSERT INTO InstallExecuteSequence (Action, Sequence) VALUES ('AbortBeforeCommit', 6591)"
         }
@@ -40,6 +39,8 @@ function Assert-InstallerFailures {
     $hash = (Get-FileHash $original).Hash
     $catalog = "$env:LOCALAPPDATA\MirrorPulse\state\product.db"
     $before = (Get-FileHash $catalog).Hash
+    $registration = 'HKCU:\Software\MirrorPulse\Editions\standard\Install'
+    $product = Get-ItemPropertyValue $registration Product
     $binary = (Get-FileHash "$install\MirrorPulse.App.dll").Hash
     foreach ($mode in 'locked','capacity','rollback') {
         $copy = Join-Path $env:TEMP "$mode.msi"
@@ -69,8 +70,7 @@ function Assert-InstallerFailures {
                 # Require both the replacement script and the injected terminal failure,
                 # then compare the previous registration and payload below.
                 $attempt.ExitCode -eq 1603 -and
-                    $trace -match '(?s)InstallExecute\. Return value 1\..*AbortBeforeCommit\. Return value 3\.' -and
-                    $trace -match 'RemoveExistingProducts\. Return value 1\.'
+                    $trace -match '(?s)InstallExecute\. Return value 1\..*RemoveExistingProducts\. Return value 1\..*AbortBeforeCommit\. Return value 3\.'
             }
         }
         if (!$expected) {
@@ -80,6 +80,9 @@ function Assert-InstallerFailures {
         }
         $state = [ordered]@{
             version = [DesktopMsi]::Version()
+            registeredProduct = (Get-ItemPropertyValue $registration Product -ErrorAction SilentlyContinue) -ceq $product
+            registeredVersion = (Get-ItemPropertyValue $registration Version -ErrorAction SilentlyContinue) -ceq '1.0.0'
+            relatedProduct = [DesktopMsi]::Product() -ceq $product
             app = (Get-FileHash "$install\MirrorPulse.App.dll" -ErrorAction SilentlyContinue).Hash -ceq $binary
             catalog = (Get-FileHash $catalog).Hash -ceq $before
             pending = (Get-FileHash $otherFile).Hash -ceq $pendingDigest

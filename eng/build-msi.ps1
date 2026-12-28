@@ -37,7 +37,7 @@ if (!$publisher -or !$name -or $name.IndexOfAny([IO.Path]::GetInvalidFileNameCha
     throw 'Invalid desktop identity, publisher or display name.'
 }
 $prefix = if ($id -ceq 'standard') { 'MirrorPulse' } else { "MirrorPulse.$id" }
-$options = @('-c','Release','-r',"win-$Architecture",'--self-contained','true','--no-restore',"-p:Version=$release") + $BuildProperties
+$options = @('-c','Release','-r',"win-$Architecture",'--self-contained','true','--no-restore',"-p:Version=$release","-p:FileVersion=$msiVersion.0") + $BuildProperties
 foreach ($project in 'App','Cli','Host') {
     $target = if ($project -eq 'Host') { Join-Path $payload host } else { $payload }
     Invoke-DesktopBuild dotnet (@('publish',"src/MirrorPulse.$project",'-o',$target) + $options)
