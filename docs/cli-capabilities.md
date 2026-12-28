@@ -38,4 +38,5 @@ has its own folder under that edition’s sync root.
 | Settings → placeholder management | `mp config --preview-removal`, `mp config --remount --confirm` | Review the [disconnect procedure](cli.md#disconnect-and-reconnect-a-populated-edition) before changing registration. |
 | Settings → diagnostics | `mp diagnostics --preview` | Review the archive contents before choosing what to export. |
 | Settings → exit and stop syncing | `mp host stop` | The app action closes the window and stops its Host. The CLI stops the Host only. Later commands can start it again unless you pass `--no-start`. |
+| About → Updates | `mp update check`, `mp update status`, `mp update enable`, `mp update disable` | Checks GitHub Releases for a matching MSI. Downloads require a browser. |
 | About | `mp --version` | About also shows the edition identity, MirrorPulse Team attribution, offline help and the edition release channel. Market is a preview page. |

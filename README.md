@@ -8,6 +8,11 @@ directories, WebDAV, and SMB.
 
 ## Getting started
 
+Check [GitHub Releases](https://github.com/mirrorpulse/MirrorPulse/releases)
+for published installers. If no matching MSI is listed, a public build is
+not yet available for your architecture. About and `mp update check` show
+compatible releases without automatically installing them.
+
 Read the first-use guide in [English](docs/help/en-US.md),
 [中文](docs/help/zh-CN.md), [العربية](docs/help/ar-SA.md),
 [français](docs/help/fr-FR.md), [русский](docs/help/ru-RU.md), or
@@ -43,6 +48,11 @@ for support and [Security](SECURITY.md) for private reports.
 ## Privacy
 
 MirrorPulse keeps configuration, credentials, logs, and synchronization state on the user's device. It does not upload telemetry or diagnostics. Synchronization transfers files only to sources the user configures and authorizes.
+
+By default the desktop app checks public GitHub Releases at most once every
+24 hours. GitHub sees the request, repository and IP address. Checks include
+no file paths, credentials or sync data. Disable automatic checks in About
+or with `mp update disable`. Manual checks remain available.
 
 ## License
 

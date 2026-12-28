@@ -25,7 +25,21 @@ if ($Child) {
     . ./desktop-lifecycle.ps1
     Write-Output 'Standard user, new profile'
     $priorPath=[Environment]::GetEnvironmentVariable('Path','User')
-    Invoke-MsiTransaction i desktop '1.0.1'
+    $machine = Start-Process msiexec.exe -ArgumentList '/i artifacts\desktop.msi ALLUSERS=1 /qn /norestart' -Wait -PassThru
+    if (!$machine.ExitCode -or [DesktopMsi]::Version() -or (Test-Path $install)) {
+        throw 'The installer accepted a machine-wide override.'
+    }
+    Write-Host "Machine-wide override refused with exit $($machine.ExitCode)"
+    Invoke-MsiTransaction i desktop '1.0.0-preview.1'
+    $cli = Join-Path $install 'mp.exe'
+    $settings = (& $cli --json update status | ConvertFrom-Json).data
+    if ($LASTEXITCODE -or !$settings.automatic -or $settings.installed -cne '1.0.0-preview.1' -or
+        $settings.source -cne 'https://github.com/mirrorpulse/MirrorPulse/releases') { throw 'Incorrect initial release settings.' }
+    $manual = (& $cli --json update disable | ConvertFrom-Json).data
+    if ($LASTEXITCODE -or $manual.automatic -or $manual.state -cne 'Manual') { throw 'Could not disable automatic checks.' }
+    $offline = (& $cli --json update check | ConvertFrom-Json).data
+    if ($LASTEXITCODE -ne 1 -or $offline.state -cne 'Offline' -or $offline.releasePage) { throw 'Offline update result was ambiguous.' }
+    Write-Host 'Preview version, daily default, persisted opt-out and explicit offline check verified.'
     $appPath=Join-Path $install 'MirrorPulse.App.exe'
     $bad=Join-Path $install coreclr.dll
     if(!(Test-Path $appPath)){throw 'Installation path'}
@@ -103,6 +117,11 @@ if ($Child) {
     $start=[Diagnostics.ProcessStartInfo]::new($appPath)
     $start.WorkingDirectory=$install
     . ./desktop-scenario.ps1
+    $updated = Invoke-Client @('update','status')
+    if ($updated.automatic -or $updated.installed -cne '1.0.0' -or $updated.state -cne 'Manual') {
+        throw 'Upgrade or reinstall reset the update preference.'
+    }
+    if (!(Invoke-Client @('update','enable')).automatic) { throw 'Could not re-enable daily checks.' }
     Write-Output 'Standard user full data cycle verified'
     return
 }
@@ -112,7 +131,7 @@ if((Get-LocalUser -Name $test -ErrorAction SilentlyContinue) -or (Test-Path 'C:\
 $stage=Join-Path $env:PUBLIC 'DesktopComparison'
 $null=New-Item -ItemType Directory "$stage\artifacts"
 $null=New-Item -ItemType Directory "$stage\other-owner"
-Copy-Item ./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1,./eng/desktop-scenario.ps1,./eng/installed-process-images.ps1 $stage
+Copy-Item ./eng/desktop-failures.ps1,./eng/desktop-version.ps1,./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1,./eng/desktop-scenario.ps1,./eng/installed-process-images.ps1 $stage
 Copy-Item artifacts/desktop.msi,artifacts/upgraded.msi,artifacts/edition-local,artifacts/probe "$stage\artifacts" -Recurse
 $password=ConvertTo-SecureString ([guid]::NewGuid().ToString('N')+'!qZ9') -AsPlainText -Force
 $user=New-LocalUser -Name $test -Password $password -AccountExpires (Get-Date).AddHours(1)
@@ -127,10 +146,14 @@ try {
     Write-Host 'Outbound blocked for installed App, CLI and Host'
     $credential=[pscredential]::new("$env:COMPUTERNAME\$test",$password)
     $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child -ExpectedSid $($user.SID.Value)" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
-    $done=$runnerProcess.WaitForExit(300000)
+    $done=$runnerProcess.WaitForExit(480000)
     Get-Content "$env:TEMP\standard-output.txt"
     Get-Content "$env:TEMP\standard-errors.txt" -Tail 15
     if(!$done -or $runnerProcess.ExitCode -ne 0){throw 'Standard account test failed'}
+    if ((Test-Path 'HKCU:\Software\MirrorPulse\Editions\standard\Install') -or
+        (Test-Path "$env:LOCALAPPDATA\Programs\MirrorPulse\mp.exe")) {
+        throw 'The other Windows account inherited the installation.'
+    }
 } finally {
     foreach($rule in $rules){Remove-NetFirewallRule -Name $rule.Name}
     Remove-LocalUser -SID $user.SID

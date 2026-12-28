@@ -4,6 +4,19 @@ using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 
+if (args is ["--desktop-upgrade-credential", var mode, var key] && Guid.TryParseExact(key, "D", out var fixtureId))
+{
+    if (Environment.UserName != "MpTestUser" || mode is not ("seed" or "read")) return 2;
+    var upgradeStore = MirrorPulse.Core.Security.EditionCredentialStore.ForDataRoot(MirrorPulse.Core.ProductInfo.Edition.DataDirectory);
+    var reference = new CredentialReference(key, CredentialKind.Password, "example.upgrade", CredentialScope.CurrentUser, DateTimeOffset.UtcNow);
+    using var existing = await upgradeStore.TryGetAsync(reference);
+    if (mode == "read")
+        return existing is not null && existing.Value.Span.SequenceEqual(fixtureId.ToByteArray()) ? 0 : 1;
+    if (existing is not null) return 2;
+    await upgradeStore.SaveAsync(reference, fixtureId.ToByteArray());
+    return 0;
+}
+
 if (args is ["--desktop-toast", var idText] && Guid.TryParse(idText, out var conflict))
 {
     var history = Windows.UI.Notifications.ToastNotificationManager.History;

@@ -1667,4 +1667,18 @@
   <data name="Release.GitHub" xml:space="preserve"><value>前往 GitHub Releases 下载安装包并查看发行说明。</value></data>
   <data name="Release.Independent" xml:space="preserve"><value>请联系此版本的发布者获取更新。</value></data>
   <data name="Release.Open" xml:space="preserve"><value>查看 GitHub 发行版</value></data>
+  <data name="Release.Automatic" xml:space="preserve"><value>每天自动检查更新</value></data>
+  <data name="Release.Check" xml:space="preserve"><value>检查更新</value></data>
+  <data name="Release.Checking" xml:space="preserve"><value>正在检查 GitHub Releases…</value></data>
+  <data name="Release.Available" xml:space="preserve"><value>发现新版本 {0}。</value></data>
+  <data name="Release.Current" xml:space="preserve"><value>已是最新版本。</value></data>
+  <data name="Release.NoRelease" xml:space="preserve"><value>当前通道没有适用于此处理器的发行版。</value></data>
+  <data name="Release.Offline" xml:space="preserve"><value>无法连接 GitHub，请检查网络。</value></data>
+  <data name="Release.RateLimited" xml:space="preserve"><value>GitHub 请求已达上限，请稍后再试。</value></data>
+  <data name="Release.InvalidResponse" xml:space="preserve"><value>发行信息无效。</value></data>
+  <data name="Release.Unavailable" xml:space="preserve"><value>发行服务暂时不可用。</value></data>
+  <data name="Release.Disabled" xml:space="preserve"><value>此版本未配置更新源。</value></data>
+  <data name="Release.Enabled" xml:space="preserve"><value>已开启每日更新检查。</value></data>
+  <data name="Release.Manual" xml:space="preserve"><value>仅手动检查更新。</value></data>
+  <data name="Release.PreferenceError" xml:space="preserve"><value>无法访问更新设置。</value></data>
 </root>

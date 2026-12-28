@@ -20,7 +20,6 @@
     <Compile Include="../../src/MirrorPulse.App/MirrorPulsePackagedShellProbeProgress.cs" Link="Probe/MirrorPulsePackagedShellProbeProgress.cs" />
     <Compile Include="../../src/MirrorPulse.App/MirrorPulsePackagedShellProbeStartup.cs" Link="Probe/MirrorPulsePackagedShellProbeStartup.cs" />
     <Compile Include="../../src/MirrorPulse.App/MirrorPulseShellProbeHostRoot.cs" Link="Probe/MirrorPulseShellProbeHostRoot.cs" />
-    <Compile Include="../../src/MirrorPulse.App/DesktopReleaseChannel.cs" Link="DesktopReleaseChannel.cs" />
     <Compile Include="../../src/MirrorPulse.App/TrayProtocol.cs" Link="TrayProtocol.cs" />
   </ItemGroup>
 

@@ -18,6 +18,12 @@
                        AutomationProperties.AutomationId="ReleaseChannel" />
             <HyperlinkButton x:Name="ReleasePage" Content="{x:Bind text:AppLanguage.Get('Release.Open')}" Visibility="Collapsed"
                              AutomationProperties.AutomationId="OpenReleasePage" />
+            <CheckBox x:Name="AutomaticChecks" Content="{x:Bind text:AppLanguage.Get('Release.Automatic')}"
+                      AutomationProperties.AutomationId="AutomaticChecks" Click="AutomaticChecks_Click" />
+            <Button x:Name="CheckNow" Content="{x:Bind text:AppLanguage.Get('Release.Check')}" Click="CheckNow_Click"
+                    AutomationProperties.AutomationId="CheckForUpdates" />
+            <TextBlock x:Name="CheckResult" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="UpdateResult" />
             <Expander Header="{x:Bind text:AppLanguage.Get('Help.Title')}" AutomationProperties.AutomationId="SyncHelp"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <TextBlock Text="{x:Bind text:AppLanguage.Get('Help.Sync')}" AutomationProperties.AutomationId="SyncHelpText"

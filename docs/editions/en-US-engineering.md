@@ -46,3 +46,17 @@ $result.standardUpgrade
 Inspect the generated manifest, alias, assets and package hash. Test startup, saved settings and credential separation. Never copy a catalog across editions. If an upgrade fails keep user data, preserve the installed identity and ship a corrected higher version. Restore the isolated test snapshot to roll back the exercise.
 
 [CLI](../cli.md) · [Windows](../windows-support.md)
+
+## Updates and privacy
+
+Keep the sample offline for updates. For your own edition, add the following line inside `PropertyGroup` in your profile and replace `owner/repository` with your own public GitHub repository. Omit the line to disable checks. Never point it at the standard edition.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`
+
+Each numeric field accepts 0–255. Preview numbers run from 1 to 255. Publish the exact asset name under the matching tag. Mark previews as prereleases. Keep the same provider GUID for upgrades.
+
+`v1.0.0-preview.1` → `MirrorPulse.sample-drive-1.0.0-preview.1-arm64.msi`
+
+`v1.0.0` → `MirrorPulse.sample-drive-1.0.0-arm64.msi`
+
+`MSI = major.minor.(patch × 256 + slot)` · `preview.N → N − 1` · `stable → 255`

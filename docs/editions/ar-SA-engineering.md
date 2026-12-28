@@ -46,3 +46,17 @@ $result.standardUpgrade
 افحص البيان والاسم المستعار والصور وبصمة الحزمة. اختبر بدء التشغيل وحفظ الإعدادات وعزل بيانات الاعتماد. لا تنسخ الفهرس بين الإصدارين. عند فشل التحديث احتفظ بالبيانات والهوية المثبتة وانشر إصلاحًا برقم أعلى. استعد لقطة الجهاز لعكس التجربة.
 
 [CLI](../cli.md) · [Windows](../windows-support.md)
+
+## التحديثات والخصوصية
+
+التحقق معطّل في المثال. لنسختك الخاصة أضف هذا السطر إلى `PropertyGroup` واستبدل `owner/repository` بمستودعك العام على GitHub. احذف السطر لتعطيل التحقق. لا تستخدم مستودع النسخة القياسية.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`
+
+كل حقل رقمي بين 0 و255 ورقم المعاينة بين 1 و255. التزم باسم الملف والوسم وحدّد الإصدارات التجريبية عند نشرها. حافظ على معرّف الموفّر GUID عند الترقية.
+
+`v1.0.0-preview.1` → `MirrorPulse.sample-drive-1.0.0-preview.1-arm64.msi`
+
+`v1.0.0` → `MirrorPulse.sample-drive-1.0.0-arm64.msi`
+
+`MSI = major.minor.(patch × 256 + slot)` · `preview.N → N − 1` · `stable → 255`

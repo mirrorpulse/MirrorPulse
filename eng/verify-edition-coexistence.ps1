@@ -747,7 +747,10 @@ try {
             -AggregateDirectory $StandardAdapterBundleDirectory -OutputPath (Join-Path $scratch 'standard-adapters.props')
         $standardBuild = @("-p:MirrorPulseStandardAdapterBundle=$props")
     }
-    foreach ($edition in $editions) {
+    $installOrder = if ($RemovalScenario -eq 'running') { @($custom, $standard) } else { $editions }
+    $evidence.installOrder = @($installOrder | ForEach-Object { $_.Fixture })
+    $evidence.releaseChecks = @{}
+    foreach ($edition in $installOrder) {
         $evidence.phase = "Build $($edition.Name)"
         $overrides = $standardBuild
         if ($edition -eq $custom) {
@@ -766,6 +769,15 @@ try {
             -not (Test-Path -LiteralPath $edition.AliasPath)) {
             throw 'The edition did not register its CLI alias and expected package architecture.'
         }
+        $release = Invoke-EditionCli $edition @('update', 'status')
+        if ($edition.Fixture -eq 'standard') {
+            if ($release.source -cne 'https://github.com/mirrorpulse/MirrorPulse/releases' -or !$release.automatic) {
+                throw 'Standard edition missing daily GitHub checks.'
+            }
+        } elseif ($release.state -cne 'Disabled' -or $release.automatic -or $release.PSObject.Properties['source']) {
+            throw 'The sample edition inherited an update source.'
+        }
+        $evidence.releaseChecks[$edition.Fixture] = $release.state
         $version = & $edition.AliasPath --version
         $expectedBanner = "$($edition.Name) $([IO.Path]::GetFileNameWithoutExtension($edition.Alias)) "
         if ($LASTEXITCODE -ne 0 -or -not $version.StartsWith($expectedBanner, [StringComparison]::Ordinal)) {
@@ -1214,7 +1226,7 @@ try {
         }
         $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state
             keyboard=$navigation.keyboard; dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
-            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel }
+            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel; updateCheck=$navigation.updateCheck }
         Show-EditionWindow $custom
     }
 

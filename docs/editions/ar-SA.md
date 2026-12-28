@@ -90,3 +90,9 @@ if (!(Test-Path $msi.FullName)) { throw 'MSI' }
 ![Sample Drive](images/custom-configuration.png)
 
 [الدليل الهندسي](ar-SA-engineering.md) · [CLI](../cli.md)
+
+## التحديثات والخصوصية
+
+التحقق معطّل في المثال. لنسختك الخاصة أضف هذا السطر إلى `PropertyGroup` واستبدل `owner/repository` بمستودعك العام على GitHub. احذف السطر لتعطيل التحقق. لا تستخدم مستودع النسخة القياسية.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`

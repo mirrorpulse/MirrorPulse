@@ -102,7 +102,19 @@ Revocation blocks new starts using that key. Disable running deployments
 separately if necessary. Files, existing installations and Windows certificate
 stores are unchanged.
 
-## Choose an update
+## Check for desktop updates
+
+Use `mp update status` to see the installed version, source and automatic setting.
+`mp update check` reads public GitHub release metadata even when automatic checks
+are off. `mp update disable` and `mp update enable` control the daily desktop
+check. No Host session is needed. These commands never install software.
+
+With `--json`, read `data.state`. An explicit check returns `Available` with
+`version` and `releasePage`, `Current`, `NoRelease` or `Disabled` on success.
+`Offline`, `RateLimited`, `Unavailable` and `InvalidResponse` return exit code 1.
+Check the matching architecture and edition before running an installer.
+
+## Choose an Adapter update
 
 Run `mp instance check-update --instance-id ID` on an enabled deployment.
 Discovery is optional. If unsupported, obtain the signed file from the

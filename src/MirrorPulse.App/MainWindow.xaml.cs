@@ -6,6 +6,7 @@ using MirrorPulse.Control.Client;
 using MirrorPulse.Control.Contracts;
 using MirrorPulse.Core;
 using MirrorPulse.Core.Host;
+using MirrorPulse.Core.Packaging;
 
 namespace MirrorPulse.App;
 
@@ -142,6 +143,33 @@ public sealed partial class MainWindow : Window
                 BackupCatalog.IsEnabled = true;
             }
         }
+    }
+
+    internal async Task MonitorReleasesAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(30));
+        try
+        {
+            do
+            {
+                try
+                {
+                    var result = await DesktopUpdatePreferences.PollAsync(_windowLifetime);
+                    if (result?.Version is { } version && !_windowLifetime.IsCancellationRequested)
+                    {
+                        ReleaseNotice.Message = AppLanguage.Format("Release.Available", AppLanguage.Text.LeftToRight(version));
+                        ReleaseLink.NavigateUri = result.ReleasePage;
+                        ReleaseNotice.IsOpen = true;
+                        DesktopUpdatePreferences.RecordNotice(version);
+                    }
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    // An inaccessible user preference must not interrupt sync or force a network request.
+                }
+            } while (await timer.WaitForNextTickAsync(_windowLifetime));
+        }
+        catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
     }
 
     internal void NavigateHome() => RootFrame.Navigate(typeof(MainPage));

@@ -90,3 +90,9 @@ En Inicio rápido selecciona Local y una carpeta desechable fuera de ambas raíc
 ![Sample Drive](images/custom-configuration.png)
 
 [Guía técnica](es-ES-engineering.md) · [CLI](../cli.md)
+
+## Actualizaciones y privacidad
+
+El ejemplo no busca actualizaciones. Para tu edición, añade esta línea en `PropertyGroup` y sustituye `owner/repository` por tu repositorio público de GitHub. Omite la línea para desactivar las comprobaciones. No uses el repositorio estándar.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`

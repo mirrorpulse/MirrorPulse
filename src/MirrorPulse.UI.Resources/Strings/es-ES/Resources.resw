@@ -1667,4 +1667,18 @@
   <data name="Release.GitHub" xml:space="preserve"><value>Consulta GitHub Releases para ver las descargas y las notas de la versión.</value></data>
   <data name="Release.Independent" xml:space="preserve"><value>Contacta con el editor de esta edición para obtener actualizaciones.</value></data>
   <data name="Release.Open" xml:space="preserve"><value>Ver versiones en GitHub</value></data>
+  <data name="Release.Automatic" xml:space="preserve"><value>Buscar actualizaciones a diario</value></data>
+  <data name="Release.Check" xml:space="preserve"><value>Buscar actualizaciones</value></data>
+  <data name="Release.Checking" xml:space="preserve"><value>Consultando GitHub Releases…</value></data>
+  <data name="Release.Available" xml:space="preserve"><value>La versión {0} está disponible.</value></data>
+  <data name="Release.Current" xml:space="preserve"><value>Ya tienes la última versión.</value></data>
+  <data name="Release.NoRelease" xml:space="preserve"><value>No hay versiones compatibles con este canal y procesador.</value></data>
+  <data name="Release.Offline" xml:space="preserve"><value>No se pudo conectar con GitHub. Comprueba la conexión.</value></data>
+  <data name="Release.RateLimited" xml:space="preserve"><value>GitHub ha limitado las solicitudes. Inténtalo más tarde.</value></data>
+  <data name="Release.InvalidResponse" xml:space="preserve"><value>Los datos de la versión no son válidos.</value></data>
+  <data name="Release.Unavailable" xml:space="preserve"><value>El servicio de actualizaciones no está disponible.</value></data>
+  <data name="Release.Disabled" xml:space="preserve"><value>Esta edición no tiene una fuente de actualizaciones.</value></data>
+  <data name="Release.Enabled" xml:space="preserve"><value>La búsqueda diaria está activada.</value></data>
+  <data name="Release.Manual" xml:space="preserve"><value>Solo se buscan actualizaciones manualmente.</value></data>
+  <data name="Release.PreferenceError" xml:space="preserve"><value>No se pudo acceder a la preferencia de actualización.</value></data>
 </root>

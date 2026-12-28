@@ -10,6 +10,26 @@ namespace MirrorPulse.Cli.Tests;
 public sealed class MirrorPulseCliApplicationTests
 {
     [TestMethod]
+    public async Task DesktopUpdateStatusIsLocalAndLocalizedWithStableJson()
+    {
+        using var json = new StringWriter();
+        Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(
+            ["--json=2", "--no-start", "update", "status"], json, isPlatformSupported: () => true));
+        using var document = JsonDocument.Parse(json.ToString());
+        var data = document.RootElement.GetProperty("data");
+        Assert.AreEqual("https://github.com/mirrorpulse/MirrorPulse/releases", data.GetProperty("source").GetString());
+        Assert.AreEqual(MirrorPulseCliApplication.ProductVersion, data.GetProperty("installed").GetString());
+        var key = data.GetProperty("automatic").GetBoolean() ? "Release.Enabled" : "Release.Manual";
+        foreach (var locale in ProductText.Languages)
+        {
+            using var output = new StringWriter();
+            Assert.AreEqual(0, await MirrorPulseCliApplication.RunAsync(
+                ["--language", locale.Value, "update", "status"], output, isPlatformSupported: () => true));
+            Assert.AreEqual(ProductText.Select(locale.Value, []).Get(key), output.ToString().Trim());
+        }
+    }
+
+    [TestMethod]
     public async Task HumanHostErrorsUseOnlyClientResourcesInEveryLanguage()
     {
         foreach (var locale in ProductText.Languages)

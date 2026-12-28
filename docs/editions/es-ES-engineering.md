@@ -46,3 +46,17 @@ $result.standardUpgrade
 Revisa el manifiesto, alias, recursos y hash del paquete. Prueba el inicio, la persistencia de ajustes y el aislamiento de credenciales. No copies catálogos entre ediciones. Si falla una actualización conserva los datos y la identidad instalada y publica una corrección con versión superior. Restaura la instantánea para deshacer la prueba.
 
 [CLI](../cli.md) · [Windows](../windows-support.md)
+
+## Actualizaciones y privacidad
+
+El ejemplo no busca actualizaciones. Para tu edición, añade esta línea en `PropertyGroup` y sustituye `owner/repository` por tu repositorio público de GitHub. Omite la línea para desactivar las comprobaciones. No uses el repositorio estándar.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`
+
+Cada campo numérico admite valores de 0 a 255 y el número de versión preliminar de 1 a 255. Respeta el nombre del archivo y la etiqueta. Marca las versiones preliminares como tales. Conserva el GUID del proveedor al actualizar.
+
+`v1.0.0-preview.1` → `MirrorPulse.sample-drive-1.0.0-preview.1-arm64.msi`
+
+`v1.0.0` → `MirrorPulse.sample-drive-1.0.0-arm64.msi`
+
+`MSI = major.minor.(patch × 256 + slot)` · `preview.N → N − 1` · `stable → 255`

@@ -64,12 +64,15 @@ jobs:
         run: |
           dotnet restore MirrorPulse.sln --locked-mode
           if ($LASTEXITCODE) { throw 'Restore failed.' }
-          $package = ./eng/build-msi.ps1 -Architecture ${{ matrix.arch }} -Destination artifacts/initial -Version 1.0.1 -AcceptWix7
+          $package = ./eng/build-msi.ps1 -Architecture ${{ matrix.arch }} -Destination artifacts/initial -Version 1.0.0-preview.1 -AcceptWix7
+          ./eng/desktop-check.ps1 -Package $package.FullName -Architecture ${{ matrix.arch }}
+          Write-Host "$($package.Name) SHA256=$((Get-FileHash $package.FullName).Hash) signature=$((Get-AuthenticodeSignature $package.FullName).Status)"
           Copy-Item $package.FullName artifacts/desktop.msi
           if ('${{ matrix.arch }}' -eq 'arm64') {
             dotnet build tests/MirrorPulse.CfSharp.CrashProbe -c Release --no-restore -o artifacts/probe
             if ($LASTEXITCODE) { throw 'Probe build failed.' }
-            $upgrade = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/update -Version 1.0.2 -AcceptWix7
+            $upgrade = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/update -Version 1.0.0 -AcceptWix7
+            Write-Host "$($upgrade.Name) SHA256=$((Get-FileHash $upgrade.FullName).Hash) signature=$((Get-AuthenticodeSignature $upgrade.FullName).Status)"
             Copy-Item $upgrade.FullName artifacts/upgraded.msi
             ./eng/desktop-account.ps1
           } else {

@@ -46,3 +46,17 @@ $result.standardUpgrade
 Contrôlez le manifeste, l’alias, les images et le condensat du paquet. Vérifiez le démarrage, les réglages et l’isolation des identifiants. Ne copiez jamais un catalogue entre éditions. En cas d’échec, conservez les données et l’identité installée et publiez un correctif de version supérieure. Restaurez l’instantané pour annuler l’essai.
 
 [CLI](../cli.md) · [Windows](../windows-support.md)
+
+## Mises à jour et confidentialité
+
+La vérification est désactivée dans l’exemple. Pour votre édition, ajoutez cette ligne dans `PropertyGroup` et remplacez `owner/repository` par votre dépôt GitHub public. Omettez la ligne pour désactiver la vérification. N’utilisez pas le dépôt standard.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`
+
+Chaque champ numérique va de 0 à 255 et le numéro de préversion de 1 à 255. Respectez le nom du fichier et l’étiquette. Marquez les préversions comme telles. Conservez le GUID du fournisseur lors des mises à niveau.
+
+`v1.0.0-preview.1` → `MirrorPulse.sample-drive-1.0.0-preview.1-arm64.msi`
+
+`v1.0.0` → `MirrorPulse.sample-drive-1.0.0-arm64.msi`
+
+`MSI = major.minor.(patch × 256 + slot)` · `preview.N → N − 1` · `stable → 255`

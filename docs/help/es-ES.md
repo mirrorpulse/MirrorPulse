@@ -72,3 +72,24 @@ Guarda una copia independiente y actualiza la misma edición sin desinstalarla. 
 Reconecta los orígenes, termina las operaciones y cierra los editores. En Configuración, elige preparar la desinstalación. Verifica que puedas abrir los archivos localmente antes de quitar la edición en Configuración de Windows. Para desconectar temporalmente, consulta la vista previa. Liberar archivos verificados disponibles solo en línea quita los marcadores locales y conserva el contenido remoto. No modifiques los archivos hasta volver a montar la carpeta. Si falla la verificación, conserva ambas copias y contacta con soporte.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+
+## Actualizaciones y privacidad
+
+Mientras se ejecuta, la aplicación consulta las versiones públicas en GitHub como máximo una vez cada 24 horas, incluidos los intentos fallidos. GitHub recibe tu dirección IP y una solicitud que identifica el repositorio y la aplicación. No se envían nombres de archivos, credenciales ni datos sincronizados. Desactiva la opción en Acerca de o con `mp update disable`. Usa `mp update check` para consultar manualmente. La versión preliminar acepta versiones preliminares y estables. El canal estable solo acepta versiones estables. Descarga el MSI para tu procesador en la página de la versión. Mantén activada la protección de Windows. Si el archivo no está firmado, verifica el origen y el SHA-256 publicado antes de decidir si lo ejecutas.
+
+## Reparación, recuperación y eliminación permanente
+
+Sal y detén la sincronización. Abre el mismo MSI con la misma cuenta y elige Reparar o adapta la ruta en `msiexec /fa "C:\Path\MirrorPulse.msi"`. Si la actualización falla, comprueba `mp --version` y tus archivos antes de reintentar. No uses una versión anterior con un catálogo más reciente.
+
+Si Windows muestra dos versiones de la misma edición tras fallar la actualización, no abras la anterior. Haz una copia de seguridad. Prepara la desinstalación con la versión nueva y comprueba la desconexión. Quita solo la versión anterior y repara la nueva con su MSI. Si no puedes distinguirlas o falla la desconexión, detente y contacta con soporte.
+
+Para migrar una prueba MSIX, termina las transferencias, guarda copias de todos los archivos, incluidos los que solo están en línea, desconecta y verifica las copias antes de desinstalar. Con el MSI, elige una carpeta vacía y vuelve a autorizar cada implementación. No copies bases activas. No hay conversión automática.
+
+Si una implementación retirada deja una carpeta no vacía, conserva la carpeta y la unidad originales. Reconecta el origen y compara una copia independiente. No vacíes la carpeta ni fuerces la retirada de la raíz. Si hay marcadores o cambios pendientes, conserva la aplicación y contacta con soporte.
+
+La desinstalación conserva la configuración y las credenciales protegidas. Solo para una limpieza permanente tras verificar la desconexión y desinstalar, guarda una copia privada y selecciona explícitamente la carpeta y clave de registro de esta edición. Verifica su identidad antes de eliminarlas. Conserva la carpeta sincronizada y el origen. Si tienes dudas, conserva la configuración.
+
+| Edición | Datos | Registro |
+|---|---|---|
+| `standard` | `%LOCALAPPDATA%\MirrorPulse` | `HKCU\Software\MirrorPulse\Editions\standard` |
+| `sample-drive` | `%LOCALAPPDATA%\MirrorPulse.sample-drive` | `HKCU\Software\MirrorPulse\Editions\sample-drive` |

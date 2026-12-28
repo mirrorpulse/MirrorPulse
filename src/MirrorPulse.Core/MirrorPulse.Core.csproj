@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="MirrorPulse.ReleaseRepository" Value="$(MirrorPulseReleaseRepository)" />
     <AssemblyMetadata Include="MirrorPulse.EditionId" Value="$(MirrorPulseEditionId)" />
     <AssemblyMetadata Include="MirrorPulse.EditionName" Value="$(MirrorPulseEditionName)" />
     <AssemblyMetadata Include="MirrorPulse.EditionProviderId" Value="$(MirrorPulseEditionProviderId)" />

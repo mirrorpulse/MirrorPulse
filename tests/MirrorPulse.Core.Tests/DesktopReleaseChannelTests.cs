@@ -1,4 +1,4 @@
-using MirrorPulse.App;
+using MirrorPulse.Core.Packaging;
 
 namespace MirrorPulse.Core.Tests;
 
@@ -8,9 +8,13 @@ public sealed class DesktopReleaseChannelTests
     [TestMethod]
     public void OnlyStandardBuildsOpenTheOfficialReleaseChannel()
     {
-        Assert.AreEqual(new Uri("https://github.com/mirrorpulse/MirrorPulse/releases"), DesktopReleaseChannel.ForEdition("standard"));
-        Assert.IsNull(DesktopReleaseChannel.ForEdition("sample-drive"));
-        Assert.IsNull(DesktopReleaseChannel.ForEdition("standard-plus"));
-        Assert.IsNull(DesktopReleaseChannel.ForEdition(""));
+        using var client = new HttpClient();
+        var standard = new DesktopUpdates(client, ProductInfo.Edition, null, "arm64", "1.0.0");
+        Assert.AreEqual(new Uri("https://github.com/mirrorpulse/MirrorPulse/releases"), standard.Releases);
+        foreach (var id in new[] { "sample-drive", "standard-plus" })
+        {
+            var custom = new MirrorPulseEdition(id, "Example", Guid.NewGuid());
+            Assert.IsNull(new DesktopUpdates(client, custom, null, "x64", "1.0.0").Releases);
+        }
     }
 }

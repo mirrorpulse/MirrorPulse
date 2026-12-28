@@ -90,3 +90,9 @@ In the installed app open Quick start, choose Local and enter a disposable sourc
 ![Sample Drive](images/custom-configuration.png)
 
 [Engineering guide](en-US-engineering.md) · [CLI](../cli.md)
+
+## Updates and privacy
+
+Keep the sample offline for updates. For your own edition, add the following line inside `PropertyGroup` in your profile and replace `owner/repository` with your own public GitHub repository. Omit the line to disable checks. Never point it at the standard edition.
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`

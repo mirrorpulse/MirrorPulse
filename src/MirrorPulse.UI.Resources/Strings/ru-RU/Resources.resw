@@ -1667,4 +1667,18 @@
   <data name="Release.GitHub" xml:space="preserve"><value>Установочные файлы и описание версий доступны на GitHub Releases.</value></data>
   <data name="Release.Independent" xml:space="preserve"><value>Для получения обновлений обратитесь к издателю этой редакции.</value></data>
   <data name="Release.Open" xml:space="preserve"><value>Посмотреть выпуски на GitHub</value></data>
+  <data name="Release.Automatic" xml:space="preserve"><value>Ежедневно проверять обновления</value></data>
+  <data name="Release.Check" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="Release.Checking" xml:space="preserve"><value>Проверяем GitHub Releases…</value></data>
+  <data name="Release.Available" xml:space="preserve"><value>Доступна версия {0}.</value></data>
+  <data name="Release.Current" xml:space="preserve"><value>Установлена последняя версия.</value></data>
+  <data name="Release.NoRelease" xml:space="preserve"><value>В этом канале нет выпусков для вашего процессора.</value></data>
+  <data name="Release.Offline" xml:space="preserve"><value>Не удалось подключиться к GitHub. Проверьте соединение.</value></data>
+  <data name="Release.RateLimited" xml:space="preserve"><value>GitHub ограничил запросы. Повторите попытку позже.</value></data>
+  <data name="Release.InvalidResponse" xml:space="preserve"><value>Некорректные данные о выпуске.</value></data>
+  <data name="Release.Unavailable" xml:space="preserve"><value>Служба обновлений недоступна.</value></data>
+  <data name="Release.Disabled" xml:space="preserve"><value>Для этой редакции не задан источник обновлений.</value></data>
+  <data name="Release.Enabled" xml:space="preserve"><value>Ежедневная проверка включена.</value></data>
+  <data name="Release.Manual" xml:space="preserve"><value>Проверка только вручную.</value></data>
+  <data name="Release.PreferenceError" xml:space="preserve"><value>Нет доступа к настройке обновлений.</value></data>
 </root>

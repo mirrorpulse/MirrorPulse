@@ -68,3 +68,24 @@ Keep a separate backup and update the same edition in place. Check each deployme
 Before uninstalling, reconnect sources, finish pending work and close editors. Choose Prepare to uninstall in Settings. Check that files open locally before removing this edition in Windows Settings. For temporary disconnection, preview removal first. Releasing verified online-only files removes their local placeholders and keeps remote content. Leave retained files unchanged until remount. If verification fails, keep both copies and contact support.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
+
+## Updates and privacy
+
+While the app runs, it checks public GitHub Releases at most once every 24 hours, including failed attempts. GitHub receives your IP address and a request identifying the repository and app. No file names, credentials or sync data are sent. Turn this off in About or run `mp update disable`. Use `mp update check` to check manually. Preview accepts previews and stable releases. Stable accepts only stable releases. Open the release page to download the MSI for your processor. Keep Windows protection enabled. If the file is unsigned, verify the source and published SHA-256 before deciding whether to run it.
+
+## Repair, recovery and permanent removal
+
+For a damaged install, exit and stop sync. Run the same MSI from the same account and choose Repair, or run `msiexec /fa "C:\Path\MirrorPulse.msi"` with the actual path. After a failed upgrade, check `mp --version` and your files before retrying. Do not install an older build over a newer catalog.
+
+If Windows lists two versions of the same edition after a failed update, do not start the older version. Back up your files. Use the newer version to prepare for uninstall and verify disconnection. Remove only the older entry, then repair the newer MSI. If either version is unclear or disconnection fails, stop and contact support.
+
+Moving from a private MSIX build requires a separate migration. Finish all queued work, save independent copies of every file including online content, disconnect and check those copies before removing the old build. Set up the MSI in an empty folder and authorize each deployment again. Never copy a running database or assume an in-place conversion.
+
+If a retired deployment leaves a nonempty folder, preserve the original folder and drive. Reconnect its source and compare a separate backup. Do not clear the folder or force an empty-root removal. If any placeholder or pending change remains, keep the installation and ask support to recover the original deployment.
+
+Uninstall keeps settings and protected credentials for reinstall. For permanent cleanup only after a verified disconnect and uninstall, back up the private state. Explicitly select only the matching edition folder and user registry key below. Confirm their identity before deleting either. Keep the sync folder and source intact. If unsure, leave both settings locations in place.
+
+| Edition | Data | Registry |
+|---|---|---|
+| `standard` | `%LOCALAPPDATA%\MirrorPulse` | `HKCU\Software\MirrorPulse\Editions\standard` |
+| `sample-drive` | `%LOCALAPPDATA%\MirrorPulse.sample-drive` | `HKCU\Software\MirrorPulse\Editions\sample-drive` |

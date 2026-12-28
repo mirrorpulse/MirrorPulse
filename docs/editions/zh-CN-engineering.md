@@ -46,3 +46,17 @@ $result.standardUpgrade
 核对生成的清单、别名、素材和包摘要，测试启动、设置保留和凭据隔离。不要跨版复制目录库。升级失败时保留用户数据和已安装身份，以更高版本发布修正。回退演练时恢复隔离机快照。
 
 [CLI](../cli.md) · [Windows](../windows-support.md)
+
+## 更新与隐私
+
+示例默认关闭更新检查。为自己的定制版启用时，在配置文件的 `PropertyGroup` 内加入下行，把 `owner/repository` 换成自己的公开 GitHub 仓库。省略此行即可关闭检查。请勿指向普通版仓库。
+
+`<MirrorPulseReleaseRepository>owner/repository</MirrorPulseReleaseRepository>`
+
+三段数字各为 0–255，预览序号为 1–255。按示例标签和完整文件名上传，预览版须勾选预发布。升级沿用同一个提供程序 GUID。
+
+`v1.0.0-preview.1` → `MirrorPulse.sample-drive-1.0.0-preview.1-arm64.msi`
+
+`v1.0.0` → `MirrorPulse.sample-drive-1.0.0-arm64.msi`
+
+`MSI = major.minor.(patch × 256 + slot)` · `preview.N → N − 1` · `stable → 255`
