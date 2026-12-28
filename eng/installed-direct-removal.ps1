@@ -280,13 +280,28 @@ function Invoke-InstalledDirectRemoval {
                 (Get-Process -Id $custom.HostId -ErrorAction SilentlyContinue)) {
                 throw 'Refusal changed pending local data or restarted an offline Host.'
             }
-            if ($RemovalScenario -eq 'offline' -and
-                !([IO.File]::GetAttributes((Join-Path $mediaRoot 'notes.txt')) -band [IO.FileAttributes]::ReparsePoint)) {
-                throw 'The partially resident file was converted without its source.'
+            if ($RemovalScenario -eq 'offline') {
+                # Windows can conceal reparse attributes from an ordinary process.
+                # Inspect the original native ranges without reading the file content.
+                $after = & dotnet $probeAssembly --inspect-partial-edition-removal $scratch
+                if ($LASTEXITCODE) { throw 'The original clean partial range was lost.' }
+                $report.partialAfterRefusal = $after | ConvertFrom-Json
+                foreach ($field in 'binding','identity','bytes','length','partial') {
+                    if ($report.partialAfterRefusal.$field -cne $report.partialBeforeRemoval.$field) {
+                        throw "Changed partial file observation after refusal ($field)."
+                    }
+                }
             }
             $report.pendingPreserved = $true
             return
         }
+        $evidence.phase = 'Check the running Host after refused removal'
+        $afterRefusal = Invoke-EditionCli $custom @('--no-start','host','status')
+        Assert-EditionHostIdentity $custom $afterRefusal
+        if ($afterRefusal.processId -ne $custom.HostId -or $afterRefusal.state -notin 'Running','Degraded') {
+            throw 'Refusal disturbed the active Host.'
+        }
+        $report.hostRetainedAfterRefusal = $true
         $evidence.phase = 'Disconnect safely with the current inventory after refusal'
         $review = (Invoke-EditionCli $custom @('--no-start','config','--preview-removal')).removalPreview
         $detached = Invoke-EditionCli $custom @('--timeout','180','--no-start','config','--remove-placeholders',$review.inventorySha256,'--confirm')

@@ -60,10 +60,10 @@ if (args is ["--edition-shell-registration", var edition, var action])
     }
 }
 
-if (args is ["--seed-partial-edition-removal", var fixtureDirectory])
+if (args is ["--seed-partial-edition-removal" or "--inspect-partial-edition-removal", var fixtureDirectory])
 {
     if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)) return 2;
-    try { return await InstalledRemovalPartialProbe.RunAsync(fixtureDirectory); }
+    try { return await InstalledRemovalPartialProbe.RunAsync(fixtureDirectory, args[0] == "--inspect-partial-edition-removal"); }
     catch (Exception error)
     {
         Console.Error.WriteLine($"Partial removal fixture failed: {error.GetType().Name}, HRESULT {error.HResult:X8}.");
