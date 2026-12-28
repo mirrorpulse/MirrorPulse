@@ -70,7 +70,8 @@ function Assert-InstallerFailures {
                 # Require both the replacement script and the injected terminal failure,
                 # then compare the previous registration and payload below.
                 $attempt.ExitCode -eq 1603 -and
-                    $trace -match '(?s)RemoveExistingProducts\. Return value 1\..*InstallExecute\. Return value 1\..*AbortBeforeCommit\. Return value 3\.'
+                    $trace -match '(?s)InstallExecute\. Return value 1\..*AbortBeforeCommit\. Return value 3\.' -and
+                    $trace -notmatch 'RemoveExistingProducts\. Return value 1\.'
             }
         }
         if (!$expected) {

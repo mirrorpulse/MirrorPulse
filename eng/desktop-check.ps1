@@ -29,10 +29,10 @@ while ($entry = $sequence.Fetch()) {
     $guards[$action] = $entry.GetType().InvokeMember('StringData', 'GetProperty', $null, $entry, @(2))
     $actions[$action] = $entry.GetType().InvokeMember('IntegerData', 'GetProperty', $null, $entry, @(3))
 }
-if ($actions.RemoveExistingProducts -le $actions.InstallInitialize -or $actions.RemoveExistingProducts -ge $actions.ProcessComponents -or
+if ($actions.RemoveExistingProducts -le $actions.InstallFinalize -or
     $actions.InstallExecute -le $actions.WriteRegistryValues -or $actions.InstallExecute -ge $actions.RegisterProduct -or
     $actions.InstallExecute -ge $actions.PublishProduct -or $actions.PublishProduct -ge $actions.InstallFinalize) {
-    throw 'Retire the old edition in the transaction and execute file changes before publishing the replacement.'
+    throw 'Stage files before product publication and retain the previous registration until commit.'
 }
 $view = $database.OpenView('SELECT `Condition` FROM `LaunchCondition`')
 $view.Execute()

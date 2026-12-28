@@ -2,7 +2,7 @@
   <Package Name="$(Name)" Manufacturer="$(Publisher)" Version="$(Version)"
            Scope="perUser" UpgradeCode="$(Provider)">
     <MediaTemplate EmbedCab="yes" />
-    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="[NewerInstalled]" />
+    <MajorUpgrade Schedule="afterInstallFinalize" DowngradeErrorMessage="[NewerInstalled]" />
     <Property Id="CurrentUserOnly" Value="Install for the current Windows account only." />
     <Property Id="NativeRequired" Value="Choose the installer matching your Windows architecture." />
     <Property Id="DesktopRequired" Value="Windows 11 version 24H2 or later is required." />
@@ -74,6 +74,17 @@
     </InstallExecuteSequence>
     <Feature Id="Desktop">
       <Files Directory="EditionDir" Include="$(Payload)\**" />
+      <!-- A display-name change owns a different shortcut. The old component
+           can then retire its own link without removing the new one. -->
+      <Component Id="EditionMenu" Directory="ProgramMenuFolder" Guid="*">
+        <RegistryValue Root="HKCU" Key="Software\MirrorPulse\Editions\$(Edition)\Menu"
+                       Name="$(Name)" Type="string" Value="[EditionDir]MirrorPulse.App.exe" KeyPath="yes" />
+        <Shortcut Id="EditionShortcut" Directory="ProgramMenuFolder" Name="$(Name)"
+                  Target="[EditionDir]MirrorPulse.App.exe" WorkingDirectory="EditionDir" Icon="Edition.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(Prefix).Desktop" />
+          <ShortcutProperty Key="System.AppUserModel.ToastActivatorCLSID" Value="{$(Provider)}" />
+        </Shortcut>
+      </Component>
       <Component Id="DesktopIntegration" Directory="EditionDir" Guid="*">
         <RegistryValue Root="HKCU" Key="Software\MirrorPulse\Editions\$(Edition)\Install"
                        Name="App" Type="string" Value="[EditionDir]MirrorPulse.App.exe" KeyPath="yes" />
@@ -82,11 +93,6 @@
         <RegistryValue Root="HKCU" Key="Software\MirrorPulse\Editions\$(Edition)\Install"
                        Name="Product" Type="string" Value="[ProductCode]" />
         <Environment Id="EditionPath" Name="PATH" Value="[EditionDir]" Part="last" Action="set" System="no" />
-        <Shortcut Id="EditionShortcut" Directory="ProgramMenuFolder" Name="$(Name)"
-                  Target="[EditionDir]MirrorPulse.App.exe" WorkingDirectory="EditionDir" Icon="Edition.ico">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(Prefix).Desktop" />
-          <ShortcutProperty Key="System.AppUserModel.ToastActivatorCLSID" Value="{$(Provider)}" />
-        </Shortcut>
         <RegistryKey Root="HKCU" Key="Software\Classes\mirrorpulse-$(Edition)">
           <RegistryValue Type="string" Value="URL:$(Name)" />
           <RegistryValue Type="string" Name="URL Protocol" Value="" />
