@@ -26,16 +26,22 @@ public sealed partial class MainWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(path, "InitialSyncLocation");
         var browse = new Button { Content = AppLanguage.Get("Common.Browse") };
         var status = new TextBlock { Text = AppLanguage.Get("Location.Help"), TextWrapping = TextWrapping.Wrap };
-        var dialog = new ContentDialog
+        var next = new Button { Content = AppLanguage.Get("Common.Next"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var cancel = new Button { Content = AppLanguage.Get("Common.Cancel") };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { next, cancel } };
+        var panel = new ScrollViewer
         {
-            XamlRoot = RootFrame.XamlRoot,
-            FlowDirection = WindowLayout.FlowDirection,
-            Title = ProductInfo.Name,
-            Content = new StackPanel { Spacing = 12, Children = { path, browse, status } },
-            PrimaryButtonText = AppLanguage.Get("Common.Next"),
-            CloseButtonText = AppLanguage.Get("Common.Cancel"),
-            DefaultButton = ContentDialogButton.Primary,
+            Content = new StackPanel
+            {
+                MaxWidth = 520,
+                Padding = new Thickness(24),
+                Spacing = 16,
+                Children = { path, browse, status, actions },
+            },
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        Grid.SetRow(panel, 1);
+        path.Loaded += (_, _) => path.Focus(FocusState.Programmatic);
         browse.Click += async (_, _) =>
         {
             try
@@ -51,18 +57,37 @@ public sealed partial class MainWindow
         {
             InstalledHostPath = Path.Combine(edition.InstallationDirectory, "host", "MirrorPulse.Host.exe")
         });
-        while (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        var choice = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        next.Click += (_, _) => choice.TrySetResult(true);
+        cancel.Click += (_, _) => choice.TrySetResult(false);
+        Shell.Visibility = Visibility.Collapsed;
+        Starting.Visibility = Visibility.Collapsed;
+        WindowLayout.Children.Add(panel);
+        try
         {
-            try
+            while (await choice.Task.WaitAsync(_windowLifetime))
             {
-                await startup.SelectSyncDirectoryAsync(path.Text, _windowLifetime);
-                return true;
+                panel.IsEnabled = false;
+                try
+                {
+                    await startup.SelectSyncDirectoryAsync(path.Text, _windowLifetime);
+                    return true;
+                }
+                catch (Exception error) when (error is MirrorPulseControlException or ArgumentException)
+                {
+                    status.Text = AppLanguage.Get("Location.Invalid");
+                    choice = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    panel.IsEnabled = true;
+                    path.Focus(FocusState.Programmatic);
+                }
             }
-            catch (Exception error) when (error is MirrorPulseControlException or ArgumentException)
-            {
-                status.Text = AppLanguage.Get("Location.Invalid");
-            }
+            return false;
         }
-        return false;
+        finally
+        {
+            WindowLayout.Children.Remove(panel);
+            Shell.Visibility = Visibility.Visible;
+            Starting.Visibility = Visibility.Visible;
+        }
     }
 }

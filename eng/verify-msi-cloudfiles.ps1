@@ -72,6 +72,12 @@ try {
     $installedInputPreparation = Start-InstalledRuntimeOriginals -Workspace $workspaceRoot -PackagePath $originals `
         -InstallLocation $installed.InstallLocation -Runtime $Runtime -SourceSha $installedSourceSha `
         -OutputDirectory (Join-Path $workspaceRoot 'artifacts/test-results/installed-msi-originals')
+    # The ZIP indexes individual payload files. Preserve the separate installer
+    # that Windows actually consumed, including its MSI tables and upgrade identity.
+    $retainedMsi = Join-Path $installedInputPreparation.outputDirectory 'installer.msi'
+    $installer = Copy-InstalledRuntimeOriginal $package.FullName $packageRoot $retainedMsi `
+        $workspaceRoot $installedInputPreparation.outputDirectory 512MB
+    if ($installer.sha256 -ine $packageSha256) { throw 'The retained MSI differs from the installed package.' }
     . (Join-Path $PSScriptRoot 'installed-process-images.ps1')
     . (Join-Path $PSScriptRoot 'installed-managed-modules.ps1')
     Initialize-InstalledProcessImageReader
@@ -186,6 +192,7 @@ try {
         -OutputDirectory $installedInputPreparation.outputDirectory -Prepared $installedInputManifest -Bindings $installedManagedModuleBindings `
         -PreparedSha256 $installedInputPreparation.preparedSha256 -CollectedSha256 $installedInputCompletion.collectedSha256 `
         -ExpectedPackageFullName $installed.ProductCode -VerifyShell $VerifyShell.IsPresent
+    if ((Get-FileHash -LiteralPath $retainedMsi).Hash -ine $packageSha256) { throw 'The original MSI changed.' }
     Write-Output "Verified installed MSI $($installed.ProductCode), mp.exe alias, installed Host auto-start, Cloud Files, and .mpadapter identities."
 }
 catch {
@@ -247,6 +254,7 @@ if ($EvidencePath) {
         cloudFilesRegistration=$true;adapterAssociation=$true;uninstalled=$true
         shellRegistration=$VerifyShell.IsPresent
         shellEntryPointVerified=$shellEntryPointVerified
+        installerOriginal=@{archivePath=$installer.archivePath;length=$installer.length;sha256=$packageSha256}
         runtimeInputOriginals=$installedInputCompletion
         processImageOriginals=$installedProcessImageCompletion
         managedModuleOriginals=$installedManagedModuleCompletion

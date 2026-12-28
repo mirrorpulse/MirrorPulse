@@ -87,6 +87,20 @@ function Assert-LocationRecovery {
     $saved = "$root-$([guid]::NewGuid().ToString('N'))"
     $key = 'HKCU:\Software\MirrorPulse\Editions\standard'
     $before = Get-ItemPropertyValue $key SyncLocation
+    # Exercise the old catalog boundary without rewriting the real test database.
+    $catalog = Join-Path $env:LOCALAPPDATA 'MirrorPulse\state\product.db'
+    $digest = (Get-FileHash -LiteralPath $catalog).Hash
+    $holding = [guid]::NewGuid().ToString('N')
+    Rename-ItemProperty -LiteralPath $key -Name SyncLocation -NewName $holding
+    try {
+        $null = & "$install\mp.exe" --json host start --sync-root $saved 2>$null
+        if (!$LASTEXITCODE -or (Test-Path $saved) -or (Get-FileHash -LiteralPath $catalog).Hash -cne $digest) {
+            throw 'An unbound retained catalog was moved or silently adopted.'
+        }
+    } finally {
+        Rename-ItemProperty -LiteralPath $key -Name $holding -NewName SyncLocation
+    }
+    if ((Get-ItemPropertyValue $key SyncLocation) -cne $before) { throw 'Original binding not restored.' }
     [IO.Directory]::Move($root, $saved)
     try {
         $null = & "$install\mp.exe" --json host start 2>$null

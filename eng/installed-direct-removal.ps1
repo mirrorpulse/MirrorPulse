@@ -391,7 +391,11 @@ function Test-PopulatedReinstall {
     if (Compare-Object $retained @(Get-RemoteInventory $rootPath)) { throw 'Reinstall changed user files.' }
     $report.retainedDirectoryHeldForReview = $true
     $null = Invoke-EditionCli $custom @('--timeout','180','config','--remount','--confirm')
-    $custom.HostId = Get-EditionHost $custom
+    $evidence.phase = 'Start and verify the reinstalled Host after remount'
+    $resumed = Invoke-EditionCli $custom @('--timeout','120','host','start')
+    Assert-EditionProcess $custom $resumed.processId 'host\MirrorPulse.Host.exe'
+    $custom.HostId = $resumed.processId
+    Wait-DirectHostAdmission 'reinstallObservation'
     Assert-DirectDeployment $custom $directInstallId $directInstanceId $directRootId $source $directLabel
     $evidence.phase = 'Remove the standard edition while reinstalled custom stays live'
     $review = (Invoke-EditionCli $standard @('--no-start','config','--preview-removal')).removalPreview

@@ -45,6 +45,12 @@ if ($Child) {
     $env:MIRRORPULSE_TEST_SHELL_PATH=$root
     $null=& "$install\mp.exe" --json host start --sync-root "$install\host"
     if(!$LASTEXITCODE){throw 'Program directory accepted as sync root'}
+    $foreign=Join-Path $PSScriptRoot 'other-owner'
+    $acl=Get-Acl -LiteralPath $foreign
+    if($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -eq $ExpectedSid){throw 'Expected a different owner'}
+    $null=& "$install\mp.exe" --json host start --sync-root $foreign
+    if(!$LASTEXITCODE -or $acl.Sddl -cne (Get-Acl -LiteralPath $foreign).Sddl){throw 'Foreign folder accepted or changed'}
+    Write-Host 'Rejected a foreign empty directory with its original owner and permissions intact'
     $null=& "$install\mp.exe" --json host start --sync-root $root
     if($LASTEXITCODE){throw 'Selected root failed'}
     $null=& "$install\mp.exe" --json host start --sync-root "$env:USERPROFILE\wrong"
@@ -105,6 +111,7 @@ $test='MpTestUser'
 if((Get-LocalUser -Name $test -ErrorAction SilentlyContinue) -or (Test-Path 'C:\Users\MpTestUser')){throw 'Existing user'}
 $stage=Join-Path $env:PUBLIC 'DesktopComparison'
 $null=New-Item -ItemType Directory "$stage\artifacts"
+$null=New-Item -ItemType Directory "$stage\other-owner"
 Copy-Item ./eng/desktop-account.ps1,./eng/desktop-lifecycle.ps1,./eng/desktop-scenario.ps1,./eng/installed-process-images.ps1 $stage
 Copy-Item artifacts/desktop.msi,artifacts/upgraded.msi,artifacts/edition-local,artifacts/probe "$stage\artifacts" -Recurse
 $password=ConvertTo-SecureString ([guid]::NewGuid().ToString('N')+'!qZ9') -AsPlainText -Force

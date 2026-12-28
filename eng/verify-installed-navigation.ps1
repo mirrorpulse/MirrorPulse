@@ -112,6 +112,31 @@ namespace MirrorPulse.Acceptance
 
         [DllImport("user32.dll", ExactSpelling = true)]
         public static extern bool SetForegroundWindow(IntPtr window);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr WindowFromPoint(long point);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int x, int y);
+
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+
+        public static bool ActivateTitleBar(IntPtr window, int x, int y)
+        {
+            long point = ((long)y << 32) | (uint)x;
+            if (GetAncestor(WindowFromPoint(point), 2) != window || !SetCursorPos(x, y)) return false;
+            if (GetAncestor(WindowFromPoint(point), 2) != window) return false;
+            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+            return true;
+        }
     }
 }
 '@
@@ -542,7 +567,14 @@ namespace MirrorPulse.Acceptance
         # but keyboard accelerators require an active window after the resize.
         $deadline = [DateTime]::UtcNow.AddSeconds(12)
         $focused = $false
+        $clicked = $false
+        $scale = (Get-WindowDpi) / 96.0
         do {
+            if (!$clicked -and [MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -ne $process.MainWindowHandle) {
+                $bounds = $window.Current.BoundingRectangle
+                $clicked = [MirrorPulse.Acceptance.NavigationDesktop]::ActivateTitleBar(
+                    $process.MainWindowHandle, ($bounds.Left + $bounds.Width / 2), ($bounds.Top + 22 * $scale))
+            }
             $null = [MirrorPulse.Acceptance.NavigationDesktop]::SetForegroundWindow($process.MainWindowHandle)
             $control = Wait-NavigationControl $ControlId
             $scroll = $null
@@ -557,7 +589,7 @@ namespace MirrorPulse.Acceptance
                 $target.Current.AutomationId -ceq $ControlId
         } until ($focused -or [DateTime]::UtcNow -ge $deadline)
         if (!$focused) {
-            throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen)."
+            throw "Keyboard focus outside $ControlId. Expected process active=$($target.Current.ProcessId -eq $ProcessId), offscreen=$($control.Current.IsOffscreen), clicked=$clicked, foreground=$([MirrorPulse.Acceptance.NavigationDesktop]::GetForegroundWindow() -eq $process.MainWindowHandle), focus=$($control.Current.HasKeyboardFocus)."
         }
         [System.Windows.Forms.SendKeys]::SendWait($Shortcut)
     }
