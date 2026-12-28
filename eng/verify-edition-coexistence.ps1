@@ -1552,7 +1552,11 @@ try {
         $standard.HostId = Get-EditionHost $standard
         $hostAttempt = $null
         Assert-CustomContinuity
+    }
 
+    # Keep the reverse-uninstall fixture physically empty. Retired deployments
+    # reserve their folders, so the populated matrix verifies refusal separately.
+    if ($directPackage -and !$RunInstalledSoak -and $RemovalScenario -in 'none','remount') {
         # Check the retained catalog after reinstall and again after populating it.
         $evidence.phase = 'Scroll the standard deployment list'
         $install = Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)
@@ -1617,6 +1621,8 @@ try {
     $evidence.standardStillRunningAfterCustomUninstall = $true
     if ($RemovalScenario -eq 'running') {
         Test-PopulatedReinstall
+    } elseif ($RemovalScenario -eq 'remount') {
+        Test-RetiredDeploymentRefusal
     }
     if ($VerifyInstalledAuthorization) {
         $evidence.phase = 'Installed WinUI authorization'
