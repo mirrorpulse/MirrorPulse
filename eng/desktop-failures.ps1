@@ -78,10 +78,19 @@ function Assert-InstallerFailures {
                 Select-Object -Last 14 | Out-Host
             throw "Failure not exercised: $mode, exit $($attempt.ExitCode)"
         }
-        if ([DesktopMsi]::Version() -ne '1.0.0' -or (Get-FileHash "$install\MirrorPulse.App.dll").Hash -cne $binary -or
-            (Get-FileHash $catalog).Hash -cne $before -or (Get-FileHash $otherFile).Hash -cne $pendingDigest -or
-            (Get-FileHash "$source2\sample.txt").Hash -cne $other -or (Get-FileHash $original).Hash -cne $hash) {
-            throw "Failed $mode transaction altered the preview, catalog, pending bytes, source or original package."
+        $state = [ordered]@{
+            version = [DesktopMsi]::Version()
+            app = (Get-FileHash "$install\MirrorPulse.App.dll" -ErrorAction SilentlyContinue).Hash -ceq $binary
+            catalog = (Get-FileHash $catalog).Hash -ceq $before
+            pending = (Get-FileHash $otherFile).Hash -ceq $pendingDigest
+            source = (Get-FileHash "$source2\sample.txt").Hash -ceq $other
+            package = (Get-FileHash $original).Hash -ceq $hash
+        }
+        Write-Host "$mode state $($state | ConvertTo-Json -Compress)"
+        if ($state.version -ne '1.0.0' -or $state.Values -contains $false) {
+            Select-String -Path $log -Pattern 'InstallExecute\. Return|RemoveExistingProducts\. Return|RollbackDisabled|DisableRollback|Return value 3|Error [0-9]{4}|RollbackInfo|Rolling back|Rollback:|\\.App\\.dll' |
+                Select-Object -Last 25 | ForEach-Object { Write-Host $_.Line.Substring(0, [Math]::Min(240, $_.Line.Length)) }
+            throw "Failed $mode transaction did not restore the original state."
         }
         Test-UpgradeCredential read
         Assert-Root
