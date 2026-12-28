@@ -607,6 +607,11 @@ function Verify-EditionDisplayLanguages($Edition, $Review = $null) {
                 $Review.detail.conflictId -cnotin $notices.conflictId) {
                 throw 'The pending upload was not represented in the active notification set.'
             }
+            if ($current -ceq 'en-US' -and $check) {
+                & dotnet $probeAssembly --desktop-toast $Review.detail.conflictId
+                if ($LASTEXITCODE) { throw 'Missing or misdirected system notification.' }
+                $evidence.systemNotificationVerified = $true
+            }
             $options += @('-NoticePath', $Review.detail.relativePath, '-NoticeCount', $notices.Count,
                 '-NoticeIds', ($notices.conflictId -join ','))
         }

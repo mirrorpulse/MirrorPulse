@@ -4,6 +4,24 @@ using MirrorPulse.CloudFiles.CfSharp;
 using MirrorPulse.Core.Configuration;
 using MirrorPulse.Core.Contracts;
 
+if (args is ["--desktop-toast", var idText] && Guid.TryParse(idText, out var conflict))
+{
+    var history = Windows.UI.Notifications.ToastNotificationManager.History;
+    for (int attempt = 0; attempt < 30; attempt++)
+    {
+        var notice = history.GetHistory("MirrorPulse.Desktop").FirstOrDefault(t => t.Tag == conflict.ToString("N"));
+        if (notice is not null)
+        {
+            var toast = notice.Content.DocumentElement;
+            return toast.GetAttribute("activationType") == "protocol" &&
+                toast.GetAttribute("launch") == $"mirrorpulse-standard://conflict/{conflict:D}" ? 0 : 1;
+        }
+        await Task.Delay(500);
+    }
+    Console.Error.WriteLine("Conflict was absent from the Windows toast history.");
+    return 1;
+}
+
 if (args is ["--desktop-authorization-package", var authorizationDirectory, var fixtureLogo])
 {
     await DesktopAuthorizationProbe.BuildPackageAsync(authorizationDirectory, fixtureLogo);

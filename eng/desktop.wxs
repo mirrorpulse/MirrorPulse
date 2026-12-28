@@ -36,6 +36,7 @@
         <Shortcut Id="EditionShortcut" Directory="ProgramMenuFolder" Name="$(Name)"
                   Target="[EditionDir]MirrorPulse.App.exe" WorkingDirectory="EditionDir" Icon="Edition.ico">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="$(Prefix).Desktop" />
+          <ShortcutProperty Key="System.AppUserModel.ToastActivatorCLSID" Value="{$(Provider)}" />
         </Shortcut>
         <RegistryKey Root="HKCU" Key="Software\Classes\mirrorpulse-$(Edition)">
           <RegistryValue Type="string" Value="URL:$(Name)" />
