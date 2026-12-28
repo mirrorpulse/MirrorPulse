@@ -60,11 +60,22 @@ function Assert-InstallerFailures {
         $trace = Get-Content -LiteralPath $log -Raw
         $expected = switch ($mode) {
             locked { $attempt.ExitCode -eq 1619 }
-            capacity { $attempt.ExitCode -in 1603,112 -and $trace -match 'OutOfDiskSpace|Error 1307|Error 1308|Error 1503|Disk space is insufficient' }
-            rollback { $attempt.ExitCode -eq 1603 -and $trace -match 'AbortBeforeCommit. Return value 3' -and $trace -match 'Rollback:' }
+            capacity {
+                $attempt.ExitCode -in 1603,112 -and
+                    $trace -match "OutOfDiskSpace (?:= 1\b|property\. Its value is '1')|Error 1307|Disk space is insufficient"
+            }
+            rollback {
+                # Silent MSI does not print the interactive "Rollback:" progress text.
+                # Require both the replacement script and the injected terminal failure,
+                # then compare the previous registration and payload below.
+                $attempt.ExitCode -eq 1603 -and
+                    $trace -match '(?s)InstallExecute\. Return value 1\..*AbortBeforeCommit\. Return value 3\.' -and
+                    $trace -match 'RemoveExistingProducts\. Return value 1\.'
+            }
         }
         if (!$expected) {
-            Select-String -Path $log -Pattern 'Return value 3|OutOfDiskSpace|Error [0-9]{4}|Rollback:' | Select-Object -First 5 | Out-Host
+            Select-String -Path $log -Pattern 'Return value 3|OutOfDiskSpace|Error [0-9]{4}|Rollback:|InstallExecute\. Return|RemoveExistingProducts\. Return|insufficient|costing' |
+                Select-Object -Last 14 | Out-Host
             throw "Failure not exercised: $mode, exit $($attempt.ExitCode)"
         }
         if ([DesktopMsi]::Version() -ne '1.0.0' -or (Get-FileHash "$install\MirrorPulse.App.dll").Hash -cne $binary -or
