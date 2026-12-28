@@ -1,5 +1,5 @@
 # Disposable account only. Alter independent copies, never the candidate package.
-function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSet('capacity','rollback')]$Mode) {
+function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSet('capacity','rollback','retirement')]$Mode) {
     [IO.File]::Copy($Original, $Destination, $false)
     $installer = New-Object -ComObject WindowsInstaller.Installer
     $db = $installer.OpenDatabase($Destination, 1)
@@ -17,6 +17,10 @@ function New-FailurePackage([string]$Original, [string]$Destination, [ValidateSe
             foreach ($i in 1..512) {
                 Invoke-Statement ("INSERT INTO ReserveCost (ReserveKey, Component_, ReserveFolder, ReserveLocal, ReserveSource) VALUES ('Cost$i','DesktopIntegration','EditionDir',1073741824,0)")
             }
+        } elseif ($Mode -eq 'retirement') {
+            # Simulate an older package refusing its own retirement after the new one commits.
+            Invoke-Statement "INSERT INTO CustomAction (Action, Type, Target) VALUES ('RefuseRetirement', 19, 'Fixture cannot retire')"
+            Invoke-Statement "INSERT INTO InstallExecuteSequence (Action, Condition, Sequence) VALUES ('RefuseRetirement', 'UPGRADINGPRODUCTCODE', 1499)"
         } else {
             # Execute the replacement files, then fail before commit to exercise native rollback.
             Invoke-Statement "INSERT INTO CustomAction (Action, Type, Target) VALUES ('AbortBeforeCommit', 19, 'Fixture interrupted before commit')"
@@ -101,4 +105,35 @@ function Assert-InstallerFailures {
         Assert-Root
         Write-Host "Verified $mode failure ($($attempt.ExitCode)), retained preview, catalog, credential and queued bytes."
     }
+}
+
+function Assert-RetirementRecovery {
+    # This additional rehearsal starts and ends uninstalled and disconnected.
+    # Never open an older client against the retained catalog.
+    $catalog = "$env:LOCALAPPDATA\MirrorPulse\state\product.db"
+    $before = (Get-FileHash $catalog).Hash
+    $fixture = Join-Path $PWD 'artifacts\retirement.msi'
+    New-FailurePackage (Resolve-Path artifacts/desktop.msi).Path $fixture retirement
+    Invoke-MsiTransaction i retirement '1.0.0-preview.1'
+    $previous = [DesktopMsi]::Product()
+    $log = Join-Path $env:TEMP 'retirement.log'
+    $attempt = Start-Process msiexec.exe -ArgumentList "/i artifacts\upgraded.msi /qn /norestart /L*v `"$log`"" -Wait -PassThru
+    if ($attempt.ExitCode -ne 1603 -or
+        (Get-Content $log -Raw) -notmatch '(?s)InstallFinalize\. Return value 1\..*RefuseRetirement\. Return value 3\.' -or
+        [Diagnostics.FileVersionInfo]::GetVersionInfo("$install\MirrorPulse.App.dll").ProductVersion.Split('+')[0] -cne '1.0.0') {
+        Select-String -Path $log -Pattern 'InstallFinalize\. Return|RefuseRetirement\. Return|RemoveExistingProducts\. Return|Return value 3' | Out-Host
+        throw "Expected a committed upgrade with failed retirement, exit $($attempt.ExitCode)."
+    }
+    # Remove only the known previous product, then repair the retained newer one.
+    $removal = Start-Process msiexec.exe -ArgumentList "/x $previous /qn /norestart" -Wait -PassThru
+    if ($removal.ExitCode -or [DesktopMsi]::Version() -ne '1.0.255') { throw 'Previous registration recovery failed.' }
+    Invoke-MsiTransaction fa upgraded '1.0.0'
+    Invoke-MsiTransaction x upgraded ''
+    if ((Get-FileHash $catalog).Hash -cne $before -or (Read-Shell read) -ne 'Absent') {
+        throw 'Retirement recovery changed the retained catalog or remounted the root.'
+    }
+    Test-UpgradeCredential read
+    Assert-Content $localFile "$source\sample.txt" $original
+    Assert-Content $otherFile "$source2\sample.txt" $other
+    Write-Host 'Verified failed post-commit retirement and isolated recovery of the newer installation.'
 }

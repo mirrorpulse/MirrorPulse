@@ -77,6 +77,8 @@ While the app runs, it checks public GitHub Releases at most once every 24 hours
 
 For a damaged install, exit and stop sync. Run the same MSI from the same account and choose Repair, or run `msiexec /fa "C:\Path\MirrorPulse.msi"` with the actual path. After a failed upgrade, check `mp --version` and your files before retrying. Do not install an older build over a newer catalog.
 
+If Windows lists two versions of the same edition after a failed update, do not start the older version. Back up your files. Use the newer version to prepare for uninstall and verify disconnection. Remove only the older entry, then repair the newer MSI. If either version is unclear or disconnection fails, stop and contact support.
+
 Moving from a private MSIX build requires a separate migration. Finish all queued work, save independent copies of every file including online content, disconnect and check those copies before removing the old build. Set up the MSI in an empty folder and authorize each deployment again. Never copy a running database or assume an in-place conversion.
 
 If a retired deployment leaves a nonempty folder, preserve the original folder and drive. Reconnect its source and compare a separate backup. Do not clear the folder or force an empty-root removal. If any placeholder or pending change remains, keep the installation and ask support to recover the original deployment.

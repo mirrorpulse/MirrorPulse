@@ -81,6 +81,8 @@ Mientras se ejecuta, la aplicación consulta las versiones públicas en GitHub c
 
 Sal y detén la sincronización. Abre el mismo MSI con la misma cuenta y elige Reparar o adapta la ruta en `msiexec /fa "C:\Path\MirrorPulse.msi"`. Si la actualización falla, comprueba `mp --version` y tus archivos antes de reintentar. No uses una versión anterior con un catálogo más reciente.
 
+Si Windows muestra dos versiones de la misma edición tras fallar la actualización, no abras la anterior. Haz una copia de seguridad. Prepara la desinstalación con la versión nueva y comprueba la desconexión. Quita solo la versión anterior y repara la nueva con su MSI. Si no puedes distinguirlas o falla la desconexión, detente y contacta con soporte.
+
 Para migrar una prueba MSIX, termina las transferencias, guarda copias de todos los archivos, incluidos los que solo están en línea, desconecta y verifica las copias antes de desinstalar. Con el MSI, elige una carpeta vacía y vuelve a autorizar cada implementación. No copies bases activas. No hay conversión automática.
 
 Si una implementación retirada deja una carpeta no vacía, conserva la carpeta y la unidad originales. Reconecta el origen y compara una copia independiente. No vacíes la carpeta ni fuerces la retirada de la raíz. Si hay marcadores o cambios pendientes, conserva la aplicación y contacta con soporte.

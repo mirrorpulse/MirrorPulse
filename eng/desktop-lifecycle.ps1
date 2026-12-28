@@ -121,11 +121,12 @@ function Assert-Reinstall {
     if((Read-Shell read) -ne 'Absent'){throw 'Root registered after uninstall'}
     Assert-Content $localFile "$source\sample.txt" $original
     Assert-Content $otherFile "$source2\sample.txt" $other
+    . (Join-Path $PSScriptRoot desktop-failures.ps1)
+    Assert-RetirementRecovery
     Invoke-MsiTransaction i upgraded '1.0.0'
     if((Get-FileHash "$install\Assets\AppIcon.ico").Hash -ne $script:originalIconHash){throw 'Reinstalled icon changed'}
     $cfg=Invoke-Client @('config')
     if($cfg.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){throw 'Reinstall automatically remounted'}
-    . (Join-Path $PSScriptRoot desktop-failures.ps1)
     Test-UpgradeCredential read
     Write-Host 'Reinstall kept the intentional disconnect'
 }

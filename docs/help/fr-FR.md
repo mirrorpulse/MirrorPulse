@@ -82,6 +82,8 @@ Lorsque l’application fonctionne, elle consulte les versions publiques sur Git
 
 Quittez et arrêtez la synchronisation. Rouvrez le même MSI avec le même compte et choisissez Réparer ou adaptez le chemin dans `msiexec /fa "C:\Path\MirrorPulse.msi"`. Après un échec, vérifiez `mp --version` et vos fichiers avant de réessayer. Évitez toute rétrogradation du catalogue.
 
+Si Windows affiche deux versions de la même édition après un échec de mise à jour, ne lancez pas l’ancienne. Sauvegardez vos fichiers. Préparez la désinstallation avec la nouvelle version et vérifiez la déconnexion. Supprimez uniquement l’ancienne entrée, puis réparez la nouvelle version avec son MSI. En cas de doute sur les versions ou d’échec de la déconnexion, arrêtez et contactez l’assistance.
+
 Pour migrer un ancien test MSIX, terminez les transferts, sauvegardez tous les fichiers, même ceux en ligne, déconnectez puis vérifiez les copies avant de désinstaller. Avec le MSI, choisissez un dossier vide et renouvelez les autorisations. Ne copiez jamais une base active. La conversion sur place n’est pas automatique.
 
 Si un déploiement retiré laisse un dossier non vide, conservez le dossier et le disque. Reconnectez la source et comparez une sauvegarde distincte. Ne videz pas le dossier et ne forcez pas le retrait de la racine. S’il reste des espaces réservés ou des modifications en attente, gardez l’application et contactez le support.
