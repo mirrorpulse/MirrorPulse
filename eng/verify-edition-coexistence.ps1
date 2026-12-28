@@ -1226,7 +1226,7 @@ try {
         }
         $evidence.navigation = @{ processId=$standard.WindowId; operationId=$exportId; state=$receipt.state
             keyboard=$navigation.keyboard; dpi=$navigation.dpi; narrowWidthDip=$navigation.narrowWidthDip
-            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel }
+            emptyStatus=$true; missingFileFeedback=$true; loadingCompleted=$true; homeCounts=$expectedCounts; channel=$navigation.channel; updateCheck=$navigation.updateCheck }
         Show-EditionWindow $custom
     }
 

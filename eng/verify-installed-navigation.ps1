@@ -553,6 +553,41 @@ namespace MirrorPulse.Acceptance
     $listing = $window.FindFirst($tree, [System.Windows.Automation.PropertyCondition]::new(
         $element::AutomationIdProperty, 'OpenReleasePage'))
     if (!$listing -or $channel -cne 'GitHub') { throw 'Missing standard release page.' }
+    $cliPath = Join-Path (Split-Path $process.Path) 'mp.exe'
+    function Assert-UpdatePreference([bool]$Expected) {
+        $deadline = [DateTime]::UtcNow.AddSeconds(8)
+        do {
+            $reply = & $cliPath --json --no-start update status | ConvertFrom-Json
+            if ($LASTEXITCODE -or $reply.data.source -cne 'https://github.com/mirrorpulse/MirrorPulse/releases') {
+                throw 'Cannot verify the desktop release preference from the installed CLI.'
+            }
+            if ($reply.data.automatic -eq $Expected) { return }
+            Start-Sleep -Milliseconds 200
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'The CLI did not observe the WinUI update setting.'
+    }
+    Assert-UpdatePreference $true
+    $toggle = (Wait-NavigationControl 'AutomaticChecks').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $toggle.Toggle()
+    Assert-UpdatePreference $false
+    try {
+        Invoke-NavigationControl 'CheckForUpdates'
+        $until = [DateTime]::UtcNow.AddSeconds(30)
+        $result = Wait-NavigationControl 'UpdateResult'
+        do {
+            $label = $result.Current.Name
+            if ($label -and $label -cne (Get-LocalizedLabel 'Release.Checking')) { break }
+            Start-Sleep -Milliseconds 150
+        } while ([DateTime]::UtcNow -lt $until)
+        $outcome = @('Current','NoRelease','Offline','RateLimited','Unavailable','InvalidResponse' |
+            Where-Object { $label -ceq (Get-LocalizedLabel "Release.$_") })
+        if ($label -cmatch '^Version [0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)? is available\.$') { $outcome = @('Available') }
+        if ($outcome.Count -ne 1 -or $outcome[0] -eq 'InvalidResponse') { throw 'Unexpected manual release check response.' }
+        Assert-UpdatePreference $false
+    } finally {
+        $toggle.Toggle()
+        Assert-UpdatePreference $true
+    }
     Invoke-NavigationControl 'ShellSettings'
     foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
         $null = Wait-NavigationControl $id
@@ -628,7 +663,7 @@ namespace MirrorPulse.Acceptance
                     $id = [guid]::ParseExact($Matches[1], 'D')
                     if ($id -eq [guid]::Empty) { throw 'Missing export identity.' }
                     Resize-Window 1100 740
-                    return (@{ operationId=$id.ToString('D'); keyboard=$keyboard; channel=$channel; homeCounts=$expectedCounts
+                    return (@{ operationId=$id.ToString('D'); keyboard=$keyboard; channel=$channel; updateCheck=$outcome[0]; homeCounts=$expectedCounts
                         dpi=$narrow.dpi; narrowWidthDip=$narrow.widthDip } | ConvertTo-Json -Compress)
                 }
             }
