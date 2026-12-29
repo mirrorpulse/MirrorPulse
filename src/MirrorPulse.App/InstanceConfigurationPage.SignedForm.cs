@@ -25,10 +25,19 @@ public sealed partial class InstanceConfigurationPage
         AdapterPackageLocale presentation = form.Presentation!;
         AdapterNameText.Visibility = Visibility.Collapsed;
         AdapterPresentationPanel.Visibility = Visibility.Visible;
+        var header = new Grid { ColumnSpacing = 16 };
+        var description = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (form.LogoPath is { } logo)
-            AdapterPresentationPanel.Children.Add(CreatePackageImage(installationDirectory, logo, presentation.Title, 64));
-        AdapterPresentationPanel.Children.Add(new TextBlock { Text = presentation.Title, FontSize = 24, TextWrapping = TextWrapping.Wrap });
-        AdapterPresentationPanel.Children.Add(new TextBlock { Text = presentation.Description, TextWrapping = TextWrapping.Wrap });
+        {
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.Children.Add(CreatePackageImage(installationDirectory, logo, presentation.Title, 48));
+            Grid.SetColumn(description, 1);
+        }
+        description.Children.Add(new TextBlock { Text = presentation.Title, FontSize = 20, TextWrapping = TextWrapping.Wrap });
+        description.Children.Add(new TextBlock { Text = presentation.Description, TextWrapping = TextWrapping.Wrap });
+        header.Children.Add(description);
+        AdapterPresentationPanel.Children.Add(header);
 
         foreach (AdapterPackageFormControl control in presentation.Controls)
         {

@@ -1681,4 +1681,19 @@
   <data name="Release.Enabled" xml:space="preserve"><value>Ежедневная проверка включена.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>Проверка только вручную.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>Нет доступа к настройке обновлений.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>Вкл.</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>Выкл.</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>Язык и оформление</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>Запуск и выход</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>Перед отключением проверьте, какие файлы останутся на этом устройстве.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>Хранилища и развёртывания</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>Обновления приложения</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>Нет нерешённых конфликтов</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>История конфликтов пуста</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>На этой странице совпадений нет</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Это изменение метаданных не поддерживается</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Незарегистрированный файл удалён только локально</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Проверьте идентификатор локального объекта</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>Обновлено</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>Настройки сохранены.</value></data>
 </root>

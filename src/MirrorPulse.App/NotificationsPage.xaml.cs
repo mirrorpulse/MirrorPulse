@@ -23,6 +23,7 @@ public sealed partial class NotificationsPage : Page
     public NotificationsPage()
     {
         InitializeComponent();
+        OptionalContent.Track(Detail, Message);
         Loaded += async (_, _) => await LoadAsync(null, _target);
         Unloaded += (_, _) => { _generation++; _timer.Stop(); };
         _timer.Tick += async (_, _) =>
@@ -37,11 +38,6 @@ public sealed partial class NotificationsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         if (Guid.TryParse(e.Parameter as string, out var id)) _target = id;
-    }
-
-    private void Back_Click(object sender, RoutedEventArgs args)
-    {
-        if (Frame.CanGoBack) Frame.GoBack();
     }
 
     private async void History_Toggled(object sender, RoutedEventArgs args)
@@ -77,6 +73,7 @@ public sealed partial class NotificationsPage : Page
         int generation = ++_generation;
         _busy = true;
         Actions.Visibility = Visibility.Collapsed;
+        ConflictDetails.Visibility = Visibility.Collapsed;
         Snooze.IsEnabled = false;
         try
         {
@@ -122,11 +119,15 @@ public sealed partial class NotificationsPage : Page
             return item;
         }).ToArray();
         CountText.Text = AppLanguage.Format("Conflict.Count", _visible.Length, _page.Count);
+        ConflictDetails.Visibility = Visibility.Visible;
         if (_target is null)
         {
             _selected = null;
             Detail.Text = "";
-            SelectionTitle.Text = AppLanguage.Get("Conflict.Select");
+            Reminders.Visibility = Visibility.Collapsed;
+            SelectionTitle.Text = AppLanguage.Get(_visible.Length > 0 ? "Conflict.Select"
+                : _page.Count > 0 ? "Conflict.NoMatches"
+                : ShowHistory.IsOn ? "Conflict.NoHistory" : "Conflict.NoPending");
             Cancel.Visibility = Visibility.Collapsed;
         }
     }
@@ -141,6 +142,8 @@ public sealed partial class NotificationsPage : Page
 
     private async Task ShowAsync(Guid id)
     {
+        ConflictDetails.Visibility = Visibility.Visible;
+        Reminders.Visibility = Visibility.Collapsed;
         int generation = ++_generation;
         _target = id;
         _selected = null;
@@ -159,6 +162,7 @@ public sealed partial class NotificationsPage : Page
                 return;
             }
             _selected = row;
+            Reminders.Visibility = Visibility.Visible;
             SelectionTitle.Text = MachineText(row.RelativePath);
             Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n{MachineText(row.ConflictId)}\n" +
                 $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}   " +

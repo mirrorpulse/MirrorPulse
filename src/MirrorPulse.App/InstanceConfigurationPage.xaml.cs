@@ -25,6 +25,7 @@ public sealed partial class InstanceConfigurationPage : Page
     public InstanceConfigurationPage()
     {
         InitializeComponent();
+        OptionalContent.Track(ConfigurationStatusBar);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -98,6 +99,8 @@ public sealed partial class InstanceConfigurationPage : Page
                         AdapterConfigurationFieldKind.Toggle => new ToggleSwitch
                         {
                             Header = field.Label,
+                            OnContent = AppLanguage.Get("Switch.On"),
+                            OffContent = AppLanguage.Get("Switch.Off"),
                             IsOn = bool.TryParse(field.DefaultValue, out bool enabled) && enabled,
                         },
                         AdapterConfigurationFieldKind.Secret => new PasswordBox

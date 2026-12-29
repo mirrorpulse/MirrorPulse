@@ -1681,4 +1681,19 @@
   <data name="Release.Enabled" xml:space="preserve"><value>التحقق اليومي مفعّل.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>يتم التحقق يدويًا فقط.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>تعذّر الوصول إلى إعداد التحديث.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>تشغيل</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>إيقاف</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>اللغة والمظهر</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>بدء التشغيل والخروج</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>عاين الملفات التي ستبقى على هذا الجهاز قبل قطع الاتصال.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>التخزين وعمليات النشر</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>تحديثات التطبيق</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>لا توجد تعارضات معلّقة</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>لا يوجد سجل للتعارضات</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>لا توجد نتائج مطابقة في هذه الصفحة</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>هذا التغيير في البيانات الوصفية غير مدعوم</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>أُزيل الملف غير المسجل محليًا فقط</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>يجب التحقق من هوية هذا العنصر المحلي</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>محدّث</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>تم حفظ التفضيلات.</value></data>
 </root>

@@ -1681,4 +1681,19 @@
   <data name="Release.Enabled" xml:space="preserve"><value>La búsqueda diaria está activada.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>Solo se buscan actualizaciones manualmente.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>No se pudo acceder a la preferencia de actualización.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>Activado</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>Desactivado</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>Idioma y apariencia</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>Inicio y salida</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>Antes de desconectar, revisa qué archivos se quedarán en este dispositivo.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>Almacenamiento e implementaciones</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>Actualizaciones de la aplicación</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>No hay conflictos pendientes</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>No hay historial de conflictos</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>No hay coincidencias en esta página</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Este cambio de metadatos no es compatible</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Archivo no registrado retirado solo en este dispositivo</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Verifica la identidad del elemento local</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>Al día</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>Preferencias guardadas.</value></data>
 </root>

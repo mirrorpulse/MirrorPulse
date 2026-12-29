@@ -1681,4 +1681,19 @@
   <data name="Release.Enabled" xml:space="preserve"><value>La vérification quotidienne est activée.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>Vérification manuelle uniquement.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>Impossible d’accéder au réglage de mise à jour.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>Activé</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>Désactivé</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>Langue et apparence</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>Démarrage et fermeture</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>Avant de vous déconnecter, vérifiez quels fichiers resteront sur cet appareil.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>Stockage et déploiements</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>Mises à jour de l’application</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>Aucun conflit en attente</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>Aucun historique de conflits</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>Aucun résultat sur cette page</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Cette modification des métadonnées n’est pas prise en charge</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Fichier non enregistré retiré localement uniquement</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Vérifiez l’identité de cet élément local</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>À jour</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>Préférences enregistrées.</value></data>
 </root>

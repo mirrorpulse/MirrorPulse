@@ -11,6 +11,7 @@ public sealed partial class AboutPage : Page
     public AboutPage()
     {
         InitializeComponent();
+        OptionalContent.Track(CheckResult, UpdateStatus);
         ProductTitle.Text = ProductInfo.Name;
         var version = typeof(App).Assembly.GetName().Version;
         AppVersion.Text = AppLanguage.Format("Release.Version", AppLanguage.Text.LeftToRight(ProductInfo.ReleaseVersion));

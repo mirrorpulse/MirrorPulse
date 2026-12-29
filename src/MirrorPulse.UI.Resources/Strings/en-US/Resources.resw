@@ -1681,4 +1681,19 @@
   <data name="Release.Enabled" xml:space="preserve"><value>Daily update checks are on.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>Updates are checked manually.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>Could not access the update preference.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>On</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>Language and appearance</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>Startup and exit</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>Preview which files will stay on this device before disconnecting.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>Connected storage and deployments</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>Application updates</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>No pending conflicts</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>No conflict history</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>No matches on this page</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>This metadata change is not supported</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Unregistered file removed locally only</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Verify the identity of this local item</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>Up to date</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>Preferences saved.</value></data>
 </root>

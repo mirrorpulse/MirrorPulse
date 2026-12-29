@@ -17,6 +17,7 @@ public sealed partial class StartupSettingsPage : Page
     public StartupSettingsPage()
     {
         InitializeComponent();
+        OptionalContent.Track(StartupStatusBar, ExportResult, RemovalPreviewText);
         var systemLanguage = new ComboBoxItem { Content = AppLanguage.Get("Settings.SystemLanguage") };
         AutomationProperties.SetAutomationId(systemLanguage, "DisplayLanguage.System");
         DisplayLanguage.Items.Add(systemLanguage);
@@ -256,7 +257,9 @@ public sealed partial class StartupSettingsPage : Page
                 StartupStatusBar.Severity = InfoBarSeverity.Warning;
                 StartupStatusBar.Message = AppLanguage.Get("Settings.SignInUnchanged") + " " + StartupStatusBar.Message;
             }
-            StartupStatusBar.IsOpen = true;
+            if (apply && settings.StartupState is ("Enabled" or "Disabled"))
+                StartupStatusBar.Message = AppLanguage.Get("Settings.Saved");
+            StartupStatusBar.IsOpen = apply || value.HasValue || settings.StartupState is not ("Enabled" or "Disabled");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

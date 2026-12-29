@@ -1681,4 +1681,19 @@
   <data name="Release.Enabled" xml:space="preserve"><value>已开启每日更新检查。</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>仅手动检查更新。</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>无法访问更新设置。</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>开</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>关</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>语言与外观</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>启动与退出</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>断开前，请先预览哪些文件会保留在这台设备上。</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>存储与部署</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>应用更新</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>暂无待处理冲突</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>暂无冲突历史</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>本页没有匹配的冲突</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>不支持此项元数据变更</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>未登记文件已移出，远端未删除</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>需要核对本地项目身份</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>已是最新</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>偏好设置已保存。</value></data>
 </root>

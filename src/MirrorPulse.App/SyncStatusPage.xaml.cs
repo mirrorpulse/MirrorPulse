@@ -12,6 +12,7 @@ public sealed partial class SyncStatusPage : Page
     public SyncStatusPage()
     {
         InitializeComponent();
+        OptionalContent.Track(OfflineNotice, Availability);
         if (ProductInfo.Edition.DirectAdapterId is not null)
             ConfigureStorageButton.Visibility = Visibility.Visible;
         Loaded += SyncStatusPage_Loaded;
@@ -77,8 +78,18 @@ public sealed partial class SyncStatusPage : Page
         _nextBlocked = page.NextCursor;
         BlockedPanel.Visibility = page.Total == 0 ? Visibility.Collapsed : Visibility.Visible;
         BlockedTitle.Text = AppLanguage.Format("Sync.BlockedTotal", page.Total);
-        BlockedRows.Text = string.Join(Environment.NewLine, page.Items.Select(item =>
-            $"{AppLanguage.Text.LeftToRight(item.RelativePath)} · {AppLanguage.Text.LeftToRight(item.Reason)}"));
+        // Preserve the cursor and original operation count. Only group identical entries on this page.
+        var text = AppLanguage.Text;
+        BlockedRows.Text = string.Join(Environment.NewLine, page.Items
+            .GroupBy(item => (item.RelativePath, item.Reason))
+            .Select(group =>
+            {
+                var (path, reason) = group.Key;
+                string label = text.Strings.GetValueOrDefault("Sync.Blocked." + reason) ?? text.LeftToRight(reason);
+                int count = group.Count();
+                string suffix = count > 1 ? "  × " + count.ToString("N0", text.Culture) : "";
+                return $"{text.LeftToRight(path)} · {label}{suffix}";
+            }));
         NextBlocked.IsEnabled = true;
         NextBlocked.Visibility = _nextBlocked is null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -151,7 +162,7 @@ public sealed partial class SyncStatusPage : Page
                     lines.AddRange(issues.Select(AdapterHealthText.Describe));
                 foreach (var poll in instance.RemotePolling ?? [])
                 {
-                    string phase = text.LeftToRight(poll.Phase);
+                    string phase = text.Strings.GetValueOrDefault("Sync.Poll." + poll.Phase) ?? text.LeftToRight(poll.Phase);
                     if (poll.Reason is { } reason) phase += $" ({text.LeftToRight(reason)})";
                     lines.Add(text.Format("Sync.RemoteScan", phase));
                     if (poll.NextAttemptAt is { } retry) lines.Add(text.Format("Sync.NextAttempt", retry.ToLocalTime()));

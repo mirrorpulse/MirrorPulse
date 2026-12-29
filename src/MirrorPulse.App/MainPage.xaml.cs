@@ -20,6 +20,7 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        OptionalContent.Track(Attention);
         Welcome.Text = AppLanguage.Format("QuickStart.Welcome", ProductInfo.Name);
         Loaded += async (_, _) => await LoadAsync();
         Unloaded += (_, _) => _load?.Cancel();
@@ -45,7 +46,7 @@ public sealed partial class MainPage : Page
         using var request = new CancellationTokenSource();
         _load = request;
         HomeProgress.Visibility = Visibility.Visible;
-        Overview.Visibility = Visibility.Collapsed;
+        Overview.Visibility = Counts.Visibility = SyncDetails.Visibility = OpenConflicts.Visibility = Visibility.Collapsed;
         Deployments.Children.Clear();
         _rows = [];
         StartupStatusText.Text = AppLanguage.Get("Home.Reading");
@@ -84,6 +85,7 @@ public sealed partial class MainPage : Page
     {
         _readFailed = false;
         _hasDeployments = status.Instances.Count > 0;
+        Welcome.Text = _hasDeployments ? AppLanguage.Get("Sync.Status") : AppLanguage.Format("QuickStart.Welcome", ProductInfo.Name);
         if (allowNavigation && Direct && _hasDeployments)
         {
             Frame.Navigate(typeof(SyncStatusPage));
@@ -119,7 +121,9 @@ public sealed partial class MainPage : Page
             }
             _rows = rows;
         }
-        Overview.Visibility = Visibility.Visible;
+        Counts.Visibility = SyncDetails.Visibility = OpenConflicts.Visibility = Visibility.Visible;
+        FoldersHeading.Visibility = _hasDeployments ? Visibility.Visible : Visibility.Collapsed;
+        Overview.Visibility = _hasDeployments || Attention.IsOpen ? Visibility.Visible : Visibility.Collapsed;
         if (StartupStatusText.Text != summary)
         {
             StartupStatusText.Text = summary;

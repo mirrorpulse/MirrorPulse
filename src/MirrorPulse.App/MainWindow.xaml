@@ -21,10 +21,26 @@
 
         <TitleBar x:Name="AppTitleBar" IsBackButtonVisible="True" IsBackButtonEnabled="False" />
         <NavigationView x:Name="Shell" Grid.Row="1" IsBackButtonVisible="Collapsed"
+                        KeyboardAcceleratorPlacementMode="Hidden"
                         IsPaneToggleButtonVisible="False" IsSettingsVisible="False"
                         PaneDisplayMode="Left" IsTitleBarAutoPaddingEnabled="False"
                         OpenPaneLength="268" ExpandedModeThresholdWidth="940"
                         CompactModeThresholdWidth="640" IsPaneOpen="True">
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </NavigationView.Resources>
             <NavigationView.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="Route_Invoked" />
                 <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="Route_Invoked" />

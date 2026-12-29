@@ -8,75 +8,112 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="760">
-        <StackPanel Spacing="16" Padding="32">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="880">
+        <StackPanel Spacing="12" Padding="24,24,24,36">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Title')}" Style="{StaticResource TitleTextBlockStyle}"
                        TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-            <ComboBox x:Name="DisplayLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.DisplayLanguage')}"
-                      AutomationProperties.AutomationId="DisplayLanguage" SelectionChanged="DisplayLanguage_Changed" />
-            <TextBlock x:Name="DisplayLanguageNotice" Text="{x:Bind text:AppLanguage.Get('Settings.LanguageRestart')}"
-                       Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                       AutomationProperties.AutomationId="DisplayLanguageNotice" />
-            <TextBox x:Name="AdapterLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.AdapterLanguage')}" MaxLength="64"
-                     FlowDirection="LeftToRight" />
-            <ComboBox x:Name="Appearance" Header="{x:Bind text:AppLanguage.Get('Settings.Theme')}">
-                <ComboBoxItem Tag="System" Content="{x:Bind text:AppLanguage.Get('Theme.System')}" />
-                <ComboBoxItem Tag="Light" Content="{x:Bind text:AppLanguage.Get('Theme.Light')}" />
-                <ComboBoxItem Tag="Dark" Content="{x:Bind text:AppLanguage.Get('Theme.Dark')}" />
-            </ComboBox>
-            <Button x:Name="SavePreferences" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="SavePreferences"
-                    Content="{x:Bind text:AppLanguage.Get('Settings.Apply')}" IsEnabled="False" Click="Apply_Click" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.StartHelp')}" TextWrapping="Wrap" />
-            <ToggleSwitch x:Name="StartWithWindowsToggle" IsEnabled="False" Header="{x:Bind text:AppLanguage.Get('Settings.Start')}" Toggled="StartWithWindowsToggle_Toggled" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Edition')}" FontWeight="SemiBold" />
-            <TextBlock x:Name="SyncRootNameText" Text="{x:Bind text:AppLanguage.Get('Common.Loading')}" />
             <InfoBar x:Name="StartupStatusBar" IsOpen="False" Severity="Informational" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Cache')}" Style="{StaticResource SubtitleTextBlockStyle}"
-                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-            <TextBlock x:Name="CacheSummary" TextWrapping="Wrap" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Settings.OfflineFiles')}" Click="Sync_Click" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Settings.Trust')}" Click="Trust_Click" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Click="Install_Click"
-                    AutomationProperties.AutomationId="SettingsInstallAdapter" />
-            <Button Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="QuickStart_Click"
-                    AutomationProperties.AutomationId="OpenQuickStart" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Maintenance')}" Style="{StaticResource SubtitleTextBlockStyle}"
-                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Settings.Reset')}" Click="Reset_Click" />
-            <Button x:Name="PreviewRemoval" Content="{x:Bind text:AppLanguage.Get('Settings.InspectRemoval')}" Click="PreviewRemoval_Click"
-                    AutomationProperties.AutomationId="PreviewPlaceholderRemoval" />
-            <TextBlock x:Name="RemovalPreviewText" TextWrapping="Wrap" />
-            <Button x:Name="RegistrationAction" Content="{x:Bind text:AppLanguage.Get('Settings.Disconnect')}" IsEnabled="False" Click="RegistrationAction_Click"
-                    AutomationProperties.AutomationId="ChangePlaceholderRegistration" />
-            <Button x:Name="PrepareUninstall" Content="{x:Bind text:AppLanguage.Get('Settings.PrepareUninstall')}" IsEnabled="False" Click="PrepareUninstall_Click"
-                    Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="PrepareUninstall">
-                <Button.Resources>
-                    <ResourceDictionary>
-                        <ResourceDictionary.ThemeDictionaries>
-                            <ResourceDictionary x:Key="Default">
-                                <SolidColorBrush x:Key="AccentButtonBackground" Color="#B42318" />
-                                <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#9B2018" />
-                                <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#821C15" />
-                                <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
-                                <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
-                                <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
-                            </ResourceDictionary>
-                            <ResourceDictionary x:Key="HighContrast" />
-                        </ResourceDictionary.ThemeDictionaries>
-                    </ResourceDictionary>
-                </Button.Resources>
-            </Button>
-            <Button x:Name="DisconnectEmpty" Content="{x:Bind text:AppLanguage.Get('Settings.DisconnectEmpty')}" Click="Disconnect_Click" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Diagnostics')}" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.DiagnosticsExplain')}" TextWrapping="Wrap" />
-            <CheckBox x:Name="Logs" Content="{x:Bind text:AppLanguage.Get('Settings.IncludeLogs')}" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Settings.PreviewExport')}" Click="Preview_Click" />
-            <Button x:Name="ExportDiagnostics" Content="{x:Bind text:AppLanguage.Get('Settings.Export')}"
-                    Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
-            <TextBlock x:Name="ExportResult" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-            <TextBlock x:Name="ExportPath" TextWrapping="Wrap" IsTextSelectionEnabled="True" FlowDirection="LeftToRight" Visibility="Collapsed" />
-            <Button Content="{x:Bind text:AppLanguage.Get('Settings.Quit')}" Click="Quit_Click"
-                    AutomationProperties.AutomationId="ExitAndStopSync" />
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Personalize')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <ComboBox HorizontalAlignment="Stretch" x:Name="DisplayLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.DisplayLanguage')}"
+                              AutomationProperties.AutomationId="DisplayLanguage" SelectionChanged="DisplayLanguage_Changed" />
+                    <TextBlock x:Name="DisplayLanguageNotice" Text="{x:Bind text:AppLanguage.Get('Settings.LanguageRestart')}"
+                               Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="DisplayLanguageNotice" />
+                    <TextBox x:Name="AdapterLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.AdapterLanguage')}" MaxLength="64"
+                             FlowDirection="LeftToRight" />
+                    <ComboBox HorizontalAlignment="Stretch" x:Name="Appearance" Header="{x:Bind text:AppLanguage.Get('Settings.Theme')}">
+                        <ComboBoxItem Tag="System" Content="{x:Bind text:AppLanguage.Get('Theme.System')}" />
+                        <ComboBoxItem Tag="Light" Content="{x:Bind text:AppLanguage.Get('Theme.Light')}" />
+                        <ComboBoxItem Tag="Dark" Content="{x:Bind text:AppLanguage.Get('Theme.Dark')}" />
+                    </ComboBox>
+                    <text:ActionRow>
+                        <Button x:Name="SavePreferences" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="SavePreferences"
+                                Content="{x:Bind text:AppLanguage.Get('Settings.Apply')}" IsEnabled="False" Click="Apply_Click" />
+                        <Button Content="{x:Bind text:AppLanguage.Get('Settings.Reset')}" Click="Reset_Click" />
+                    </text:ActionRow>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Session')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <ToggleSwitch OnContent="{x:Bind text:AppLanguage.Get('Switch.On')}" OffContent="{x:Bind text:AppLanguage.Get('Switch.Off')}"
+                                  x:Name="StartWithWindowsToggle" IsEnabled="False" Header="{x:Bind text:AppLanguage.Get('Settings.Start')}" Toggled="StartWithWindowsToggle_Toggled" />
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.StartHelp')}" Style="{StaticResource SupportingText}" />
+                    <Button Content="{x:Bind text:AppLanguage.Get('Settings.Quit')}" Click="Quit_Click"
+                            AutomationProperties.AutomationId="ExitAndStopSync" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Cache')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Edition')}" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SyncRootNameText" TextWrapping="Wrap" Text="{x:Bind text:AppLanguage.Get('Common.Loading')}" />
+                    <TextBlock x:Name="CacheSummary" TextWrapping="Wrap" />
+                    <Button Content="{x:Bind text:AppLanguage.Get('Settings.OfflineFiles')}" Click="Sync_Click" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Navigation.Adapters')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <text:ActionRow>
+                        <Button Content="{x:Bind text:AppLanguage.Get('Settings.Trust')}" Click="Trust_Click" />
+                        <Button Content="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Click="Install_Click"
+                                AutomationProperties.AutomationId="SettingsInstallAdapter" />
+                        <Button Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="QuickStart_Click"
+                                AutomationProperties.AutomationId="OpenQuickStart" />
+                    </text:ActionRow>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Diagnostics')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.DiagnosticsExplain')}" TextWrapping="Wrap" />
+                    <CheckBox x:Name="Logs" Content="{x:Bind text:AppLanguage.Get('Settings.IncludeLogs')}" />
+                    <text:ActionRow>
+                        <Button Content="{x:Bind text:AppLanguage.Get('Settings.PreviewExport')}" Click="Preview_Click" />
+                        <Button x:Name="ExportDiagnostics" Content="{x:Bind text:AppLanguage.Get('Settings.Export')}"
+                                Click="Export_Click" AutomationProperties.AutomationId="ExportDiagnostics" />
+                    </text:ActionRow>
+                    <TextBlock x:Name="ExportResult" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <TextBlock x:Name="ExportPath" TextWrapping="Wrap" IsTextSelectionEnabled="True" FlowDirection="LeftToRight" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Maintenance')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.RootHelp')}" Style="{StaticResource SupportingText}" />
+                    <text:ActionRow>
+                        <Button x:Name="PreviewRemoval" Content="{x:Bind text:AppLanguage.Get('Settings.InspectRemoval')}" Click="PreviewRemoval_Click"
+                                AutomationProperties.AutomationId="PreviewPlaceholderRemoval" />
+                        <Button x:Name="RegistrationAction" Content="{x:Bind text:AppLanguage.Get('Settings.Disconnect')}" IsEnabled="False" Click="RegistrationAction_Click"
+                                AutomationProperties.AutomationId="ChangePlaceholderRegistration" />
+                    </text:ActionRow>
+                    <TextBlock x:Name="RemovalPreviewText" TextWrapping="Wrap" />
+                    <text:ActionRow>
+                        <Button x:Name="PrepareUninstall" Content="{x:Bind text:AppLanguage.Get('Settings.PrepareUninstall')}" IsEnabled="False" Click="PrepareUninstall_Click"
+                                Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="PrepareUninstall">
+                            <Button.Resources>
+                                <ResourceDictionary>
+                                    <ResourceDictionary.ThemeDictionaries>
+                                        <ResourceDictionary x:Key="Default">
+                                            <SolidColorBrush x:Key="AccentButtonBackground" Color="#B42318" />
+                                            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#9B2018" />
+                                            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#821C15" />
+                                            <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
+                                            <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
+                                            <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
+                                        </ResourceDictionary>
+                                        <ResourceDictionary x:Key="HighContrast" />
+                                    </ResourceDictionary.ThemeDictionaries>
+                                </ResourceDictionary>
+                            </Button.Resources>
+                        </Button>
+                        <Button x:Name="DisconnectEmpty" Content="{x:Bind text:AppLanguage.Get('Settings.DisconnectEmpty')}" Click="Disconnect_Click" />
+                    </text:ActionRow>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

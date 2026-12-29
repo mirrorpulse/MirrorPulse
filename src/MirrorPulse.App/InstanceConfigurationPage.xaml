@@ -9,30 +9,39 @@
     mc:Ignorable="d">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="760">
-        <StackPanel Spacing="16" Padding="32">
+        <StackPanel Spacing="10" Padding="24,20,24,32">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Title')}" Style="{StaticResource TitleTextBlockStyle}"
                        TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-            <StackPanel x:Name="AdapterPresentationPanel" Spacing="8" Visibility="Collapsed" />
-            <TextBlock x:Name="AdapterNameText" TextWrapping="Wrap" />
-            <TextBox x:Name="AdapterLabelTextBox" Header="{x:Bind text:AppLanguage.Get('Form.Name')}" AutomationProperties.AutomationId="AdapterInstanceName" />
-            <StackPanel x:Name="RootLabelsPanel" Spacing="12" />
-            <TextBlock x:Name="FirstFolderPreview" Visibility="Collapsed" FlowDirection="LeftToRight"
-                       TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="SetupFolderPreview" />
-            <TextBox x:Name="SourcePathTextBox" Header="{x:Bind text:AppLanguage.Get('QuickStart.Source')}" FlowDirection="LeftToRight" />
-            <TextBox x:Name="UsernameTextBox" Header="{x:Bind text:AppLanguage.Get('Form.User')}" Visibility="Collapsed" />
-            <PasswordBox x:Name="SecretBox" Header="{x:Bind text:AppLanguage.Get('Form.Secret')}" Visibility="Collapsed" />
-            <TextBlock x:Name="SecretHintText" TextWrapping="Wrap" Opacity="0.75" Visibility="Collapsed" />
-            <StackPanel x:Name="ConfigurationFieldsPanel" Spacing="12" />
-            <TextBox x:Name="AdditionalConfigurationTextBox" Header="{x:Bind text:AppLanguage.Get('Form.Additional')}" FlowDirection="LeftToRight"
-                     PlaceholderText="{x:Bind text:AppLanguage.Get('Form.AdditionalHint')}" TextWrapping="Wrap"
-                     AcceptsReturn="True" MinHeight="80" />
-            <ToggleSwitch x:Name="StartWithMirrorPulseToggle" Header="{x:Bind text:AppLanguage.Get('Form.Enabled')}" IsOn="True" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Scope')}" TextWrapping="Wrap" Opacity="0.75" />
-            <StackPanel Spacing="8">
-                <Button x:Name="CreateButton" Content="{x:Bind text:AppLanguage.Get('Form.Create')}" Click="CreateButton_Click"
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <StackPanel x:Name="AdapterPresentationPanel" Spacing="8" Visibility="Collapsed" />
+                    <TextBlock x:Name="AdapterNameText" TextWrapping="Wrap" />
+                    <TextBox x:Name="AdapterLabelTextBox" Header="{x:Bind text:AppLanguage.Get('Form.Name')}" AutomationProperties.AutomationId="AdapterInstanceName" />
+                    <StackPanel x:Name="RootLabelsPanel" Spacing="12" />
+                    <TextBlock x:Name="FirstFolderPreview" Visibility="Collapsed" FlowDirection="LeftToRight"
+                               TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="SetupFolderPreview" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <TextBox x:Name="SourcePathTextBox" Header="{x:Bind text:AppLanguage.Get('QuickStart.Source')}" FlowDirection="LeftToRight" />
+                    <TextBox x:Name="UsernameTextBox" Header="{x:Bind text:AppLanguage.Get('Form.User')}" Visibility="Collapsed" />
+                    <PasswordBox x:Name="SecretBox" Header="{x:Bind text:AppLanguage.Get('Form.Secret')}" Visibility="Collapsed" />
+                    <TextBlock x:Name="SecretHintText" TextWrapping="Wrap" Opacity="0.75" Visibility="Collapsed" />
+                    <StackPanel x:Name="ConfigurationFieldsPanel" Spacing="12" />
+                    <TextBox x:Name="AdditionalConfigurationTextBox" Header="{x:Bind text:AppLanguage.Get('Form.Additional')}" FlowDirection="LeftToRight"
+                             PlaceholderText="{x:Bind text:AppLanguage.Get('Form.AdditionalHint')}" TextWrapping="Wrap"
+                             AcceptsReturn="True" MinHeight="80" />
+                    <ToggleSwitch OnContent="{x:Bind text:AppLanguage.Get('Switch.On')}" OffContent="{x:Bind text:AppLanguage.Get('Switch.Off')}"
+                                  x:Name="StartWithMirrorPulseToggle" Header="{x:Bind text:AppLanguage.Get('Form.Enabled')}" IsOn="True" />
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Scope')}" TextWrapping="Wrap" Opacity="0.75" />
+                </StackPanel>
+            </Border>
+            <text:ActionRow>
+                <Button Style="{StaticResource AccentButtonStyle}" x:Name="CreateButton" Content="{x:Bind text:AppLanguage.Get('Form.Create')}" Click="CreateButton_Click"
                         AutomationProperties.AutomationId="AdapterInstanceSave" />
                 <Button Content="{x:Bind text:AppLanguage.Get('Common.Cancel')}" Click="CancelButton_Click" AutomationProperties.AutomationId="AdapterInstanceCancel" />
-            </StackPanel>
+            </text:ActionRow>
             <InfoBar x:Name="ConfigurationStatusBar" IsOpen="False" Severity="Informational" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
     </ScrollViewer>
