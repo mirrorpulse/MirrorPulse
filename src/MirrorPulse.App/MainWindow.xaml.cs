@@ -16,6 +16,8 @@ public sealed partial class MainWindow : Window
     private Guid? _operation;
     private bool _starting;
     private bool _canBackUpCatalog;
+    private bool _waitingForHost;
+    private int _startupAttempt;
 
     public MainWindow()
     {
@@ -67,6 +69,8 @@ public sealed partial class MainWindow : Window
     {
         if (_starting || _windowLifetime.IsCancellationRequested) return false;
         _starting = true;
+        _startupAttempt++;
+        _waitingForHost = false;
         Starting.Visibility = Visibility.Visible;
         Starting.IsActive = true;
         try
@@ -110,12 +114,29 @@ public sealed partial class MainWindow : Window
 
     private void ShowStartupFailure(string message, string? errorCode)
     {
+        _waitingForHost = ControlMessageText.CanRecoverOnHostReady(errorCode);
         _canBackUpCatalog = ControlMessageText.CanOfferCatalogBackup(errorCode);
         RecoveryBar.Title = _canBackUpCatalog ? AppLanguage.Text.LeftToRight(errorCode!) : AppLanguage.Get("Startup.Problem");
         SetRecoveryMessage(message);
         BackupCatalog.Content = AppLanguage.Get(_canBackUpCatalog ? "Startup.Backup" : "Common.Refresh");
         BackupCatalog.IsEnabled = true;
         RecoveryBar.IsOpen = true;
+    }
+
+    // Only observe the existing Host. Never replay startup or catalog operations on a timer.
+    internal async Task ObserveStatusAsync(MirrorPulseAppStatusResponse status)
+    {
+        if (status.Error is not null || _starting || _windowLifetime.IsCancellationRequested) return;
+        if (_waitingForHost)
+        {
+            int attempt = _startupAttempt;
+            var settings = await AppControl.Client.GetSettingsAsync(_windowLifetime);
+            if (attempt != _startupAttempt || _windowLifetime.IsCancellationRequested) return;
+            ApplyTheme(settings.Theme);
+            _waitingForHost = false;
+            RecoveryBar.IsOpen = false;
+        }
+        if (RootFrame.Content is MainPage home) home.ObserveStatus(status);
     }
 
     private void SetRecoveryMessage(string message)

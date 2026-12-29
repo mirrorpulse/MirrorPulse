@@ -221,6 +221,8 @@ public partial class App : Application
         try
         {
             MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
+            if (_quitting || _tray?.IsWindowVisible != true) return;
+            await _window.ObserveStatusAsync(status);
             _shownNotifications.IntersectWith(status.Notifications.Where(item => !item.Snoozed).Select(item => item.ConflictId));
             MirrorPulseAppNotification? next = status.Notifications.FirstOrDefault(item =>
                 !item.Snoozed && !_shownNotifications.Contains(item.ConflictId));

@@ -9,6 +9,10 @@ namespace MirrorPulse.Control.Contracts;
 /// <summary>Localizes stable control codes without displaying arbitrary server text or inputs.</summary>
 public static class ControlMessageText
 {
+    public static bool CanRecoverOnHostReady(string? code) => code is
+        MirrorPulseControlErrorCodes.RequestTimeout or MirrorPulseControlErrorCodes.HostStartTimeout
+        or MirrorPulseControlErrorCodes.HostUnavailable;
+
     public static bool CanOfferCatalogBackup(string? code) => code is
         "mp.catalog.CatalogVersionUnsupported" or "mp.catalog.CatalogCorrupt" or "mp.catalog.CatalogRecoveryRequired";
 

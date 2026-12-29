@@ -17,6 +17,19 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseControlContractTests
 {
     [TestMethod]
+    [DataRow(MirrorPulseControlErrorCodes.HostStartTimeout, true)]
+    [DataRow(MirrorPulseControlErrorCodes.RequestTimeout, true)]
+    [DataRow(MirrorPulseControlErrorCodes.HostUnavailable, true)]
+    [DataRow(MirrorPulseControlErrorCodes.SyncLocationUnavailable, false)]
+    [DataRow(MirrorPulseControlErrorCodes.HostPathUntrusted, false)]
+    [DataRow("mp.catalog.CatalogCorrupt", false)]
+    [DataRow("mp.catalog.CatalogRecoveryRequired", false)]
+    public void LateHostReadinessOnlyClearsTransientStartupFailures(string code, bool expected)
+    {
+        Assert.AreEqual(expected, ControlMessageText.CanRecoverOnHostReady(code));
+    }
+
+    [TestMethod]
     public void UnavailableSyncLocationOffersRecoveryWithoutCatalogReplacement()
     {
         var failure = MirrorPulseHostStartupCoordinator.StartupExit(MirrorPulseHostStartupCoordinator.SyncLocationUnavailableExitCode);
