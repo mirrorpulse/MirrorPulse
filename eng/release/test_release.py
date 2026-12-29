@@ -3,11 +3,12 @@ from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
 import os
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from candidate import assemble, digest, file_hash, files, load_plan, rank, require
+from candidate import assemble, digest, file_hash, files, load_plan, rank, require, resolve, review_link
 from publish import deliver
 
 
@@ -80,6 +81,23 @@ class Rehearsal(unittest.TestCase):
     def send(self, lease=lambda: None):
         with patch("publish.os.environ", {}):
             deliver(self.api, self.folder, self.version, self.source, self.checksum, lease)
+
+    def test_non_release_push_stops_before_freeze(self):
+        with patch("candidate.os.environ", dict(os.environ, GITHUB_EVENT_NAME="push", BEFORE="2" * 40)), patch("candidate.output") as output:
+            for active, change in ((False, b"plan"), (True, b""), (True, b"plan")):
+                with patch("candidate.load_plan", return_value=dict(self.plan, publish=active)), patch("candidate.git", return_value=change):
+                    with redirect_stdout(StringIO()):
+                        resolve()
+            output.assert_called_once_with("version", self.version)
+
+    def test_approval_compares_the_exact_candidate_to_its_base(self):
+        event = self.folder / "event.json"
+        event.write_text(json.dumps({"before": "2" * 40, "pull_request": {"base": {"sha": "3" * 40}}}))
+        for trigger, base in (("push", "2" * 40), ("pull_request", "3" * 40)):
+            with patch("candidate.os.environ", dict(os.environ, GITHUB_EVENT_NAME=trigger, GITHUB_EVENT_PATH=str(event),
+                                              GITHUB_REPOSITORY="mirrorpulse/MirrorPulse")):
+                self.assertEqual(review_link(self.source),
+                                 f"https://github.com/mirrorpulse/MirrorPulse/compare/{base}...{self.source}")
 
     def test_version_order(self):
         versions = ("0.255.255", "1.0.0-preview.1", "1.0.0-preview.255", "1.0.0", "1.0.1", "255.255.255")

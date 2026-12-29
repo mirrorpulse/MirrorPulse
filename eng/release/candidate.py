@@ -131,6 +131,13 @@ def assemble(directory, source, plan, hashes, lock):
     return digest(checksum)
 
 
+def review_link(source):
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    base = event["before"] if os.environ["GITHUB_EVENT_NAME"] == "push" else event["pull_request"]["base"]["sha"]
+    require(all(re.fullmatch("[0-9a-f]{40}", value) for value in (base, source)), "Invalid comparison SHA")
+    return f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/compare/{base}...{source}"
+
+
 def package():
     plan = load_plan()
     folder = Path("candidate")
@@ -146,6 +153,7 @@ def package():
     output("checksum", checksum)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
         print(f"## MirrorPulse {plan['version']}\n\nSource {source}\n\n"
+              f"[Review changes against the previous base]({review_link(source)})\n\n"
               f"Installer signature: NotSigned. SHA256SUMS digest {checksum}\n\n"
               "Verified both native suites, six signed Worker journeys, ARM64 install, "
               "rollback, recovery, removal and independent two-hour soak.\n\n"
