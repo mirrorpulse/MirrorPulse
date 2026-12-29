@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: desktop-release-${{ github.event.pull_request.number || 'main' }}
+  group: desktop-release-${{ github.event.pull_request.head.sha || 'main' }}
   cancel-in-progress: false
 
 jobs:

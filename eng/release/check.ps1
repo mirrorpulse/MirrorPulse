@@ -49,12 +49,12 @@ if ((Get-FileHash $msi.FullName).Hash -cne $env:ARM_HASH -or
     (Get-FileHash out/arm64.json).Hash -cne (Get-FileHash $lock).Hash) { throw 'Candidate inputs changed.' }
 if ($Scenario -eq 'upgrade') {
     Copy-Item $msi.FullName artifacts/upgraded.msi
-    $previous = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/base -Version 0.9.0 -AcceptWix7
+    $previous = ./eng/build-msi.ps1 -Architecture arm64 -Destination artifacts/base -Version 1.0.0-preview.1 -AcceptWix7
     Copy-Item $previous.FullName artifacts/desktop.msi
     Copy-Item artifacts/official/com.mirrorpulse.adapter.local artifacts/edition-local -Recurse
     dotnet build tests/MirrorPulse.CfSharp.CrashProbe -c Release --no-restore -o artifacts/probe
     if ($LASTEXITCODE) { throw 'Probe build failed.' }
-    ./eng/desktop-account.ps1 -Baseline 0.9.0 -TargetVersion $version
+    ./eng/desktop-account.ps1 -Baseline 1.0.0-preview.1 -TargetVersion $version
     return
 }
 $options = @{ ExpectedArchitecture='Arm64'; EvidencePath='artifacts/edition-coexistence.json'; CandidateMsi=$msi.FullName }
