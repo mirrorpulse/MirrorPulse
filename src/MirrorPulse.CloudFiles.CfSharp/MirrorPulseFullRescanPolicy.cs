@@ -363,7 +363,10 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
     }
 
     private async ValueTask BlockAsync(MirrorPulseRoutedItem route, string path, MirrorPulseLocalOperationBlockReason reason, CancellationToken token) =>
-        await catalog.SaveBlockedLocalOperationAsync(new(StableId($"blocked/{route.InstanceId}/{path}/{reason}"), route.InstanceId, path, reason, DateTimeOffset.UtcNow), token).ConfigureAwait(false);
+        await catalog.SaveBlockedLocalOperationAsync(CreateBlock(route, path, reason), token).ConfigureAwait(false);
+
+    internal static MirrorPulseBlockedLocalOperation CreateBlock(MirrorPulseRoutedItem route, string path, MirrorPulseLocalOperationBlockReason reason) =>
+        new(StableId($"blocked/{route.InstanceId}/{path}/{reason}"), route.InstanceId, path, reason, DateTimeOffset.UtcNow);
 
     private async ValueTask SaveConflictAsync(MirrorPulseMutationIntent intent, string path, MirrorPulseWorkerMutationConflictException conflict, CancellationToken token)
     {

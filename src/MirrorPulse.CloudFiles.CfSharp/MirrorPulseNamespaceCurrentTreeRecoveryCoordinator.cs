@@ -17,6 +17,7 @@ public sealed class MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(CloudFile
     MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor,
     IMirrorPulseInstanceScheduler scheduler, MirrorPulseNamespacePermissionCoordinator permissions)
 {
+    internal bool ReviewLooseFiles { get; init; }
     internal Action<string>? Progress { get; init; }
 
     public ValueTask<MirrorPulseNamespaceInitializationResult> RecoverAsync(Guid operationId,
@@ -243,7 +244,7 @@ public sealed class MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(CloudFile
             Progress?.Invoke("NamespaceAuditBegin");
             var completion = await MirrorPulseRootLabelCancellationFailureDiagnostics.AtStageAsync(MirrorPulseRootLabelCancellationStage.CurrentTreeInitializationAudit,
                 () => new MirrorPulseNamespaceCurrentTreeAuditCoordinator(fileSystem, catalog, router, execution, actor, permissions)
-                    .CompleteInitializationAsync(operationId, anchorMember.MemberId, anchor, cancellationToken)).ConfigureAwait(false);
+                { ReviewLooseFiles = ReviewLooseFiles }.CompleteInitializationAsync(operationId, anchorMember.MemberId, anchor, cancellationToken)).ConfigureAwait(false);
             Progress?.Invoke("NamespaceAuditCompleted");
             transferred = true; return new(completion, anchor);
         }

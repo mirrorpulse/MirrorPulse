@@ -56,12 +56,21 @@ $old=(Invoke-Client @('--no-start','host','status')).processId
 $null=Invoke-Client @('--no-start','host','stop')
 Wait-Until 'original Host stopped before editing' { !(Get-Process -Id $old -ErrorAction SilentlyContinue) }
 [IO.File]::AppendAllText($localFile,' offline before startup')
+$loose=Join-Path "$root\Photos" 'unregistered.txt'
+[IO.File]::WriteAllText($loose,'local only')
+$looseHash=(Get-FileHash $loose).Hash
 $offlineHash=(Get-FileHash $localFile).Hash
 if($original -eq $offlineHash -or (Get-FileHash "$source\sample.txt").Hash -ne $original){throw 'Invalid offline edit fixture'}
 $null=Invoke-Client @('host','start')
 Wait-Until 'retained edit synchronized after Host shutdown' {
     (Get-FileHash "$source\sample.txt").Hash -eq $offlineHash -and (Invoke-Client @('--no-start','status')).pendingUploads -eq 0
 }
+$reviews=(Invoke-Client @('--no-start','sync','blocked','--limit','100')).items
+if(@($reviews | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -and $_.reason -eq 'NamespaceIdentityReviewRequired' }).Count -ne 1 -or
+    (Test-Path "$source\unregistered.txt") -or (Get-FileHash $loose).Hash -ne $looseHash){throw 'Unregistered file was not isolated'}
+Assert-Content $otherFile "$source2\sample.txt" $other
+Write-Host 'Unregistered offline file retained for review without blocking registered files'
+Move-Item -LiteralPath $loose -Destination "$env:RUNNER_TEMP\unregistered.txt" -ErrorAction Stop
 $original=$offlineHash
 $new=(Invoke-Client @('--no-start','host','status')).processId
 if(!$new -or $old -eq $new){throw 'Host did not restart'}
