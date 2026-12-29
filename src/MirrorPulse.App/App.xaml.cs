@@ -90,7 +90,12 @@ public partial class App : Application
         var window = _window = new MainWindow();
         DesktopStartupDiagnostics.Stage = "RegisterTray";
         var tray = _tray = new NotificationAreaIcon(WinRT.Interop.WindowNative.GetWindowHandle(window),
-            () => window.DispatcherQueue.TryEnqueue(ShowWindow));
+            () => window.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_quitting || _window != window) return;
+                ShowWindow();
+                _tray?.RequestForeground();
+            }));
         window.AppWindow.Closing += (_, closing) =>
         {
             if (_exitConfirmed) return;
