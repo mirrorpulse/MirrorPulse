@@ -466,7 +466,7 @@
     <value>应用主题</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>应用偏好</value>
+    <value>保存并启用</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>选择登录时是否启动。Windows 决定是否允许应用自动启动。</value>
@@ -502,7 +502,7 @@
     <value>断开连接…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>准备卸载</value>
+    <value>断开同步根</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>断开空同步文件夹</value>

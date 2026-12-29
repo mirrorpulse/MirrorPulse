@@ -466,7 +466,7 @@
     <value>سمة التطبيق</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>تطبيق التفضيلات</value>
+    <value>حفظ وتفعيل</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>اختر تفضيلك عند تسجيل الدخول. يتحكم Windows في السماح بالتشغيل التلقائي.</value>
@@ -502,7 +502,7 @@
     <value>قطع الاتصال…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>التحضير لإلغاء التثبيت</value>
+    <value>فصل جذر المزامنة</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>قطع اتصال مجلد المزامنة الفارغ</value>

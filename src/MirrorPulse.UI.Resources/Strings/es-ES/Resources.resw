@@ -466,7 +466,7 @@
     <value>Tema de la aplicación</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>Aplicar preferencias</value>
+    <value>Guardar y activar</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>Elige qué ocurre al iniciar sesión. Windows determina si se permite el inicio automático.</value>
@@ -502,7 +502,7 @@
     <value>Desconectar…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>Preparar la desinstalación</value>
+    <value>Desconectar la raíz de sincronización</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>Desconectar carpeta de sincronización vacía</value>

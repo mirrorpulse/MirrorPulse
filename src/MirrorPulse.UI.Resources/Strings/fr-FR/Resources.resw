@@ -466,7 +466,7 @@
     <value>Thème de l’application</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>Appliquer les préférences</value>
+    <value>Enregistrer et activer</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>Choisissez votre préférence à la connexion. Windows décide si le démarrage est autorisé.</value>
@@ -502,7 +502,7 @@
     <value>Déconnecter…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>Préparer la désinstallation</value>
+    <value>Déconnecter la racine de synchronisation</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>Déconnecter le dossier de synchronisation vide</value>

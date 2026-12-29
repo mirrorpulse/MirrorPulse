@@ -239,7 +239,7 @@ before disconnecting. If the version or available space changes, check the
 new preview before trying again. Reconnecting recreates released files
 as online placeholders using the verified backend version.
 
-For uninstall preparation in WinUI, open Settings and choose **Prepare to uninstall**.
+For uninstall preparation in WinUI, open Settings and choose **Disconnect sync root**.
 The app verifies and keeps all files locally before directing you to Windows Settings.
 
 A successful disconnect stops the Host. Starting the Host while disconnected

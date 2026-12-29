@@ -65,7 +65,7 @@ Compare the path, deployment and versions. `Retry` resubmits the original operat
 
 Keep a separate backup and update the same edition in place. Check each deployment after switching Adapter versions. If a catalog cannot be upgraded, stop and preserve the database and journals together. Keep credentials and diagnostics private. Only configured services receive the files you sync. MirrorPulse sends no telemetry.
 
-Before uninstalling, reconnect sources, finish pending work and close editors. Choose Prepare to uninstall in Settings. Check that files open locally before removing this edition in Windows Settings. For temporary disconnection, preview removal first. Releasing verified online-only files removes their local placeholders and keeps remote content. Leave retained files unchanged until remount. If verification fails, keep both copies and contact support.
+Before uninstalling, reconnect sources, finish pending work and close editors. Choose Disconnect sync root in Settings. Check that files open locally before removing this edition in Windows Settings. For temporary disconnection, preview removal first. Releasing verified online-only files removes their local placeholders and keeps remote content. Leave retained files unchanged until remount. If verification fails, keep both copies and contact support.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
 

@@ -466,7 +466,7 @@
     <value>App theme</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>Apply preferences</value>
+    <value>Save and enable</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>Choose your sign-in preference. Windows controls whether startup is allowed.</value>
@@ -502,7 +502,7 @@
     <value>Disconnect…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>Prepare to uninstall</value>
+    <value>Disconnect sync root</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>Disconnect empty sync folder</value>

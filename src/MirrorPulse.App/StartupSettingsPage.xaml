@@ -24,7 +24,8 @@
                 <ComboBoxItem Tag="Light" Content="{x:Bind text:AppLanguage.Get('Theme.Light')}" />
                 <ComboBoxItem Tag="Dark" Content="{x:Bind text:AppLanguage.Get('Theme.Dark')}" />
             </ComboBox>
-            <Button x:Name="SavePreferences" Content="{x:Bind text:AppLanguage.Get('Settings.Apply')}" IsEnabled="False" Click="Apply_Click" />
+            <Button x:Name="SavePreferences" Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="SavePreferences"
+                    Content="{x:Bind text:AppLanguage.Get('Settings.Apply')}" IsEnabled="False" Click="Apply_Click" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.StartHelp')}" TextWrapping="Wrap" />
             <ToggleSwitch x:Name="StartWithWindowsToggle" IsEnabled="False" Header="{x:Bind text:AppLanguage.Get('Settings.Start')}" Toggled="StartWithWindowsToggle_Toggled" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Edition')}" FontWeight="SemiBold" />
@@ -48,7 +49,23 @@
             <Button x:Name="RegistrationAction" Content="{x:Bind text:AppLanguage.Get('Settings.Disconnect')}" IsEnabled="False" Click="RegistrationAction_Click"
                     AutomationProperties.AutomationId="ChangePlaceholderRegistration" />
             <Button x:Name="PrepareUninstall" Content="{x:Bind text:AppLanguage.Get('Settings.PrepareUninstall')}" IsEnabled="False" Click="PrepareUninstall_Click"
-                    AutomationProperties.AutomationId="PrepareUninstall" />
+                    Style="{ThemeResource AccentButtonStyle}" AutomationProperties.AutomationId="PrepareUninstall">
+                <Button.Resources>
+                    <ResourceDictionary>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Default">
+                                <SolidColorBrush x:Key="AccentButtonBackground" Color="#B42318" />
+                                <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#9B2018" />
+                                <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#821C15" />
+                                <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
+                                <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
+                                <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="HighContrast" />
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </Button.Resources>
+            </Button>
             <Button x:Name="DisconnectEmpty" Content="{x:Bind text:AppLanguage.Get('Settings.DisconnectEmpty')}" Click="Disconnect_Click" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Diagnostics')}" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.DiagnosticsExplain')}" TextWrapping="Wrap" />

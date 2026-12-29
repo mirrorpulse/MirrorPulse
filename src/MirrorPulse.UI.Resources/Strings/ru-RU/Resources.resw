@@ -466,7 +466,7 @@
     <value>Тема приложения</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>Применить настройки</value>
+    <value>Сохранить и включить</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>Выберите поведение при входе. Разрешением на запуск управляет Windows.</value>
@@ -502,7 +502,7 @@
     <value>Отключить…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>Подготовиться к удалению</value>
+    <value>Отключить корень синхронизации</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>Отключить пустую папку синхронизации</value>
