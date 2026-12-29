@@ -53,7 +53,16 @@ if(!$member.memberId){throw 'Missing member identity'}
 Write-Host "Local and source verified SHA256=$original second=$other"
 Assert-Root
 $old=(Invoke-Client @('--no-start','host','status')).processId
-$null=Invoke-Client @('host','restart')
+$null=Invoke-Client @('--no-start','host','stop')
+Wait-Until 'original Host stopped before editing' { !(Get-Process -Id $old -ErrorAction SilentlyContinue) }
+[IO.File]::AppendAllText($localFile,' offline before startup')
+$offlineHash=(Get-FileHash $localFile).Hash
+if($original -eq $offlineHash -or (Get-FileHash "$source\sample.txt").Hash -ne $original){throw 'Invalid offline edit fixture'}
+$null=Invoke-Client @('host','start')
+Wait-Until 'retained edit synchronized after Host shutdown' {
+    (Get-FileHash "$source\sample.txt").Hash -eq $offlineHash -and (Invoke-Client @('--no-start','status')).pendingUploads -eq 0
+}
+$original=$offlineHash
 $new=(Invoke-Client @('--no-start','host','status')).processId
 if(!$new -or $old -eq $new){throw 'Host did not restart'}
 Assert-Root

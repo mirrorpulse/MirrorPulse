@@ -2376,6 +2376,18 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                             await stats!.StatAsync(request, stop).ConfigureAwait(false)).ConfigureAwait(false);
                     }, mayDispatch!, namespaceWork, (observed, stop) =>
                         MirrorPulseConflictRemoteObservationProjection.PublishAsync(catalog!, observed, conflicts, notifications, stop));
+                // The live feed has no observations for edits made while the Host was
+                // stopped. Drain original operations first, then use the existing
+                // identity and revision checks. Disabled roots wait for admission.
+                if (initializeNamespaceOnStart)
+                {
+                    var requested = await catalog!.ReadDeferredRescanRootsAsync(cancellationToken).ConfigureAwait(false);
+                    foreach (var root in router!.Registrations)
+                    {
+                        if (!requested.Contains(root.RootId))
+                            await catalog.RequireRootRescanAsync(root.RootId, cancellationToken).ConfigureAwait(false);
+                    }
+                }
                 await _uploadPump.StartAsync(cancellationToken).ConfigureAwait(false);
             }
 
