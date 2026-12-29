@@ -22,19 +22,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
         with:
           global-json-file: global.json
+      - name: Rehearse failures without repository writes
+        run: python -B -X utf8 eng/release/test_release.py
       - id: plan
         env:
           BEFORE: ${{ github.event.before }}
-        run: |
-          . ./eng/desktop-version.ps1
-          $plan = Get-Content eng/release/plan.json -Raw | ConvertFrom-Json
-          $null = ConvertTo-DesktopMsiVersion $plan.version
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -or $plan.publish -eq $true) {
-            "version=$($plan.version)" >> $env:GITHUB_OUTPUT
-          }
+        run: python -B -X utf8 eng/release/candidate.py resolve
       - if: steps.plan.outputs.version
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -184,3 +181,59 @@ jobs:
             artifacts/edition-coexistence.json
             artifacts/installed-soak.json
           if-no-files-found: error
+
+  verify:
+    needs: [resolve, arm64, x64, suites, installed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      id: ${{ steps.seal.outputs.artifact-id }}
+      checksum: ${{ steps.package.outputs.checksum }}
+      verified: ${{ steps.package.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.arm64.outputs.id }},${{ needs.x64.outputs.id }}
+          path: out
+          merge-multiple: true
+      - id: package
+        env:
+          ARM64_HASH: ${{ needs.arm64.outputs.hash }}
+          X64_HASH: ${{ needs.x64.outputs.hash }}
+        run: |
+          python3 -B eng/release/candidate.py package
+          echo "verified=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - id: seal
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: candidate-${{ needs.resolve.outputs.version }}-${{ github.run_attempt }}
+          path: candidate/
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mirrorpulse/MirrorPulse'
+    environment: stable
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.verify.outputs.id }}
+          path: candidate
+          merge-multiple: true
+      - name: Validate approval inputs, publish and verify anonymously
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKSUM: ${{ needs.verify.outputs.checksum }}
+          VERIFIED_AT: ${{ needs.verify.outputs.verified }}
+        run: python3 -B eng/release/publish.py

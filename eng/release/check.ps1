@@ -42,6 +42,15 @@ if ($Scenario -eq 'workers') {
         if ($LASTEXITCODE) { throw 'Signed Worker tests failed.' }
         ./eng/verify-test-results.ps1 -Suite signedWorkers -ResultsDirectory artifacts/test-results/signed-workers
     } finally { Remove-SmbShare -Name MirrorPulseCiTest -Force }
+    $test = 'MirrorPulse.Core.Tests.SignedThirdPartyPackageTests.ExplicitlyTrustedPublisherCanInstallOnlyCompatibleStandalonePackage'
+    $cases = (Get-Content eng/test-suites.json -Raw | ConvertFrom-Json).requiredCases.$test
+    if ($cases.Count -ne 9) { throw 'Unexpected third-party trust contract.' }
+    dotnet test tests/MirrorPulse.Core.Tests -c Release --no-build --filter "FullyQualifiedName=$test" --logger 'trx;LogFileName=trust.trx' --results-directory artifacts/test-results/trust
+    if ($LASTEXITCODE) { throw 'Third-party package contract failed.' }
+    [xml]$report = Get-Content artifacts/test-results/trust/trust.trx -Raw
+    $executed = @($report.TestRun.Results.UnitTestResult)
+    if ($executed.Count -ne $cases.Count -or @($executed | Where-Object outcome -CNE 'Passed').Count -or
+        (Compare-Object $cases $executed.testName -CaseSensitive)) { throw 'Incomplete third-party trust results.' }
     return
 }
 $msi = Get-Item "out/MirrorPulse-$version-arm64.msi"
