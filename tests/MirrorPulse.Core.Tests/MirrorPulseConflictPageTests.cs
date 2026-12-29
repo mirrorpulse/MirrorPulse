@@ -58,7 +58,7 @@ public sealed class MirrorPulseConflictPageTests
         Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
         await catalog.ClearBlockedLocalOperationAsync(unrouted.OperationId);
         foreach (var reason in Enum.GetValues<MirrorPulseLocalOperationBlockReason>()
-            .Where(reason => reason != metadata.Reason).OrderBy(reason => reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired))
+            .Where(reason => reason != metadata.Reason && reason != MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved).OrderBy(reason => reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired))
         {
             var pending = metadata with { OperationId = Guid.NewGuid(), Reason = reason };
             Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
@@ -68,6 +68,47 @@ public sealed class MirrorPulseConflictPageTests
         }
         Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
         Assert.Contains(metadata, await catalog.ReadBlockedLocalOperationsAsync());
+    }
+
+    [TestMethod]
+    public async Task LooseFileRemovalRequiresExactPriorReviewAndSurvivesLostFeedAcknowledgement()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var observed = DateTimeOffset.UtcNow;
+        var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Photos/extra.txt",
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, observed);
+        var id = Guid.NewGuid();
+        Task<bool> Record(MirrorPulseBlockedLocalOperation original, DateTimeOffset time) =>
+            catalog.RecordLooseFileRemovalAsync(original, id, "extra.txt", time, default);
+        var removed = observed.AddSeconds(1);
+        Assert.IsFalse(await Record(review, removed));
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await Record(review with { InstanceId = InstanceId.New() }, removed));
+        Assert.IsFalse(await Record(review with { RelativePath = "Photos/other.txt" }, removed));
+        Assert.IsFalse(await Record(review, observed.AddSeconds(-1)));
+        Assert.IsFalse(await catalog.RecordLooseFileRemovalAsync(review, id, "other.txt", removed, default));
+        var unrelated = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), review.InstanceId, "other.txt",
+            MirrorPulseLocalOperationBlockReason.UnsupportedDirectoryCreate, removed);
+        await catalog.SaveBlockedLocalOperationAsync(unrelated);
+        Assert.IsFalse(await catalog.RecordLooseFileRemovalAsync(review, unrelated.OperationId, "extra.txt", removed, default));
+        Assert.Contains(review, await catalog.ReadBlockedLocalOperationsAsync());
+        await catalog.ClearBlockedLocalOperationAsync(unrelated.OperationId);
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+        await catalog.SaveBlockedLocalOperationAsync(new(id, review.InstanceId, "extra.txt",
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, removed));
+        Assert.IsTrue(await Record(review, removed));
+        await catalog.ClearBlockedLocalOperationAsync(id);
+        Assert.IsTrue(await Record(review, removed));
+        Assert.IsFalse(await Record(review, removed.AddSeconds(1)));
+        Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+        var history = (await catalog.ReadBlockedLocalOperationsAsync()).Single();
+        Assert.AreEqual(review with
+        {
+            Reason = MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved,
+            OperationId = id,
+            ObservedAt = removed
+        }, history);
     }
 
     [TestMethod]

@@ -492,6 +492,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             {
                 // Reconciliation above can finish a previously started effect.
                 // An ordinary feed entry alone cannot authorize a new deletion.
+                if (await TrySettleLooseFileAsync(command, syncRootRelativePath, cancellationToken).ConfigureAwait(false))
+                    return true;
                 return await HoldLocalDeletionAsync(command, cancellationToken).ConfigureAwait(false);
             }
 

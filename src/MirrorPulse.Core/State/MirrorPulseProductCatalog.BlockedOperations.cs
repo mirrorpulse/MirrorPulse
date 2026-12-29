@@ -8,7 +8,7 @@ public enum MirrorPulseLocalOperationBlockReason
     RootReconciliationRequired, UnregisteredPath, CrossRootMove, InvalidMove,
     UnsupportedDirectoryCreate, UnsupportedMetadataChange, UnsupportedChangeKind, RequestIdentityMismatch,
     IncompleteLocalContent, UnsupportedRescanDirectoryDeletion,
-    MissingUploadBinding, UnsupportedDurableDirectoryMove, LocalDeletionReviewRequired, NamespaceIdentityReviewRequired,
+    MissingUploadBinding, UnsupportedDurableDirectoryMove, LocalDeletionReviewRequired, NamespaceIdentityReviewRequired, UnregisteredFileRemoved,
 }
 
 public sealed record MirrorPulseBlockedLocalOperation(Guid OperationId, InstanceId? InstanceId,
@@ -18,7 +18,7 @@ public sealed record BlockedOperationPage(IReadOnlyList<MirrorPulseBlockedLocalO
 
 public sealed partial class MirrorPulseProductCatalog
 {
-    // Unsupported metadata is a durable outcome retained after acknowledgement.
+    // Unsupported metadata and verified loose-file removal are local history.
     // This check is only for disconnect. The drained feed must independently prove
     // that no original (including an unacknowledged metadata observation) remains.
     public async Task<bool> HasDisconnectBlockerAsync(CancellationToken token)
@@ -30,9 +30,10 @@ public sealed partial class MirrorPulseProductCatalog
             await using var command = _connection.CreateCommand();
             command.CommandText = """
                 SELECT EXISTS(SELECT 1 FROM blocked_local_operations
-                    WHERE reason IS NOT $metadata OR instance_id IS NULL);
+                    WHERE reason NOT IN ($metadata, $removed) OR instance_id IS NULL);
                 """;
             command.Parameters.AddWithValue("$metadata", (int)MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange);
+            command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
             return Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture) != 0;
         }
         finally { _gate.Release(); }
@@ -60,12 +61,13 @@ public sealed partial class MirrorPulseProductCatalog
                 VALUES ($operation, $instance, $path, $reason, $observed)
                 ON CONFLICT(operation_id) DO UPDATE SET instance_id=excluded.instance_id,
                     relative_path=excluded.relative_path, reason=excluded.reason
-                WHERE blocked_local_operations.reason <> $review;
+                WHERE blocked_local_operations.reason NOT IN ($review, $removed);
                 """;
             command.Parameters.AddWithValue("$operation", operation.OperationId.ToString("D"));
             command.Parameters.AddWithValue("$instance", (object?)operation.InstanceId?.ToString() ?? DBNull.Value);
             command.Parameters.AddWithValue("$path", operation.RelativePath);
             command.Parameters.AddWithValue("$reason", (int)operation.Reason);
+            command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
             command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
             command.Parameters.AddWithValue("$observed", operation.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -165,7 +167,8 @@ public sealed partial class MirrorPulseProductCatalog
             await using var command = _connection.CreateCommand();
             // Automatic readmission clears transient failures only. A new scan,
             // reconnect or restart never supplies the missing deletion decision.
-            command.CommandText = "DELETE FROM blocked_local_operations WHERE operation_id=$operation AND reason <> $review;";
+            command.CommandText = "DELETE FROM blocked_local_operations WHERE operation_id=$operation AND reason NOT IN ($review, $removed);";
+            command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
             command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
             command.Parameters.AddWithValue("$operation", operationId.ToString("D"));
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

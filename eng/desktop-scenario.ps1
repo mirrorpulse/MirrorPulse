@@ -71,6 +71,12 @@ if(@($reviews | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -an
 Assert-Content $otherFile "$source2\sample.txt" $other
 Write-Host 'Unregistered offline file retained for review without blocking registered files'
 Move-Item -LiteralPath $loose -Destination "$env:RUNNER_TEMP\unregistered.txt" -ErrorAction Stop
+Wait-Until 'unregistered removal recorded without a pending upload or remote delete' {
+    $history=(Invoke-Client @('--no-start','sync','blocked','--limit','100')).items
+    @($history | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -and $_.reason -eq 'UnregisteredFileRemoved' }).Count -eq 1 -and
+        (Invoke-Client @('--no-start','status')).pendingUploads -eq 0 -and !(Test-Path "$source\unregistered.txt")
+}
+if((Get-FileHash "$env:RUNNER_TEMP\unregistered.txt").Hash -ne $looseHash){throw 'Moved file changed'}
 $original=$offlineHash
 $new=(Invoke-Client @('--no-start','host','status')).processId
 if(!$new -or $old -eq $new){throw 'Host did not restart'}
