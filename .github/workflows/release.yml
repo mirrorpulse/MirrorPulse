@@ -1,0 +1,186 @@
+name: Desktop release
+on:
+  pull_request:
+    branches: [develop, main]
+    paths: ['eng/release/**', '.github/workflows/release.yml']
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: windows-2025
+    outputs:
+      lock: ${{ steps.freeze.outputs.artifact-id }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          . ./eng/desktop-version.ps1
+          $plan = Get-Content eng/release/plan.json -Raw | ConvertFrom-Json
+          $null = ConvertTo-DesktopMsiVersion $plan.version
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -or $plan.publish -eq $true) {
+            "version=$($plan.version)" >> $env:GITHUB_OUTPUT
+          }
+      - if: steps.plan.outputs.version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./eng/restore-adapter-sdk.ps1
+          ./eng/resolve-official-adapter-releases.ps1
+      - id: freeze
+        if: steps.plan.outputs.version
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: frozen-${{ github.run_attempt }}
+          path: |
+            artifacts/official-adapter-releases.json
+            artifacts/sdk-feed
+          if-no-files-found: error
+
+  arm64:
+    needs: resolve
+    if: needs.resolve.outputs.version
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      hash: ${{ steps.build.outputs.hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.resolve.outputs.lock }}
+          path: artifacts
+          merge-multiple: true
+      - id: build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./eng/release/check.ps1 build
+      - id: upload
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: msi-arm64-${{ github.run_attempt }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+
+  x64:
+    needs: resolve
+    if: needs.resolve.outputs.version
+    runs-on: windows-2025
+    timeout-minutes: 25
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      hash: ${{ steps.build.outputs.hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.resolve.outputs.lock }}
+          path: artifacts
+          merge-multiple: true
+      - id: build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./eng/release/check.ps1 build
+      - id: upload
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: msi-x64-${{ github.run_attempt }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+
+  suites:
+    needs: resolve
+    if: needs.resolve.outputs.version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025]
+        scenario: [native, workers]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.resolve.outputs.lock }}
+          path: artifacts
+          merge-multiple: true
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./eng/release/check.ps1 ${{ matrix.scenario }}
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ matrix.os }}-${{ matrix.scenario }}-${{ github.run_attempt }}
+          path: artifacts/test-results/
+          if-no-files-found: error
+
+  installed:
+    needs: [resolve, arm64]
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [soak, upgrade, setup, running, stopped, offline, remount, release, prepared]
+    runs-on: windows-11-arm
+    timeout-minutes: ${{ matrix.scenario == 'soak' && 165 || 35 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.resolve.outputs.lock }}
+          path: artifacts
+          merge-multiple: true
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.arm64.outputs.id }}
+          path: out
+          merge-multiple: true
+      - env:
+          ARM_HASH: ${{ needs.arm64.outputs.hash }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./eng/release/check.ps1 ${{ matrix.scenario }}
+      - if: always() && matrix.scenario != 'upgrade'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ matrix.scenario }}-${{ github.run_attempt }}
+          path: |
+            artifacts/edition-coexistence.json
+            artifacts/installed-soak.json
+          if-no-files-found: error

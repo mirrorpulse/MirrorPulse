@@ -86,7 +86,7 @@ function Assert-InstallerFailures {
         $state = [ordered]@{
             version = [DesktopMsi]::Version()
             registeredProduct = (Get-ItemPropertyValue $registration Product -ErrorAction SilentlyContinue) -ceq $product
-            registeredVersion = (Get-ItemPropertyValue $registration Version -ErrorAction SilentlyContinue) -ceq '1.0.0'
+            registeredVersion = (Get-ItemPropertyValue $registration Version -ErrorAction SilentlyContinue) -ceq (ConvertTo-DesktopMsiVersion $Baseline)
             relatedProduct = [DesktopMsi]::Product() -ceq $product
             app = (Get-FileHash "$install\MirrorPulse.App.dll" -ErrorAction SilentlyContinue).Hash -ceq $binary
             catalog = (Get-FileHash $catalog).Hash -ceq $before
@@ -95,7 +95,7 @@ function Assert-InstallerFailures {
             package = (Get-FileHash $original).Hash -ceq $hash
         }
         Write-Host "$mode state $($state | ConvertTo-Json -Compress)"
-        if ($state.version -ne '1.0.0' -or $state.Values -contains $false) {
+        if ($state.version -ne (ConvertTo-DesktopMsiVersion $Baseline) -or $state.Values -contains $false) {
             Write-Host "Original product $product, current related product $([DesktopMsi]::Product())"
             Select-String -Path $log -Pattern 'ProductCode =|ProductRegister|ProductPublish|InstallExecute\. Return|RemoveExistingProducts\. Return|RollbackDisabled|DisableRollback|Return value 3|Error [0-9]{4}|RollbackInfo|Rolling back|Rollback:|\\.App\\.dll' |
                 Select-Object -Last 25 | ForEach-Object { Write-Host $_.Line.Substring(0, [Math]::Min(240, $_.Line.Length)) }
@@ -114,20 +114,20 @@ function Assert-RetirementRecovery {
     $before = (Get-FileHash $catalog).Hash
     $fixture = Join-Path $PWD 'artifacts\retirement.msi'
     New-FailurePackage (Resolve-Path artifacts/desktop.msi).Path $fixture retirement
-    Invoke-MsiTransaction i retirement '1.0.0-preview.1'
+    Invoke-MsiTransaction i retirement $Baseline
     $previous = [DesktopMsi]::Product()
     $log = Join-Path $env:TEMP 'retirement.log'
     $attempt = Start-Process msiexec.exe -ArgumentList "/i artifacts\upgraded.msi /qn /norestart /L*v `"$log`"" -Wait -PassThru
     if ($attempt.ExitCode -ne 1603 -or
         (Get-Content $log -Raw) -notmatch '(?s)InstallFinalize\. Return value 1\..*RefuseRetirement\. Return value 3\.' -or
-        [Diagnostics.FileVersionInfo]::GetVersionInfo("$install\MirrorPulse.App.dll").ProductVersion.Split('+')[0] -cne '1.0.0') {
+        [Diagnostics.FileVersionInfo]::GetVersionInfo("$install\MirrorPulse.App.dll").ProductVersion.Split('+')[0] -cne $TargetVersion) {
         Select-String -Path $log -Pattern 'InstallFinalize\. Return|RefuseRetirement\. Return|RemoveExistingProducts\. Return|Return value 3' | Out-Host
         throw "Expected a committed upgrade with failed retirement, exit $($attempt.ExitCode)."
     }
     # Remove only the known previous product, then repair the retained newer one.
     $removal = Start-Process msiexec.exe -ArgumentList "/x $previous /qn /norestart" -Wait -PassThru
-    if ($removal.ExitCode -or [DesktopMsi]::Version() -ne '1.0.255') { throw 'Previous registration recovery failed.' }
-    Invoke-MsiTransaction fa upgraded '1.0.0'
+    if ($removal.ExitCode -or [DesktopMsi]::Version() -ne (ConvertTo-DesktopMsiVersion $TargetVersion)) { throw 'Previous registration recovery failed.' }
+    Invoke-MsiTransaction fa upgraded $TargetVersion
     Invoke-MsiTransaction x upgraded ''
     if ((Get-FileHash $catalog).Hash -cne $before -or (Read-Shell read) -ne 'Absent') {
         throw 'Retirement recovery changed the retained catalog or remounted the root.'

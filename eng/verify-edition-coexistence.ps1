@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$EvidencePath,
     [ValidateSet('X64', 'Arm64')][string]$ExpectedArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString(),
+    [string]$CandidateMsi,
     [string]$DirectLocalPackagePath,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$DirectLocalPackageSha256,
     [string]$StandardAdapterBundleDirectory,
@@ -758,7 +759,11 @@ try {
             & dotnet restore $solution --locked-mode @overrides
             if ($LASTEXITCODE -ne 0) { throw 'Locked restore failed for the custom edition.' }
         }
-        $package = Build-EditionPackage (Join-Path $scratch $edition.Prefix) $overrides
+        $package = if ($CandidateMsi -and $edition -eq $standard) {
+            Get-Item -LiteralPath $CandidateMsi -ErrorAction Stop
+        } else {
+            Build-EditionPackage (Join-Path $scratch $edition.Prefix) $overrides
+        }
         if ($FirstUseLocale -and $edition.Fixture -ceq 'standard') { $firstUseMsi = $package.FullName }
         $edition.Sha256 = (Get-FileHash -LiteralPath $package.FullName).Hash
         $evidence.phase = "Install $($edition.Name)"
