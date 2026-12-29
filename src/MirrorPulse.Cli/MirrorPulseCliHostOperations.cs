@@ -78,8 +78,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     public async Task EnsureStartedAsync(CancellationToken cancellationToken)
     {
-        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-        _ = await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        _ = await _startup.EnsureReadyAsync(_client, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<int> RunHostCommandAsync(
@@ -138,8 +137,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         var previous = await _client.RestartHostAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         await MirrorPulseHostExit.WaitAsync(previous.ProcessId, _exitTimeout, cancellationToken).ConfigureAwait(false);
-        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-        var current = await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        var current = await _startup.EnsureReadyAsync(_client, cancellationToken).ConfigureAwait(false);
         if (current.ProcessId == previous.ProcessId || !current.CanRestart)
         {
             throw new MirrorPulseControlException(new ControlError(
@@ -1330,10 +1328,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private async Task<MirrorPulseHostStatus> StartAsync(CancellationToken cancellationToken)
     {
-        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
         // A verified running Host is the result. A second start RPC can race
         // other simultaneous clients after the readiness observation.
-        return await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        return await _startup.EnsureReadyAsync(_client, cancellationToken).ConfigureAwait(false);
     }
 
 }

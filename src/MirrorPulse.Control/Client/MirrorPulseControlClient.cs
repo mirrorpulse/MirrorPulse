@@ -93,7 +93,10 @@ public sealed class MirrorPulseControlClient
 
     /// <summary>Waits within the existing request budget while lifecycle queries and stop remain available.</summary>
     /// <remarks>A timeout leaves the Host's initialization and durable recovery ownership intact.</remarks>
-    public async Task<MirrorPulseHostStatus> WaitForHostReadyAsync(CancellationToken cancellationToken = default)
+    public Task<MirrorPulseHostStatus> WaitForHostReadyAsync(CancellationToken cancellationToken = default) =>
+        WaitForHostReadyAsync(static () => null, cancellationToken);
+
+    internal async Task<MirrorPulseHostStatus> WaitForHostReadyAsync(Func<int?> launchedExitCode, CancellationToken cancellationToken)
     {
         using var timeout = new CancellationTokenSource(_options.RequestTimeout);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
@@ -101,6 +104,9 @@ public sealed class MirrorPulseControlClient
         {
             while (true)
             {
+                stop.Token.ThrowIfCancellationRequested();
+                if (launchedExitCode() is int exitCode)
+                    throw new MirrorPulseControlException(MirrorPulseHostStartupCoordinator.StartupExit(exitCode));
                 MirrorPulseHostStatus status;
                 try { status = await GetHostStatusAsync(stop.Token).ConfigureAwait(false); }
                 catch (MirrorPulseControlException error) when (error.Error is
