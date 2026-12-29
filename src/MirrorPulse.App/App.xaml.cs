@@ -87,7 +87,13 @@ public partial class App : Application
         }
 #endif
         DesktopStartupDiagnostics.Stage = "CreateWindow";
-        var window = _window = new MainWindow();
+        MainWindow window;
+        try { window = _window = new MainWindow(); }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            DesktopStartupDiagnostics.Record(failure);
+            throw;
+        }
         DesktopStartupDiagnostics.Stage = "RegisterTray";
         var tray = _tray = new NotificationAreaIcon(WinRT.Interop.WindowNative.GetWindowHandle(window),
             () => window.DispatcherQueue.TryEnqueue(() =>

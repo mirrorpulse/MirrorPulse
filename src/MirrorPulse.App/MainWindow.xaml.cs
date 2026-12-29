@@ -19,13 +19,19 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
+        DesktopStartupDiagnostics.Stage = "LoadWindowXaml";
         InitializeComponent();
+        DesktopStartupDiagnostics.Stage = "WindowLanguage";
         WindowLayout.Language = AppLanguage.Text.Locale.Value;
         WindowLayout.FlowDirection = AppLanguage.Text.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        DesktopStartupDiagnostics.Stage = "WindowTitle";
         Title = AppTitleBar.Title = ProductInfo.Name;
+        DesktopStartupDiagnostics.Stage = "WindowTitleBar";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        DesktopStartupDiagnostics.Stage = "WindowIcon";
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+        DesktopStartupDiagnostics.Stage = "WindowNavigation";
         if (ProductInfo.Edition.DirectAdapterId is not null) Shell.MenuItems.Remove(AdaptersRoute);
         AppTitleBar.BackRequested += (_, _) => GoBack();
         AppTitleBar.PaneToggleRequested += (_, _) => Shell.IsPaneOpen = !Shell.IsPaneOpen;
