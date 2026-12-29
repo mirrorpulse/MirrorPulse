@@ -146,7 +146,7 @@ function Invoke-EditionCli($Edition, [string[]]$Arguments) {
         $reason = 'unclassified'
         try {
             $failure = $result | Out-String | ConvertFrom-Json -ErrorAction Stop
-            foreach ($value in $failure.code, $failure.data.errorCode, $failure.data.state) {
+            foreach ($value in $failure.data.errorCode, $failure.error.code, $failure.code, $failure.data.state) {
                 if ($value -cmatch '^[a-zA-Z][a-zA-Z0-9._-]{0,100}$') { $reason = $value; break }
             }
         } catch { }
@@ -1522,7 +1522,13 @@ try {
         $original = $standard.Installed
         $version = [version]$original.Version
         $replacement = [version]::new($version.Major, $version.Minor, ($version.Build + 1), 0)
-        $standardPackage = Build-EditionPackage (Join-Path $scratch 'standard-upgrade') @("-p:MirrorPulseEditionPackageVersion=$replacement")
+        $upgradeProperties = @("-p:MirrorPulseEditionPackageVersion=$replacement")
+        if ($CandidateMsi) {
+            $bundle = & (Join-Path $PSScriptRoot 'prepare-standard-adapter-bundle.ps1') `
+                -AggregateDirectory (Split-Path (Split-Path $directPackage.FullName)) -OutputPath (Join-Path $scratch 'upgrade.props')
+            $upgradeProperties += "-p:MirrorPulseStandardAdapterBundle=$bundle"
+        }
+        $standardPackage = Build-EditionPackage (Join-Path $scratch 'standard-upgrade') $upgradeProperties
         $null = Invoke-EditionCli $standard @('--no-start','config','--theme','Light')
         Stop-EditionFromWindow $standard
         Invoke-InstallerTransaction i $standardPackage.FullName
@@ -1576,12 +1582,21 @@ try {
     if ($directPackage -and !$RunInstalledSoak -and $RemovalScenario -in 'none','remount') {
         # Check the retained catalog after reinstall and again after populating it.
         $evidence.phase = 'Scroll the standard deployment list'
-        $install = Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)
-        if (!$install.installedAdapterId) { throw 'The standard edition did not install signed Local.' }
+        if ($CandidateMsi) {
+            $bundled = @((Invoke-EditionCli $standard @('--no-start','adapter','list')).installations |
+                Where-Object adapterId -CEQ $localAdapterId)
+            if ($bundled.Count -ne 1 -or !$bundled[0].isSigned -or $bundled[0].source -cne 'EditionBundle') {
+                throw 'Expected one bundled signed Local after the upgrade.'
+            }
+            $localInstallId = $bundled[0].installId
+        } else {
+            $localInstallId = (Invoke-EditionCli $standard @('--no-start','adapter','install','--package',$directPackage.FullName)).installedAdapterId
+        }
+        if (!$localInstallId) { throw 'The standard edition did not install signed Local.' }
         foreach ($index in 1..24) {
             $label = 'Offline sample {0:D2}' -f $index
             $folder = New-Item -ItemType Directory -Path (Join-Path $scratch $label)
-            $null = Invoke-EditionCli $standard @('--no-start','instance','create','--install-id',$install.installedAdapterId,
+            $null = Invoke-EditionCli $standard @('--no-start','instance','create','--install-id',$localInstallId,
                 '--name',$label,'--root',('local=' + $label),'--config',('sourceDirectory=' + $folder.FullName),'--disabled')
         }
         $rows = @((Invoke-EditionCli $standard @('--no-start','status')).instances)
