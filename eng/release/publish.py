@@ -142,6 +142,12 @@ def deliver(api, directory, version, sha, checksum, check_lease):
                  "make_latest": "false" if metadata["prerelease"] else "true"})
     try:
         api.anonymous(tag, expected)
+        require(api.refs(tag).get(tag) == sha, "Public tag changed")
+        if "GITHUB_STEP_SUMMARY" in os.environ:
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
+                print(f"Release {release} · https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}\n\n"
+                      f"Tag target {sha} · anonymous asset digests verified\n\n"
+                      + "\n".join(f"- {name} {value}" for name, value in expected.items()), file=summary)
     except Exception:
         print("::error::Public verification failed. Preserve this version. Investigate and issue a higher version.")
         raise

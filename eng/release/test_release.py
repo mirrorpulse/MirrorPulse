@@ -78,7 +78,8 @@ class Rehearsal(unittest.TestCase):
             self.checksum = assemble(self.folder, self.source, self.plan, self.hashes, self.lock)
 
     def send(self, lease=lambda: None):
-        deliver(self.api, self.folder, self.version, self.source, self.checksum, lease)
+        with patch("publish.os.environ", {}):
+            deliver(self.api, self.folder, self.version, self.source, self.checksum, lease)
 
     def test_version_order(self):
         versions = ("0.255.255", "1.0.0-preview.1", "1.0.0-preview.255", "1.0.0", "1.0.1", "255.255.255")

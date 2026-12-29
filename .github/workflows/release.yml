@@ -201,6 +201,9 @@ jobs:
           merge-multiple: true
       - id: package
         env:
+          ARM64_ID: ${{ needs.arm64.outputs.id }}
+          X64_ID: ${{ needs.x64.outputs.id }}
+          LOCK_ID: ${{ needs.resolve.outputs.lock }}
           ARM64_HASH: ${{ needs.arm64.outputs.hash }}
           X64_HASH: ${{ needs.x64.outputs.hash }}
         run: |

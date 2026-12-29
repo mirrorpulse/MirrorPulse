@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 import sys
 
 PLAN = Path("eng/release/plan.json")
@@ -109,9 +110,20 @@ def assemble(directory, source, plan, hashes, lock):
     notes = f"# MirrorPulse {version}\n\n" + "\n\n".join(
         f"## {locale}\n\n{plan['notes'][locale].strip()}" for locale in LOCALES)
     (directory / "release-notes.md").write_bytes((notes + "\n").encode())
-    manifest = dict(source=source, version=version, adapters=lock["adapters"], inputs=key,
+    packages = {p.attrib["Include"]: p.attrib["Version"]
+                for p in ET.parse("Directory.Packages.props").iter("PackageVersion")}
+    installers = {arch: dict(name=name, size=(directory / name).stat().st_size, sha256=hashes[arch],
+                             artifact=os.environ.get(arch.upper() + "_ID"))
+                  for arch, name in zip(ARCHES, files(version))}
+    manifest = dict(source=source, tree=git("rev-parse", "HEAD^{tree}").decode().strip(),
+                    version=version, channel="preview" if "-preview." in version else "stable",
+                    packages=packages, format="msi", architectures=ARCHES,
+                    attempt=os.environ.get("GITHUB_RUN_ATTEMPT"), lockArtifact=os.environ.get("LOCK_ID"),
+                    checks=["native", "workers", "trust", "setup", "upgrade", "running", "stopped",
+                            "offline", "prepared", "remount", "release", "soak"],
+                    adapters=lock["adapters"], inputs=key,
                     desktop=plan.get("desktop"), sdk=json.loads(Path("global.json").read_bytes())["sdk"],
-                    wix="7.0.1", installers=hashes, signing="NotSigned",
+                    wix="7.0.1", installers=installers, signing="NotSigned",
                     repository=os.environ["GITHUB_REPOSITORY"], run=os.environ["GITHUB_RUN_ID"])
     (directory / "source.json").write_bytes((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
     checksum = sums(directory, version)
