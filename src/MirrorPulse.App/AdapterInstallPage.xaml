@@ -8,8 +8,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16" Padding="32" MaxWidth="760">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="760">
+        <StackPanel Spacing="16" Padding="32">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock x:Name="EditionNotice" TextWrapping="Wrap" />
             <TextBox x:Name="PackagePathTextBox" AutomationProperties.AutomationId="PackagePathTextBox"

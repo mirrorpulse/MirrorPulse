@@ -87,6 +87,11 @@ try {
             Invoke-Control 'ShellSettings'
             Invoke-Control 'OpenQuickStart'
             Open-LocalSetupForm
+            $field = (Find-Control 'AdapterInstanceName').Current.BoundingRectangle
+            $viewport = $window.Current.BoundingRectangle
+            if ($field.Width -le 0 -or $field.Left -lt $viewport.Left -or $field.Right -gt $viewport.Right) {
+                throw 'The deployment form extends beyond the desktop window.'
+            }
             if ($SetupLanguage) {
                 $labels = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$SetupLanguage/Resources.resw"))
                 $create = @($labels.root.data | Where-Object name -CEQ 'Form.Create')

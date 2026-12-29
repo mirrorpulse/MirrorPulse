@@ -8,8 +8,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer>
-        <StackPanel Spacing="16" Padding="32" MaxWidth="760">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="760">
+        <StackPanel Spacing="16" Padding="32">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Title')}" Style="{StaticResource TitleTextBlockStyle}"
                        TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
             <ComboBox x:Name="DisplayLanguage" Header="{x:Bind text:AppLanguage.Get('Settings.DisplayLanguage')}"

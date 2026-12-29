@@ -22,7 +22,7 @@
         <TitleBar x:Name="AppTitleBar" IsBackButtonVisible="True" IsBackButtonEnabled="False" />
         <NavigationView x:Name="Shell" Grid.Row="1" IsBackButtonVisible="Collapsed"
                         IsPaneToggleButtonVisible="False" IsSettingsVisible="False"
-                        PaneDisplayMode="Auto" IsTitleBarAutoPaddingEnabled="False"
+                        PaneDisplayMode="Left" IsTitleBarAutoPaddingEnabled="False"
                         OpenPaneLength="268" ExpandedModeThresholdWidth="940"
                         CompactModeThresholdWidth="640" IsPaneOpen="True">
             <NavigationView.KeyboardAccelerators>

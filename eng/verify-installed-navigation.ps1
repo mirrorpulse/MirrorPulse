@@ -360,6 +360,10 @@ namespace MirrorPulse.Acceptance
         if ($VerifyDisplayLanguage) {
             $homeControl = Wait-NavigationControl 'ShellHome'
             $about = Wait-NavigationControl 'ShellAbout'
+            $minimum = 200 * (Get-WindowDpi) / 96.0
+            if ($homeControl.Current.BoundingRectangle.Width -lt $minimum -or $about.Current.BoundingRectangle.Width -lt $minimum) {
+                throw 'Expanded navigation retained icon-only menu items.'
+            }
             if ($homeControl.Current.Name -cne (Get-LocalizedLabel 'Navigation.Home') -or
                 $about.Current.Name -cne (Get-LocalizedLabel 'Navigation.About')) {
                 throw "Installed navigation did not use $CurrentLanguage."

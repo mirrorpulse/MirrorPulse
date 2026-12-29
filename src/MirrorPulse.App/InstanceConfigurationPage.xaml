@@ -8,8 +8,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16" Padding="32" MaxWidth="760">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="760">
+        <StackPanel Spacing="16" Padding="32">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Form.Title')}" Style="{StaticResource TitleTextBlockStyle}"
                        TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
             <StackPanel x:Name="AdapterPresentationPanel" Spacing="8" Visibility="Collapsed" />

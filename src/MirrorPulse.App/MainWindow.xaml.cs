@@ -29,8 +29,7 @@ public sealed partial class MainWindow : Window
         if (ProductInfo.Edition.DirectAdapterId is not null) Shell.MenuItems.Remove(AdaptersRoute);
         AppTitleBar.BackRequested += (_, _) => GoBack();
         AppTitleBar.PaneToggleRequested += (_, _) => Shell.IsPaneOpen = !Shell.IsPaneOpen;
-        Shell.DisplayModeChanged += (_, _) => UpdatePane();
-        Shell.Loaded += (_, _) => UpdatePane();
+        Shell.SizeChanged += (_, args) => UpdatePane(args.NewSize.Width);
         Shell.ItemInvoked += (_, args) => OpenRoute(args.InvokedItemContainer);
         RootFrame.Navigated += (_, args) =>
         {
@@ -211,11 +210,17 @@ public sealed partial class MainWindow : Window
         if (Shell.DisplayMode != NavigationViewDisplayMode.Expanded) Shell.IsPaneOpen = false;
     }
 
-    private void UpdatePane()
+    private void UpdatePane(double width)
     {
-        bool expanded = Shell.DisplayMode == NavigationViewDisplayMode.Expanded;
-        AppTitleBar.IsPaneToggleButtonVisible = !expanded;
-        Shell.IsPaneOpen = expanded;
+        // Keep the SplitView and its item presenters in the same mode from first layout.
+        if (width <= 0) return;
+        var mode = width >= Shell.ExpandedModeThresholdWidth ? NavigationViewPaneDisplayMode.Left :
+            width >= Shell.CompactModeThresholdWidth ? NavigationViewPaneDisplayMode.LeftCompact :
+            NavigationViewPaneDisplayMode.LeftMinimal;
+        if (Shell.PaneDisplayMode == mode) return;
+        Shell.PaneDisplayMode = mode;
+        AppTitleBar.IsPaneToggleButtonVisible = mode != NavigationViewPaneDisplayMode.Left;
+        Shell.IsPaneOpen = mode == NavigationViewPaneDisplayMode.Left;
     }
 
     private void Back_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
