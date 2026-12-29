@@ -1,6 +1,6 @@
 {
   "publish": false,
-  "version": "1.0.0-preview.6",
+  "version": "1.0.0-preview.7",
   "notes": {
     "en-US": "Sync files in Windows Explorer with Local, SMB and WebDAV. Choose the MSI for your processor. The installer is unsigned.",
     "zh-CN": "在文件资源管理器中使用 Local、SMB 和 WebDAV 同步文件。请按处理器架构选择 MSI。安装包未签名。",
