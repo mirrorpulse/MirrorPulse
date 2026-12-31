@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<Page
+<UserControl
     x:Class="MirrorPulse.App.SyncStatusPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -8,56 +8,50 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="880">
-        <StackPanel Spacing="12" Padding="24,24,24,36">
-            <TextBlock TextWrapping="Wrap" Text="{x:Bind text:AppLanguage.Get('Sync.Status')}" Style="{StaticResource TitleTextBlockStyle}" />
-            <InfoBar x:Name="OfflineNotice" IsOpen="False" Severity="Warning"
-                     Title="{x:Bind text:AppLanguage.Get('Sync.Offline')}" IsClosable="False" />
-            <Border Style="{StaticResource SectionCard}">
-                <StackPanel Spacing="12">
-                    <TextBlock TextWrapping="Wrap" x:Name="PendingUploadsText" Text="{x:Bind text:AppLanguage.Get('Sync.InitialUploads')}" />
-                    <TextBlock TextWrapping="Wrap" x:Name="PendingConflictsText" Text="{x:Bind text:AppLanguage.Get('Sync.InitialRemote')}" />
-                    <ProgressBar x:Name="StatusLoading" AutomationProperties.AutomationId="SyncStatusLoading" IsIndeterminate="True" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Sync.Reading')}" />
-                    <text:ActionRow>
-                        <Button x:Name="Refresh" AutomationProperties.AutomationId="SyncRefresh" Content="{x:Bind text:AppLanguage.Get('Common.Refresh')}" Click="RefreshButton_Click" HorizontalAlignment="Left" />
-                        <Button x:Name="ConfigureStorageButton" Content="{x:Bind text:AppLanguage.Get('Sync.Configure')}" Click="ConfigureStorageButton_Click"
-                                HorizontalAlignment="Left" Visibility="Collapsed" AutomationProperties.AutomationId="DirectConfigureStorage" />
-                        <Button Content="{x:Bind text:AppLanguage.Get('Navigation.Conflicts')}" Click="NotificationsButton_Click" HorizontalAlignment="Left" />
-                    </text:ActionRow>
-                </StackPanel>
-            </Border>
-            <StackPanel x:Name="BlockedPanel" Visibility="Collapsed" Spacing="8">
-                <TextBlock x:Name="BlockedTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <TextBlock x:Name="BlockedRows" TextWrapping="Wrap" />
-                <Button x:Name="NextBlocked" Content="{x:Bind text:AppLanguage.Get('Common.PageNext')}" Click="NextBlocked_Click" AutomationProperties.AutomationId="NextBlocked" />
+    <StackPanel Spacing="12">
+        <InfoBar x:Name="OfflineNotice" IsOpen="False" Severity="Warning"
+                 Title="{x:Bind text:AppLanguage.Get('Sync.Offline')}" IsClosable="False" />
+        <Border Style="{StaticResource SectionCard}">
+            <StackPanel Spacing="12">
+                <TextBlock TextWrapping="Wrap" x:Name="PendingUploadsText" Text="{x:Bind text:AppLanguage.Get('Sync.InitialUploads')}" />
+                <TextBlock TextWrapping="Wrap" x:Name="PendingConflictsText" Text="{x:Bind text:AppLanguage.Get('Sync.InitialRemote')}" />
+                <ProgressBar x:Name="StatusLoading" AutomationProperties.AutomationId="SyncStatusLoading" IsIndeterminate="True" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Sync.Reading')}" />
+                <text:ActionRow>
+                    <Button x:Name="Refresh" AutomationProperties.AutomationId="SyncRefresh" Content="{x:Bind text:AppLanguage.Get('Common.Refresh')}" Click="RefreshButton_Click" HorizontalAlignment="Left" />
+                </text:ActionRow>
             </StackPanel>
-            <ListView x:Name="InstanceStatusList" AutomationProperties.AutomationId="SyncInstanceStatusList" SelectionMode="None" MaxHeight="420">
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="text:SyncInstanceDisplay">
-                        <StackPanel Margin="0,6" Spacing="4">
-                            <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                            <TextBlock Text="{x:Bind Fingerprint}" Visibility="{x:Bind FingerprintVisibility}"
-                                       AutomationProperties.AutomationId="SyncCursorFingerprint" FlowDirection="LeftToRight"
-                                       TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.OfflineFiles')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
-            <Border Style="{StaticResource SectionCard}">
-                <StackPanel Spacing="12">
-                    <TextBox x:Name="FilePath" AutomationProperties.AutomationId="AvailabilityPath" Header="{x:Bind text:AppLanguage.Get('Sync.RelativePath')}" FlowDirection="LeftToRight" />
-                    <text:ActionRow x:Name="FileActions">
-                        <Button Content="{x:Bind text:AppLanguage.Get('Sync.Availability')}" Click="InspectFile_Click" AutomationProperties.AutomationId="CheckAvailability" />
-                        <Button Content="{x:Bind text:AppLanguage.Get('Sync.Pin')}" Click="PinFile_Click" AutomationProperties.AutomationId="PinFile" />
-                        <Button Content="{x:Bind text:AppLanguage.Get('Sync.Free')}" Click="FreeSpace_Click" AutomationProperties.AutomationId="FreeSpace" />
-                    </text:ActionRow>
-                    <TextBlock x:Name="Availability" AutomationProperties.AutomationId="AvailabilityState" TextWrapping="Wrap" />
-                    <TextBlock x:Name="ResolvedFilePath" AutomationProperties.AutomationId="AvailabilityResolvedPath"
-                               FlowDirection="LeftToRight" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
-                </StackPanel>
-            </Border>
-            <TextBlock x:Name="StatusMessageText" AutomationProperties.AutomationId="SyncStatusMessageText" TextWrapping="Wrap" Opacity="0.75" />
+        </Border>
+        <StackPanel x:Name="BlockedPanel" Visibility="Collapsed" Spacing="8">
+            <TextBlock x:Name="BlockedTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Name="BlockedRows" TextWrapping="Wrap" />
+            <Button x:Name="NextBlocked" Content="{x:Bind text:AppLanguage.Get('Common.PageNext')}" Click="NextBlocked_Click" AutomationProperties.AutomationId="NextBlocked" />
         </StackPanel>
-    </ScrollViewer>
-</Page>
+        <ListView x:Name="InstanceStatusList" AutomationProperties.AutomationId="SyncInstanceStatusList" SelectionMode="None" MaxHeight="420">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="text:SyncInstanceDisplay">
+                    <StackPanel Margin="0,6" Spacing="4">
+                        <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock Text="{x:Bind Fingerprint}" Visibility="{x:Bind FingerprintVisibility}"
+                                   AutomationProperties.AutomationId="SyncCursorFingerprint" FlowDirection="LeftToRight"
+                                   TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.OfflineFiles')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+        <Border Style="{StaticResource SectionCard}">
+            <StackPanel Spacing="12">
+                <TextBox x:Name="FilePath" AutomationProperties.AutomationId="AvailabilityPath" Header="{x:Bind text:AppLanguage.Get('Sync.RelativePath')}" FlowDirection="LeftToRight" />
+                <text:ActionRow x:Name="FileActions">
+                    <Button Content="{x:Bind text:AppLanguage.Get('Sync.Availability')}" Click="InspectFile_Click" AutomationProperties.AutomationId="CheckAvailability" />
+                    <Button Content="{x:Bind text:AppLanguage.Get('Sync.Pin')}" Click="PinFile_Click" AutomationProperties.AutomationId="PinFile" />
+                    <Button Content="{x:Bind text:AppLanguage.Get('Sync.Free')}" Click="FreeSpace_Click" AutomationProperties.AutomationId="FreeSpace" />
+                </text:ActionRow>
+                <TextBlock x:Name="Availability" AutomationProperties.AutomationId="AvailabilityState" TextWrapping="Wrap" />
+                <TextBlock x:Name="ResolvedFilePath" AutomationProperties.AutomationId="AvailabilityResolvedPath"
+                           FlowDirection="LeftToRight" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
+            </StackPanel>
+        </Border>
+        <TextBlock x:Name="StatusMessageText" AutomationProperties.AutomationId="SyncStatusMessageText" TextWrapping="Wrap" Opacity="0.75" />
+    </StackPanel>
+</UserControl>

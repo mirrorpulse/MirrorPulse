@@ -19,7 +19,7 @@ public sealed class EnglishResourceTests
     [TestMethod]
     public void EnglishResourceContainsTheInitialProductStrings()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.UI.Resources/Strings/en-US/Resources.resw"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.UI.Resources/Strings/en-US/Resources.resw");
         var document = XDocument.Load(path);
         var keys = document.Root!.Elements("data").Select(element => element.Attribute("name")!.Value).ToHashSet(StringComparer.Ordinal);
 

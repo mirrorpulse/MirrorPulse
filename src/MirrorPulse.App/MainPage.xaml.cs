@@ -27,7 +27,14 @@ public sealed partial class MainPage : Page
     }
 
     private void Conflicts_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(NotificationsPage));
-    private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
+    private void ConfigureStorageButton_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(InstanceConfigurationPage));
+
+    private async void SyncDetails_Expanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        if (SyncDetails.Content is SyncStatusPage details) await details.RefreshAsync();
+        else SyncDetails.Content = new SyncStatusPage();
+    }
+
     private async void Reload_Click(object sender, RoutedEventArgs args) => await LoadAsync(reconnect: true);
     internal Task RefreshAsync() => LoadAsync();
 
@@ -86,11 +93,8 @@ public sealed partial class MainPage : Page
         _readFailed = false;
         _hasDeployments = status.Instances.Count > 0;
         Welcome.Text = _hasDeployments ? AppLanguage.Get("Sync.Status") : AppLanguage.Format("QuickStart.Welcome", ProductInfo.Name);
-        if (allowNavigation && Direct && _hasDeployments)
-        {
-            Frame.Navigate(typeof(SyncStatusPage));
-            return;
-        }
+        ConfigureStorageButton.Visibility = Direct && _hasDeployments ? Visibility.Visible : Visibility.Collapsed;
+        GetStartedButton.Visibility = Direct && _hasDeployments ? Visibility.Collapsed : Visibility.Visible;
         if (allowNavigation && !_hasDeployments && QuickStartPage.ShouldOffer && !Frame.BackStack.Any(entry => entry.SourcePageType == typeof(QuickStartPage)))
         {
             Frame.Navigate(typeof(QuickStartPage));

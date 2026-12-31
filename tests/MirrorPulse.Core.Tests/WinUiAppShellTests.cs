@@ -6,7 +6,7 @@ public sealed class WinUiAppShellTests
     [TestMethod]
     public void ShellRetainsHomeAndBackKeyboardAccelerators()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        var root = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App");
         var window = System.Xml.Linq.XDocument.Load(Path.Combine(root, "MainWindow.xaml"));
         var bindings = window.Descendants().Single(node => node.Name.LocalName == "NavigationView.KeyboardAccelerators")
             .Elements().Select(node => ((string?)node.Attribute("Key"), (string?)node.Attribute("Modifiers"), (string?)node.Attribute("Invoked")))
@@ -18,7 +18,7 @@ public sealed class WinUiAppShellTests
     [TestMethod]
     public void WinUiAppShellUsesSelfContainedWindowsAppSdkAndBothSupportedRuntimes()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        var root = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App");
         var project = File.ReadAllText(Path.Combine(root, "MirrorPulse.App.csproj"));
 
         StringAssert.Contains(project, "<UseWinUI>true</UseWinUI>");

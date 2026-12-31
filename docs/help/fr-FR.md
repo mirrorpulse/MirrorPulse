@@ -7,7 +7,7 @@ Démarrer. Consultez les [versions et architectures prises en charge](../windows
 
 1. Ouvrez la prise en main rapide et vérifiez où les fichiers apparaîtront dans
    l’Explorateur de fichiers. Si vous ignorez cette étape, vous pourrez la
-   reprendre depuis les paramètres.
+   reprendre depuis « À propos ».
 2. Pour un premier essai hors connexion, choisissez l’adaptateur de dossiers
    locaux. Utilisez un dossier de test situé en dehors du dossier de synchronisation
    de MirrorPulse. Saisissez le nom affiché dans l’Explorateur, vérifiez la

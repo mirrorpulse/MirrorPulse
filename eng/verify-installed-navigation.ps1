@@ -413,12 +413,14 @@ namespace MirrorPulse.Acceptance
             if ((Wait-NavigationControl 'MarketDescription').Current.Name -cne ((Get-LocalizedLabel 'Market.Description') -f $brand)) {
                 throw "Market description did not use $CurrentLanguage."
             }
-            Invoke-NavigationControl 'ShellSettings'
+            Invoke-NavigationControl 'ShellAbout'
             Invoke-NavigationControl 'OpenQuickStart'
             if ((Wait-NavigationControl 'SetupDataFlow').Current.Name -cne ((Get-LocalizedLabel 'QuickStart.DataFlow') -f $brand)) {
                 throw "The setup explanation did not identify the edition in $CurrentLanguage."
             }
             Invoke-NavigationControl 'SetupLater'
+            $null = Wait-NavigationControl 'AboutProduct'
+            Invoke-NavigationControl 'ShellHome'
             $null = Wait-NavigationControl 'HomeCounts'
             if ($CurrentLanguage -ceq 'ar-SA') { "$CurrentLanguage|$direction|live-region" } else { "$CurrentLanguage|$direction" }
         }
@@ -514,7 +516,8 @@ namespace MirrorPulse.Acceptance
         Start-Sleep -Milliseconds 150
     }
     $null = Wait-NavigationControl 'HomeCounts'
-    Invoke-NavigationControl 'HomeSync'
+    (Wait-NavigationControl 'HomeSync').GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $null = Wait-NavigationControl 'HomeCounts'
     $null = Wait-NavigationControl 'SyncRefresh'
     $progress = [System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty, 'SyncStatusLoading')
     if ($window.FindFirst($tree, $progress)) { throw 'Loading indicator remained after refresh.' }
@@ -551,6 +554,11 @@ namespace MirrorPulse.Acceptance
         (Wait-NavigationControl 'AboutProduct').Current.Name -cne 'MirrorPulse' -or
         (Wait-NavigationControl 'AboutPackage').Current.Name -notlike 'MirrorPulse*') {
         throw 'The About page did not identify the installed standard edition.'
+    }
+    foreach ($key in 'Website','Source','Issues','Notice','License') {
+        $link = Wait-NavigationControl "About$key"
+        if ($link.Current.Name -cne (Get-LocalizedLabel "About.$key")) { throw "Incorrect About link label for $key." }
+        $null = $link.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
     }
     Invoke-NavigationControl 'ShowReleaseChannel'
     $channel = Wait-ReleaseOutcome
@@ -593,9 +601,21 @@ namespace MirrorPulse.Acceptance
         Assert-UpdatePreference $true
     }
     Invoke-NavigationControl 'ShellSettings'
-    foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
+    foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
         $null = Wait-NavigationControl $id
     }
+    # Reproduce an extreme resize and check the actual DPI-scaled tracking limits.
+    Resize-Window 120 180
+    $scale = (Get-WindowDpi) / 96.0
+    $until = [DateTime]::UtcNow.AddSeconds(5)
+    do {
+        Start-Sleep -Milliseconds 100
+        $bounds = $window.Current.BoundingRectangle
+        $width = $bounds.Width / $scale
+        $height = $bounds.Height / $scale
+        if ($width -ge 479 -and $width -le 481 -and $height -ge 359 -and $height -le 361) { break }
+        if ([DateTime]::UtcNow -ge $until) { throw "Window resized to unexpected dimensions: $width x $height DIP." }
+    } while ($true)
     $narrow = Set-NarrowWindow
     # Exercise the actual accelerators on the installed app in compact mode.
     Add-Type -AssemblyName System.Windows.Forms

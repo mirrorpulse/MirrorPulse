@@ -8,6 +8,21 @@ namespace MirrorPulse.Core.Tests;
 public sealed class FirstRunPageTests
 {
     [TestMethod]
+    [DataRow("Website", "https://mirrorpulse.github.io/")]
+    [DataRow("Source", "https://github.com/mirrorpulse/MirrorPulse")]
+    [DataRow("Issues", "https://github.com/mirrorpulse/MirrorPulse/issues")]
+    [DataRow("Notice", "https://github.com/mirrorpulse/MirrorPulse/blob/main/NOTICE")]
+    [DataRow("License", "https://github.com/mirrorpulse/MirrorPulse/blob/main/LICENSE")]
+    public void AboutLinksIdentifyTheUpstreamProject(string key, string url)
+    {
+        var about = XDocument.Load(Path.Combine(TestRepository.FindRepositoryRoot(), "src", "MirrorPulse.App", "AboutPage.xaml"));
+        var link = about.Descendants().Single(element => element.Name.LocalName == "HyperlinkButton"
+            && (string?)element.Attribute("AutomationProperties.AutomationId") == "About" + key);
+        Assert.AreEqual(url, (string?)link.Attribute("NavigateUri"));
+        StringAssert.Contains((string?)link.Attribute("Content") ?? string.Empty, "About." + key);
+    }
+
+    [TestMethod]
     public void HomeOffersSetupAndAboutExplainsPrivacyWithoutAStartupNotice()
     {
         var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src", "MirrorPulse.App", "MainPage.xaml");
@@ -134,12 +149,12 @@ public sealed class FirstRunPageTests
         }
         var ru = ProductText.Select("ru-RU", []);
         var ar = ProductText.Select("ar-SA", []);
-        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 21), "файл ");
-        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 22), "файла ");
-        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 112), "файлов ");
-        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 2), "عمليتا");
-        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 103), "عمليات رفع");
-        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 11), "عملية رفع");
+        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 21), "локальная операция ");
+        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 22), "локальные операции ");
+        StringAssert.Contains(ru.FormatCount("Sync.UploadCount", 112), "локальных операций ");
+        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 2), "عمليتان محليتان");
+        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 103), "عمليات محلية");
+        StringAssert.Contains(ar.FormatCount("Sync.UploadCount", 11), "عملية محلية");
         Assert.Throws<ArgumentOutOfRangeException>(() => ar.FormatCount("Sync.UploadCount", -1));
     }
 

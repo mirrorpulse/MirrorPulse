@@ -6,7 +6,7 @@ public sealed class AdapterInstallPageTests
     [TestMethod]
     public void AdapterInstallPageUsesMpadapterPackageFlow()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App/AdapterInstallPage.xaml"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App/AdapterInstallPage.xaml");
         var content = File.ReadAllText(path);
 
         StringAssert.Contains(content, "x:Class=\"MirrorPulse.App.AdapterInstallPage\"");

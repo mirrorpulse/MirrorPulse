@@ -129,6 +129,55 @@ public sealed class MirrorPulseConflictPageTests
     }
 
     [TestMethod]
+    public async Task ReopenedStatusPreservesUnroutedEvidenceAndReviewsAcrossMetadataPages()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var id = InstanceId.New();
+        var now = DateTimeOffset.UtcNow;
+        var history = Enumerable.Range(0, 128).Select(i => new MirrorPulseBlockedLocalOperation(
+            Guid.NewGuid(), id, "Docs/example.doc", MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange,
+            now.AddSeconds(i))).ToArray();
+        foreach (var row in history) await fixture.Catalog.SaveBlockedLocalOperationAsync(row);
+        var held = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), id, "Docs/example.doc",
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, now.AddMinutes(3));
+        var unknown = history[0] with { OperationId = Guid.NewGuid(), InstanceId = null };
+        await fixture.Catalog.SaveBlockedLocalOperationAsync(held);
+        await fixture.Catalog.SaveBlockedLocalOperationAsync(unknown);
+        await fixture.Catalog.DisposeAsync();
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        foreach (var batch in history.Chunk(32)) await reopened.SaveUnsupportedMetadataAsync(batch, default);
+        var first = await reopened.ReadBlockedPageAsync(1, null, default, actionableOnly: true);
+        Assert.AreEqual(2L, first.Total);
+        Assert.AreEqual(unknown, first.Items.Single());
+        Assert.IsNotNull(first.NextCursor);
+        var second = await reopened.ReadBlockedPageAsync(1, first.NextCursor, default, actionableOnly: true);
+        Assert.AreEqual(held, second.Items.Single());
+        Assert.IsNull(second.NextCursor);
+        Assert.IsTrue(await reopened.HasDisconnectBlockerAsync(default));
+        Assert.HasCount(130, await reopened.ReadBlockedLocalOperationsAsync());
+    }
+
+    [TestMethod]
+    public async Task ActionablePageExcludesAssignedHistoryWithoutDeletingEvidence()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var instance = MirrorPulse.Core.Contracts.InstanceId.New();
+        foreach (var reason in new[] { MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange,
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired,
+            MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved,
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired })
+            await fixture.Catalog.SaveBlockedLocalOperationAsync(new(Guid.NewGuid(), instance, "Docs/file", reason, DateTimeOffset.UtcNow));
+        var page = await fixture.Catalog.ReadBlockedPageAsync(1, null, default, actionableOnly: true);
+        Assert.AreEqual(2L, page.Total);
+        Assert.IsNotNull(page.NextCursor);
+        var next = await fixture.Catalog.ReadBlockedPageAsync(1, page.NextCursor, default, actionableOnly: true);
+        Assert.HasCount(1, next.Items);
+        Assert.IsNull(next.NextCursor);
+        Assert.AreNotEqual(page.Items[0].OperationId, next.Items[0].OperationId);
+        Assert.HasCount(4, await fixture.Catalog.ReadBlockedLocalOperationsAsync());
+    }
+
+    [TestMethod]
     public async Task BlockedOperationsPageThroughEqualTimestampsAfterTheCursorRowIsCleared()
     {
         await using var fixture = await Fixture.OpenAsync();
@@ -362,6 +411,43 @@ public sealed class MirrorPulseConflictPageTests
         await executor.RecoverPageAsync(default);
         Assert.AreEqual(reject ? "failed" : "resolved", (await executor.SubmitAsync(request, default)).State);
         Assert.AreEqual(reject, await catalog.HasPendingUploadConflictAsync(id));
+    }
+
+    [TestMethod]
+    public async Task ConflictRecoveryWaitsForRootAndKeepsTheSameCommand()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, true);
+        await fixture.SaveAsync(original);
+        var upload = new MirrorPulseConflictRecord(Guid.NewGuid(), original.InstanceId, "upload",
+            original.RelativePath.Replace('/', '\\'), MirrorPulseConflictReason.Content,
+            MirrorPulseVersionComparison.Diverged, "local", "remote", original.DetectedAt,
+            source: MirrorPulseConflictSource.Upload);
+        await fixture.SaveAsync(upload);
+        var uploadRequest = new ConflictRequest(Guid.NewGuid(), upload.ConflictId, MirrorPulseConflictAction.KeepLocal);
+        await fixture.Catalog.EnqueueConflictRequestAsync(uploadRequest);
+        await fixture.Catalog.SaveUserCommandAsync(new(uploadRequest.CommandId, "keeplocal", upload.ConflictId.ToString("D"), "resolved"));
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.KeepLocal);
+        bool ready = false;
+        int effects = 0;
+        await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
+        {
+            Assert.AreEqual(request, intent.Request);
+            if (!ready) throw new ConflictRootNotReadyException();
+            effects++;
+            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "keeplocal", original.ConflictId.ToString("D"), "resolved"), token);
+            return new(request.CommandId, original.ConflictId, "resolved");
+        }, default);
+        Assert.AreEqual("ConflictRootNotReady", (await executor.SubmitAsync(request, default)).ErrorCode);
+        await executor.RecoverPageAsync(default);
+        Assert.AreEqual(0, effects);
+        Assert.AreEqual("resolved", (await fixture.Catalog.ReadConflictRequestAsync(uploadRequest.CommandId))!.State);
+        Assert.AreEqual("executing", (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!.State);
+        Assert.IsNull(await fixture.Catalog.ReadUserCommandAsync(request.CommandId, default));
+        ready = true;
+        await executor.RecoverPageAsync(default);
+        Assert.AreEqual("resolved", (await executor.SubmitAsync(request, default)).State);
+        Assert.AreEqual(1, effects);
     }
 
     [TestMethod]

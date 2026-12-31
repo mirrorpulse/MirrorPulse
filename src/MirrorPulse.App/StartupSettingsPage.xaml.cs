@@ -150,13 +150,11 @@ public sealed partial class StartupSettingsPage : Page
         finally { IsEnabled = true; }
     }
 
-    private void Sync_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(SyncStatusPage));
 
     private void Trust_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(DeveloperModePage));
 
     private void Install_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(AdapterInstallPage));
 
-    private void QuickStart_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(QuickStartPage));
 
     private void DisplayLanguage_Changed(object sender, SelectionChangedEventArgs args)
     {

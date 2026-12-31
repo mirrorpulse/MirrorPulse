@@ -21,7 +21,8 @@
                         <Button x:Name="GetStartedButton" Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="GetStartedButton_Click"
                                 Style="{StaticResource AccentButtonStyle}" AutomationProperties.AutomationId="GetStarted" />
                         <Button x:Name="Reload" Content="{x:Bind text:AppLanguage.Get('Common.Refresh')}" Click="Reload_Click" AutomationProperties.AutomationId="HomeRefresh" />
-                        <Button x:Name="SyncDetails" Visibility="Collapsed" Content="{x:Bind text:AppLanguage.Get('Home.SyncDetails')}" Click="Sync_Click" AutomationProperties.AutomationId="HomeSync" />
+                        <Button x:Name="ConfigureStorageButton" Content="{x:Bind text:AppLanguage.Get('Sync.Configure')}" Click="ConfigureStorageButton_Click"
+                                Visibility="Collapsed" AutomationProperties.AutomationId="DirectConfigureStorage" />
                         <Button x:Name="OpenConflicts" Visibility="Collapsed" Content="{x:Bind text:AppLanguage.Get('Navigation.Conflicts')}" Click="Conflicts_Click" />
                     </text:ActionRow>
                 </StackPanel>
@@ -31,6 +32,9 @@
                 <TextBlock x:Name="FoldersHeading" Text="{x:Bind text:AppLanguage.Get('Home.Folders')}" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
                 <StackPanel x:Name="Deployments" Spacing="6" />
             </StackPanel>
+            <Expander x:Name="SyncDetails" Header="{x:Bind text:AppLanguage.Get('Home.SyncDetails')}" Visibility="Collapsed"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Expanding="SyncDetails_Expanding"
+                      AutomationProperties.AutomationId="HomeSync" />
         </StackPanel>
     </ScrollViewer>
 </Page>

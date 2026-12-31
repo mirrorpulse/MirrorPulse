@@ -1,3 +1,4 @@
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -31,6 +32,13 @@ public sealed partial class MainWindow : Window
         DesktopStartupDiagnostics.Stage = "WindowTitleBar";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        WindowLayout.ActualThemeChanged += (_, _) => UpdateCaptionTheme();
+        WindowLayout.Loaded += (_, _) =>
+        {
+            UpdateCaptionTheme();
+            WindowLayout.XamlRoot.Changed += (_, _) => UpdateWindowLimits();
+            UpdateWindowLimits();
+        };
         DesktopStartupDiagnostics.Stage = "WindowIcon";
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         DesktopStartupDiagnostics.Stage = "WindowNavigation";
@@ -41,19 +49,16 @@ public sealed partial class MainWindow : Window
         Shell.ItemInvoked += (_, args) => OpenRoute(args.InvokedItemContainer);
         RootFrame.Navigated += (_, args) =>
         {
-            if (ProductInfo.Edition.DirectAdapterId is not null && RootFrame.BackStack.LastOrDefault()?.SourcePageType == typeof(MainPage))
+            if (args.Content is InstanceConfigurationPage && RootFrame.BackStack.LastOrDefault()?.SourcePageType == typeof(AdapterInstallPage))
                 RootFrame.BackStack.RemoveAt(RootFrame.BackStack.Count - 1);
             AppTitleBar.IsBackButtonEnabled = RootFrame.CanGoBack;
-            Shell.SelectedItem = args.Content switch
-            {
-                NotificationsPage => ConflictRoute,
-                MarketPage => MarketRoute,
-                AboutPage => AboutRoute,
-                StartupSettingsPage or DeveloperModePage => SettingsRoute,
-                InstalledAdaptersPage or InstanceConfigurationPage or AdapterInstallPage
-                    when ProductInfo.Edition.DirectAdapterId is null => AdaptersRoute,
-                _ => HomeRoute
-            };
+            var parent = RootFrame.BackStack.LastOrDefault()?.SourcePageType;
+            bool child = args.Content is QuickStartPage or InstanceConfigurationPage or DeveloperModePage or AdapterInstallPage;
+            ParentLabel.Visibility = child && parent is not null ? Visibility.Visible : Visibility.Collapsed;
+            var route = RouteFor(child ? RootFrame.BackStack.Reverse().Select(entry => entry.SourcePageType)
+                .FirstOrDefault(page => RouteFor(page) is not null) : args.SourcePageType) ?? HomeRoute;
+            Shell.SelectedItem = route;
+            ParentLabel.Text = parent == typeof(QuickStartPage) ? AppLanguage.Get("QuickStart.Title") : route.Content.ToString();
         };
         var lifetime = new CancellationTokenSource();
         _windowLifetime = lifetime.Token;
@@ -63,6 +68,29 @@ public sealed partial class MainWindow : Window
             lifetime.Dispose();
         };
         Shell.IsEnabled = false;
+    }
+
+    private NavigationViewItem? RouteFor(Type? page) =>
+        page == typeof(MainPage) ? HomeRoute :
+        page == typeof(NotificationsPage) ? ConflictRoute :
+        page == typeof(MarketPage) ? MarketRoute :
+        page == typeof(AboutPage) ? AboutRoute :
+        page == typeof(StartupSettingsPage) ? SettingsRoute :
+        page == typeof(InstalledAdaptersPage) ? AdaptersRoute : null;
+
+    internal static void FinishPage(Frame frame, object? createdInstance = null)
+    {
+        if (!frame.CanGoBack)
+        {
+            frame.Navigate(typeof(MainPage));
+            frame.BackStack.Clear();
+            ((App)Application.Current).CurrentWindow.AppTitleBar.IsBackButtonEnabled = false;
+            return;
+        }
+        if (createdInstance is not null && frame.BackStack[^1].SourcePageType == typeof(QuickStartPage))
+            frame.BackStack[^1] = new Microsoft.UI.Xaml.Navigation.PageStackEntry(typeof(QuickStartPage), createdInstance, null);
+        frame.GoBack();
+        frame.ForwardStack.Clear();
     }
 
     internal async Task<bool> StartAsync()
@@ -202,11 +230,24 @@ public sealed partial class MainWindow : Window
 
     internal void ApplyTheme(string theme)
     {
-        ((FrameworkElement)Content).RequestedTheme = theme switch
+        WindowLayout.RequestedTheme = theme switch
         {
             "Light" => ElementTheme.Light,
             "Dark" => ElementTheme.Dark,
             _ => ElementTheme.Default
+        };
+        UpdateCaptionTheme();
+    }
+
+    private void UpdateCaptionTheme()
+    {
+        // XAML paints the extended title bar, but Windows owns its caption
+        // buttons. Keep native hover, inactive and high-contrast rendering.
+        AppWindow.TitleBar.PreferredTheme = WindowLayout.ActualTheme switch
+        {
+            ElementTheme.Light => TitleBarTheme.Light,
+            ElementTheme.Dark => TitleBarTheme.Dark,
+            _ => TitleBarTheme.UseDefaultAppMode
         };
     }
 
@@ -235,6 +276,17 @@ public sealed partial class MainWindow : Window
             item == AboutRoute ? typeof(AboutPage) : typeof(MainPage);
         if (RootFrame.CurrentSourcePageType != page) RootFrame.Navigate(page);
         if (Shell.DisplayMode != NavigationViewDisplayMode.Expanded) Shell.IsPaneOpen = false;
+    }
+
+    private void UpdateWindowLimits()
+    {
+        if (AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter) return;
+        // Presenter dimensions use physical pixels. Keep the same layout space across displays.
+        double scale = WindowLayout.XamlRoot.RasterizationScale;
+        int width = (int)Math.Ceiling(480 * scale);
+        int height = (int)Math.Ceiling(360 * scale);
+        if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
+        if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
     }
 
     private void UpdatePane(double width)

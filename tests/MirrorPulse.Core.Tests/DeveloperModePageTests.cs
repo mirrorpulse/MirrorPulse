@@ -8,7 +8,7 @@ public sealed class DeveloperModePageTests
     [TestMethod]
     public void DeveloperModePageWarnsAboutUnsignedPackages()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App/DeveloperModePage.xaml"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App/DeveloperModePage.xaml");
         var content = File.ReadAllText(path);
 
         Assert.DoesNotContain("ToggleSwitch", content, StringComparison.Ordinal);

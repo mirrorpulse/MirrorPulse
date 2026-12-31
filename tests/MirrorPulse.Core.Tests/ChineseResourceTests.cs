@@ -8,7 +8,7 @@ public sealed class ChineseResourceTests
     [TestMethod]
     public void ChineseResourceMatchesEnglishKeysAndContainsLocalizedText()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.UI.Resources/Strings"));
+        var root = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.UI.Resources/Strings");
         var english = LoadKeys(Path.Combine(root, "en-US", "Resources.resw"));
         var chinese = LoadKeys(Path.Combine(root, "zh-CN", "Resources.resw"));
         var chineseValues = XDocument.Load(Path.Combine(root, "zh-CN", "Resources.resw"))

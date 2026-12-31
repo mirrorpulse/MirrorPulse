@@ -18,7 +18,7 @@ public sealed class AdapterReleaseWorkflowTests
     [TestMethod]
     public void TemplateReleaseWorkflowBuildsBothPayloadsAndPublishesAnArtifact()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Adapters/.github/workflows/release.yml"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "Adapters/.github/workflows/release.yml");
         var content = File.ReadAllText(path);
 
         foreach (var term in RequiredWorkflowTerms)

@@ -7,7 +7,7 @@ Consulta las [versiones y arquitecturas de Windows admitidas](../windows-support
 
 1. Abre el inicio rápido y comprueba dónde aparecerán los archivos en el
    Explorador de archivos. Si omites la configuración, puedes retomarla desde
-   los ajustes.
+   «Acerca de».
 2. Para la primera prueba sin conexión, elige el adaptador de carpetas locales.
    Usa una carpeta de prueba fuera de la carpeta de sincronización de MirrorPulse.
    Escribe el nombre que se mostrará en el Explorador, revisa la configuración

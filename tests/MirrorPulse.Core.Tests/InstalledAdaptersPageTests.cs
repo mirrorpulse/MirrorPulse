@@ -6,7 +6,7 @@ public sealed class InstalledAdaptersPageTests
     [TestMethod]
     public void InstalledAdaptersPageProvidesListAndEmptyState()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App/InstalledAdaptersPage.xaml"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App/InstalledAdaptersPage.xaml");
         var content = File.ReadAllText(path);
 
         StringAssert.Contains(content, "x:Class=\"MirrorPulse.App.InstalledAdaptersPage\"");
@@ -21,8 +21,7 @@ public sealed class InstalledAdaptersPageTests
     [TestMethod]
     public void AdapterUpdateActionReadsAndAppliesAnOfferForTheSelectedDeployment()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "../../../../../src/MirrorPulse.App/InstalledAdaptersPage.xaml.cs"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App/InstalledAdaptersPage.xaml.cs");
         var content = File.ReadAllText(path);
 
         StringAssert.Contains(content, "AdapterCheckUpdate");

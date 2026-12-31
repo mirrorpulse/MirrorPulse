@@ -8,9 +8,9 @@ public sealed class CfSharpPackageTests
     [TestMethod]
     public void OnlyIntegrationReferencesThePinnedCfSharpPackage()
     {
-        var projectPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.Core/MirrorPulse.Core.csproj"));
-        var integrationPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.CloudFiles.CfSharp/MirrorPulse.CloudFiles.CfSharp.csproj"));
-        var packagePropsPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Directory.Packages.props"));
+        var projectPath = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.Core/MirrorPulse.Core.csproj");
+        var integrationPath = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.CloudFiles.CfSharp/MirrorPulse.CloudFiles.CfSharp.csproj");
+        var packagePropsPath = Path.Combine(TestRepository.FindRepositoryRoot(), "Directory.Packages.props");
         var project = File.ReadAllText(projectPath);
         var integration = File.ReadAllText(integrationPath);
         var packageProps = File.ReadAllText(packagePropsPath);
@@ -23,8 +23,8 @@ public sealed class CfSharpPackageTests
     [TestMethod]
     public void IntegrationProjectReferencesTheMatchingOfficialSqliteProvider()
     {
-        var integrationProjectPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.CloudFiles.CfSharp/MirrorPulse.CloudFiles.CfSharp.csproj"));
-        var packagePropsPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Directory.Packages.props"));
+        var integrationProjectPath = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.CloudFiles.CfSharp/MirrorPulse.CloudFiles.CfSharp.csproj");
+        var packagePropsPath = Path.Combine(TestRepository.FindRepositoryRoot(), "Directory.Packages.props");
         var integrationProject = File.ReadAllText(integrationProjectPath);
         var packageProps = File.ReadAllText(packagePropsPath);
 

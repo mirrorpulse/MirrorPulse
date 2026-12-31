@@ -7,14 +7,12 @@ using MirrorPulse.Core.Host;
 namespace MirrorPulse.App;
 
 /// <summary>Shows local product state and CfSharp's authoritative sync journal.</summary>
-public sealed partial class SyncStatusPage : Page
+public sealed partial class SyncStatusPage : UserControl
 {
     public SyncStatusPage()
     {
         InitializeComponent();
         OptionalContent.Track(OfflineNotice, Availability);
-        if (ProductInfo.Edition.DirectAdapterId is not null)
-            ConfigureStorageButton.Visibility = Visibility.Visible;
         Loaded += SyncStatusPage_Loaded;
     }
 
@@ -64,12 +62,6 @@ public sealed partial class SyncStatusPage : Page
     private static string AvailabilityValue(string? value) =>
         value is null ? AppLanguage.Get("Sync.Unknown") : AppLanguage.Text.LeftToRight(value);
 
-    private void ConfigureStorageButton_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(typeof(InstanceConfigurationPage));
-
-    private void NotificationsButton_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(typeof(NotificationsPage));
-
     private long _statusRequest;
     private string? _nextBlocked;
 
@@ -112,7 +104,7 @@ public sealed partial class SyncStatusPage : Page
         }
     }
 
-    private async Task RefreshAsync(bool requestPoll = false)
+    internal async Task RefreshAsync(bool requestPoll = false)
     {
         long version = ++_statusRequest;
         StatusLoading.Visibility = Visibility.Visible;

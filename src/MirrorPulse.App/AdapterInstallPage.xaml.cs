@@ -192,7 +192,7 @@ public sealed partial class AdapterInstallPage : Page
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(ProductInfo.Edition.DirectAdapterId is null ? typeof(InstalledAdaptersPage) : typeof(MainPage));
+        MainWindow.FinishPage(Frame);
 
     private async void InstallButton_Click(object sender, RoutedEventArgs e)
     {

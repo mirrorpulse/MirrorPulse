@@ -35,11 +35,28 @@
                                AutomationProperties.AutomationId="UpdateResult" />
                 </StackPanel>
             </Border>
+            <Button Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="QuickStart_Click"
+                    AutomationProperties.AutomationId="OpenQuickStart" />
             <Expander Header="{x:Bind text:AppLanguage.Get('Help.Title')}" AutomationProperties.AutomationId="SyncHelp"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <TextBlock Text="{x:Bind text:AppLanguage.Get('Help.Sync')}" AutomationProperties.AutomationId="SyncHelpText"
                            TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </Expander>
+            <TextBlock x:Name="ProjectHeading" Style="{StaticResource SectionHeading}" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource SectionCard}">
+                <text:ActionRow>
+                    <HyperlinkButton Content="{x:Bind text:AppLanguage.Get('About.Website')}" NavigateUri="https://mirrorpulse.github.io/"
+                                     AutomationProperties.AutomationId="AboutWebsite" />
+                    <HyperlinkButton Content="{x:Bind text:AppLanguage.Get('About.Source')}" NavigateUri="https://github.com/mirrorpulse/MirrorPulse"
+                                     AutomationProperties.AutomationId="AboutSource" />
+                    <HyperlinkButton Content="{x:Bind text:AppLanguage.Get('About.Issues')}" NavigateUri="https://github.com/mirrorpulse/MirrorPulse/issues"
+                                     AutomationProperties.AutomationId="AboutIssues" />
+                    <HyperlinkButton Content="{x:Bind text:AppLanguage.Get('About.Notice')}" NavigateUri="https://github.com/mirrorpulse/MirrorPulse/blob/main/NOTICE"
+                                     AutomationProperties.AutomationId="AboutNotice" />
+                    <HyperlinkButton Content="{x:Bind text:AppLanguage.Get('About.License')}" NavigateUri="https://github.com/mirrorpulse/MirrorPulse/blob/main/LICENSE"
+                                     AutomationProperties.AutomationId="AboutLicense" />
+                </text:ActionRow>
+            </Border>
             <StackPanel Spacing="4" Margin="0,8,0,0">
                 <TextBlock Text="{x:Bind text:AppLanguage.Get('Privacy.LocalOnly')}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="PrivacyLocalOnly" />

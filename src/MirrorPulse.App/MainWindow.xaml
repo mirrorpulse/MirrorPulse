@@ -31,12 +31,24 @@
                     <ResourceDictionary.ThemeDictionaries>
                         <ResourceDictionary x:Key="Default">
                             <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="ToolTipBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Light">
                             <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="ToolTipBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="HighContrast">
                             <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="ToolTipBackground" Color="{ThemeResource SystemColorWindowColor}" />
                         </ResourceDictionary>
                     </ResourceDictionary.ThemeDictionaries>
                 </ResourceDictionary>
@@ -64,6 +76,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <InfoBar x:Name="OperationBar" IsOpen="False" IsClosable="False"
@@ -85,7 +98,9 @@
                         <HyperlinkButton x:Name="ReleaseLink" Content="{x:Bind text:AppLanguage.Get('Release.Open')}" />
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <Frame x:Name="RootFrame" Grid.Row="3" />
+                <TextBlock x:Name="ParentLabel" AutomationProperties.AutomationId="PageParent" Grid.Row="3"
+                           Style="{StaticResource SupportingText}" Margin="24,16,24,0" Visibility="Collapsed" />
+                <Frame x:Name="RootFrame" Grid.Row="4" />
             </Grid>
         </NavigationView>
         <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />

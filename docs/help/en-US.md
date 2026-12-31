@@ -6,7 +6,7 @@ Install the edition for your Windows 11 PC and open it from Start. Use a
 [supported Windows version and architecture](../windows-support.md).
 
 1. Open **Quick start** and read the preview of where files will appear in File
-   Explorer. If you skip setup, you can reopen Quick start from **Settings**.
+   Explorer. If you skip setup, you can reopen Quick start from **About**.
 2. For an offline first run, choose the **Local folders** Adapter and select a
    source folder. Use a dedicated test folder outside the MirrorPulse sync
    folder. Add the display name shown in Explorer, check the configuration, and

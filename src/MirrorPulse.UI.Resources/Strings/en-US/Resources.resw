@@ -151,7 +151,7 @@
     <value>Deployments: {0:N0} · Connected: {1:N0}</value>
   </data>
   <data name="Home.Counts" xml:space="preserve">
-    <value>Pending uploads: {0:N0} · Remote conflicts: {1:N0} · Upload conflicts: {2:N0}</value>
+    <value>Pending local operations: {0:N0} · Remote conflicts: {1:N0} · Upload conflicts: {2:N0}</value>
   </data>
   <data name="Home.Review" xml:space="preserve">
     <value>Check the deployments marked for attention below.</value>
@@ -311,6 +311,9 @@
   </data>
   <data name="Error.RequestSize" xml:space="preserve">
     <value>The request is too large. Send less data and try again.</value>
+  </data>
+  <data name="Error.ResumeBlocked" xml:space="preserve">
+    <value>Sync could not resume because items in the sync folder could not be verified. Check blocked local operations on Home and keep unsynced files.</value>
   </data>
   <data name="Error.RemovalBlocked" xml:space="preserve">
     <value>Finish pending work before removing the deployment.</value>
@@ -529,7 +532,7 @@
     <value>Some Adapters are offline</value>
   </data>
   <data name="Sync.InitialUploads" xml:space="preserve">
-    <value>Pending uploads: —</value>
+    <value>Pending local operations: —</value>
   </data>
   <data name="Sync.InitialRemote" xml:space="preserve">
     <value>Pending remote conflicts: —</value>
@@ -597,11 +600,17 @@
   <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
     <value>This deployment is unavailable.</value>
   </data>
+  <data name="ConflictReason.ConflictHistoryReadOnly" xml:space="preserve">
+    <value>History is read-only. Check pending conflicts for available actions.</value>
+  </data>
   <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
     <value>This conflict is no longer pending.</value>
   </data>
   <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
     <value>Another choice is already being processed.</value>
+  </data>
+  <data name="ConflictReason.ConflictRootNotReady" xml:space="preserve">
+    <value>Waiting for the sync root to recover. This choice will retry automatically.</value>
   </data>
   <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
     <value>The previous choice is still being verified. Its outcome remains pending.</value>
@@ -643,7 +652,7 @@
     <value>Could not load this page. Refresh to reconnect.</value>
   </data>
   <data name="Conflict.Count" xml:space="preserve">
-    <value>{0:N0} of {1:N0}</value>
+    <value>Showing {0:N0} of {1:N0} on this page</value>
   </data>
   <data name="Conflict.Missing" xml:space="preserve">
     <value>Conflict unavailable</value>
@@ -736,7 +745,7 @@
     <value>A verified catalog copy is in this edition’s private state folder. Keep it private. It contains no file contents and remains after uninstall.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
-    <value>Pending uploads: {0}; remote conflicts: {1}; blocked operations: {2}; upload conflicts: {3}; instances: {4}; needs attention: {5}</value>
+    <value>Pending local operations: {0} · remote conflicts: {1} · blocked operations: {2} · upload conflicts: {3} · instances: {4} · needs attention: {5}</value>
   </data>
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Installations: {0}; instances: {1}; roots: {2}</value>
@@ -1171,22 +1180,22 @@
     <value>Refreshing storage</value>
   </data>
   <data name="Sync.UploadCount.Zero" xml:space="preserve">
-    <value>No pending uploads</value>
+    <value>No pending local operations</value>
   </data>
   <data name="Sync.UploadCount.One" xml:space="preserve">
-    <value>{0:N0} pending upload</value>
+    <value>{0:N0} pending local operation</value>
   </data>
   <data name="Sync.UploadCount.Two" xml:space="preserve">
-    <value>{0:N0} pending uploads</value>
+    <value>{0:N0} pending local operations</value>
   </data>
   <data name="Sync.UploadCount.Few" xml:space="preserve">
-    <value>{0:N0} pending uploads</value>
+    <value>{0:N0} pending local operations</value>
   </data>
   <data name="Sync.UploadCount.Many" xml:space="preserve">
-    <value>{0:N0} pending uploads</value>
+    <value>{0:N0} pending local operations</value>
   </data>
   <data name="Sync.UploadCount.Other" xml:space="preserve">
-    <value>{0:N0} pending uploads</value>
+    <value>{0:N0} pending local operations</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>Pending conflicts: {0:N0} remote, {1:N0} upload</value>
@@ -1316,6 +1325,15 @@
   </data>
   <data name="Operation.CancelTooLate" xml:space="preserve">
     <value>The operation has advanced beyond the point where it can be cancelled.</value>
+  </data>
+  <data name="Operation.State.queued" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="Operation.State.executing" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Operation.State.submitted" xml:space="preserve">
+    <value>Submitted</value>
   </data>
   <data name="Operation.State.accepted" xml:space="preserve">
     <value>Accepted</value>
@@ -1696,4 +1714,10 @@
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Verify the identity of this local item</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>Up to date</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>Preferences saved.</value></data>
+  <data name="About.Project" xml:space="preserve"><value>{0} project</value></data>
+  <data name="About.Website" xml:space="preserve"><value>Official website</value></data>
+  <data name="About.Source" xml:space="preserve"><value>Source on GitHub</value></data>
+  <data name="About.Issues" xml:space="preserve"><value>Report an issue</value></data>
+  <data name="About.Notice" xml:space="preserve"><value>Third-party notices (NOTICE)</value></data>
+  <data name="About.License" xml:space="preserve"><value>License (Apache-2.0)</value></data>
 </root>

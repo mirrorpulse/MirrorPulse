@@ -151,7 +151,7 @@
     <value>Implementaciones: {0:N0} · Conectadas: {1:N0}</value>
   </data>
   <data name="Home.Counts" xml:space="preserve">
-    <value>Cargas pendientes: {0:N0} · Conflictos remotos: {1:N0} · Conflictos de carga: {2:N0}</value>
+    <value>Operaciones locales pendientes: {0:N0} · Conflictos remotos: {1:N0} · Conflictos de carga: {2:N0}</value>
   </data>
   <data name="Home.Review" xml:space="preserve">
     <value>Revisa las implementaciones marcadas abajo.</value>
@@ -311,6 +311,9 @@
   </data>
   <data name="Error.RequestSize" xml:space="preserve">
     <value>La solicitud es demasiado grande. Envía menos datos y vuelve a intentarlo.</value>
+  </data>
+  <data name="Error.ResumeBlocked" xml:space="preserve">
+    <value>No se pudo verificar la carpeta ni reanudar la sincronización. Revisa las operaciones locales bloqueadas en Inicio y conserva los archivos sin sincronizar.</value>
   </data>
   <data name="Error.RemovalBlocked" xml:space="preserve">
     <value>Completa las operaciones pendientes antes de eliminar la implementación.</value>
@@ -529,7 +532,7 @@
     <value>Algunos adaptadores están sin conexión</value>
   </data>
   <data name="Sync.InitialUploads" xml:space="preserve">
-    <value>Cargas pendientes: —</value>
+    <value>Operaciones locales pendientes: —</value>
   </data>
   <data name="Sync.InitialRemote" xml:space="preserve">
     <value>Conflictos remotos pendientes: —</value>
@@ -597,11 +600,17 @@
   <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
     <value>Esta implementación no está disponible.</value>
   </data>
+  <data name="ConflictReason.ConflictHistoryReadOnly" xml:space="preserve">
+    <value>El historial es de solo lectura. Consulta los conflictos pendientes para ver las acciones disponibles.</value>
+  </data>
   <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
     <value>Este conflicto ya no está pendiente.</value>
   </data>
   <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
     <value>Ya se está procesando otra opción.</value>
+  </data>
+  <data name="ConflictReason.ConflictRootNotReady" xml:space="preserve">
+    <value>Esperando a que se recupere la carpeta de sincronización. Se reintentará automáticamente.</value>
   </data>
   <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
     <value>La opción anterior sigue en verificación y su resultado está pendiente.</value>
@@ -643,7 +652,7 @@
     <value>No se pudo cargar la página. Actualízala para volver a conectar.</value>
   </data>
   <data name="Conflict.Count" xml:space="preserve">
-    <value>{0:N0} de {1:N0}</value>
+    <value>Se muestran {0:N0} de {1:N0} en esta página</value>
   </data>
   <data name="Conflict.Missing" xml:space="preserve">
     <value>Conflicto no disponible</value>
@@ -736,7 +745,7 @@
     <value>Hay una copia verificada del catálogo en la carpeta de estado privada de esta edición. Mantenla en privado. No contiene datos de los archivos y se conserva tras la desinstalación.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
-    <value>Subidas pendientes: {0} · conflictos remotos: {1} · operaciones bloqueadas: {2} · conflictos de subida: {3} · despliegues: {4} · requieren atención: {5}</value>
+    <value>Operaciones locales pendientes: {0} · conflictos remotos: {1} · operaciones bloqueadas: {2} · conflictos de subida: {3} · despliegues: {4} · requieren atención: {5}</value>
   </data>
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Instalaciones: {0} · despliegues: {1} · raíces: {2}</value>
@@ -1171,22 +1180,22 @@
     <value>Actualizando el almacenamiento</value>
   </data>
   <data name="Sync.UploadCount.Zero" xml:space="preserve">
-    <value>No hay subidas pendientes</value>
+    <value>No hay operaciones locales pendientes</value>
   </data>
   <data name="Sync.UploadCount.One" xml:space="preserve">
-    <value>{0:N0} subida pendiente</value>
+    <value>{0:N0} operación local pendiente</value>
   </data>
   <data name="Sync.UploadCount.Two" xml:space="preserve">
-    <value>{0:N0} subidas pendientes</value>
+    <value>{0:N0} operaciones locales pendientes</value>
   </data>
   <data name="Sync.UploadCount.Few" xml:space="preserve">
-    <value>{0:N0} subidas pendientes</value>
+    <value>{0:N0} operaciones locales pendientes</value>
   </data>
   <data name="Sync.UploadCount.Many" xml:space="preserve">
-    <value>{0:N0} subidas pendientes</value>
+    <value>{0:N0} operaciones locales pendientes</value>
   </data>
   <data name="Sync.UploadCount.Other" xml:space="preserve">
-    <value>{0:N0} subidas pendientes</value>
+    <value>{0:N0} operaciones locales pendientes</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>Conflictos pendientes: remotos {0:N0}, de subida {1:N0}</value>
@@ -1316,6 +1325,15 @@
   </data>
   <data name="Operation.CancelTooLate" xml:space="preserve">
     <value>La operación ya superó el punto en el que puede cancelarse.</value>
+  </data>
+  <data name="Operation.State.queued" xml:space="preserve">
+    <value>En cola</value>
+  </data>
+  <data name="Operation.State.executing" xml:space="preserve">
+    <value>En curso</value>
+  </data>
+  <data name="Operation.State.submitted" xml:space="preserve">
+    <value>Enviada</value>
   </data>
   <data name="Operation.State.accepted" xml:space="preserve">
     <value>Aceptada</value>
@@ -1696,4 +1714,10 @@
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Verifica la identidad del elemento local</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>Al día</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>Preferencias guardadas.</value></data>
+  <data name="About.Project" xml:space="preserve"><value>Proyecto {0}</value></data>
+  <data name="About.Website" xml:space="preserve"><value>Sitio oficial</value></data>
+  <data name="About.Source" xml:space="preserve"><value>Código en GitHub</value></data>
+  <data name="About.Issues" xml:space="preserve"><value>Informar de un problema</value></data>
+  <data name="About.Notice" xml:space="preserve"><value>Avisos de terceros (NOTICE)</value></data>
+  <data name="About.License" xml:space="preserve"><value>Licencia (Apache-2.0)</value></data>
 </root>
