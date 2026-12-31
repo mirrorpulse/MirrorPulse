@@ -88,7 +88,9 @@ public static partial class MirrorPulseNamespaceBirthProtectionVerifier
         var snapshot = await item.InspectAsync(cancellationToken).ConfigureAwait(false);
         RequireRegisteredNativeObject(facts, snapshot, member, location);
         await RequireChildIdentityAsync(snapshot).ConfigureAwait(false);
-        if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(inheritedDacl, facts.Dacl))
+        if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(inheritedDacl, facts.Dacl) &&
+            (birth.IsDirectory || birth.Origin != MirrorPulseNamespaceBirthOrigin.LocalDiscovery ||
+                !MirrorPulseWindowsNamespaceInheritance.MatchesDiscoveredFile(inheritedDacl, facts.Dacl)))
             throw new InvalidDataException("The current born object does not inherit its actual parent's protection.");
         var parentAfter = await parentLease.InspectAsync(cancellationToken).ConfigureAwait(false);
         RequireUnchangedParent(before, parentAfter);

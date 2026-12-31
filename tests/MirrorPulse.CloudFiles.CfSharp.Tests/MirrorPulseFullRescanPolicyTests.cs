@@ -419,14 +419,23 @@ public sealed class MirrorPulseFullRescanPolicyTests
         return (result, usn);
     }
 
-    private sealed class DiskWorker(string root) : IMirrorPulseWorkerUploadTransport, IMirrorPulseWorkerStatTransport,
+    internal sealed class DiskWorker(string root) : IMirrorPulseWorkerUploadTransport, IMirrorPulseWorkerStatTransport,
         IMirrorPulseWorkerRangeTransport, IMirrorPulseWorkerDirectoryPageSource, IMirrorPulseWorkerMutationTransport
     {
+        internal System.Collections.Concurrent.ConcurrentQueue<(string Name, Guid? Operation, string Hash)> Writes { get; } = new();
         public Dictionary<InstanceId, int> Uploads { get; } = [];
         public int Deletes { get; private set; }
         public string PathFor(InstanceId instance, string path) => Path.Combine(root, instance.ToString(), path.Replace('/', Path.DirectorySeparatorChar));
         private string? Revision(InstanceId instance, string path) => File.Exists(PathFor(instance, path))
-            ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(PathFor(instance, path)))) : null;
+            ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(PathFor(instance, path)))) :
+            Directory.Exists(PathFor(instance, path)) ? "directory:" + path.Replace('\\', '/') : null;
+        public ValueTask<string> CreateDirectoryAsync(MirrorPulseWorkerCreateDirectoryRequest request, CancellationToken cancellationToken)
+        {
+            string? actual = Revision(request.InstanceId, request.NormalizedPath);
+            if (actual is not null) throw new MirrorPulseWorkerMutationConflictException(null, actual);
+            Directory.CreateDirectory(PathFor(request.InstanceId, request.NormalizedPath));
+            return ValueTask.FromResult(Revision(request.InstanceId, request.NormalizedPath)!);
+        }
         public ValueTask<string?> StatAsync(MirrorPulseWorkerStatRequest request, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Revision(request.InstanceId, request.NormalizedPath));
         public async ValueTask<string> UploadAsync(MirrorPulseWorkerUploadRequest request, CancellationToken cancellationToken)
@@ -437,16 +446,18 @@ public sealed class MirrorPulseFullRescanPolicyTests
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await using (var target = File.Create(path)) await request.Content.CopyToAsync(target, cancellationToken);
             Uploads[request.InstanceId] = Uploads.GetValueOrDefault(request.InstanceId) + 1;
-            return Revision(request.InstanceId, request.NormalizedPath)!;
+            string digest = Revision(request.InstanceId, request.NormalizedPath)!;
+            Writes.Enqueue((request.NormalizedPath, request.OperationId, digest));
+            return digest;
         }
         public ValueTask<MirrorPulseWorkerDirectoryPage> ReadDirectoryPageAsync(MirrorPulseWorkerDirectoryPageRequest request, CancellationToken cancellationToken)
         {
             string path = PathFor(request.InstanceId, request.NormalizedPath);
-            MirrorPulseWorkerDirectoryEntry[] entries = Directory.Exists(path) ? Directory.GetFiles(path).Select(file =>
+            MirrorPulseWorkerDirectoryEntry[] entries = Directory.Exists(path) ? Directory.GetFileSystemEntries(path).Select(file =>
             {
                 string relative = Path.GetRelativePath(PathFor(request.InstanceId, string.Empty), file).Replace('\\', '/');
-                return new MirrorPulseWorkerDirectoryEntry("remote:" + relative, Revision(request.InstanceId, relative)!, "file", relative,
-                    new FileInfo(file).Length, null, null, false);
+                return new MirrorPulseWorkerDirectoryEntry("remote:" + relative, Revision(request.InstanceId, relative)!, Directory.Exists(file) ? "Directory" : "File", relative,
+                    Directory.Exists(file) ? 0 : new FileInfo(file).Length, null, null, false);
             }).ToArray() : [];
             return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage(entries, ReadOnlyMemory<byte>.Empty, true));
         }

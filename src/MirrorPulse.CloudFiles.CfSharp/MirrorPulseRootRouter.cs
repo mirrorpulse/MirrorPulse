@@ -261,6 +261,14 @@ public sealed class MirrorPulseRootRouter
 
     // Native callbacks may be absolute or volume rooted; item APIs require a path
     // relative to this sync root. Share the same boundary check with routing.
+    internal bool ContainsCallbackPath(string callbackPath)
+    {
+        string candidate = Path.GetFullPath(callbackPath, _syncRootPath);
+        return string.Equals(candidate, _syncRootPath, StringComparison.OrdinalIgnoreCase) ||
+            candidate.StartsWith(Path.TrimEndingDirectorySeparator(_syncRootPath) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase);
+    }
+
     internal string GetRelativePath(string callbackPath)
     {
         ArgumentNullException.ThrowIfNull(callbackPath);

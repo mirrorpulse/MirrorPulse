@@ -17,6 +17,19 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 [SupportedOSPlatform("windows10.0.26100")]
 public static partial class MirrorPulseWindowsNamespaceInheritance
 {
+    // Editors may copy an inherited file ACL without the completion flag.
+    // Never normalize protection, trustees, ACE order, rights or explicit entries.
+    internal static bool MatchesDiscoveredFile(string expected, string observed)
+    {
+        if (MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(expected, observed)) return true;
+        var descriptor = new RawSecurityDescriptor(expected);
+        if (descriptor.ControlFlags.HasFlag(ControlFlags.DiscretionaryAclProtected) ||
+            descriptor.DiscretionaryAcl is not { Count: > 0 } acl || acl.Cast<GenericAce>().Any(entry => !entry.IsInherited))
+            return false;
+        descriptor.SetFlags(descriptor.ControlFlags & ~ControlFlags.DiscretionaryAclAutoInherited);
+        return descriptor.GetSddlForm(AccessControlSections.Access) == observed;
+    }
+
     /// <summary>Derives the access descriptor for implicit creation under the exact parent DACL.</summary>
     public static string CreateInheritedDacl(string parentDacl, bool isDirectory)
     {

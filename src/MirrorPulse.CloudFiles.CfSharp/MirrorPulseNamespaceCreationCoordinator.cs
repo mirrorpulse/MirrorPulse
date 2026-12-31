@@ -17,7 +17,7 @@ internal enum MirrorPulseNamespaceCreationCheckpoint { AfterOriginalBinding, Aft
 /// Successful replay returns immutable membership and grants no current filesystem authority.
 /// </remarks>
 [SupportedOSPlatform("windows10.0.26100")]
-public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem fileSystem, MirrorPulseCfSharpStateSession state,
+public sealed partial class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem fileSystem, MirrorPulseCfSharpStateSession state,
     MirrorPulseProductCatalog catalog, MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution,
     MirrorPulseNamespaceActor actor)
 {
@@ -88,7 +88,7 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
 
     private async ValueTask<(MirrorPulseNamespaceBirthPlan Plan, MirrorPulseNamespaceMemberRegistration? Member)> CreateAdmittedAsync(
         Guid operationId, Guid parentMemberId, string name, bool isDirectory, MirrorPulseNamespaceBirthOrigin origin,
-        MirrorPulseNamespaceImportContent? content, MirrorPulseLocalImportInputLease? input, bool prepareOnly, CancellationToken token)
+        MirrorPulseNamespaceImportContent? content, MirrorPulseLocalImportInputLease? input, bool prepareOnly, CancellationToken token, Discovery? discovery = null)
     {
         actor.AssertAccess();
         var retainedBirth = await catalog.ReadNamespaceBirthAsync(operationId, token).ConfigureAwait(false);
@@ -148,7 +148,15 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
             { BornParent = proof.BornParent };
             var before = await MirrorPulseNamespaceBirthProtectionVerifier.InspectRetainedParentAsync(
                 birth, parent, proof, parentGuard, token).ConfigureAwait(false);
-            if (retainedBirth is null && (await item.InspectAsync(token).ConfigureAwait(false)).Exists)
+            string? inherited = discovery is null ? null : MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl(before.Dacl, isDirectory);
+            if (discovery is not null && !isDirectory &&
+                MirrorPulseWindowsNamespaceInheritance.MatchesDiscoveredFile(inherited!, discovery.Facts.Dacl))
+                inherited = discovery.Facts.Dacl;
+            if (discovery is not null && (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(inherited!, discovery.Facts.Dacl) ||
+                discovery.Facts.OwnerSid != execution.OwnerSid.Value || discovery.Facts.RootId != birth.RootId ||
+                discovery.Facts.RelativePath != path || discovery.Facts.LinkCount != 1))
+                throw new InvalidDataException("The local object is not an ordinary child of the verified parent.");
+            if (discovery is null && retainedBirth is null && (await item.InspectAsync(token).ConfigureAwait(false)).Exists)
                 throw new IOException("The creation destination is occupied.");
             if (retainedBirth is null)
                 birth = await catalog.PrepareNamespaceBirthAsync(birth, token).ConfigureAwait(false);
@@ -156,19 +164,22 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
             if (plan is null)
             {
                 var route = router.ResolvePath(path);
-                var identity = router.CreateFileIdentity(route.InstanceId, route.RootKey, "local:" + operationId.ToString("N"));
+                var identity = discovery?.Identity ?? router.CreateFileIdentity(route.InstanceId, route.RootKey, "local:" + operationId.ToString("N"));
                 plan = await catalog.PrepareNamespaceBirthPlanAsync(new(content is null ? 1 : 2, operationId, identity.ItemId, identity.RemoteId,
                     null, DateTimeOffset.UtcNow)
                 { Content = content }, token).ConfigureAwait(false);
             }
             result = (plan, null);
             if (prepareOnly) return;
-            _ = await MirrorPulseNamespaceBirthIdentityProjection.PrepareAsync(catalog, state.OpenStore, operationId, item, token).ConfigureAwait(false);
+            if (discovery?.Identity is null)
+                _ = await MirrorPulseNamespaceBirthIdentityProjection.PrepareAsync(catalog, state.OpenStore, operationId, item, token).ConfigureAwait(false);
+            else
+                await VerifyLocalProjectionAsync(item, discovery, plan, token).ConfigureAwait(false);
             var start = await catalog.ReadNamespaceBirthStartAsync(operationId, token).ConfigureAwait(false);
             var conversion = await catalog.ReadNamespaceBirthConversionAsync(operationId, token).ConfigureAwait(false);
             if (start is null)
             {
-                if ((await item.InspectAsync(token).ConfigureAwait(false)).Exists)
+                if (discovery is null && (await item.InspectAsync(token).ConfigureAwait(false)).Exists)
                     throw new IOException("The creation destination is occupied.");
                 if (await MirrorPulseNamespaceProtectionProofReader.ReadMemberAsync(catalog, parentMember, token).ConfigureAwait(false) != proof)
                     throw new InvalidOperationException("Parent protection changed before creation.");
@@ -177,10 +188,13 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
                 _ = await catalog.RecordNamespaceBirthStartAsync(new(1, operationId, DateTimeOffset.UtcNow), token).ConfigureAwait(false);
                 // From the first native creation, drain local persistence despite client cancellation.
                 string expectedDacl = MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl(before.Dacl, isDirectory);
-                CreateOrdinaryItem(item, isDirectory);
+                if (discovery is null) CreateOrdinaryItem(item, isDirectory);
                 conversion = await MirrorPulseNamespaceBirthConversionPreparer.RecordAsync(catalog, operationId, item, router,
                     expectedDacl, CancellationToken.None).ConfigureAwait(false);
             }
+            else if (conversion is null && discovery is not null)
+                conversion = await MirrorPulseNamespaceBirthConversionPreparer.RecordAsync(catalog, operationId, item, router,
+                    inherited!, CancellationToken.None).ConfigureAwait(false);
             else if (conversion is null)
                 throw new InvalidOperationException("A started creation without its first native binding requires explicit recovery; it cannot be repeated.");
 
@@ -189,7 +203,9 @@ public sealed class MirrorPulseNamespaceCreationCoordinator(CloudFileSystem file
                 await CheckpointAsync(MirrorPulseNamespaceCreationCheckpoint.AfterOriginalBinding, durable).ConfigureAwait(false);
             if (await catalog.ReadNamespaceBirthObservationAsync(operationId, durable).ConfigureAwait(false) is null)
             {
-                if (isDirectory)
+                if (discovery is not null && !isDirectory)
+                    await ConvertDiscoveredFileAsync(item, discovery, conversion, plan, durable).ConfigureAwait(false);
+                else if (isDirectory)
                     await ConvertDirectoryAsync(item, conversion, plan, durable).ConfigureAwait(false);
                 else
                 {

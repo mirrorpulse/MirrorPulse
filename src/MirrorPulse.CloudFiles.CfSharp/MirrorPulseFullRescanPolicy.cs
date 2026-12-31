@@ -22,6 +22,8 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
     MirrorPulseNamespaceExecutionSession? namespaceExecution = null,
     MirrorPulseNamespaceWorkAdmission? namespaceWork = null)
 {
+    internal Action<CloudFile, CloudItemSnapshot>? ResidentFileObserved { get; init; }
+
     private readonly MirrorPulseNamespaceObservationReview? _review = namespaceExecution is not null && namespaceActor is not null
         ? new(fileSystem, catalog, router, namespaceExecution, namespaceActor) : null;
     private readonly MirrorPulseMutationExecutor _executor = new(catalog);
@@ -54,7 +56,16 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
         finally { foreach (var lease in leases) lease.Dispose(); }
     }
 
-    private async ValueTask<int> ReconcileCoreAsync(HashSet<RootId> admitted, CancellationToken cancellationToken)
+    // Caller holds both the instance scheduler and namespace admission. Single-path
+    // discovery must never infer absence of siblings or replace an accepted revision.
+    internal ValueTask<int> DiscoverNewFileAsync(RootId root, string path, CancellationToken token) =>
+        ReconcileCoreAsync([root], token, path);
+
+    internal ValueTask<int> PublishObservedSaveAsync(RootId root, string path, MirrorPulseObservedSave save, CancellationToken token) =>
+        ReconcileCoreAsync([root], token, path, save);
+
+    private async ValueTask<int> ReconcileCoreAsync(HashSet<RootId> admitted, CancellationToken cancellationToken,
+        string? newFile = null, MirrorPulseObservedSave? save = null)
     {
         if (!feed.IsStarted) throw new InvalidOperationException("Full rescan requires the authoritative local change feed.");
         HashSet<RootId> pendingRoots = (await catalog.ReadNamespaceDispatchFencedRootsAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
@@ -63,7 +74,15 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             !pendingRoots.Contains(root.RootId) && admitted.Contains(root.RootId)).ToArray();
         // Complete discovery before any missing-path decision. Nonrecursive public enumeration
         // lets each materialized directory failure abort the scan rather than silently skip a subtree.
-        foreach (RootRegistration root in enabled)
+        if (newFile is not null)
+        {
+            if (enabled.Length != 1) return 0;
+            CloudFile file = fileSystem.GetFile(newFile);
+            var snapshot = await file.InspectAsync(cancellationToken).ConfigureAwait(false);
+            if (!snapshot.Exists || snapshot.IsPlaceholder && save is null || snapshot.IsTombstone) return 0;
+            observations.Add(newFile, (file, snapshot));
+        }
+        else foreach (RootRegistration root in enabled)
         {
             var pending = new Queue<CloudDirectory>();
             pending.Enqueue(fileSystem.GetDirectory(root.DirectoryName));
@@ -133,12 +152,25 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 atomicDeletes.Add(item);
         int count = 0;
         var blockedDirectories = new List<string>();
-        foreach (var (path, observation) in observations.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        foreach (var (path, discovered) in observations.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
             MirrorPulseRoutedItem route = router.ResolvePath(path);
             if (blockedDirectories.Any(parent => path.StartsWith(parent, StringComparison.OrdinalIgnoreCase))) continue;
+            var observation = discovered;
             previous.TryGetValue(path, out CloudItemState? prior);
+            if (newFile is not null && (prior?.RemoteRevision is not null ||
+                incomplete.Any(row => row.Intent.InstanceId == route.InstanceId && row.Intent.RootKey == route.RootKey &&
+                    row.Intent.RelativePath == route.RelativePath))) return 0;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) && namespaceExecution is not null && namespaceActor is not null &&
+                observation.Item is CloudItem file && observation.Snapshot is { IsPlaceholder: false, LocalBinding: { } discoveredBinding } &&
+                prior?.RemoteRevision is null && !incomplete.Any(record => record.Intent.InstanceId == route.InstanceId &&
+                    record.Intent.RootKey == route.RootKey && record.Intent.RelativePath == route.RelativePath))
+            {
+                var creation = new MirrorPulseNamespaceCreationCoordinator(fileSystem, state, catalog, router, namespaceExecution, namespaceActor);
+                if (await creation.TryDiscoverAsync(path, discoveredBinding, null, stats, cancellationToken, file.Kind == CloudItemKind.Directory, save).ConfigureAwait(false))
+                    observation = (file, await file.InspectAsync(cancellationToken).ConfigureAwait(false));
+            }
             var ordinaryBaseline = prior is not null && ordinaryCandidates.Contains(prior.ItemId) ? prior : null;
             if (_review is not null && !await _review.IsRegisteredForRescanAsync(router.GetRegistration(route.InstanceId, route.RootKey).RootId,
                 path, observation.Item.Kind == CloudItemKind.Directory, ordinaryBaseline, observation.Snapshot.LocalBinding, cancellationToken).ConfigureAwait(false))
@@ -152,7 +184,10 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 MirrorPulseMutationRecord? pendingDirectory = incomplete.SingleOrDefault(record => record.Intent.Origin == MirrorPulseMutationOrigin.Rescan &&
                     record.Intent.IsDirectory && record.Intent.InstanceId == route.InstanceId && record.Intent.RootKey == route.RootKey &&
                     record.Intent.RelativePath == route.RelativePath);
-                if (!observation.Snapshot.IsPlaceholder || pendingDirectory is not null)
+                // Discovery converts a local directory before the backend has seen it.
+                // Publish that exact birth before probing any descendant on the Worker.
+                var localBirth = await UnpublishedDirectoryAsync(observation.Snapshot, cancellationToken).ConfigureAwait(false);
+                if (!observation.Snapshot.IsPlaceholder || pendingDirectory is not null || localBirth is not null)
                 {
                     if (mutations is null)
                     {
@@ -169,7 +204,10 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                         {
                             MirrorPulseWorkerDirectoryEntry remote = await _readback.ReadMetadataAsync(directoryIntent, token).ConfigureAwait(false)
                                 ?? throw new MirrorPulseMutationAmbiguousException("The accepted rescan directory has no metadata.");
-                            await MirrorPulseDirectoryConfirmation.ConfirmAsync(fileSystem, router, directoryIntent, remote, revision, token).ConfigureAwait(false);
+                            var accepted = await catalog.ReadMutationAsync(directoryIntent.OperationId, token).ConfigureAwait(false)
+                                ?? throw new MirrorPulseMutationAmbiguousException("Missing rescan directory acceptance.");
+                            var confirmation = new MirrorPulseNamespaceDirectoryConfirmation(catalog, router, state, namespaceActor, namespaceExecution);
+                            await confirmation.ConfirmAsync(fileSystem, accepted, remote, revision, localBirth, token).ConfigureAwait(false);
                         }
                         if (pendingDirectory is not null && pendingDirectory.State != MirrorPulseMutationState.Prepared)
                             await _executor.ReconcileAsync(pendingDirectory, _readback.VerifyAsync, Confirm, cancellationToken).ConfigureAwait(false);
@@ -199,7 +237,21 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                     MirrorPulseLocalOperationBlockReason.MissingUploadBinding, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
                 throw new MirrorPulseMutationAmbiguousException("The historical rescan upload has no upload-time object binding.");
             }
-            if (pending is null && observation.Snapshot.SynchronizationState == CloudSynchronizationState.InSync) continue;
+            if (pending is null && observation.Snapshot.SynchronizationState == CloudSynchronizationState.InSync)
+            {
+                // A fully downloaded file may outlive the Host that served it.
+                // Never infer residency from a path or a pin bit alone.
+                if (newFile is null && _review is not null && observation.Item is CloudFile resident &&
+                    prior is { RemoteRevision.Length: > 0 } && prior.ItemId == observation.Snapshot.ItemId &&
+                    observation.Snapshot is
+                    {
+                        IsPlaceholder: true, PinState: CloudPinState.Unpinned,
+                        ContentAvailability: CloudContentAvailability.FullyAvailable, ModifiedDataSize: 0
+                    } &&
+                    !observation.Snapshot.PlaceholderIdentity.IsEmpty)
+                    ResidentFileObserved?.Invoke(resident, observation.Snapshot);
+                continue;
+            }
             if (observation.Snapshot.IsPlaceholder && observation.Snapshot.ContentAvailability != CloudContentAvailability.FullyAvailable)
             {
                 await BlockAsync(route, path, MirrorPulseLocalOperationBlockReason.IncompleteLocalContent, cancellationToken).ConfigureAwait(false);
@@ -223,6 +275,13 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             string hash = Convert.ToHexString(await SHA256.HashDataAsync(content, cancellationToken).ConfigureAwait(false));
             content.Position = 0;
             string? expected = string.IsNullOrEmpty(prior?.RemoteRevision) ? null : prior.RemoteRevision;
+            if (save is not null)
+            {
+                if (expected is not null || binding.LocalObject != save.Replacement ||
+                    !lockedSnapshot.IsPlaceholder || lockedSnapshot.ItemId != save.ReplacementItemId ||
+                    lockedSnapshot.RemoteRevision is not null || path != newFile) return 0;
+                expected = save.Revision;
+            }
             if (pending is null && expected is not null && prior is not null && pendingMoves.Contains(prior.ItemId) &&
                 lockedSnapshot.ItemId == prior.ItemId && lockedSnapshot.RemoteId == prior.RemoteId &&
                 lockedSnapshot.RemoteRevision == expected && binding.Preparation == MirrorPulseContentPreparation.ReplacePlaceholderIdentity)
@@ -278,6 +337,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 await SaveConflictAsync(intent, path, conflict, cancellationToken).ConfigureAwait(false);
             }
         }
+        if (newFile is not null) return count;
         // A complete discovery can establish absence, never user consent to delete
         // remote data. Only reconcile earlier effects that have already started.
         foreach (CloudItemState item in known.Where(item => !observations.ContainsKey(NormalizePath(item.RelativePath)) && !string.IsNullOrEmpty(item.RemoteRevision)))
@@ -324,7 +384,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 MirrorPulseMutationRecord? record = await catalog.ReadMutationAsync(intent.OperationId, cancellationToken).ConfigureAwait(false);
                 if (record is null || record.State == MirrorPulseMutationState.Prepared)
                 {
-                    var reviewId = StableId($"missing/{route.InstanceId}/{item.ItemId:D}/{item.RemoteRevision}");
+                    var reviewId = MirrorPulseProductCatalog.MissingReviewId(route.InstanceId, item.ItemId, item.RemoteRevision);
                     await catalog.SaveBlockedLocalOperationAsync(new(reviewId, route.InstanceId, path,
                         MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, DateTimeOffset.UtcNow), cancellationToken)
                         .ConfigureAwait(false);
@@ -380,6 +440,21 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             try { await notifications.NotifyAsync(record, token).ConfigureAwait(false); }
             catch (Exception exception) when (exception is not OperationCanceledException) { }
         }
+    }
+
+    private async ValueTask<Guid?> UnpublishedDirectoryAsync(CloudItemSnapshot snapshot, CancellationToken token)
+    {
+        if (_review is null || !snapshot.IsPlaceholder || snapshot.RemoteRevision is not null ||
+            snapshot.LocalBinding is not { } binding || snapshot.ItemId is not { } itemId) return null;
+        var member = await catalog.ReadNamespaceMemberByBindingAsync(
+            new(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId), token).ConfigureAwait(false);
+        if (member is not { IsDirectory: true, Origin: MirrorPulseNamespaceMemberOrigin.ProtectedBirth }) return null;
+        var birth = await catalog.ReadNamespaceBirthAsync(member.OriginId, token).ConfigureAwait(false);
+        if (birth?.Origin != MirrorPulseNamespaceBirthOrigin.LocalDiscovery) return null;
+        var plan = await catalog.ReadNamespaceBirthPlanAsync(member.OriginId, token).ConfigureAwait(false);
+        if (plan is null || plan.ItemId != itemId || plan.RemoteRevision is not null || plan.RemoteId != snapshot.RemoteId) return null;
+        var identity = await catalog.ReadNamespaceMemberIdentityAsync(member.MemberId, token).ConfigureAwait(false);
+        return identity.AcceptanceOperationId is null && identity.ItemId == itemId && identity.RemoteId == plan.RemoteId ? itemId : null;
     }
 
     // CfSharp's local objects and official store use Windows separators. Product

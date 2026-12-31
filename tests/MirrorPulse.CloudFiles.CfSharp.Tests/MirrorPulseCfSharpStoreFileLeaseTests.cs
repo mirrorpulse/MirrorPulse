@@ -13,6 +13,33 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseCfSharpStoreFileLeaseTests
 {
     [TestMethod]
+    public async Task EditorSaveOnlyDisregardsSettledLocalStagingTombstones()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        await using var tx = await fixture.Store.BeginTransactionAsync();
+        var id = Guid.NewGuid();
+        const string path = "draft.txt";
+        CloudItemState Item(bool deleted = true, string name = path, string? revision = null,
+            string? remote = null, CloudItemKind kind = CloudItemKind.File) =>
+            new(id, remote ?? "local:" + id.ToString("N"), name, kind, revision, null, deleted, DateTimeOffset.UtcNow);
+        var stage = Item();
+        ValueTask<bool> Eligible(CloudItemState item) =>
+            MirrorPulseJournalUploadPump.IsSettledLocalTombstoneAsync(item, path, tx.Operations, CancellationToken.None);
+        await tx.Items.UpsertAsync(stage);
+        Assert.IsTrue(await Eligible(stage));
+        Assert.IsFalse(await Eligible(Item(deleted: false)));
+        Assert.IsFalse(await Eligible(Item(name: "other.txt")));
+        Assert.IsFalse(await Eligible(Item(revision: "accepted")));
+        Assert.IsFalse(await Eligible(Item(remote: "foreign")));
+        Assert.IsFalse(await Eligible(Item(kind: CloudItemKind.Directory)));
+        await tx.Operations.EnqueueAsync(new(Guid.NewGuid(), CloudStateOperationKind.ContentUpdate, id,
+            new byte[] { 1 }, DateTimeOffset.UtcNow));
+        Assert.IsFalse(await Eligible(stage));
+        Assert.HasCount(1, await tx.Operations.ListByItemIdAsync(id, 2));
+        await tx.RollbackAsync();
+    }
+
+    [TestMethod]
     public async Task OfficialStateSessionExposesJournalAssociationUpdatesToTheFeed()
     {
         await using var fixture = await Fixture.OpenAsync();

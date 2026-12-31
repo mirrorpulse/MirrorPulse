@@ -78,7 +78,16 @@ public static class MirrorPulseJournalCoalescingPlanner
         // but only one representative path pair is needed for dependency checks.
         MirrorPulseWorkerChangeCommand[] affectedNames = chain.DistinctBy(command =>
             (command.RelativePath.Replace('\\', '/'), command.PreviousRelativePath?.Replace('\\', '/'))).ToArray();
-        if (window.Any(other => other.ItemId != itemId && affectedNames.Any(member =>
+        // A newly created file renamed before its first upload only writes the final name.
+        // Explorer can reuse the vacated default name immediately. Preserve that later
+        // creation as a distinct journal owner, never as a member of this upload.
+        bool ReusesOriginal(MirrorPulseWorkerChangeCommand other) =>
+            created && !deleted && !SamePath(original, current) &&
+            other is { Kind: MirrorPulseWorkerChangeKind.Create, IsDirectory: false, PreviousRelativePath: null, ItemId: { } successor } &&
+            successor != Guid.Empty && other.InstanceId == first.InstanceId && other.RootKey == first.RootKey &&
+            SamePath(other.RelativePath, original) && other.Sequence > chain[^1].Sequence &&
+            !committedOperations.Contains(other.OperationId);
+        if (window.Any(other => other.ItemId != itemId && !ReusesOriginal(other) && affectedNames.Any(member =>
             MirrorPulseJournalOrderPolicy.DependsOn(other, member) || MirrorPulseJournalOrderPolicy.DependsOn(member, other)))) return null;
         bool moved = !string.Equals(original.Replace('\\', '/'), current.Replace('\\', '/'), StringComparison.Ordinal);
         MirrorPulseCoalescedEffect effect = deleted ? (created ? MirrorPulseCoalescedEffect.VerifyRemoteAbsence : MirrorPulseCoalescedEffect.DeleteFile)

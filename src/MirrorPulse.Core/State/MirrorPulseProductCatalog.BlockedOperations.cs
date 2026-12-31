@@ -55,25 +55,48 @@ public sealed partial class MirrorPulseProductCatalog
                 catch (InvalidDataException) { } // Damage cannot supply a completed ACK receipt or repair its owner.
                 if (original?.AcknowledgedAt is not null) { transaction.Commit(); return; }
             }
-            await using var command = _connection.CreateCommand(); command.Transaction = transaction;
-            command.CommandText = """
-                INSERT INTO blocked_local_operations (operation_id, instance_id, relative_path, reason, observed_utc)
-                VALUES ($operation, $instance, $path, $reason, $observed)
-                ON CONFLICT(operation_id) DO UPDATE SET instance_id=excluded.instance_id,
-                    relative_path=excluded.relative_path, reason=excluded.reason
-                WHERE blocked_local_operations.reason NOT IN ($review, $removed);
-                """;
-            command.Parameters.AddWithValue("$operation", operation.OperationId.ToString("D"));
-            command.Parameters.AddWithValue("$instance", (object?)operation.InstanceId?.ToString() ?? DBNull.Value);
-            command.Parameters.AddWithValue("$path", operation.RelativePath);
-            command.Parameters.AddWithValue("$reason", (int)operation.Reason);
-            command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
-            command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
-            command.Parameters.AddWithValue("$observed", operation.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
-            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await StoreBlockedRowAsync(operation, transaction, cancellationToken).ConfigureAwait(false);
             transaction.Commit();
         }
         finally { _gate.Release(); }
+    }
+
+    internal async Task SaveUnsupportedMetadataAsync(IReadOnlyList<MirrorPulseBlockedLocalOperation> rows, CancellationToken token)
+    {
+        if (rows.Count is < 1 or > 32 || rows.Any(row => row.OperationId == Guid.Empty || row.InstanceId is null ||
+            row.Reason != MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange))
+            throw new ArgumentException("A bounded batch of metadata observations is required.", nameof(rows));
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            using var tx = _connection.BeginTransaction();
+            foreach (var row in rows)
+                await StoreBlockedRowAsync(row, tx, token).ConfigureAwait(false);
+            tx.Commit();
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task StoreBlockedRowAsync(MirrorPulseBlockedLocalOperation operation,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction, CancellationToken cancellationToken)
+    {
+        await using var command = _connection.CreateCommand(); command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO blocked_local_operations (operation_id, instance_id, relative_path, reason, observed_utc)
+            VALUES ($operation, $instance, $path, $reason, $observed)
+            ON CONFLICT(operation_id) DO UPDATE SET instance_id=excluded.instance_id,
+                relative_path=excluded.relative_path, reason=excluded.reason
+            WHERE blocked_local_operations.reason NOT IN ($review, $removed);
+            """;
+        command.Parameters.AddWithValue("$operation", operation.OperationId.ToString("D"));
+        command.Parameters.AddWithValue("$instance", (object?)operation.InstanceId?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$path", operation.RelativePath);
+        command.Parameters.AddWithValue("$reason", (int)operation.Reason);
+        command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
+        command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
+        command.Parameters.AddWithValue("$observed", operation.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<MirrorPulseBlockedLocalOperation>> ReadBlockedLocalOperationsAsync(
@@ -90,7 +113,7 @@ public sealed partial class MirrorPulseProductCatalog
         return rows.AsReadOnly();
     }
 
-    public async Task<BlockedOperationPage> ReadBlockedPageAsync(int limit, string? cursor, CancellationToken token)
+    public async Task<BlockedOperationPage> ReadBlockedPageAsync(int limit, string? cursor, CancellationToken token, bool actionableOnly = false)
     {
         if (limit is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(limit));
         string observed = string.Empty, key = string.Empty;
@@ -110,11 +133,17 @@ public sealed partial class MirrorPulseProductCatalog
             using var transaction = _connection.BeginTransaction(deferred: true);
             using var command = _connection.CreateCommand();
             command.Transaction = transaction;
-            command.CommandText = "SELECT COUNT(*) FROM blocked_local_operations;";
+            // Keep historical outcomes available to diagnostics, but do not count
+            // settled observations as outstanding user actions on the status page.
+            const string include = "($all OR instance_id IS NULL OR reason NOT IN ($metadata, $removed))";
+            command.Parameters.AddWithValue("$all", !actionableOnly);
+            command.Parameters.AddWithValue("$metadata", (int)MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange);
+            command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
+            command.CommandText = "SELECT COUNT(*) FROM blocked_local_operations WHERE " + include;
             long total = Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture);
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT operation_id, instance_id, relative_path, reason, observed_utc FROM blocked_local_operations
-                WHERE (observed_utc, operation_id) > ($after, $key)
+                WHERE {include} AND (observed_utc, operation_id) > ($after, $key)
                 ORDER BY observed_utc, operation_id LIMIT $take;
                 """;
             command.Parameters.AddWithValue("$after", observed);

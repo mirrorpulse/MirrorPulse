@@ -346,6 +346,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 // The command, not an independent upload pump, owns its settlement in this fixture.
                 string localFile = Path.Combine(paths.SyncRootPath, "Docs", original);
                 CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(localFile, token));
+                // This fixture has no upload pump. Finish the initial read before creating
+                // the deliberate pending write. Never acknowledge or discard prior observations.
+                var hydrated = await journalOwner!.GetFile("Docs/" + original).InspectAsync(token);
+                Assert.AreEqual(CloudContentAvailability.FullyAvailable, hydrated.ContentAvailability);
+                Assert.IsNotNull(hydrated.LocalBinding);
+                _ = await WaitForStableRecursiveJournalAsync(initialState!.OpenStore, token);
                 if (interruptBeforeNativeDelete || interruptAfterWorkerDelete)
                 {
                     // These retirement cuts qualify the ordinary-file projection and its later conversion.

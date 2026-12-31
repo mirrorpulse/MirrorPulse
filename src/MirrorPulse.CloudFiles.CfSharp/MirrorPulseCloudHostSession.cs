@@ -1176,7 +1176,12 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                         try
                         {
                             var audit = await new MirrorPulseNamespaceCurrentTreeAuditCoordinator(fileSystem, catalog, router,
-                                _namespaceExecution, _namespaceActor, _permissions).AuditRootAsync(member.MemberId, anchor, root.RootId, current)
+                                _namespaceExecution, _namespaceActor, _permissions)
+                            {
+                                // Resume may encounter ordinary files created while paused.
+                                // Isolate them exactly as on startup, before readmission.
+                                ReviewLooseFiles = root.State == RootRegistrationState.Active
+                            }.AuditRootAsync(member.MemberId, anchor, root.RootId, current)
                                 .ConfigureAwait(false);
                             if (audit.Inventory.FencedRoots.Count != 0 || _startupProtection != anchor ||
                                 audit.RoleSid != _namespaceExecution.RoleSid.Value || router.FindRegistration(root.RootId) != root)
@@ -2364,7 +2369,8 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 _uploadPump = new MirrorPulseJournalUploadPump(feed, router!, catalog!, uploads!, stats!, state,
                     syncRootPath, dataRootPath, mayDispatch!, completion, conflicts, notifications, mutations,
                     uploads as IMirrorPulseWorkerRangeTransport, uploads as IMirrorPulseWorkerDirectoryPageSource, fileSystem, _scheduler,
-                    _namespaceActor, _namespaceExecution, namespaceWork, _conflictActions, _retiredSourceObservations, _rootLabelJournalRecovery, rootAdmission);
+                    _namespaceActor, _namespaceExecution, namespaceWork, _conflictActions, _retiredSourceObservations, _rootLabelJournalRecovery, rootAdmission)
+                { HydrationSource = provider as MirrorPulseDemandProvider };
                 if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) && initializeNamespaceOnStart &&
                     namespaceWork is not null && _namespaceExecution is not null && _namespaceActor is not null && _permissions is not null)
                     _uploadPump.UseClosedDirectoryMoveRecovery(RecoverClosedJournalDirectoryMoveAsync);
@@ -2830,7 +2836,10 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 var route = router!.ResolvePath(conflict.RelativePath);
                 if (route.InstanceId != conflict.InstanceId) throw new InvalidDataException("The conflict belongs to another routed instance.");
                 var rootId = router.GetRegistration(route.InstanceId, route.RootKey).RootId;
-                if (originalDelete is null) admission = namespaceWork.Enter([rootId]);
+                if (originalDelete is null)
+                {
+                    if (!namespaceWork.TryEnter([rootId], out admission)) throw new ConflictRootNotReadyException();
+                }
                 else pendingAdmission = await namespaceWork.EnterPendingOperationAsync(rootId, requestCancellation).ConfigureAwait(false);
             }
             using (admission)

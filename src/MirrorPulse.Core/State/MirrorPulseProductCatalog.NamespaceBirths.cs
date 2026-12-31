@@ -6,7 +6,7 @@ using MirrorPulse.Core.Contracts;
 
 namespace MirrorPulse.Core.State;
 
-public enum MirrorPulseNamespaceBirthOrigin { ControlledCreation, Import, RemotePopulation, TransferTarget }
+public enum MirrorPulseNamespaceBirthOrigin { ControlledCreation, Import, RemotePopulation, TransferTarget, LocalDiscovery }
 
 /// <summary>The stable direct-parent birth and the separate protection epoch used at admission.</summary>
 public sealed record MirrorPulseNamespaceBornParent(Guid BirthOperationId, Guid ProtectionId);

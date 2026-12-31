@@ -6,6 +6,47 @@ namespace MirrorPulse.Core.Tests;
 public sealed partial class MirrorPulseNamespaceBirthCatalogTests
 {
     [TestMethod]
+    public async Task CurrentTreeRequiresTheOriginalAcceptanceForAnEditorReplacementAfterRestart()
+    {
+        using var fixture = new Fixture();
+        Guid anchor;
+        Guid acceptance;
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
+        {
+            var setup = await PrepareCurrentMovableMemberAsync(catalog);
+            anchor = setup.ParentMember.ParentMemberId!.Value;
+            var root = await AddIdentityTopologyAsync(catalog, setup.Move.RootId);
+            var initial = await catalog.ReadNamespaceMemberIdentityAsync(setup.Member.MemberId);
+            var upload = await PrepareIdentityUploadAsync(catalog, setup, root, setup.Member.RegisteredAt.AddSeconds(1));
+            acceptance = upload.Proof.OperationId;
+            await CorrelateAsync(catalog, setup.Member.MemberId, initial, acceptance);
+            await catalog.TransitionMutationAsync(acceptance, MirrorPulseMutationState.RemoteAccepted, MirrorPulseMutationState.Acknowledged);
+            var save = new MirrorPulseObservedSave(acceptance, upload.Proof.AcceptedItemId, upload.Proof.AcceptedRevision!,
+                setup.Member.LocalObject with { LocalFileId = Guid.NewGuid() }, Guid.NewGuid(), Guid.NewGuid());
+            await catalog.RecordObservedSaveAsync(Retire(setup, Guid.NewGuid()), save, CancellationToken.None);
+        }
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var retired = (await reopened.ReadNamespaceCurrentTreeSnapshotAsync(anchor)).RetiredMembers.Single();
+        Assert.AreEqual(acceptance, retired.ObservedSave?.AcceptanceId);
+        Assert.IsNull(retired.StartedAt);
+        Assert.IsNull(retired.NativeDeletedAt);
+        await using (var connection = Connection(fixture.Paths))
+        {
+            await connection.OpenAsync();
+            await using var corrupt = connection.CreateCommand();
+            corrupt.CommandText = """
+                UPDATE content_acceptance_proofs
+                SET payload=CAST(replace(CAST(payload AS TEXT), '"accepted"', '"different"') AS BLOB)
+                WHERE operation_id=$id;
+                """;
+            corrupt.Parameters.AddWithValue("$id", acceptance.ToString("D"));
+            Assert.AreEqual(1, await corrupt.ExecuteNonQueryAsync());
+        }
+        Assert.AreEqual("different", (await reopened.ReadContentAcceptanceProofAsync(acceptance))?.AcceptedRevision);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => reopened.ReadNamespaceCurrentTreeSnapshotAsync(anchor));
+    }
+
+    [TestMethod]
     public async Task CurrentInitializationCompletesMovedBirthAndRetiredHistoryWithoutRewritingFirstFacts()
     {
         using var fixture = new Fixture(); Guid initialization = Guid.NewGuid(), anchor;

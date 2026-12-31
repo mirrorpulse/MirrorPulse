@@ -183,11 +183,38 @@ public sealed class MirrorPulseJournalUploadSource
             pendingRoots = (await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.PendingRootRead, async () => await _catalog.ReadNamespaceDispatchFencedRootsAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false)).ToHashSet();
         }
         if (!await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.JournalAdmission, () => _admission.AdvanceAsync((blocked, token) => RecordBlockedAsync(blocked, pendingRoots, token),
-            (command, token) => PrepareCommandAsync(command, pendingRoots, token), cancellationToken)).ConfigureAwait(false))
+            (command, token) => PrepareCommandAsync(command, pendingRoots, token), cancellationToken,
+            (group, token) => RecordMetadataAsync(group, pendingRoots, token))).ConfigureAwait(false))
             return new([], 0, false) { AdmissionInProgress = true, WindowUpperSequence = _admission.UpperSequence };
         var result = _admission.Result;
         _admission = null; _retiredHeld = [];
         return result;
+    }
+
+    // One durable commit and one SDK acknowledgement for independent
+    // metadata observations on a single admitted root. If the group spans
+    // a fence, fall back to the existing per-operation admission.
+    private async ValueTask<bool> RecordMetadataAsync(IReadOnlyList<MirrorPulseBlockedLocalOperation> group,
+        HashSet<RootId> pendingRoots, CancellationToken token)
+    {
+        RootId? root = null;
+        foreach (var row in group)
+        {
+            if (_retiredHeld.Contains(row.OperationId) || IsNamespaceFenced(row.RelativePath, pendingRoots)) return false;
+            var route = _router.ResolvePath(row.RelativePath);
+            var current = _router.GetRegistration(route.InstanceId, route.RootKey).RootId;
+            if (route.InstanceId != row.InstanceId || root is not null && current != root) return false;
+            root = current;
+        }
+        MirrorPulseNamespaceWorkAdmission.WorkLease? admission = null;
+        if (root is null || _namespaceWork is not null && !_namespaceWork.TryEnter([root.Value], out admission)) return false;
+        using (admission)
+        {
+            await _catalog.SaveUnsupportedMetadataAsync(group, token).ConfigureAwait(false);
+            await _feed.AcknowledgeAsync(group.Select(row =>
+                new CloudLocalChangeAcknowledgement(row.OperationId, null)), token).ConfigureAwait(false);
+            return true;
+        }
     }
 
     private async ValueTask<bool> RecordBlockedAsync(MirrorPulseBlockedLocalOperation blocked, HashSet<RootId> pendingRoots, CancellationToken token)

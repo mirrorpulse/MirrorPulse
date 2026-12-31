@@ -280,12 +280,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLease : IMirror
     private const uint DirectoryAttribute = 0x10, ReparseAttribute = 0x400;
     // CloudItemSnapshot.LocalFileId can come from durable state for ordinary files.
     // Read the live file index from the same handle used for the full membership check.
-    internal long ReadOrdinaryFileIndex()
+    internal long ReadOrdinaryFileIndex(bool directory = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_isDirectory || (ReadAttributes(_target).Attributes & ReparseAttribute) != 0 ||
+        if (_isDirectory != directory || (ReadAttributes(_target).Attributes & ReparseAttribute) != 0 ||
             ValidateRetainedHandle(_target) != 1)
-            throw new InvalidDataException("Expected a single ordinary file.");
+            throw new InvalidDataException("Expected a single ordinary object of the requested kind.");
         if (!GetFileInformationByHandle(_target, out var info)) throw new Win32Exception(Marshal.GetLastPInvokeError());
         return ((long)info.FileIndexHigh << 32) | info.FileIndexLow;
     }

@@ -147,16 +147,19 @@ public sealed class MirrorPulseNamespaceCurrentTreeAuditCoordinator(CloudFileSys
                         fileSystem.GetDirectory(root.Context.Location.RelativePath), router, stop).ConfigureAwait(false);
                     await foreach (var actual in lease.InspectObjectsAsync(stop).ConfigureAwait(false))
                     {
-                        // Only ordinary startup may isolate an additional local file.
+                        // Ordinary startup and resume may isolate unregistered files and
+                        // directories. The tree lease retains every ancestor and visits
+                        // each child independently, including in unregistered subtrees.
                         // It never counts toward the registered inventory or authorizes a mutation.
                         if (!expected.TryGetValue(actual.RelativePath, out var retained))
                         {
                             if (!ReviewLooseFiles || scopeRoot is null || actual.RootId != scopeRoot ||
-                                actual.IsDirectory || actual.LinkCount != 1 || !reviewed.Add(actual.RelativePath) ||
+                                actual.LinkCount != 1 || !reviewed.Add(actual.RelativePath) ||
                                 await catalog.ReadNamespaceMemberByBindingAsync(actual.LocalObject, stop).ConfigureAwait(false) is not null)
                                 throw new InvalidDataException("Unexpected object in the current namespace inventory.");
                             var extra = await lease.GetItem(actual.RelativePath).InspectAsync(stop).ConfigureAwait(false);
-                            if (!extra.Exists || extra.IsPlaceholder || extra.IsTombstone || extra.Kind != CloudItemKind.File ||
+                            if (!extra.Exists || extra.IsPlaceholder || extra.IsTombstone ||
+                                extra.Kind != (actual.IsDirectory ? CloudItemKind.Directory : CloudItemKind.File) ||
                                 extra.Attributes is not { } flags || flags.HasFlag(FileAttributes.ReparsePoint) ||
                                 extra.LocalBinding is not { } binding || actual.LocalObject !=
                                     new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId))

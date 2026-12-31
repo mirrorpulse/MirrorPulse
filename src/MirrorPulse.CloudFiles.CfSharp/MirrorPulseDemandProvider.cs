@@ -31,6 +31,12 @@ public interface IMirrorPulseDirectoryPageSource
 public sealed class MirrorPulseDemandProvider : ICloudDemandProvider
 {
     private const int DirectoryPageSize = 128;
+    internal readonly record struct HydrationHint(string Path, byte[] Identity);
+    internal System.Threading.Channels.Channel<HydrationHint> Hydrations { get; } =
+        System.Threading.Channels.Channel.CreateBounded<HydrationHint>(new System.Threading.Channels.BoundedChannelOptions(256)
+        {
+            FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest
+        });
     private readonly InstanceId[] _activeInstances;
     private readonly IMirrorPulseWorkerRangeTransport _transport;
     private readonly IMirrorPulseDirectoryPageSource? _directoryPages;
@@ -284,7 +290,8 @@ public sealed class MirrorPulseDemandProvider : ICloudDemandProvider
             if (_rootRouter is not null)
                 await _rootRouter.RequireCurrentCallbackAsync(new(instanceId, rootKey!, adapterPath), retainedIdentity, cancellationToken).ConfigureAwait(false);
             stage = MirrorPulseProviderReadStage.StreamCreation;
-            Stream stream = new WorkerRangeStream(_transport, instanceId, adapterPath, retainedIdentity, fileSize, rootKey, admission);
+            Stream stream = new WorkerRangeStream(_transport, instanceId, adapterPath, retainedIdentity, fileSize, rootKey, admission,
+                () => Hydrations.Writer.TryWrite(new(normalizedPath, retainedIdentity)));
             return stream;
         }
         catch (Exception error)
@@ -322,7 +329,7 @@ public sealed class MirrorPulseDemandProvider : ICloudDemandProvider
         byte[] encodedIdentity,
         long fileSize,
         string? rootKey,
-        MirrorPulseNamespaceWorkAdmission.WorkLease? admission) : Stream
+        MirrorPulseNamespaceWorkAdmission.WorkLease? admission, Action hydrated) : Stream
     {
         private long _position;
         private readonly object _lifetime = new();
@@ -402,6 +409,7 @@ public sealed class MirrorPulseDemandProvider : ICloudDemandProvider
                     received += count;
                 }
                 _position += received;
+                if (_position == fileSize) hydrated();
                 return received;
             }
             catch (Exception error)
