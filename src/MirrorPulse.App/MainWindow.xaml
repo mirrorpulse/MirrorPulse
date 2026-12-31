@@ -19,6 +19,9 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Caption glyphs change immediately. Keep their backing in the same
+             XAML theme frame instead of exposing the Mica cross-fade. -->
+        <Border IsHitTestVisible="False" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
         <TitleBar x:Name="AppTitleBar" IsBackButtonVisible="True" IsBackButtonEnabled="False" />
         <NavigationView x:Name="Shell" Grid.Row="1" IsBackButtonVisible="Collapsed"
                         KeyboardAcceleratorPlacementMode="Hidden"
