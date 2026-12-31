@@ -40,6 +40,7 @@ public static class MirrorPulseConflictCommandDiagnostics
     public static MirrorPulseConflictCommandStage Stage(Exception failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
+        if (failure is Host.ConflictRootNotReadyException) return MirrorPulseConflictCommandStage.Admission;
         try
         {
             return failure.Data[StageKey] is MirrorPulseConflictCommandStage stage && Enum.IsDefined(stage)

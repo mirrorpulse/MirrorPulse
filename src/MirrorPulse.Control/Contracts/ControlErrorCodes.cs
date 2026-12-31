@@ -27,6 +27,7 @@ public static class MirrorPulseControlErrorCodes
     public const string HostStartTimeout = "mp.control.hostStartTimeout";
     public const string RequestTimeout = "mp.control.requestTimeout";
     public const string HostBusy = "mp.control.hostBusy";
+    public const string DeploymentResumeBlocked = "mp.control.deploymentResumeBlocked";
     public const string DeploymentRemovalBlocked = "mp.control.deploymentRemovalBlocked";
     public const string RootLabelPendingRemoteBatch = "mp.control.rootLabelPendingRemoteBatch";
     public const string Unauthorized = "mp.control.unauthorized";
@@ -63,6 +64,7 @@ public static class MirrorPulseControlErrorCodes
             HostBusy => "The Host is busy. Try again shortly.",
             ProtectedRootRenameRequired => Core.Host.AdapterConfigurationValidationException.ProtectedRenameMessage,
             ConflictChoiceBusy => "Another conflict resolution is in progress.",
+            DeploymentResumeBlocked => "Check the sync folder before resuming synchronization.",
             DeploymentRemovalBlocked => "Resolve outstanding work before removing the deployment.",
             RootLabelPendingRemoteBatch => "Wait for the remote batch to finish before preparing the root label.",
             Unauthorized or Forbidden => "The current user cannot perform this operation.",

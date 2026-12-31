@@ -47,11 +47,11 @@ public sealed class MirrorPulseCliSyncRefreshTests
     }
 
     [TestMethod]
-    [DataRow(true, "en-US", "Pending uploads:", "Remote scan:", "Next attempt:",
+    [DataRow(true, "en-US", "Pending local operations:", "Remote scan:", "Next attempt:",
         "Requested Enabled (2.0.0) · Connected (1.9.0) · Package change pending")]
-    [DataRow(false, "fr-FR", "Téléversements en attente", "Analyse distante", "Prochaine tentative",
+    [DataRow(false, "fr-FR", "Opérations locales en attente", "Analyse distante", "Prochaine tentative",
         "État demandé Activé (2.0.0) · Connecté (1.9.0) · Modification du paquet en attente")]
-    [DataRow(true, "zh-CN", "待上传", "远端扫描", "下次尝试",
+    [DataRow(true, "zh-CN", "待处理的本地操作", "远端扫描", "下次尝试",
         "预期 已启用（2.0.0） · 已连接 (1.9.0) · 包变更待应用")]
     public async Task SyncRefreshSendsTheRetryChoiceAndShowsTheRootStatus(bool force, string language, string summary,
         string scan, string retry, string deployment)

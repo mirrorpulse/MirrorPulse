@@ -3,6 +3,9 @@ using MirrorPulse.Core.State;
 
 namespace MirrorPulse.Core.Host;
 
+/// <summary>Dispatch stopped before acquiring the root, without starting a new effect.</summary>
+public sealed class ConflictRootNotReadyException() : InvalidOperationException("ConflictRootNotReady");
+
 /// <summary>Serializes an original conflict choice across requests and the Host recovery loop.</summary>
 public sealed class ConflictCommandExecutor(MirrorPulseProductCatalog catalog,
     Func<ConflictRequestIntent, CancellationToken, Task<MirrorPulseConflictCommandResult>> dispatch,
@@ -123,7 +126,11 @@ public sealed class ConflictCommandExecutor(MirrorPulseProductCatalog catalog,
                     return await UpdateAsync("failed", null, "ConflictNotApplicable").ConfigureAwait(false);
                 if (error is ConflictChoiceBusyException && recorded is null)
                     return await UpdateAsync("failed", null, "ConflictAlreadyOwned").ConfigureAwait(false);
-                return await UpdateAsync("executing", null, "ConflictRecoveryPending").ConfigureAwait(false);
+                // A previous attempt may already own an effect. Do not infer its result from root readiness.
+                string reason = error is ConflictRootNotReadyException && recorded is null
+                    ? "ConflictRootNotReady" : "ConflictRecoveryPending";
+                if (entry.ErrorCode == reason) return entry.Result;
+                return await UpdateAsync("executing", null, reason).ConfigureAwait(false);
             }
             if (result.CommandId != entry.CommandId || result.ConflictId != entry.Intent.Request.ConflictId)
                 throw new InvalidDataException("The action returned an unrelated command.");

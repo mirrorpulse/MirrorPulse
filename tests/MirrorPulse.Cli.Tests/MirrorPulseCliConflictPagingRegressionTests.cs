@@ -141,6 +141,16 @@ public sealed class MirrorPulseCliConflictPagingRegressionTests
         var exact = await fixture.Client.QueryConflictsAsync(new(1, null, ids[0], OperationId: commands[0].CommandId));
         Assert.IsTrue(exact.Items.Single().CanCancel);
         Assert.AreEqual("queued", exact.Items.Single().Status);
+        Assert.AreEqual("ConflictHistoryReadOnly", exact.Items.Single().ActionBlockReason);
+        var waiting = exact.Items.Single() with
+        {
+            Status = "executing",
+            Operation = exact.Items.Single().Operation! with { ErrorCode = "ConflictRecoveryPending" }
+        };
+        var chinese = MirrorPulse.Core.Localization.ProductText.Select("zh-CN", []);
+        Assert.AreEqual(chinese.Get("Operation.State.pending"), ConflictChoiceText.DescribeStatus(waiting, chinese));
+        Assert.AreEqual(ConflictChoiceText.Explain("ConflictHistoryReadOnly"),
+            ConflictChoiceText.DescribeUnavailable(exact.Items.Single()).Single());
         Assert.IsEmpty(exact.Items.Single().Actions!);
         Assert.IsEmpty((await fixture.Client.QueryConflictsAsync(new(1, null, ids[1], OperationId: commands[0].CommandId))).Items);
         await Assert.ThrowsExactlyAsync<ArgumentException>(() => fixture.Catalog.ReadConflictHistoryAsync(1, "h:01"));

@@ -774,7 +774,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     foreach (var row in ((MirrorPulseControlConflictList)result).Items)
                         human += $"\n{text.LeftToRight(row.ConflictId)}  {row.RootLabel ?? text.LeftToRight(row.InstanceId)}  {text.LeftToRight(row.RelativePath)}  " +
                             $"{ConflictChoiceText.DescribeSource(row.Source, text)}  {ConflictChoiceText.DescribeKind(row.Reason, text)}" +
-                            (row.Operation is { } op ? $"  {text.LeftToRight(op.CommandId.ToString("D"))}  {text.LeftToRight(row.OperationAction ?? "")}  {ConflictChoiceText.DescribeStatus(row.Status, text)}" : "");
+                            (row.Operation is { } op ? $"  {text.LeftToRight(op.CommandId.ToString("D"))}  {text.LeftToRight(row.OperationAction ?? "")}  {ConflictChoiceText.DescribeStatus(row, text)}" : "");
                     if (((MirrorPulseControlConflictList)result).NextCursor is { } nextConflictCursor)
                         human += Environment.NewLine + text.Format("Cli.NextCursor", text.LeftToRight(nextConflictCursor));
                     break;
@@ -785,7 +785,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     human = text.Format("Cli.ConflictDetail", text.LeftToRight(selected.ConflictId), text.LeftToRight(selected.RelativePath),
                         ConflictChoiceText.DescribeSource(selected.Source, text)) + Environment.NewLine +
                         $"{text.LeftToRight(selected.InstanceId)}  {selected.RootLabel}  {text.LeftToRight(selected.RootId ?? "")}  " +
-                        $"{ConflictChoiceText.DescribeStatus(selected.Status, text)}  {ConflictChoiceText.DescribeKind(selected.Reason, text)}\n" +
+                        $"{ConflictChoiceText.DescribeStatus(selected, text)}  {ConflictChoiceText.DescribeKind(selected.Reason, text)}\n" +
                         ConflictChoiceText.Revisions(selected, text).ReplaceLineEndings(Environment.NewLine) + Environment.NewLine +
                         text.Format("Cli.ConflictAvailableActions", string.Join(", ", ConflictChoiceText.AvailableActions(selected).Select(text.LeftToRight)));
                     if (selected.Snapshot is { } snapshot) human += Environment.NewLine + text.Format("Cli.ConflictSnapshot", text.LeftToRight(snapshot));

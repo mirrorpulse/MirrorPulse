@@ -113,11 +113,17 @@ public sealed class MirrorPulseAppStatusPipe
         _createInstance = createInstance;
     }
 
+    // Scope both ends to the calling async flow when exercising the compatibility protocol.
+    private static readonly AsyncLocal<Guid?> IsolatedChannel = new();
+
+    internal static void UseIsolatedChannel() => IsolatedChannel.Value = Guid.NewGuid();
+
     public static string CurrentUserPipeName()
     {
         using var identity = WindowsIdentity.GetCurrent();
         string sid = identity.User?.Value ?? throw new InvalidOperationException("The current user has no SID.");
-        return GetPipeName(ProductInfo.Edition, sid);
+        string name = GetPipeName(ProductInfo.Edition, sid);
+        return IsolatedChannel.Value is { } id ? $"{name}-{id:N}" : name;
     }
 
     internal static string GetPipeName(MirrorPulseEdition edition, string sid) => $"{edition.IdentityPrefix}-app-{sid}";

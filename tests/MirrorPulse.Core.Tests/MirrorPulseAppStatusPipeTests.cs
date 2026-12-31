@@ -23,6 +23,7 @@ public sealed class MirrorPulseAppStatusPipeTests
             [new("instance-1", "Personal drive", true, "Healthy", "ABCDEF012345", null, null)],
             [new(conflictId.ToString("D"), "note.txt", DateTimeOffset.UtcNow, false,
                 MirrorPulseConflictSource.Upload)], PendingUploadConflicts: 1);
+        MirrorPulseAppStatusPipe.UseIsolatedChannel();
         var server = new MirrorPulseAppStatusPipe(_ => Task.FromResult(expected),
             (id, _) => Task.FromResult(expected with
             {

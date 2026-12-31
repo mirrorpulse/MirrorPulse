@@ -36,6 +36,7 @@ public sealed class MirrorPulseCliApplicationTests
         {
             var text = ProductText.Select(locale.Value, []);
             foreach (string code in new[] { MirrorPulseControlErrorCodes.FrameTooLarge,
+                MirrorPulseControlErrorCodes.DeploymentResumeBlocked,
                 MirrorPulseControlErrorCodes.DeploymentRemovalBlocked, MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch,
                 MirrorPulseControlErrorCodes.OperationNotFound, "mp.catalog.CatalogUnavailable", "mp.configuration.readFailed" })
             {

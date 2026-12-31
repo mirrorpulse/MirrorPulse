@@ -38,8 +38,9 @@ public sealed class CurrentUserOwnerLockTests
     [TestMethod]
     public void HostLeaseAllowsOnlyOneCurrentUserOwner()
     {
-        using var first = MirrorPulseHostLease.CreateDefault();
-        using var second = MirrorPulseHostLease.CreateDefault();
+        string scope = $"host-test-{Guid.NewGuid():N}";
+        using var first = new MirrorPulseHostLease(CurrentUserOwnerLock.Create(scope));
+        using var second = new MirrorPulseHostLease(CurrentUserOwnerLock.Create(scope));
 
         Assert.IsTrue(first.TryAcquire(TimeSpan.Zero));
         Assert.IsFalse(second.TryAcquire(TimeSpan.Zero));

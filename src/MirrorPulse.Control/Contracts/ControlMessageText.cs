@@ -45,6 +45,7 @@ public static class ControlMessageText
             MirrorPulseControlErrorCodes.Forbidden or MirrorPulseControlErrorCodes.Unauthorized => "Error.Access",
             MirrorPulseControlErrorCodes.StorageFailure => "Error.Storage",
             MirrorPulseControlErrorCodes.FrameTooLarge => "Error.RequestSize",
+            MirrorPulseControlErrorCodes.DeploymentResumeBlocked => "Error.ResumeBlocked",
             MirrorPulseControlErrorCodes.DeploymentRemovalBlocked => "Error.RemovalBlocked",
             MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch => "Error.RenameWait",
             MirrorPulseControlErrorCodes.OperationNotFound => "Error.OperationMissing",
