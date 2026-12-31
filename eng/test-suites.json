@@ -1,6 +1,27 @@
 {
   "schemaVersion": 1,
   "requiredCases": {
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions": [
+      "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"create\")",
+      "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"registration\")",
+      "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"rename\")",
+      "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"reuse\")"
+    ],
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.SignedLocalNestedBirthSurvivesStartupScanEditAndRestart": [
+      "SignedLocalNestedBirthSurvivesStartupScanEditAndRestart (False)",
+      "SignedLocalNestedBirthSurvivesStartupScanEditAndRestart (True)"
+    ],
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeChildFileShellOperations": [
+      "NativeChildFileShellOperations (\"backup-child\")",
+      "NativeChildFileShellOperations (\"cancel-child\")",
+      "NativeChildFileShellOperations (\"collision-child\")",
+      "NativeChildFileShellOperations (\"cross-root-child\")",
+      "NativeChildFileShellOperations (\"delete-child\")",
+      "NativeChildFileShellOperations (\"move-out-child\")",
+      "NativeChildFileShellOperations (\"recycle-child\")",
+      "NativeChildFileShellOperations (\"rename-child\")",
+      "NativeChildFileShellOperations (\"replace-child\")"
+    ],
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseActiveRemotePollerTests.TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget": [
       "TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget (10)",
       "TwoLevelScanVerifiesEachPageAndStopsAtItsTreeBudget (100)"
@@ -231,6 +252,9 @@
     ]
   },
   "allowSkipped": [
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions",
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.SignedLocalNestedBirthSurvivesStartupScanEditAndRestart",
+    "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeChildFileShellOperations",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeInterruptedControlledSubtreeRetirementUsesOriginalLeafAcrossHostRoles",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeActiveSubtreeRetirementResumesItsAuditBeforeReopeningTheRoot",
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeSignedLocalDirectoryTransferResumesSelectedTargetBeforeFirstNativeStartAcrossHostRoles",
@@ -608,6 +632,7 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeSignedLocalDirectoryTransferToWebDavRejectsUnsupportedReverseBeforeMutation"
     ],
     "signedDirectoryMove": [
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.SignedLocalNestedBirthSurvivesStartupScanEditAndRestart",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeProductionDirectoryMoveSettlesTheOriginalThroughInstalledLocalWorker"
     ],
     "signedAtomicDirectory": [
@@ -631,6 +656,8 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeCfSharpPreservedEmptyDirectoryDeleteRetainsItsConflictAcrossOwners"
     ],
     "namespace": [
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeChildFileShellOperations",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeRootLabelPreparationSealsOnlyItsOriginalProtectedSubtreeAcrossOwners",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeDefaultProviderApprovesOnlyTheCurrentOriginalRootRenameAndRetainsRecoveryAcrossOwners",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeRootRenamePreparationCutsRetainOnlyCompleteOriginalProductProofAcrossOwners",
@@ -815,6 +842,8 @@
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeLocalTombstoneDeleteRecoversActualSdkReceiptAcrossFreshRoles"
     ],
     "native": [
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions",
+      "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeChildFileShellOperations",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeInterruptedControlledSubtreeRetirementUsesOriginalLeafAcrossHostRoles",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeActiveSubtreeRetirementResumesItsAuditBeforeReopeningTheRoot",
       "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeProtectedBirthDirectoryMoveRecoversItsOriginalProjectionAcrossRuntimeOwners",
