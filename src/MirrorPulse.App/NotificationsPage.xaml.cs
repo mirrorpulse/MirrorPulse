@@ -164,9 +164,23 @@ public sealed partial class NotificationsPage : Page
                 Detail.Text = MachineText(id.ToString("D"));
                 return;
             }
+            // Both the command callback and the timer read detail by ID. That
+            // endpoint can return a historical snapshot after the pending row is
+            // gone. Requery the page so its cursor, count and next row agree.
+            if (!ShowHistory.IsOn && row.Status != "Pending" &&
+                _page.Any(item => item.ConflictId == row.ConflictId))
+            {
+                var page = await AppControl.Client.QueryConflictsAsync(new(40, _cursor, History: false));
+                if (generation != _generation) return;
+                _page = page.Items;
+                _next = page.NextCursor;
+                Next.IsEnabled = _next is not null;
+                FilterPage();
+            }
             _selected = row;
-            Snooze.Visibility = _operation is null ? Visibility.Visible : Visibility.Collapsed;
-            Reminders.Visibility = _operation is null || row.CanCancel ? Visibility.Visible : Visibility.Collapsed;
+            bool canRemind = _operation is null && row.Status == "Pending";
+            Snooze.Visibility = canRemind ? Visibility.Visible : Visibility.Collapsed;
+            Reminders.Visibility = canRemind || row.CanCancel ? Visibility.Visible : Visibility.Collapsed;
             int selectedIndex = NotificationsList.SelectedIndex;
             if (_operation is { } operationId && NotificationsList.SelectedItem is ListViewItem historyItem &&
                 selectedIndex >= 0 && selectedIndex < _visible.Length &&
