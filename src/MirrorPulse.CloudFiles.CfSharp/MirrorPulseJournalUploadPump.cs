@@ -514,8 +514,11 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         if (proof is null || proof.MemberId != member.MemberId || proof.LocalObject != member.LocalObject ||
             proof.RelativePath != path || proof.AcceptedItemId != current.ItemId || proof.AcceptedRevision != snapshot.RemoteRevision) return false;
         var record = await _catalog.ReadMutationAsync(id, token).ConfigureAwait(false);
-        if (record is not { State: MirrorPulseMutationState.Acknowledged, Intent.Origin: MirrorPulseMutationOrigin.Rescan,
-                Intent.Kind: MirrorPulseWorkerChangeKind.Create } || record.UpdatedAt < command.ObservedAt ||
+        if (record is not
+            {
+                State: MirrorPulseMutationState.Acknowledged, Intent.Origin: MirrorPulseMutationOrigin.Rescan,
+                Intent.Kind: MirrorPulseWorkerChangeKind.Create
+            } || record.UpdatedAt < command.ObservedAt ||
             record.Intent.RelativePath != command.RelativePath || record.Intent.RootKey != command.RootKey ||
             record.Intent.InstanceId != command.InstanceId) return false;
         await using var tx = await _state.OpenStore.BeginTransactionAsync(token).ConfigureAwait(false);
