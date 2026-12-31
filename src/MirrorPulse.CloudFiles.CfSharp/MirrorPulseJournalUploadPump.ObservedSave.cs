@@ -113,7 +113,7 @@ public sealed partial class MirrorPulseJournalUploadPump
             (await _catalog.ReadContentAcceptanceProofAsync(accepted, token).ConfigureAwait(false))?.AcceptedRevision != revision) return false;
         await _catalog.CompleteObservedSaveReviewAsync(last.OperationId, current.MemberId,
             first.InstanceId, accepted, token).ConfigureAwait(false);
-        return await SettleObservedGroupAsync(rows, token).ConfigureAwait(false);
+        return await SettleObservedGroupAsync(rows, token, temporary).ConfigureAwait(false);
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows10.0.26100")]
@@ -140,15 +140,29 @@ public sealed partial class MirrorPulseJournalUploadPump
         if (target?.ItemId == save.ReplacementItemId && replay)
             return MirrorPulseNamespaceCreationCoordinator.MatchesLocalCreation(target, file.RelativePath, index, save.ReplacementItemId);
         var created = rows.Where(r => r.Kind == MirrorPulseWorkerChangeKind.Create).Select(r => r.ItemId).ToHashSet();
+        var incoming = rows.Single(r => r.OperationId == intent.OperationId);
         var displaced = new Dictionary<Guid, CloudItemState>();
         foreach (var row in rows)
         {
             var operation = await tx.Operations.GetAsync(row.OperationId, token).ConfigureAwait(false);
             if (operation is null || operation.Sequence != row.Sequence || operation.ItemId != row.ItemId) return false;
             if (row.ItemId is not { } item || item == save.OriginalItemId) continue;
-            if (!created.Contains(item) || await tx.Items.GetByItemIdAsync(item, token).ConfigureAwait(false) is not { } candidate ||
+            if (await tx.Items.GetByItemIdAsync(item, token).ConfigureAwait(false) is not { } candidate ||
                 candidate.RemoteRevision is not null || candidate.RemoteId != "local:" + item.ToString("N") ||
                 candidate.Kind != CloudItemKind.File) return false;
+            if (!created.Contains(item))
+            {
+                // A later backup in a repeated save can acquire an identity only
+                // on deletion. Never use this observation as a replacement source.
+                string path = row.RelativePath.Replace('\\', '/');
+                if (row.Kind != MirrorPulseWorkerChangeKind.Delete ||
+                    !rows.Any(move => move.Kind == MirrorPulseWorkerChangeKind.Move && move.Sequence < row.Sequence &&
+                        move.PreviousRelativePath?.Replace('\\', '/') == incoming.RelativePath.Replace('\\', '/') &&
+                        move.RelativePath.Replace('\\', '/') == path) ||
+                    !await IsIsolatedBackupDeletionAsync(candidate, Path.Combine(Path.GetDirectoryName(file.RelativePath)!,
+                        Path.GetFileName(path)), row.OperationId, tx.Operations, token).ConfigureAwait(false)) return false;
+                continue;
+            }
             displaced[item] = candidate;
         }
         var prior = await tx.Items.GetByItemIdAsync(save.OriginalItemId, token).ConfigureAwait(false);
@@ -158,7 +172,6 @@ public sealed partial class MirrorPulseJournalUploadPump
         // It has no name claim. Leave it intact and require the full current chain below.
         if (target is not null && target.ItemId != prior.ItemId && !displaced.ContainsKey(target.ItemId) &&
             !await IsSettledLocalTombstoneAsync(target, file.RelativePath, tx.Operations, token).ConfigureAwait(false)) return false;
-        var incoming = rows.Single(r => r.OperationId == intent.OperationId);
         var source = rows.LastOrDefault(r => r.Kind == MirrorPulseWorkerChangeKind.Create &&
             r.Sequence < incoming.Sequence && r.RelativePath == incoming.PreviousRelativePath);
         if (source?.ItemId is not { } sourceId || !displaced.TryGetValue(sourceId, out var final) ||
@@ -183,9 +196,18 @@ public sealed partial class MirrorPulseJournalUploadPump
         return true;
     }
 
+    private static bool IsLocalFileTombstone(CloudItemState target, string path) =>
+        target is { IsTombstone: true, Kind: CloudItemKind.File, RemoteRevision: null } &&
+        target.ItemId != Guid.Empty && target.RelativePath == path && target.RemoteId == "local:" + target.ItemId.ToString("N");
+
+    internal static async ValueTask<bool> IsIsolatedBackupDeletionAsync(CloudItemState target, string path,
+        Guid deletion, ICloudOperationJournal journal, CancellationToken token) =>
+        IsLocalFileTombstone(target, path) &&
+        await journal.ListByItemIdAsync(target.ItemId, 2, token).ConfigureAwait(false) is
+            [{ Kind: CloudStateOperationKind.Delete, OperationId: var id }] && id == deletion;
+
     internal static async ValueTask<bool> IsSettledLocalTombstoneAsync(CloudItemState target, string path,
         ICloudOperationJournal journal, CancellationToken token) =>
-        target is { IsTombstone: true, Kind: CloudItemKind.File, RemoteRevision: null } &&
-        target.ItemId != Guid.Empty && target.RelativePath == path && target.RemoteId == "local:" + target.ItemId.ToString("N") &&
+        IsLocalFileTombstone(target, path) &&
         (await journal.ListByItemIdAsync(target.ItemId, 1, token).ConfigureAwait(false)).Count == 0;
 }

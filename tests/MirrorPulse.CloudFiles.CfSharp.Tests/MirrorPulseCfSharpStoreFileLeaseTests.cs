@@ -27,15 +27,30 @@ public sealed partial class MirrorPulseCfSharpStoreFileLeaseTests
             MirrorPulseJournalUploadPump.IsSettledLocalTombstoneAsync(item, path, tx.Operations, CancellationToken.None);
         await tx.Items.UpsertAsync(stage);
         Assert.IsTrue(await Eligible(stage));
+        var deletion = Guid.NewGuid();
+        ValueTask<bool> Backup(CloudItemState item, Guid operation) =>
+            MirrorPulseJournalUploadPump.IsIsolatedBackupDeletionAsync(item, path, operation, tx.Operations, CancellationToken.None);
+        Assert.IsFalse(await Backup(stage, deletion));
         Assert.IsFalse(await Eligible(Item(deleted: false)));
         Assert.IsFalse(await Eligible(Item(name: "other.txt")));
         Assert.IsFalse(await Eligible(Item(revision: "accepted")));
         Assert.IsFalse(await Eligible(Item(remote: "foreign")));
         Assert.IsFalse(await Eligible(Item(kind: CloudItemKind.Directory)));
+        await tx.Operations.EnqueueAsync(new(deletion, CloudStateOperationKind.Delete, id,
+            new byte[] { 1 }, DateTimeOffset.UtcNow));
+        Assert.IsTrue(await Backup(stage, deletion));
+        Assert.IsFalse(await Backup(stage, Guid.NewGuid()));
+        Assert.IsFalse(await Backup(Item(name: "other.txt"), deletion));
+        Assert.IsFalse(await Backup(Item(deleted: false), deletion));
+        Assert.IsFalse(await Backup(Item(revision: "accepted"), deletion));
+        Assert.IsFalse(await Backup(Item(remote: "foreign"), deletion));
+        Assert.IsFalse(await Backup(Item(kind: CloudItemKind.Directory), deletion));
+        Assert.IsFalse(await Eligible(stage));
         await tx.Operations.EnqueueAsync(new(Guid.NewGuid(), CloudStateOperationKind.ContentUpdate, id,
             new byte[] { 1 }, DateTimeOffset.UtcNow));
+        Assert.IsFalse(await Backup(stage, deletion));
         Assert.IsFalse(await Eligible(stage));
-        Assert.HasCount(1, await tx.Operations.ListByItemIdAsync(id, 2));
+        Assert.HasCount(2, await tx.Operations.ListByItemIdAsync(id, 2));
         await tx.RollbackAsync();
     }
 

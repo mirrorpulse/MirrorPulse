@@ -14,6 +14,30 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task PathReviewCompletionPreservesNewerEvidenceOtherInstancesAndDeletionDecisions()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Photos/~$you.doc",
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, DateTimeOffset.UtcNow);
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review with { ObservedAt = review.ObservedAt.AddTicks(-1) }, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review with { InstanceId = InstanceId.New() }, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review with { RelativePath = "Photos/you.doc" }, default));
+        var later = review with { ObservedAt = review.ObservedAt.AddSeconds(1) };
+        await catalog.SaveBlockedLocalOperationAsync(later);
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        Assert.IsTrue(await catalog.CompletePathReviewAsync(later, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        var deletion = review with { Reason = MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired };
+        await catalog.SaveBlockedLocalOperationAsync(deletion);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(deletion, default));
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+    }
+
+    [TestMethod]
     [DataRow(MirrorPulseConflictAction.Retry)]
     [DataRow(MirrorPulseConflictAction.DeleteLocal)]
     [DataRow(MirrorPulseConflictAction.DeleteRemote)]

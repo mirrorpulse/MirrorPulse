@@ -187,7 +187,7 @@ public sealed partial class MirrorPulseJournalUploadPump
             }
             if (!MirrorPulseJournalContentPolicy.IsAcceptedObservation(current, root, remote)) return false;
         }
-        return await SettleObservedGroupAsync(rows, token).ConfigureAwait(false);
+        return await SettleObservedGroupAsync(rows, token, names.Where(name => !final.Contains(name))).ConfigureAwait(false);
     }
 
     // Create can be delivered after the name has already been reused. In that case its
@@ -303,8 +303,34 @@ public sealed partial class MirrorPulseJournalUploadPump
         return await SettleObservedGroupAsync(rows, token).ConfigureAwait(false);
     }
 
-    private async ValueTask<bool> SettleObservedGroupAsync(MirrorPulseWorkerChangeCommand[] rows, CancellationToken token)
+    private async ValueTask<bool> SettleObservedGroupAsync(MirrorPulseWorkerChangeCommand[] rows, CancellationToken token,
+        IEnumerable<string>? verifiedAbsent = null)
     {
+        // Only the caller that checked both endpoints can nominate a vanished
+        // path. Never infer absence from an Office suffix or from Delete alone.
+        var reviews = new List<MirrorPulseBlockedLocalOperation>();
+        if (verifiedAbsent is not null)
+        {
+            var first = rows[0];
+            var root = _router.GetRegistration(first.InstanceId, first.RootKey);
+            foreach (string name in verifiedAbsent)
+            {
+                string path = root.DirectoryName + "/" + name;
+                var route = _router.ResolvePath(path);
+                if (route.InstanceId != first.InstanceId || route.RootKey != first.RootKey) continue;
+                var review = MirrorPulseFullRescanPolicy.CreateBlock(route, path,
+                    MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
+                var file = _fileSystem!.GetFile(path);
+                if ((await file.InspectAsync(token).ConfigureAwait(false)).Exists || file.Parent is not { } parent ||
+                    (await parent.InspectAsync(token).ConfigureAwait(false)).LocalBinding is not { } binding) continue;
+                var directory = await _catalog.ReadNamespaceMemberByBindingAsync(
+                    new(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId), token).ConfigureAwait(false);
+                if (directory is not { IsDirectory: true } || directory.RootId != root.RootId ||
+                    await _catalog.ReadNamespaceMemberChildAsync(directory.MemberId, Path.GetFileName(name), token).ConfigureAwait(false) is not null)
+                    continue;
+                reviews.Add(review);
+            }
+        }
         // No revision is assigned to any earlier generation, even on name reuse.
         await _feed.AcknowledgeAsync(rows.Select(row => new CloudLocalChangeAcknowledgement(row.OperationId, null)), token).ConfigureAwait(false);
         foreach (var row in rows)
@@ -313,6 +339,8 @@ public sealed partial class MirrorPulseJournalUploadPump
             _runner.ClearRecoveredFault(row.OperationId);
             await _catalog.ClearBlockedLocalOperationAsync(row.OperationId, token).ConfigureAwait(false);
         }
+        foreach (var review in reviews)
+            await _catalog.CompletePathReviewAsync(review, token).ConfigureAwait(false);
         return true;
     }
 

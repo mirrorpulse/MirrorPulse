@@ -86,7 +86,10 @@ public sealed partial class MirrorPulseProductCatalog
             INSERT INTO blocked_local_operations (operation_id, instance_id, relative_path, reason, observed_utc)
             VALUES ($operation, $instance, $path, $reason, $observed)
             ON CONFLICT(operation_id) DO UPDATE SET instance_id=excluded.instance_id,
-                relative_path=excluded.relative_path, reason=excluded.reason
+                relative_path=excluded.relative_path, reason=excluded.reason,
+                observed_utc=CASE WHEN excluded.reason=$identity
+                    THEN MAX(blocked_local_operations.observed_utc, excluded.observed_utc)
+                    ELSE blocked_local_operations.observed_utc END
             WHERE blocked_local_operations.reason NOT IN ($review, $removed);
             """;
         command.Parameters.AddWithValue("$operation", operation.OperationId.ToString("D"));
@@ -95,6 +98,7 @@ public sealed partial class MirrorPulseProductCatalog
         command.Parameters.AddWithValue("$reason", (int)operation.Reason);
         command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
         command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
+        command.Parameters.AddWithValue("$identity", (int)MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
         command.Parameters.AddWithValue("$observed", operation.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -183,6 +187,32 @@ public sealed partial class MirrorPulseProductCatalog
             query.Parameters.AddWithValue("$id", id.ToString("D"));
             query.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
             return await query.ExecuteScalarAsync(token).ConfigureAwait(false) is not null;
+        }
+        finally { _gate.Release(); }
+    }
+
+    // A rescan uses a stable path key, not the change feed operation ID.
+    // Never erase another instance, a later review or an independent deletion decision.
+    internal async Task<bool> CompletePathReviewAsync(MirrorPulseBlockedLocalOperation review, CancellationToken token)
+    {
+        if (review.InstanceId is null || review.Reason != MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired)
+            return false;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var command = _connection.CreateCommand();
+            command.CommandText = """
+                DELETE FROM blocked_local_operations
+                WHERE operation_id=$id AND instance_id=$instance AND relative_path=$path
+                    AND reason=$reason AND observed_utc <= $verified;
+                """;
+            command.Parameters.AddWithValue("$id", review.OperationId.ToString("D"));
+            command.Parameters.AddWithValue("$instance", review.InstanceId.ToString());
+            command.Parameters.AddWithValue("$path", review.RelativePath);
+            command.Parameters.AddWithValue("$reason", (int)review.Reason);
+            command.Parameters.AddWithValue("$verified", review.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+            return await command.ExecuteNonQueryAsync(token).ConfigureAwait(false) == 1;
         }
         finally { _gate.Release(); }
     }
