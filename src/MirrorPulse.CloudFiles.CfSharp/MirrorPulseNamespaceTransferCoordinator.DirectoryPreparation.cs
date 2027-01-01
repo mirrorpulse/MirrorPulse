@@ -126,6 +126,8 @@ public sealed partial class MirrorPulseNamespaceTransferCoordinator
                 var now = DateTimeOffset.UtcNow;
                 var feed = JournalFeed ?? throw new InvalidOperationException("The Host's running original journal is unavailable.");
                 var originals = await new MirrorPulseTransferJournalCapture(feed).CaptureDirectoryAsync(operationId, members, stop).ConfigureAwait(false);
+                if (workers is null && originals.Version == 2)
+                    throw new InvalidOperationException("An unbound source update requires remote content verification.");
                 var proposed = new MirrorPulseDirectoryTransferAdmission(1, command, sourceRoute, targetRoute,
                     sourceParent, targetParent, members, originals, now);
                 if (workers is not null)

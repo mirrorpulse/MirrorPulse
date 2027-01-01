@@ -351,7 +351,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 var hydrated = await journalOwner!.GetFile("Docs/" + original).InspectAsync(token);
                 Assert.AreEqual(CloudContentAvailability.FullyAvailable, hydrated.ContentAvailability);
                 Assert.IsNotNull(hydrated.LocalBinding);
-                _ = await WaitForStableRecursiveJournalAsync(initialState!.OpenStore, token);
+                var initialJournal = await WaitForStableRecursiveJournalAsync(initialState!.OpenStore, token);
+                TestContext.WriteLine($"Before write: {string.Join(", ", initialJournal.Values.Select(r => $"{r.Sequence}:{r.Kind}:{r.ItemId.HasValue}"))}");
                 if (interruptBeforeNativeDelete || interruptAfterWorkerDelete)
                 {
                     // These retirement cuts qualify the ordinary-file projection and its later conversion.
@@ -370,6 +371,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 originalNotifications = await WaitForTransferOriginalContentJournalAsync(journal, originalIdentity.ItemId.Value, token,
                     ReconcileInitialJournalAsync);
             }
+            var observations = await ReadRecursiveJournalOriginalsAsync(initialState!.OpenStore, token);
+            TestContext.WriteLine($"Before transfer: {string.Join(", ", observations.Values.Select(r => $"{r.Sequence}:{r.Kind}:{r.ItemId.HasValue}"))}");
             Guid operationId = Guid.NewGuid();
             Assert.IsTrue(await PrepareTransferAfterReconciliationAsync(
                 stop => runtime.PrepareDirectoryNamespaceTransferAsync(operationId, source.MemberId, target.MemberId, "copied", stop),
@@ -379,6 +382,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             var plan = await catalog.ReadNamespaceDirectoryTransferAsync(operationId, token);
             Assert.IsNotNull(plan);
             Assert.IsTrue(originalNotifications.All(id => plan.Originals.Members.Any(change => change.OperationId == id)));
+            foreach (var row in observations.Values.Where(r => r.ItemId is null && r.Kind == "ContentUpdate"))
+            {
+                var retained = plan.Originals.Members.Single(r => r.OperationId == row.OperationId);
+                Assert.IsNull(retained.ItemId);
+                Assert.AreEqual(row.Sequence, retained.Sequence);
+            }
             var pending = (await catalog.ReadPendingNamespaceTransferStatusesAsync(sourceRoot.RootId, token)).Single();
             Assert.AreEqual(pending, (await catalog.ReadPendingNamespaceTransferStatusesAsync(targetRoot.RootId, token)).Single());
             Assert.IsTrue(pending.IsDirectory && pending.RootsFenced);

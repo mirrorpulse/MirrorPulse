@@ -16,6 +16,8 @@ public sealed partial class MirrorPulseNamespaceTransferCoordinator
         var metadata = new MirrorPulseTransferTargetVerifier(catalog, workers.Stats, workers.Ranges, workers.Directories);
         var remoteDirectories = new Dictionary<Guid, (string Path, string Revision, List<MirrorPulseWorkerDirectoryEntry> Children)>();
         var remoteIds = new HashSet<string>(StringComparer.Ordinal);
+        var readback = plan.Originals.Members.Where(m => m.ItemId is null)
+            .Select(m => m.RelativePath.Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
         int prefixLength = route.DirectoryName.Length + 1;
         for (int index = 0; index < plan.Members.Count; index++)
         {
@@ -41,7 +43,10 @@ public sealed partial class MirrorPulseNamespaceTransferCoordinator
                 throw new IOException("The original remote directory transfer source revision changed.");
             var entry = context.Member.IsDirectory
                 ? await metadata.ReadDirectoryMetadataAsync(route, path, revision, token).ConfigureAwait(false)
-                : await metadata.ReadMetadataAsync(route, path, null, revision, token).ConfigureAwait(false);
+                : readback.Contains(context.Location.RelativePath)
+                    ? await metadata.VerifyFileAsync(route, path, member.Content!.Length, member.Content.Sha256,
+                        revision, null, token).ConfigureAwait(false)
+                    : await metadata.ReadMetadataAsync(route, path, null, revision, token).ConfigureAwait(false);
             var identity = new CloudPlaceholderIdentity(original.Identity.ItemId!.Value, original.Identity.RemoteId!, revision);
             if (!remoteIds.Add(entry.RemoteId) || !MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, entry.RemoteId, identity))
                 throw new IOException("The source path no longer identifies its original remote object.");

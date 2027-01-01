@@ -110,6 +110,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         }
                         if (TestUploads() != count)
                         {
+                            var blocked = await catalog.ReadBlockedLocalOperationsAsync(deadline.Token);
+                            var journal = await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token);
+                            TestContext.WriteLine($"Writes: {string.Join(",", remote.Writes.Select(w => w.Name))}");
+                            TestContext.WriteLine($"Blocked: {string.Join(",", blocked.Select(b => $"{b.RelativePath}:{b.Reason}"))}");
+                            TestContext.WriteLine($"Journal: {string.Join(",", journal.Values.Select(r => $"{r.Sequence}:{r.Kind}:{r.ItemId}"))}");
                             foreach (var log in Directory.EnumerateFiles(paths.DataRootPath, "*.jsonl", SearchOption.AllDirectories))
                                 foreach (var line in File.ReadLines(log).TakeLast(3)) TestContext.WriteLine(line);
                         }

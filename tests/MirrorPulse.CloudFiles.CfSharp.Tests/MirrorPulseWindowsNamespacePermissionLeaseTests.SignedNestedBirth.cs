@@ -173,7 +173,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 var remaining = await diagnostic.Operations.ListAsync(32, token);
                 await diagnostic.RollbackAsync(token);
                 Assert.Fail($"Nested file did not settle at {expected}. Remote exists={File.Exists(target)}, scan={scan is not null}, " +
-                    $"blocked={string.Join(",", blocked.Select(b => b.Reason).Distinct())}, journal={string.Join(",", remaining.Select(r => r.Kind))}");
+                    $"blocked={string.Join(",", blocked.Select(b => $"{b.RelativePath}:{b.Reason}").Distinct())}, journal={string.Join(",", remaining.Select(r => $"{r.Sequence}:{r.Kind}:{r.ItemId}"))}");
             }
         }
         finally

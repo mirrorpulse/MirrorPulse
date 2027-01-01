@@ -16,13 +16,28 @@ internal sealed class MirrorPulseTransferJournalCapture(CloudLocalChangeFeed fee
         CaptureAsync(plan.OperationId, observation => SelectMember(plan.Source.Identity.ItemId!.Value,
             plan.Source.Context.Location.RelativePath, observation), token);
 
-    internal Task<MirrorPulseNamespaceTransferJournalClaim> CaptureDirectoryAsync(Guid operationId,
+    internal async Task<MirrorPulseNamespaceTransferJournalClaim> CaptureDirectoryAsync(Guid operationId,
         IReadOnlyList<MirrorPulseDirectoryTransferMember> members, CancellationToken token)
     {
         var source = new DirectorySourceObservations(members.Select(member =>
             (member.Source.Protection.Identity.ItemId!.Value, member.Source.Protection.Context.Location.RelativePath,
                 member.Source.Protection.Context.Member.IsDirectory)).ToArray());
-        return CaptureAsync(operationId, source.Select, token);
+        // A truncate/rewrite can precede identity validation. Preserve the unbound ID verbatim.
+        // V2 requires a later bound update and complete remote readback before reservation.
+        var files = members.Where(m => m.Content is not null && m.SourceRevision is not null)
+            .Select(m => m.Source.Protection.Context.Location.RelativePath).ToHashSet(StringComparer.Ordinal);
+        var claim = await CaptureAsync(operationId, observation =>
+        {
+            if (observation is
+                {
+                    ItemId: null, IsDirectory: false, PreviousRelativePath: null,
+                    Kind: CloudLocalChangeKind.ContentUpdate, RelativePath: { } path
+                } && files.Contains(path.Replace('\\', '/')))
+                return new(observation.OperationId, observation.Sequence, MirrorPulseWorkerChangeKind.ContentUpdate,
+                    null, path, null, false, observation.ObservedAt);
+            return source.Select(observation);
+        }, token).ConfigureAwait(false);
+        return claim.Members.Any(m => m.ItemId is null) ? claim with { Version = 2 } : claim;
     }
 
     private async Task<MirrorPulseNamespaceTransferJournalClaim> CaptureAsync(Guid operationId,
