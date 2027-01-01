@@ -180,7 +180,20 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         {
             registry.Unregister(paths.SyncRootPath);
             RestoreSourceContextFixtureForCleanup(directory, paths.SyncRootPath, caller.User!);
-            DeleteFixture(directory);
+            // The x64 compatibility layer can briefly retain mapped runtime DLLs after
+            // the Worker has exited. Retry cleanup only, after unregistering the test root.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    DeleteFixture(directory);
+                    break;
+                }
+                catch (Exception error) when (attempt < 6 && error is UnauthorizedAccessException or IOException)
+                {
+                    await Task.Delay(50 << attempt, CancellationToken.None);
+                }
+            }
         }
     }
 }
