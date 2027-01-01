@@ -93,6 +93,13 @@ internal sealed partial class MirrorPulseRemoteUpdateCoordinator
     {
         await using var transaction = await state.OpenStore.BeginTransactionAsync(token).ConfigureAwait(false);
         var progress = await transaction.RemoteBatches.GetAsync(plan.BatchId, token).ConfigureAwait(false);
+        // A crash before SDK progress commits leaves a valid, unchanged prefix.
+        // Neither success nor safe replay is proved. Keep only this root fenced at startup.
+        if (applied && (progress is null ? plan.Ordinal == 0 :
+            progress.TotalEntryCount == plan.BatchEntryCount && progress.AppliedEntryCount == plan.Ordinal &&
+            Convert.ToHexString(progress.Fingerprint.Span) == plan.BatchFingerprint &&
+            (plan.Ordinal != 0 || progress.LastAppliedChangeId is null)))
+            throw new InvalidOperationException("The original SDK update has no committed outcome yet.");
         int expected = plan.Ordinal + (applied ? 1 : 0);
         if (progress is null ? expected != 0 : progress.TotalEntryCount != plan.BatchEntryCount || progress.AppliedEntryCount != expected ||
             Convert.ToHexString(progress.Fingerprint.Span) != plan.BatchFingerprint || applied && progress.LastAppliedChangeId != plan.ChangeId)
