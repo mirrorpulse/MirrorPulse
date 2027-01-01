@@ -2,7 +2,7 @@ namespace MirrorPulse.Core.Diagnostics;
 
 public enum MirrorPulsePollRevision
 {
-    Unknown, ItemMissing, RouteChanged, RevisionChanged, BindingChanged, IdentityChanged, ContentChanged, Confirmed, SnapshotItemChanged, MissingBinding, MissingReceipt
+    Unknown, ItemMissing, RouteChanged, RevisionChanged, BindingChanged, IdentityChanged, ContentChanged, Confirmed, SnapshotItemChanged, MissingBinding, MissingReceipt, ConfirmedUpload
 }
 
 public enum MirrorPulseRemotePollStage

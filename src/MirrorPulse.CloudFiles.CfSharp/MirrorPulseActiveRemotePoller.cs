@@ -308,13 +308,25 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
             // Never reinterpret a retained batch or consume a separate timestamp change.
             Dictionary<string, SnapshotEntry>? confirmed = null;
             HashSet<MirrorPulsePollRevision>? reported = null;
+            HashSet<string>? previousPaths = null;
+            HashSet<Guid>? previousItems = null;
             foreach (var (id, observed) in current)
             {
-                if (observed.ItemKind != CloudItemKind.File || observed.Length is not long length ||
-                    !previous.TryGetValue(id, out var prior) || prior.ItemKind != observed.ItemKind ||
-                    prior.RelativePath != observed.RelativePath || prior.RemoteRevision == observed.RemoteRevision ||
-                    !SamePublicIdentity(root, prior, observed)) continue;
-                var match = await _compareFileRevision(root, CapturedIdentity(root, observed), observed.RelativePath, length, cancellationToken)
+                if (observed.ItemKind != CloudItemKind.File || observed.Length is not long length) continue;
+                var identity = CapturedIdentity(root, observed);
+                if (previous.TryGetValue(id, out var prior))
+                {
+                    if (prior.ItemKind != observed.ItemKind || prior.RelativePath != observed.RelativePath ||
+                        prior.RemoteRevision == observed.RemoteRevision || !SamePublicIdentity(root, prior, observed)) continue;
+                }
+                else
+                {
+                    // Do not turn a replacement or a move into an independent birth.
+                    previousPaths ??= previous.Values.Select(entry => entry.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    previousItems ??= previous.Values.Select(entry => CapturedIdentity(root, entry).ItemId).ToHashSet();
+                    if (previousPaths.Contains(observed.RelativePath) || previousItems.Contains(identity.ItemId)) continue;
+                }
+                var match = await _compareFileRevision(root, identity, observed.RelativePath, length, cancellationToken)
                     .ConfigureAwait(false);
                 if (_failureLog is not null && (reported ??= []).Add(match))
                 {
@@ -325,9 +337,12 @@ public sealed partial class MirrorPulseActiveRemotePoller : IAsyncDisposable
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
                 }
-                if (match != MirrorPulsePollRevision.Confirmed) continue;
+                if (match != MirrorPulsePollRevision.ConfirmedUpload &&
+                    (prior is null || match != MirrorPulsePollRevision.Confirmed)) continue;
                 confirmed ??= new(previous, StringComparer.Ordinal);
-                confirmed[id] = prior with { RemoteRevision = observed.RemoteRevision, Length = length };
+                confirmed[id] = prior is null
+                    ? observed with { Metadata = CloudPlaceholderMetadata.CreateFileBuilder().WithAttributes(observed.Metadata.Attributes).Build() }
+                    : prior with { RemoteRevision = observed.RemoteRevision, Length = length };
             }
             if (confirmed is not null) previous = confirmed;
         }

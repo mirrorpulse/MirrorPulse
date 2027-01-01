@@ -2907,28 +2907,27 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 var snapshot = await fileSystem.GetFile(relative).InspectAsync(stop).ConfigureAwait(false);
                 if (snapshot.ItemId != item.ItemId) return MirrorPulsePollRevision.SnapshotItemChanged;
                 if (snapshot.LocalBinding is not { } binding) return MirrorPulsePollRevision.MissingBinding;
-                if (item.LocalFileId is { } reference)
-                {
-                    if (snapshot.LocalFileId != reference) return MirrorPulsePollRevision.BindingChanged;
-                }
-                else
-                {
-                    // Confirmation can leave the optional file reference unset. Require the
-                    // acknowledged upload for this exact volume, sync root and native object.
-                    if (catalog is null || string.IsNullOrEmpty(item.RemoteRevision)) return MirrorPulsePollRevision.MissingReceipt;
-                    var proof = await catalog.ReadAcknowledgedContentProofAsync(root.InstanceId, root.UniquenessKey,
-                        item.ItemId, item.RemoteRevision, new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber,
-                            binding.SyncRootFileId, binding.LocalFileId), stop).ConfigureAwait(false);
-                    if (proof is null || proof.AcceptedItemId != item.ItemId || proof.RemoteId != item.RemoteId ||
-                        proof.AcceptedRevision != item.RemoteRevision || proof.Length != length)
-                        return MirrorPulsePollRevision.MissingReceipt;
-                }
+                if (item.LocalFileId is { } reference && snapshot.LocalFileId != reference)
+                    return MirrorPulsePollRevision.BindingChanged;
                 if (!CloudPlaceholderIdentity.TryDecode(snapshot.PlaceholderIdentity.Span, out var native) ||
                     native.ItemId != item.ItemId || native.RemoteId != item.RemoteId || native.RemoteRevision != item.RemoteRevision)
                     return MirrorPulsePollRevision.IdentityChanged;
-                return snapshot.RemoteId == identity.RemoteId && snapshot.Length == length && !snapshot.IsTombstone &&
-                    MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, identity.RemoteRevision)
-                    ? MirrorPulsePollRevision.Confirmed : MirrorPulsePollRevision.ContentChanged;
+                if (snapshot.RemoteId != identity.RemoteId || snapshot.Length != length || snapshot.IsTombstone ||
+                    !MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, identity.RemoteRevision))
+                    return MirrorPulsePollRevision.ContentChanged;
+
+                // A native reference proves continuity, but only an acknowledged upload
+                // can explain an addition that was absent from the previous listing.
+                if (catalog is not null && !string.IsNullOrEmpty(item.RemoteRevision))
+                {
+                    var proof = await catalog.ReadAcknowledgedContentProofAsync(root.InstanceId, root.UniquenessKey,
+                        item.ItemId, item.RemoteRevision, new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber,
+                            binding.SyncRootFileId, binding.LocalFileId), stop).ConfigureAwait(false);
+                    if (proof is not null && proof.AcceptedItemId == item.ItemId && proof.RemoteId == item.RemoteId &&
+                        proof.AcceptedRevision == item.RemoteRevision && proof.Length == length)
+                        return MirrorPulsePollRevision.ConfirmedUpload;
+                }
+                return item.LocalFileId is null ? MirrorPulsePollRevision.MissingReceipt : MirrorPulsePollRevision.Confirmed;
             }, token);
 
         public ValueTask<IReadOnlySet<Guid>> ReadMaterializedRemoteItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken token) =>
