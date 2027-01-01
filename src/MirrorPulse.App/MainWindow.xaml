@@ -104,8 +104,13 @@
                 <TextBlock x:Name="ParentLabel" AutomationProperties.AutomationId="PageParent" Grid.Row="3"
                            Style="{StaticResource SupportingText}" Margin="24,16,24,0" Visibility="Collapsed" />
                 <Frame x:Name="RootFrame" Grid.Row="4" />
+                <StackPanel x:Name="Starting" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Margin="24" Spacing="12" IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite">
+                    <ProgressRing x:Name="StartupRing" IsActive="True" Width="36" Height="36"
+                                  AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Startup.Wait')}" TextWrapping="Wrap" TextAlignment="Center" />
+                </StackPanel>
             </Grid>
         </NavigationView>
-        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />
     </Grid>
 </Window>

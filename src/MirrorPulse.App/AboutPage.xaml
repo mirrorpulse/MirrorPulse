@@ -35,7 +35,7 @@
                                AutomationProperties.AutomationId="UpdateResult" />
                 </StackPanel>
             </Border>
-            <Button Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="QuickStart_Click"
+            <Button x:Name="QuickStartButton" Content="{x:Bind text:AppLanguage.Get('QuickStart.Title')}" Click="QuickStart_Click"
                     AutomationProperties.AutomationId="OpenQuickStart" />
             <Expander Header="{x:Bind text:AppLanguage.Get('Help.Title')}" AutomationProperties.AutomationId="SyncHelp"
                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">

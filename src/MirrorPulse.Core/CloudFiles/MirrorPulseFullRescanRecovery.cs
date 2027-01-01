@@ -23,6 +23,7 @@ public sealed class MirrorPulseFullRescanRecovery(MirrorPulseProductCatalog cata
         // Repeat discovery after restart, including a previous ack, because local files may
         // have changed. The mutation ledger prevents repeated remote side effects.
         MirrorPulseFullRescanResult result = await coordinator.HandleAsync(new(true), cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         await project(checkpoint.Generation, cancellationToken).ConfigureAwait(false);
         await catalog.CompleteFullRescanAsync(checkpoint.Generation, cancellationToken).ConfigureAwait(false);
         return result;

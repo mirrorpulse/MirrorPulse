@@ -26,6 +26,8 @@ public sealed partial class AboutPage : Page
         }
     }
 
+    internal void SetHostPending(bool pending) => QuickStartButton.IsEnabled = !pending;
+
     private void QuickStart_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(QuickStartPage));
 
     private void AutomaticChecks_Click(object sender, RoutedEventArgs args)

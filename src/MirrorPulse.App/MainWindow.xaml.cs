@@ -49,6 +49,12 @@ public sealed partial class MainWindow : Window
         Shell.ItemInvoked += (_, args) => OpenRoute(args.InvokedItemContainer);
         RootFrame.Navigated += (_, args) =>
         {
+            if (_starting)
+            {
+                Starting.Visibility = Visibility.Collapsed;
+                StartupRing.IsActive = false;
+                if (args.Content is AboutPage about) about.SetHostPending(true);
+            }
             if (args.Content is InstanceConfigurationPage && RootFrame.BackStack.LastOrDefault()?.SourcePageType == typeof(AdapterInstallPage))
                 RootFrame.BackStack.RemoveAt(RootFrame.BackStack.Count - 1);
             AppTitleBar.IsBackButtonEnabled = RootFrame.CanGoBack;
@@ -99,14 +105,21 @@ public sealed partial class MainWindow : Window
         _starting = true;
         _startupAttempt++;
         _waitingForHost = false;
-        Starting.Visibility = Visibility.Visible;
-        Starting.IsActive = true;
+        bool initial = RootFrame.Content is null;
+        Starting.Visibility = initial ? Visibility.Visible : Visibility.Collapsed;
+        StartupRing.IsActive = initial;
         try
         {
             if (!await SelectInitialDirectoryAsync())
             {
                 ((App)Application.Current).CloseAfterMaintenance();
                 return false;
+            }
+            if (initial && !_windowLifetime.IsCancellationRequested)
+            {
+                // The local pages can be used before the SDK and the deployment roots are ready.
+                HomeRoute.IsEnabled = ConflictRoute.IsEnabled = AdaptersRoute.IsEnabled = SettingsRoute.IsEnabled = false;
+                Shell.IsEnabled = true;
             }
             await AppControl.EnsureReadyAsync(_windowLifetime);
             var settings = await AppControl.Client.GetSettingsAsync(_windowLifetime);
@@ -132,7 +145,9 @@ public sealed partial class MainWindow : Window
             _starting = false;
             if (!_windowLifetime.IsCancellationRequested)
             {
-                Starting.IsActive = false;
+                StartupRing.IsActive = false;
+                HomeRoute.IsEnabled = ConflictRoute.IsEnabled = AdaptersRoute.IsEnabled = SettingsRoute.IsEnabled = true;
+                if (RootFrame.Content is AboutPage about) about.SetHostPending(false);
                 Starting.Visibility = Visibility.Collapsed;
                 Shell.IsEnabled = true;
             }
@@ -226,7 +241,10 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
     }
 
-    internal void NavigateHome() => RootFrame.Navigate(typeof(MainPage));
+    internal void NavigateHome()
+    {
+        if (RootFrame.Content is null) RootFrame.Navigate(typeof(MainPage));
+    }
 
     internal void ApplyTheme(string theme)
     {
@@ -269,6 +287,7 @@ public sealed partial class MainWindow : Window
 
     private void OpenRoute(NavigationViewItemBase item)
     {
+        if (!item.IsEnabled) return;
         Type page = item == ConflictRoute ? typeof(NotificationsPage) :
             item == MarketRoute ? typeof(MarketPage) :
             item == AdaptersRoute ? typeof(InstalledAdaptersPage) :

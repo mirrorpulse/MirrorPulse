@@ -36,9 +36,8 @@ public static class ControlMessageText
             MirrorPulseControlErrorCodes.UpdateConfigurationRejected => "Error.UpdateConfigurationRejected",
             MirrorPulseControlErrorCodes.StaleAdapterConfiguration => "Error.Stale",
             MirrorPulseControlErrorCodes.ProtectedRootRenameRequired => "Error.ProtectedRename",
-            MirrorPulseControlErrorCodes.HostUnavailable => "Error.HostUnavailable",
-            MirrorPulseControlErrorCodes.HostExecutableNotFound or MirrorPulseControlErrorCodes.HostPathUntrusted
-                or MirrorPulseControlErrorCodes.HostStartFailed => "Error.HostInstall",
+            MirrorPulseControlErrorCodes.HostUnavailable or MirrorPulseControlErrorCodes.HostStartFailed => "Error.HostUnavailable",
+            MirrorPulseControlErrorCodes.HostExecutableNotFound or MirrorPulseControlErrorCodes.HostPathUntrusted => "Error.HostInstall",
             MirrorPulseControlErrorCodes.RequestTimeout or MirrorPulseControlErrorCodes.HostStartTimeout => "Error.Timeout",
             MirrorPulseControlErrorCodes.OperationCancelled => "Error.Cancelled",
             MirrorPulseControlErrorCodes.HostBusy or MirrorPulseControlErrorCodes.ConflictChoiceBusy => "Error.Busy",

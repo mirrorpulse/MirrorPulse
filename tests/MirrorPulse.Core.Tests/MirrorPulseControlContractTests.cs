@@ -17,6 +17,19 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseControlContractTests
 {
     [TestMethod]
+    public void StartupExitDoesNotDiagnoseMissingInstallationWithoutEvidence()
+    {
+        foreach (string locale in new[] { "ar-SA", "en-US", "es-ES", "fr-FR", "ru-RU", "zh-CN" })
+        {
+            var text = MirrorPulse.Core.Localization.ProductText.Select(locale, []);
+            Assert.AreEqual(text.Get("Error.HostUnavailable"), ControlMessageText.Describe(MirrorPulseControlErrorCodes.HostStartFailed, text));
+            Assert.AreNotEqual(ControlMessageText.Describe(MirrorPulseControlErrorCodes.HostExecutableNotFound, text),
+                ControlMessageText.Describe(MirrorPulseControlErrorCodes.HostStartFailed, text));
+            Assert.IsFalse(ControlMessageText.CanRecoverOnHostReady(MirrorPulseControlErrorCodes.HostStartFailed));
+        }
+    }
+
+    [TestMethod]
     public void ConflictHistoryLocalizesRequestAndOperationStatesInEveryLanguage()
     {
         foreach (string locale in new[] { "ar-SA", "en-US", "es-ES", "fr-FR", "ru-RU", "zh-CN" })
