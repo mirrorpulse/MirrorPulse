@@ -22,6 +22,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
     MirrorPulseNamespaceExecutionSession? namespaceExecution = null,
     MirrorPulseNamespaceWorkAdmission? namespaceWork = null)
 {
+    internal Action<string>? PinnedFileObserved { get; init; }
     internal Action<CloudFile, CloudItemSnapshot>? ResidentFileObserved { get; init; }
 
     private readonly MirrorPulseNamespaceObservationReview? _review = namespaceExecution is not null && namespaceActor is not null
@@ -239,6 +240,11 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             }
             if (pending is null && observation.Snapshot.SynchronizationState == CloudSynchronizationState.InSync)
             {
+                if (newFile is null && _review is not null && observation.Item is CloudFile pinned &&
+                    prior is { RemoteRevision.Length: > 0 } && prior.ItemId == observation.Snapshot.ItemId &&
+                    observation.Snapshot is { IsPlaceholder: true, PinState: CloudPinState.Pinned, ModifiedDataSize: 0 } &&
+                    observation.Snapshot.ContentAvailability != CloudContentAvailability.FullyAvailable)
+                    PinnedFileObserved?.Invoke(pinned.RelativePath);
                 // A fully downloaded file may outlive the Host that served it.
                 // Never infer residency from a path or a pin bit alone.
                 if (newFile is null && _review is not null && observation.Item is CloudFile resident &&

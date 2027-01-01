@@ -62,10 +62,12 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 await using var work = new MirrorPulseNamespaceWorkAdmission([root.RootId]);
                 var transport = new MirrorPulseNormalUserWorkerTransport(execution, worker, worker, worker, worker, worker);
                 var provider = new MirrorPulseDemandProvider(router, transport, namespaceWork: work, catalog: catalog);
+                CloudFileSystem? owner = null;
                 var factory = new CfSharpMirrorPulseCloudRuntimeFactory(provider: provider, uploads: transport, stats: transport,
                     mutations: transport, router: router, catalog: catalog, mayDispatch: worker.IsConnected, scheduler: scheduler,
                     namespaceExecution: execution, namespaceActor: actor, namespaceWork: work, initializeNamespaceOnStart: true)
                 {
+                    TransferJournalOwnerReady = (fs, _) => owner = fs,
                     StateStoreDecorator = factory => session = (MirrorPulseCfSharpStateSession)factory
                 };
                 await using var runtime = factory.Create(paths);
@@ -93,6 +95,59 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 }
                 await VerifyAsync("edited");
                 Assert.AreEqual("edited", File.ReadAllText(Path.Combine(docs, file)));
+                if (pass == 1 && mandatoryScan)
+                {
+                    Assert.IsNotNull(owner);
+                    await VerifyShellBatchAsync(owner);
+                }
+            }
+
+            async Task VerifyShellBatchAsync(CloudFileSystem owner)
+            {
+                // More than two dispatch batches, split across three directory depths.
+                // The only native action is a pin change. Never read online content to
+                // make a stuck hydration succeed.
+                string[] folders = ["", "旅行/", "旅行/été/"];
+                var names = Enumerable.Range(0, 18).Select(i => folders[i % folders.Length] + $"doc-{i}.bin").ToArray();
+                foreach (string name in names)
+                    await File.WriteAllTextAsync(Path.Combine(docs, name), name, token);
+                for (int i = 0; i < 120 && names.Any(n => !File.Exists(Path.Combine(backend, n))); i++)
+                    await Task.Delay(500, token);
+                await VerifyAsync("edited");
+                foreach (string name in names)
+                    Assert.AreEqual(name, File.ReadAllText(Path.Combine(backend, name)));
+
+                foreach (bool pin in new[] { false, true, false })
+                {
+                    foreach (string name in names)
+                        await owner.GetFile("Docs/" + name).SetPinStateAsync(
+                            pin ? CloudPinTarget.Pinned : CloudPinTarget.Unpinned, token);
+                    var pending = names.ToHashSet();
+                    for (int attempt = 0; attempt < 90 && pending.Count > 0; attempt++)
+                    {
+                        await Task.Delay(500, token);
+                        foreach (string name in pending.ToArray())
+                        {
+                            var snapshot = await owner.GetFile("Docs/" + name).InspectAsync(token);
+                            if (snapshot.SynchronizationState == CloudSynchronizationState.InSync &&
+                                snapshot.PinState == (pin ? CloudPinState.Pinned : CloudPinState.Unpinned) &&
+                                snapshot.ContentAvailability == (pin ? CloudContentAvailability.FullyAvailable : CloudContentAvailability.OnlineOnly))
+                                pending.Remove(name);
+                        }
+                    }
+                    foreach (string name in pending)
+                    {
+                        var snapshot = await owner.GetFile("Docs/" + name).InspectAsync(token);
+                        TestContext.WriteLine($"{name}: {snapshot.PinState} {snapshot.ContentAvailability} {snapshot.SynchronizationState}");
+                    }
+                    Assert.AreEqual(0, pending.Count, $"Unsettled pin={pin}: {string.Join(", ", pending)}");
+                    await VerifyAsync("edited");
+                    foreach (string name in names)
+                    {
+                        Assert.AreEqual(name, File.ReadAllText(Path.Combine(backend, name)));
+                        if (pin) Assert.AreEqual(name, File.ReadAllText(Path.Combine(docs, name)));
+                    }
+                }
             }
 
             async Task VerifyAsync(string expected)

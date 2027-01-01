@@ -1642,7 +1642,11 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
-        public async ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken)
+        public ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken) =>
+            ChangeAvailabilityCoreAsync(relativePath, pin, beginCommit, false, cancellationToken);
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        private async ValueTask ChangeAvailabilityCoreAsync(string relativePath, bool pin, Action beginCommit, bool shell, CancellationToken cancellationToken)
         {
             if (router is null || catalog is null || _namespaceExecution is null || _namespaceActor is null ||
                 mayDispatch is null || namespaceWork is null)
@@ -1654,7 +1658,7 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             var service = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch);
             // Hydration calls back into the Worker. Never reserve its instance scheduler while waiting for data.
             ValueTask<bool> Apply(CancellationToken token) =>
-                service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token);
+                service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token, shell);
             try
             {
                 if (pin) await WithCurrentLibraryAsync(Apply, cancellationToken).ConfigureAwait(false);
@@ -2370,7 +2374,12 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                     syncRootPath, dataRootPath, mayDispatch!, completion, conflicts, notifications, mutations,
                     uploads as IMirrorPulseWorkerRangeTransport, uploads as IMirrorPulseWorkerDirectoryPageSource, fileSystem, _scheduler,
                     _namespaceActor, _namespaceExecution, namespaceWork, _conflictActions, _retiredSourceObservations, _rootLabelJournalRecovery, rootAdmission)
-                { HydrationSource = provider as MirrorPulseDemandProvider };
+                {
+                    HydrationSource = provider as MirrorPulseDemandProvider,
+                    ShellAvailability = (path, pin, stop) => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)
+                        ? ChangeAvailabilityCoreAsync(path, pin, static () => { }, true, stop)
+                        : ValueTask.CompletedTask
+                };
                 if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) && initializeNamespaceOnStart &&
                     namespaceWork is not null && _namespaceExecution is not null && _namespaceActor is not null && _permissions is not null)
                     _uploadPump.UseClosedDirectoryMoveRecovery(RecoverClosedJournalDirectoryMoveAsync);

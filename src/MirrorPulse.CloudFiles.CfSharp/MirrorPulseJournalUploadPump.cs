@@ -126,6 +126,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             {
                 // The hint is consumed after rescan releases its scheduler and
                 // root leases. Recheck current ownership before changing a pin.
+                PinnedFileObserved = QueueAvailabilityCheck,
                 ResidentFileObserved = (file, snapshot) => HydrationSource?.Hydrations.Writer.TryWrite(
                     new(file.FullPath, snapshot.PlaceholderIdentity.ToArray()))
             };
@@ -182,6 +183,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             await _feed.StartAsync(cancellationToken).ConfigureAwait(false);
             _ownsFeed = true;
         }
+        if (ShellAvailability is not null) _source.MetadataObserved = QueueAvailabilityCheck;
         _loop = Task.Run(() => RunAsync(_shutdown.Token), CancellationToken.None);
     }
 
@@ -195,7 +197,10 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 try
                 {
                     if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+                    {
                         await RefreshHydratedFilesAsync(cancellationToken).ConfigureAwait(false);
+                        await RefreshShellAvailabilityAsync(cancellationToken).ConfigureAwait(false);
+                    }
                     dispatched = await _runner.RunCycleAsync(ReadPendingAsync,
                         DispatchAsync, ReportFailureAsync, cancellationToken).ConfigureAwait(false);
                     _cycleFailure = null;
@@ -781,6 +786,11 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             await _loop.ConfigureAwait(false);
         }
 
+        if (_availabilityWork is not null)
+        {
+            try { await _availabilityWork.ConfigureAwait(false); }
+            catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
+        }
         if (_ownsFeed) await _feed.DisposeAsync().ConfigureAwait(false);
         if (_ownsScheduler) await _scheduler.DisposeAsync().ConfigureAwait(false);
         _wake.Dispose();

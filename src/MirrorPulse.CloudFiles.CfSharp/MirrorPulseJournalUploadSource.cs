@@ -37,6 +37,8 @@ public sealed record MirrorPulseJournalUploadBatch(
 [SupportedOSPlatform("windows10.0.16299")]
 public sealed class MirrorPulseJournalUploadSource
 {
+    internal Action<string>? MetadataObserved { get; set; }
+
     private readonly CloudLocalChangeFeed _feed;
     private readonly MirrorPulseJournalWindowReader<CloudLocalChangeScan> _windowReader;
     private readonly int _planningBudget;
@@ -213,6 +215,7 @@ public sealed class MirrorPulseJournalUploadSource
             await _catalog.SaveUnsupportedMetadataAsync(group, token).ConfigureAwait(false);
             await _feed.AcknowledgeAsync(group.Select(row =>
                 new CloudLocalChangeAcknowledgement(row.OperationId, null)), token).ConfigureAwait(false);
+            foreach (var row in group) MetadataObserved?.Invoke(row.RelativePath);
             return true;
         }
     }
@@ -232,6 +235,7 @@ public sealed class MirrorPulseJournalUploadSource
             // Each original is settled only after its durable unsupported result,
             // under the same namespace admission. This grants no remote metadata acceptance.
             await _feed.AcknowledgeAsync([new CloudLocalChangeAcknowledgement(blocked.OperationId, null)], token).ConfigureAwait(false);
+            MetadataObserved?.Invoke(blocked.RelativePath);
         }
         return true;
     }
