@@ -134,7 +134,7 @@ public sealed partial class MirrorPulseProductCatalog
             {
                 // Never recreate history or ownership indexes. These read projections
                 // and previously lazy tables can be absent in a supported installation.
-                if (name is not ("ix_remote_conflicts_page" or "ix_upload_conflicts_page" or
+                if (name is not ("ix_remote_conflicts_page" or "ix_upload_conflicts_page" or "ix_content_acceptance_item" or
                     "namespace_transfer_pending_source_root" or "namespace_transfer_pending_target_root" or
                     "root_label_journal_pending_payload_root" or "blocked_local_order" or
                     "pending_installation_cleanup" or "edition_adapter_receipts") &&

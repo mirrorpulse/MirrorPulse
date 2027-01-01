@@ -119,6 +119,37 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task UploadProofLookupIsIndexedAfterUpgradeOrProjectionRepair(bool upgrade)
+    {
+        using var fixture = new Fixture();
+        var paths = fixture.Paths("proof-index");
+        await using (var first = await MirrorPulseProductCatalog.OpenForHostAsync(paths)) { }
+        var expected = await ReadSchemaAsync(paths);
+        await using (var writer = Connection(paths))
+        {
+            await writer.OpenAsync();
+            await using var query = writer.CreateCommand();
+            query.CommandText = "DROP INDEX ix_content_acceptance_item;" + (upgrade ? " PRAGMA user_version=126;" : "");
+            await query.ExecuteNonQueryAsync();
+        }
+        await using var reopened = await MirrorPulseProductCatalog.OpenForHostAsync(paths);
+        CollectionAssert.AreEqual(expected.Definitions, (await ReadSchemaAsync(paths)).Definitions);
+        await using var reader = Connection(paths);
+        await reader.OpenAsync();
+        await using var plan = reader.CreateCommand();
+        plan.CommandText = """
+            EXPLAIN QUERY PLAN SELECT operation_id FROM content_acceptance_proofs
+            WHERE json_extract(CAST(payload AS TEXT),'$.AcceptedItemId')=$item;
+            """;
+        plan.Parameters.AddWithValue("$item", Guid.NewGuid().ToString("D"));
+        await using var rows = await plan.ExecuteReaderAsync();
+        Assert.IsTrue(await rows.ReadAsync());
+        StringAssert.Contains(rows.GetString(3), "ix_content_acceptance_item");
+    }
+
+    [TestMethod]
     public async Task HostRepairsOnlyDerivedPageIndexAndRetainsExclusiveOwnership()
     {
         using var fixture = new Fixture();
@@ -529,7 +560,7 @@ public sealed class MirrorPulseCatalogFreshSchemaTests
 
     private sealed class Fixture : IDisposable
     {
-        private readonly string _directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-catalog-fresh-" + Guid.NewGuid().ToString("N"));
+        private readonly string _directory = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-catalog-fresh-" + Guid.NewGuid().ToString("N"));
         internal MirrorPulseStoragePaths Paths(string name) => new(Path.Combine(_directory, name, "sync-unused"), Path.Combine(_directory, name, "private"));
         public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true); }
     }

@@ -42,7 +42,7 @@ public sealed record MirrorPulseInstanceRuntimeState(
 /// </summary>
 public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
 {
-    public const long CurrentSchemaVersion = 126;
+    public const long CurrentSchemaVersion = 127;
     private readonly FileStream _owner;
     private readonly SqliteConnection _connection;
     private readonly MirrorPulseEdition _edition;
@@ -637,6 +637,21 @@ public sealed partial class MirrorPulseProductCatalog : IAsyncDisposable
                 version.Transaction = migration;
                 version.CommandText = "PRAGMA user_version=126;";
                 await version.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                migration.Commit();
+            }
+            if (currentVersion < 127)
+            {
+                // Only narrow the proof search. The original query still checks the
+                // revision, root, acknowledged mutation and exact local binding.
+                using var migration = connection.BeginTransaction();
+                await using var lookup = connection.CreateCommand();
+                lookup.Transaction = migration;
+                lookup.CommandText = """
+                    CREATE INDEX IF NOT EXISTS ix_content_acceptance_item
+                        ON content_acceptance_proofs(json_extract(CAST(payload AS TEXT),'$.AcceptedItemId'));
+                    PRAGMA user_version=127;
+                    """;
+                await lookup.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 migration.Commit();
             }
             openObservation.Mark(MirrorPulseCatalogOpenPhase.RecoverySchemaPrepared);
