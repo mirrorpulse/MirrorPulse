@@ -144,12 +144,31 @@ public sealed partial class MirrorPulseJournalUploadPump
             }
             await tx.RollbackAsync(token).ConfigureAwait(false);
         }
-        // Close later generations first. An earlier notification may reference the
+        // Publish the original first when it still owns its native file reference.
+        // Creating the successor first can otherwise change the projection at the old name.
+        string? originalFirst = null;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) && final.Count == 2 &&
+            OriginalBeforeReuse(rows) is { ItemId: { } movedId } moved)
+        {
+            var target = _fileSystem!.GetFile(Relative(Key(moved.RelativePath)));
+            var snapshot = await target.InspectAsync(token).ConfigureAwait(false);
+            if (snapshot is { Exists: true, IsPlaceholder: false, LocalBinding: { } binding })
+            {
+                await using var read = await _state.OpenStore.BeginTransactionAsync(token).ConfigureAwait(false);
+                var local = await read.Items.GetByItemIdAsync(movedId, token).ConfigureAwait(false);
+                if (local is not null && MirrorPulseNamespaceCreationCoordinator.MatchesLocalCreation(local,
+                    target.RelativePath, MirrorPulseNamespaceBirthIdentityProjection.FileReference(binding.LocalFileId), movedId))
+                    originalFirst = Key(moved.RelativePath);
+                await read.RollbackAsync(token).ConfigureAwait(false);
+            }
+        }
+        // Otherwise close later generations first. An earlier notification may reference the
         // successor's native file even when that successor was also renamed.
         var movedAt = rows.Where(row => row.Kind == MirrorPulseWorkerChangeKind.Move)
             .GroupBy(row => Key(row.RelativePath), comparer)
             .ToDictionary(group => group.Key, group => group.Last().Sequence, comparer);
-        foreach (var name in names.OrderBy(final.Contains).ThenByDescending(name => movedAt.GetValueOrDefault(name, long.MaxValue)))
+        foreach (var name in names.OrderBy(final.Contains).ThenByDescending(name => comparer.Equals(name, originalFirst))
+            .ThenByDescending(name => movedAt.GetValueOrDefault(name, long.MaxValue)))
         {
             var file = _fileSystem!.GetFile(Relative(name));
             var current = await file.InspectAsync(token).ConfigureAwait(false);
@@ -188,6 +207,36 @@ public sealed partial class MirrorPulseJournalUploadPump
             if (!MirrorPulseJournalContentPolicy.IsAcceptedObservation(current, root, remote)) return false;
         }
         return await SettleObservedGroupAsync(rows, token, names.Where(name => !final.Contains(name))).ConfigureAwait(false);
+    }
+
+    // Scheduling only. The two files must each pass independent native discovery,
+    // conditional upload and observation checks before the group can be acknowledged.
+    internal static MirrorPulseWorkerChangeCommand? OriginalBeforeReuse(IReadOnlyList<MirrorPulseWorkerChangeCommand> rows)
+    {
+        if (rows.Count < 3 || rows[0] is not { Kind: MirrorPulseWorkerChangeKind.Create, ItemId: { } id } first ||
+            id == Guid.Empty) return null;
+        MirrorPulseWorkerChangeCommand? move = null;
+        bool reused = false;
+        long previous = 0;
+        foreach (var row in rows)
+        {
+            if (row.Sequence <= previous || row.IsDirectory || row.InstanceId != first.InstanceId ||
+                row.RootKey != first.RootKey || row.PreviousInstanceId is not null ||
+                row.PreviousRootKey is { } key && key != first.RootKey) return null;
+            previous = row.Sequence;
+            if (ReferenceEquals(first, row)) continue;
+            if (row.Kind == MirrorPulseWorkerChangeKind.Move && move is null && row.ItemId == id &&
+                row.PreviousRelativePath == first.RelativePath &&
+                !string.Equals(row.RelativePath, first.RelativePath, StringComparison.OrdinalIgnoreCase))
+                move = row;
+            else if (row.Kind == MirrorPulseWorkerChangeKind.Create && move is not null && !reused &&
+                row.RelativePath == first.RelativePath && row.ItemId != id && row.PreviousRelativePath is null)
+                reused = true;
+            else if (row.Kind != MirrorPulseWorkerChangeKind.ContentUpdate || row.ItemId != id ||
+                row.PreviousRelativePath is not null || row.RelativePath != (move ?? first).RelativePath)
+                return null;
+        }
+        return reused ? move : null;
     }
 
     // Create can be delivered after the name has already been reused. In that case its

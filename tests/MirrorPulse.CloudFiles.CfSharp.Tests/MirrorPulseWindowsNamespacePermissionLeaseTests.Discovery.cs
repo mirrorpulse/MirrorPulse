@@ -13,6 +13,36 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
 {
     [TestMethod]
+    public void OriginalBeforeReuseRequiresOneOrderedSameRootRenameAndDistinctSuccessor()
+    {
+        var create = new MirrorPulseWorkerChangeCommand(Guid.NewGuid(), 1, new(Guid.NewGuid()), "root",
+            MirrorPulseWorkerChangeKind.Create, "draft", null, null, false, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var move = create with
+        {
+            OperationId = Guid.NewGuid(),
+            Sequence = 3,
+            Kind = MirrorPulseWorkerChangeKind.Move,
+            PreviousRelativePath = "draft",
+            RelativePath = "final"
+        };
+        var write = create with
+        {
+            OperationId = Guid.NewGuid(),
+            Sequence = 5,
+            Kind = MirrorPulseWorkerChangeKind.ContentUpdate,
+            RelativePath = "final"
+        };
+        var reuse = create with { OperationId = Guid.NewGuid(), Sequence = 9, ItemId = null };
+        Assert.AreEqual(move, MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move, write, reuse]));
+        Assert.AreEqual(move, MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move, reuse with { ItemId = Guid.NewGuid() }]));
+        Assert.IsNull(MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move, reuse with { ItemId = create.ItemId }]));
+        Assert.IsNull(MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move, write with { ItemId = null }, reuse]));
+        Assert.IsNull(MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move with { RootKey = "other" }, reuse]));
+        Assert.IsNull(MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move, reuse with { Sequence = 2 }]));
+        Assert.IsNull(MirrorPulseJournalUploadPump.OriginalBeforeReuse([create, move, write with { Kind = MirrorPulseWorkerChangeKind.Delete }, reuse]));
+    }
+
+    [TestMethod]
     public void EditorCanOmitOnlyTheAutomaticInheritanceCompletionFlag()
     {
         const string inherited = "D:AI(A;ID;FA;;;SY)(A;ID;FR;;;BU)";
@@ -105,7 +135,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         {
                             await Task.Delay(200, deadline.Token);
                             if (TestUploads() == count &&
-                                (await target.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync)
+                                (await target.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
+                                (scenario != "reuse" ||
+                                    (await original.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
+                                    (await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token)).Count == 0))
                                 break;
                         }
                         if (TestUploads() != count)
@@ -122,7 +155,20 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         Assert.AreEqual(count, TestUploads());
                         Assert.AreEqual(CloudSynchronizationState.InSync, (await target.InspectAsync(deadline.Token)).SynchronizationState);
                         CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));
-                        if (scenario == "reuse") Assert.AreEqual(0L, new FileInfo(remote.PathFor(root.InstanceId, "新建 文本文档.txt")).Length);
+                        if (scenario == "reuse")
+                        {
+                            Assert.AreEqual(0L, new FileInfo(remote.PathFor(root.InstanceId, "新建 文本文档.txt")).Length);
+                            var moved = await target.InspectAsync(deadline.Token);
+                            var successor = await original.InspectAsync(deadline.Token);
+                            Assert.IsNotNull(moved.ItemId);
+                            Assert.IsNotNull(successor.ItemId);
+                            Assert.AreNotEqual(moved.ItemId, successor.ItemId);
+                            Assert.IsNotNull(moved.LocalBinding);
+                            Assert.IsNotNull(successor.LocalBinding);
+                            Assert.AreNotEqual(moved.LocalBinding, successor.LocalBinding);
+                            Assert.IsEmpty(await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token));
+                            Assert.AreEqual(CloudSynchronizationState.InSync, successor.SynchronizationState);
+                        }
                         continue;
                     }
                     var file = fileSystem.GetFile("Docs/explorer.bin");

@@ -9,10 +9,16 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class MirrorPulseFullRescanRecoveryTests
 {
+    private static string CreateTestRoot()
+    {
+        var workspace = Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath();
+        return Directory.CreateDirectory(Path.Combine(workspace, "MirrorPulse-tests", Guid.NewGuid().ToString("N"))).FullName;
+    }
+
     [TestMethod]
     public async Task RepeatedShutdownAfterAcknowledgementRediscoversChangesBeforeProjection()
     {
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));
+        string root = CreateTestRoot();
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
         Guid? generation = null;
         var discoveries = new List<string>();
@@ -78,7 +84,7 @@ public sealed class MirrorPulseFullRescanRecoveryTests
     [DataRow(true)]
     public async Task InterruptedDiscoveryKeepsGenerationAndDeferredRootsAcrossRestart(bool cancelled)
     {
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));
+        string root = CreateTestRoot();
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
         RootId offline = new(Guid.NewGuid());
         Guid generation;
@@ -119,7 +125,7 @@ public sealed class MirrorPulseFullRescanRecoveryTests
     [TestMethod]
     public async Task AckProjectionGapReplaysDiscoveryWithoutRepeatingRemoteWrite()
     {
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));
+        string root = CreateTestRoot();
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
         MirrorPulseMutationIntent intent = MirrorPulseMutationExecutorTests.Intent() with { Origin = MirrorPulseMutationOrigin.Rescan };
         int mutations = 0;
