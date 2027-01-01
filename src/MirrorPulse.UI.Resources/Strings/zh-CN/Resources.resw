@@ -1711,6 +1711,7 @@
   <data name="Conflict.NoMatches" xml:space="preserve"><value>本页没有匹配的冲突</value></data>
   <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>不支持此项元数据变更</value></data>
   <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>未登记文件已移出，远端未删除</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>版本冲突。无法确认替换后的文件身份，已暂停覆盖。请先将本地副本另存到同步目录外，再与远端版本比较。</value></data>
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>需要核对本地项目身份</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>已是最新</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>偏好设置已保存。</value></data>

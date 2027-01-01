@@ -14,6 +14,30 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task ReplacementConflictUpgradesExistingReviewWithoutGrantingTransientCleanup()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Docs/report.doc",
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, DateTimeOffset.UtcNow);
+        var conflict = review with { Reason = MirrorPulseLocalOperationBlockReason.LocalReplacementConflict,
+            ObservedAt = review.ObservedAt.AddSeconds(1) };
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        await catalog.SaveBlockedLocalOperationAsync(conflict);
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(conflict, default));
+        await catalog.ClearBlockedLocalOperationAsync(review.OperationId);
+        Assert.IsFalse(await catalog.CompleteVerifiedReplacementAsync(review, default));
+        Assert.IsFalse(await catalog.CompleteVerifiedReplacementAsync(conflict with { ObservedAt = review.ObservedAt }, default));
+        Assert.AreEqual(conflict, (await catalog.ReadBlockedPageAsync(10, null, default, actionableOnly: true)).Items.Single());
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+        Assert.IsTrue((await catalog.ReadReplacementReviewIdsAsync(default)).Contains(conflict.OperationId));
+        Assert.IsTrue(await catalog.CompleteVerifiedReplacementAsync(conflict, default));
+        Assert.IsEmpty(await catalog.ReadReplacementReviewIdsAsync(default));
+    }
+
+    [TestMethod]
     public async Task PathReviewCompletionPreservesNewerEvidenceOtherInstancesAndDeletionDecisions()
     {
         await using var fixture = await Fixture.OpenAsync();
@@ -51,7 +75,7 @@ public sealed class MirrorPulseConflictPageTests
         await fixture.SaveAsync(original);
         var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
         if (action == MirrorPulseConflictAction.KeepBoth)
-            request = request with { Side = MirrorPulseConflictPreservedSide.Local, Destination = Path.Combine(Path.GetTempPath(), "copy.bin") };
+            request = request with { Side = MirrorPulseConflictPreservedSide.Local, Destination = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "copy.bin") };
         var snapshot = MirrorPulseProductCatalog.ConflictSnapshot(original);
         var first = await fixture.Catalog.EnqueueObservedConflictAsync(request, snapshot);
         await fixture.Catalog.DisposeAsync();
@@ -335,7 +359,7 @@ public sealed class MirrorPulseConflictPageTests
         var original = Record(1, DateTimeOffset.UtcNow, false);
         await fixture.SaveAsync(original);
         var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.KeepBoth,
-            MirrorPulseConflictPreservedSide.Local, Path.Combine(Path.GetTempPath(), "archive.bin"));
+            MirrorPulseConflictPreservedSide.Local, Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "archive.bin"));
         await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
         {
             Assert.AreEqual(request, intent.Request);
@@ -698,7 +722,7 @@ public sealed class MirrorPulseConflictPageTests
         internal MirrorPulseProductCatalog Catalog { get; } = catalog;
         internal static async Task<Fixture> OpenAsync()
         {
-            string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-conflict-page-" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-conflict-page-" + Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
             return new(root, paths, await MirrorPulseProductCatalog.OpenAsync(paths));
         }
@@ -707,7 +731,7 @@ public sealed class MirrorPulseConflictPageTests
         public async ValueTask DisposeAsync()
         {
             await Catalog.DisposeAsync();
-            string prefix = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar + "MirrorPulse-conflict-page-";
+            string prefix = Path.GetFullPath(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar + "MirrorPulse-conflict-page-";
             if (!Path.GetFullPath(root).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Owned fixture escaped its temporary parent.");
             Directory.Delete(root, recursive: true);
         }

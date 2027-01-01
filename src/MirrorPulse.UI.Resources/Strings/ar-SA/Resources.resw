@@ -1711,6 +1711,7 @@
   <data name="Conflict.NoMatches" xml:space="preserve"><value>لا توجد نتائج مطابقة في هذه الصفحة</value></data>
   <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>هذا التغيير في البيانات الوصفية غير مدعوم</value></data>
   <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>أُزيل الملف غير المسجل محليًا فقط</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>تعارض في الإصدارات. تعذّر التحقق من هوية الملف البديل، فتوقفت الكتابة فوق الملف. احفظ نسخة خارج مجلد المزامنة وقارنها بالإصدار البعيد.</value></data>
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>يجب التحقق من هوية هذا العنصر المحلي</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>محدّث</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>تم حفظ التفضيلات.</value></data>

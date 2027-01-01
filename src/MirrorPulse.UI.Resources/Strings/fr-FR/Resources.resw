@@ -1711,6 +1711,7 @@
   <data name="Conflict.NoMatches" xml:space="preserve"><value>Aucun résultat sur cette page</value></data>
   <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Cette modification des métadonnées n’est pas prise en charge</value></data>
   <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Fichier non enregistré retiré localement uniquement</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>Conflit de versions. Impossible de vérifier le fichier de remplacement. Écrasement suspendu. Enregistrez une copie hors du dossier synchronisé et comparez-la à la version distante.</value></data>
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Vérifiez l’identité de cet élément local</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>À jour</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>Préférences enregistrées.</value></data>

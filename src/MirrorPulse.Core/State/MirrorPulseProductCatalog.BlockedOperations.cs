@@ -9,6 +9,7 @@ public enum MirrorPulseLocalOperationBlockReason
     UnsupportedDirectoryCreate, UnsupportedMetadataChange, UnsupportedChangeKind, RequestIdentityMismatch,
     IncompleteLocalContent, UnsupportedRescanDirectoryDeletion,
     MissingUploadBinding, UnsupportedDurableDirectoryMove, LocalDeletionReviewRequired, NamespaceIdentityReviewRequired, UnregisteredFileRemoved,
+    LocalReplacementConflict,
 }
 
 public sealed record MirrorPulseBlockedLocalOperation(Guid OperationId, InstanceId? InstanceId,
@@ -87,10 +88,13 @@ public sealed partial class MirrorPulseProductCatalog
             VALUES ($operation, $instance, $path, $reason, $observed)
             ON CONFLICT(operation_id) DO UPDATE SET instance_id=excluded.instance_id,
                 relative_path=excluded.relative_path, reason=excluded.reason,
-                observed_utc=CASE WHEN excluded.reason=$identity
+                observed_utc=CASE WHEN excluded.reason IN ($identity, $replacement)
                     THEN MAX(blocked_local_operations.observed_utc, excluded.observed_utc)
                     ELSE blocked_local_operations.observed_utc END
-            WHERE blocked_local_operations.reason NOT IN ($review, $removed);
+            WHERE blocked_local_operations.reason NOT IN ($review, $removed)
+                AND (blocked_local_operations.reason <> $replacement OR
+                    (excluded.reason=$replacement AND excluded.instance_id=blocked_local_operations.instance_id
+                     AND excluded.relative_path=blocked_local_operations.relative_path));
             """;
         command.Parameters.AddWithValue("$operation", operation.OperationId.ToString("D"));
         command.Parameters.AddWithValue("$instance", (object?)operation.InstanceId?.ToString() ?? DBNull.Value);
@@ -98,6 +102,7 @@ public sealed partial class MirrorPulseProductCatalog
         command.Parameters.AddWithValue("$reason", (int)operation.Reason);
         command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
         command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
+        command.Parameters.AddWithValue("$replacement", (int)MirrorPulseLocalOperationBlockReason.LocalReplacementConflict);
         command.Parameters.AddWithValue("$identity", (int)MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
         command.Parameters.AddWithValue("$observed", operation.ObservedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -191,11 +196,35 @@ public sealed partial class MirrorPulseProductCatalog
         finally { _gate.Release(); }
     }
 
+    internal async Task<HashSet<Guid>> ReadReplacementReviewIdsAsync(CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var query = _connection.CreateCommand();
+            query.CommandText = "SELECT operation_id FROM blocked_local_operations WHERE reason=$reason;";
+            query.Parameters.AddWithValue("$reason", (int)MirrorPulseLocalOperationBlockReason.LocalReplacementConflict);
+            var ids = new HashSet<Guid>();
+            await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+            while (await reader.ReadAsync(token).ConfigureAwait(false)) ids.Add(Guid.Parse(reader.GetString(0)));
+            return ids;
+        }
+        finally { _gate.Release(); }
+    }
+
+    internal Task<bool> CompleteVerifiedReplacementAsync(MirrorPulseBlockedLocalOperation review, CancellationToken token) =>
+        DeletePathReviewAsync(review, MirrorPulseLocalOperationBlockReason.LocalReplacementConflict, token);
+
     // A rescan uses a stable path key, not the change feed operation ID.
     // Never erase another instance, a later review or an independent deletion decision.
-    internal async Task<bool> CompletePathReviewAsync(MirrorPulseBlockedLocalOperation review, CancellationToken token)
+    internal Task<bool> CompletePathReviewAsync(MirrorPulseBlockedLocalOperation review, CancellationToken token) =>
+        DeletePathReviewAsync(review, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, token);
+
+    private async Task<bool> DeletePathReviewAsync(MirrorPulseBlockedLocalOperation review,
+        MirrorPulseLocalOperationBlockReason reason, CancellationToken token)
     {
-        if (review.InstanceId is null || review.Reason != MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired)
+        if (review.InstanceId is null || review.Reason != reason)
             return false;
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -226,7 +255,8 @@ public sealed partial class MirrorPulseProductCatalog
             await using var command = _connection.CreateCommand();
             // Automatic readmission clears transient failures only. A new scan,
             // reconnect or restart never supplies the missing deletion decision.
-            command.CommandText = "DELETE FROM blocked_local_operations WHERE operation_id=$operation AND reason NOT IN ($review, $removed);";
+            command.CommandText = "DELETE FROM blocked_local_operations WHERE operation_id=$operation AND reason NOT IN ($review, $removed, $replacement);";
+            command.Parameters.AddWithValue("$replacement", (int)MirrorPulseLocalOperationBlockReason.LocalReplacementConflict);
             command.Parameters.AddWithValue("$removed", (int)MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved);
             command.Parameters.AddWithValue("$review", (int)MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired);
             command.Parameters.AddWithValue("$operation", operationId.ToString("D"));

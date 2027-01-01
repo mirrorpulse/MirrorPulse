@@ -1711,6 +1711,7 @@
   <data name="Conflict.NoMatches" xml:space="preserve"><value>На этой странице совпадений нет</value></data>
   <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Это изменение метаданных не поддерживается</value></data>
   <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Незарегистрированный файл удалён только локально</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>Конфликт версий. Не удалось подтвердить подлинность заменившего файла. Перезапись приостановлена. Сохраните копию вне папки синхронизации и сравните её с удалённой версией.</value></data>
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Проверьте идентификатор локального объекта</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>Обновлено</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>Настройки сохранены.</value></data>

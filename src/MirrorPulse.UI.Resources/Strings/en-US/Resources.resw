@@ -1711,6 +1711,7 @@
   <data name="Conflict.NoMatches" xml:space="preserve"><value>No matches on this page</value></data>
   <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>This metadata change is not supported</value></data>
   <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Unregistered file removed locally only</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>Version conflict. The replacement file could not be identified. Overwrite is paused. Save a copy outside the sync folder and compare it with the remote version.</value></data>
   <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Verify the identity of this local item</value></data>
   <data name="Sync.Poll.Current" xml:space="preserve"><value>Up to date</value></data>
   <data name="Settings.Saved" xml:space="preserve"><value>Preferences saved.</value></data>

@@ -101,6 +101,9 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             }
         }
         IReadOnlyList<CloudItemState> known;
+        var scanStarted = DateTimeOffset.UtcNow;
+        HashSet<Guid> replacements = newFile is null && _review is not null
+            ? await catalog.ReadReplacementReviewIdsAsync(cancellationToken).ConfigureAwait(false) : [];
         HashSet<Guid> pendingMoves = [];
         HashSet<Guid> ordinaryCandidates = [];
         await using (ICloudStateTransaction transaction = await state.OpenStore.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
@@ -176,7 +179,14 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             if (_review is not null && !await _review.IsRegisteredForRescanAsync(router.GetRegistration(route.InstanceId, route.RootKey).RootId,
                 path, observation.Item.Kind == CloudItemKind.Directory, ordinaryBaseline, observation.Snapshot.LocalBinding, cancellationToken).ConfigureAwait(false))
             {
-                await BlockAsync(route, path, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, cancellationToken).ConfigureAwait(false);
+                // Reuse the path review key so upgrading an old queue does not create a
+                // second warning. This is not an upload command or a deletion receipt.
+                var review = CreateBlock(route, path, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
+                if (observation.Item is CloudFile && observation.Snapshot is
+                    { Exists: true, IsPlaceholder: false, IsTombstone: false, LocalBinding: not null } &&
+                    prior is { Kind: CloudItemKind.File, IsTombstone: false, RemoteRevision.Length: > 0 })
+                    review = review with { Reason = MirrorPulseLocalOperationBlockReason.LocalReplacementConflict };
+                await catalog.SaveBlockedLocalOperationAsync(review, cancellationToken).ConfigureAwait(false);
                 if (observation.Item.Kind == CloudItemKind.Directory) blockedDirectories.Add(path + "/");
                 continue;
             }
@@ -240,6 +250,25 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             }
             if (pending is null && observation.Snapshot.SynchronizationState == CloudSynchronizationState.InSync)
             {
+                if (replacements.Count != 0 && prior is { RemoteRevision.Length: > 0 } &&
+                    observation.Item is CloudFile restored && observation.Snapshot.ItemId == prior.ItemId)
+                {
+                    var review = CreateBlock(route, path, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
+                    if (replacements.Contains(review.OperationId))
+                    {
+                        var root = router.GetRegistration(route.InstanceId, route.RootKey);
+                        var remote = await stats.StatAsync(new(route.InstanceId, route.RelativePath, route.RootKey), cancellationToken).ConfigureAwait(false);
+                        var fresh = await restored.InspectAsync(cancellationToken).ConfigureAwait(false);
+                        if (remote == prior.RemoteRevision && fresh.ItemId == prior.ItemId && fresh.RemoteId == prior.RemoteId &&
+                            fresh.LocalBinding == observation.Snapshot.LocalBinding &&
+                            MirrorPulseJournalContentPolicy.IsAcceptedObservation(fresh, root, remote))
+                            await catalog.CompleteVerifiedReplacementAsync(review with
+                            {
+                                Reason = MirrorPulseLocalOperationBlockReason.LocalReplacementConflict,
+                                ObservedAt = scanStarted
+                            }, cancellationToken).ConfigureAwait(false);
+                    }
+                }
                 if (newFile is null && _review is not null && observation.Item is CloudFile pinned &&
                     prior is { RemoteRevision.Length: > 0 } && prior.ItemId == observation.Snapshot.ItemId &&
                     observation.Snapshot is { IsPlaceholder: true, PinState: CloudPinState.Pinned, ModifiedDataSize: 0 } &&
