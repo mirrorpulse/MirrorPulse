@@ -21,6 +21,97 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 [SupportedOSPlatform("windows10.0.19041")]
 public sealed class MirrorPulseFullRescanPolicyTests
 {
+    [TestMethod]
+    public async Task IndependentScansProgressWhileOneInstanceIsBusy()
+    {
+        InstanceId slow = InstanceId.New();
+        InstanceId fast = InstanceId.New();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var scheduler = new MirrorPulseInstanceScheduler();
+        int calls = 0;
+        async ValueTask<int> ScanAsync(InstanceId id, CancellationToken token)
+        {
+            Interlocked.Increment(ref calls);
+            return await scheduler.RunAsync<int>(id, async stop =>
+            {
+                if (id == slow) await release.Task.WaitAsync(stop);
+                else release.TrySetResult();
+                return id == slow ? 10 : 1;
+            }, token);
+        }
+        int count = await MirrorPulseFullRescanPolicy.RunInstancesAsync([slow, slow, fast], ScanAsync, timeout.Token);
+        Assert.AreEqual(11, count);
+        Assert.AreEqual(2, calls);
+    }
+
+    [TestMethod]
+    public async Task RepeatedInstanceScansBoundConcurrencyAndDoNotLoseWork()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var instances = Enumerable.Range(0, 64).Select(_ => InstanceId.New()).ToArray();
+        int active = 0;
+        for (int round = 0; round < 32; round++)
+        {
+            var seen = new System.Collections.Concurrent.ConcurrentDictionary<InstanceId, int>();
+            int count = await MirrorPulseFullRescanPolicy.RunInstancesAsync(instances.Concat(instances.Reverse()),
+                async (id, token) =>
+                {
+                    Assert.IsTrue(Interlocked.Increment(ref active) <= 2);
+                    try
+                    {
+                        await Task.Yield();
+                        token.ThrowIfCancellationRequested();
+                        Assert.IsTrue(seen.TryAdd(id, 1));
+                        return 1;
+                    }
+                    finally { Interlocked.Decrement(ref active); }
+                }, timeout.Token);
+            Assert.AreEqual(0, active);
+            Assert.AreEqual(instances.Length, count);
+            Assert.AreEqual(instances.Length, seen.Count);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task InterruptedScansDrainAndNeverAcknowledgePartialDiscovery(bool cancel)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        InstanceId first = InstanceId.New();
+        InstanceId second = InstanceId.New();
+        await using var scheduler = new MirrorPulseInstanceScheduler();
+        bool drained = false;
+        bool acknowledged = false;
+        ValueTask<int> ScanAsync(InstanceId id, CancellationToken token) =>
+            scheduler.RunAsync<int>(id, async stop =>
+            {
+                if (id == first)
+                {
+                    started.TrySetResult();
+                    try { await Task.Delay(Timeout.InfiniteTimeSpan, stop); }
+                    finally { drained = true; }
+                }
+                await started.Task.WaitAsync(stop);
+                if (!cancel) throw new IOException("Directory unavailable.");
+                shutdown.Cancel();
+                return 1;
+            }, token);
+        var coordinator = new MirrorPulseFullRescanCoordinator(
+            token => MirrorPulseFullRescanPolicy.RunInstancesAsync([first, second], ScanAsync, token),
+            _ => { acknowledged = true; return ValueTask.CompletedTask; });
+        Task RunAsync() => coordinator.HandleAsync(new(true), shutdown.Token).AsTask();
+        if (cancel) await Assert.ThrowsAsync<OperationCanceledException>(RunAsync);
+        else await Assert.ThrowsAsync<IOException>(RunAsync);
+        Assert.IsFalse(acknowledged);
+        Assert.IsTrue(drained);
+        Assert.AreEqual(1, await scheduler.RunAsync(first, _ => ValueTask.FromResult(1), timeout.Token));
+        Assert.AreEqual(1, await scheduler.RunAsync(second, _ => ValueTask.FromResult(1), timeout.Token));
+    }
+
     private static readonly string LoadedCfSharpVersion = typeof(CloudFileSystem).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? typeof(CloudFileSystem).Assembly.GetName().Version?.ToString() ?? "unknown";

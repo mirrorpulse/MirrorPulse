@@ -33,13 +33,43 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
 
     public async ValueTask<int> ReconcileAsync(CancellationToken cancellationToken)
     {
+        var registrations = router.Registrations;
+        int count = scheduler is null
+            ? await ReconcileInstanceAsync(null, cancellationToken).ConfigureAwait(false)
+            : await RunInstancesAsync(registrations.Select(root => root.InstanceId),
+                (instance, token) => ReconcileInstanceAsync(instance, token), cancellationToken).ConfigureAwait(false);
+        if (!ReferenceEquals(registrations, router.Registrations))
+            throw new IOException("Root registrations changed during reconciliation.");
+        return count;
+    }
+
+    // Keep the feed acknowledgement global. Only independent instances may scan
+    // concurrently, and a failed or cancelled worker must drain before returning.
+    internal static async ValueTask<int> RunInstancesAsync(IEnumerable<InstanceId> instances,
+        Func<InstanceId, CancellationToken, ValueTask<int>> scan, CancellationToken cancellationToken)
+    {
+        int count = 0;
+        var options = new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(instances.Distinct(), options, async (instance, token) =>
+        {
+            int completed = await scan(instance, token).ConfigureAwait(false);
+            Interlocked.Add(ref count, completed);
+        }).ConfigureAwait(false);
+        return count;
+    }
+
+    private async ValueTask<int> ReconcileInstanceAsync(InstanceId? instance, CancellationToken cancellationToken)
+    {
         var leases = new List<MirrorPulseNamespaceWorkAdmission.WorkLease>();
         var admitted = new HashSet<RootId>();
         try
         {
             var pending = (await catalog.ReadNamespaceDispatchFencedRootsAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
-            foreach (var root in router.Registrations.Where(root => root.State == RootRegistrationState.Active && mayDispatch(root.InstanceId) && !pending.Contains(root.RootId)))
+            foreach (var root in router.Registrations.Where(root => instance is null || root.InstanceId == instance))
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (root.State != RootRegistrationState.Active || !mayDispatch(root.InstanceId) || pending.Contains(root.RootId))
+                    continue;
                 if (namespaceWork is not null)
                 {
                     if (!namespaceWork.TryEnter([root.RootId], out var lease)) continue;
@@ -47,12 +77,10 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 }
                 admitted.Add(root.RootId);
             }
-            if (scheduler is null) return await ReconcileCoreAsync(admitted, cancellationToken).ConfigureAwait(false);
-            InstanceId[] instances = router.Registrations.Where(root => admitted.Contains(root.RootId))
-                .Select(root => root.InstanceId).Distinct().OrderBy(instance => instance.Value).ToArray();
-            ValueTask<int> EnterAsync(int index, CancellationToken token) => index == instances.Length ? ReconcileCoreAsync(admitted, token) :
-                scheduler.RunAsync(instances[index], nested => EnterAsync(index + 1, nested), token);
-            return await EnterAsync(0, cancellationToken).ConfigureAwait(false);
+            if (instance is not { } active || admitted.Count == 0)
+                return await ReconcileCoreAsync(admitted, cancellationToken, scope: instance).ConfigureAwait(false);
+            return await scheduler!.RunAsync(active, token => ReconcileCoreAsync(admitted, token, scope: active),
+                cancellationToken).ConfigureAwait(false);
         }
         finally { foreach (var lease in leases) lease.Dispose(); }
     }
@@ -66,13 +94,20 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
         ReconcileCoreAsync([root], token, path, save);
 
     private async ValueTask<int> ReconcileCoreAsync(HashSet<RootId> admitted, CancellationToken cancellationToken,
-        string? newFile = null, MirrorPulseObservedSave? save = null)
+        string? newFile = null, MirrorPulseObservedSave? save = null, InstanceId? scope = null)
     {
         if (!feed.IsStarted) throw new InvalidOperationException("Full rescan requires the authoritative local change feed.");
         HashSet<RootId> pendingRoots = (await catalog.ReadNamespaceDispatchFencedRootsAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
         var observations = new Dictionary<string, (CloudItem Item, CloudItemSnapshot Snapshot)>(StringComparer.OrdinalIgnoreCase);
         var enabled = router.Registrations.Where(root => root.State == RootRegistrationState.Active && mayDispatch(root.InstanceId) &&
             !pendingRoots.Contains(root.RootId) && admitted.Contains(root.RootId)).ToArray();
+        if (newFile is null)
+        {
+            foreach (RootRegistration root in router.Registrations.Where(root =>
+                (scope is null || root.InstanceId == scope) && !enabled.Contains(root)))
+                await catalog.RequireRootRescanAsync(root.RootId, cancellationToken).ConfigureAwait(false);
+            if (enabled.Length == 0) return 0;
+        }
         // Complete discovery before any missing-path decision. Nonrecursive public enumeration
         // lets each materialized directory failure abort the scan rather than silently skip a subtree.
         if (newFile is not null)
@@ -100,7 +135,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                 }
             }
         }
-        IReadOnlyList<CloudItemState> known;
+        var known = new List<CloudItemState>();
         var scanStarted = DateTimeOffset.UtcNow;
         HashSet<Guid> replacements = newFile is null && _review is not null
             ? await catalog.ReadReplacementReviewIdsAsync(cancellationToken).ConfigureAwait(false) : [];
@@ -108,7 +143,11 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
         HashSet<Guid> ordinaryCandidates = [];
         await using (ICloudStateTransaction transaction = await state.OpenStore.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))
         {
-            known = await transaction.Items.ListSubtreeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+            foreach (var root in enabled)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                known.AddRange(await transaction.Items.ListSubtreeAsync(root.DirectoryName, cancellationToken).ConfigureAwait(false));
+            }
             if (transaction.Operations is ICloudOperationJournalPaging)
                 ordinaryCandidates = known.Where(item => !item.IsTombstone && item.Kind == CloudItemKind.File &&
                     !string.IsNullOrWhiteSpace(item.RemoteRevision) && observations.TryGetValue(NormalizePath(item.RelativePath), out var current) &&
@@ -432,8 +471,6 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
             }
             catch (MirrorPulseWorkerMutationConflictException conflict) { await SaveConflictAsync(intent, path, conflict, cancellationToken).ConfigureAwait(false); }
         }
-        foreach (RootRegistration root in router.Registrations.Where(root => !enabled.Contains(root)))
-            await catalog.RequireRootRescanAsync(root.RootId, cancellationToken).ConfigureAwait(false);
         return count;
     }
 
