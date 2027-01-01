@@ -167,7 +167,13 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     quiet = matches && changes.Count == 0 && await catalog.ReadFullRescanAsync(token) is null ? quiet + 1 : 0;
                     if (quiet >= 3) return;
                 }
-                Assert.Fail($"Nested file did not settle at {expected} with an empty journal and no outstanding scan.");
+                var scan = await catalog.ReadFullRescanAsync(token);
+                var blocked = await catalog.ReadBlockedLocalOperationsAsync(token);
+                await using var diagnostic = await session.OpenStore.BeginTransactionAsync(token);
+                var remaining = await diagnostic.Operations.ListAsync(32, token);
+                await diagnostic.RollbackAsync(token);
+                Assert.Fail($"Nested file did not settle at {expected}. Remote exists={File.Exists(target)}, scan={scan is not null}, " +
+                    $"blocked={string.Join(",", blocked.Select(b => b.Reason).Distinct())}, journal={string.Join(",", remaining.Select(r => r.Kind))}");
             }
         }
         finally

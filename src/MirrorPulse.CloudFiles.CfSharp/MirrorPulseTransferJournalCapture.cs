@@ -103,7 +103,8 @@ internal sealed class MirrorPulseTransferJournalCapture(CloudLocalChangeFeed fee
                 return SelectMember(item, original.Path, original.Directory, observation);
             if (!WithinSource(current) && !WithinSource(previous)) return null;
             if (observation.Kind == CloudLocalChangeKind.MetadataUpdate && previous is null) return null;
-            throw new InvalidOperationException("An original journal observation within the transfer subtree has no exact sealed member.");
+            throw new InvalidOperationException(
+                $"An original journal observation within the transfer subtree has no exact sealed member. Kind={observation.Kind}, bound={observation.ItemId.HasValue}, directory={observation.IsDirectory}, previous={previous is not null}.");
         }
 
         private bool WithinSource(string? path) => path is not null &&

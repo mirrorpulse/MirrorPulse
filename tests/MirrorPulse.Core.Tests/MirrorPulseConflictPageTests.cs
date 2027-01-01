@@ -20,8 +20,11 @@ public sealed class MirrorPulseConflictPageTests
         var catalog = fixture.Catalog;
         var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Docs/report.doc",
             MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, DateTimeOffset.UtcNow);
-        var conflict = review with { Reason = MirrorPulseLocalOperationBlockReason.LocalReplacementConflict,
-            ObservedAt = review.ObservedAt.AddSeconds(1) };
+        var conflict = review with
+        {
+            Reason = MirrorPulseLocalOperationBlockReason.LocalReplacementConflict,
+            ObservedAt = review.ObservedAt.AddSeconds(1)
+        };
         await catalog.SaveBlockedLocalOperationAsync(review);
         await catalog.SaveBlockedLocalOperationAsync(conflict);
         await catalog.SaveBlockedLocalOperationAsync(review);
@@ -113,6 +116,12 @@ public sealed class MirrorPulseConflictPageTests
             await catalog.SaveBlockedLocalOperationAsync(pending);
             Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default), reason.ToString());
             await catalog.ClearBlockedLocalOperationAsync(pending.OperationId);
+            if (reason == MirrorPulseLocalOperationBlockReason.LocalReplacementConflict)
+            {
+                Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+                Assert.IsTrue(await catalog.CompleteVerifiedReplacementAsync(pending, default));
+                Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+            }
         }
         Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
         Assert.Contains(metadata, await catalog.ReadBlockedLocalOperationsAsync());

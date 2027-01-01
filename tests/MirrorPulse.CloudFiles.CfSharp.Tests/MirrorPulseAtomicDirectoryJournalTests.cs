@@ -29,9 +29,11 @@ public sealed partial class MirrorPulseAtomicDirectoryJournalTests
         Assert.IsFalse(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [tree, file]));
         foreach (var changed in new[] { file with { ExpectedRevision = "changed" }, file with { JournalItemId = Guid.NewGuid() },
             file with { InstanceId = InstanceId.New() }, file with { RootKey = "peer" }, file with { RelativePath = "tree/other" },
+            file with { RelativePath = "Tree/file" }, file with { RelativePath = "tree/../tree/file" },
             file with { OperationId = Guid.NewGuid() }, file with { IsDirectory = true } })
             Assert.IsFalse(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [changed, tree]));
         Assert.IsTrue(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [file, tree]));
+        Assert.IsTrue(MirrorPulseJournalUploadPump.MatchesDeletionReview(reviewed, [file with { RelativePath = @"tree\file" }, tree]));
     }
 
     [TestMethod]

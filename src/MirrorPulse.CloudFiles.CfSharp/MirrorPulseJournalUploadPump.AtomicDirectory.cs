@@ -16,9 +16,14 @@ public sealed partial class MirrorPulseJournalUploadPump
 
     internal static bool MatchesDeletionReview(IReadOnlyList<MirrorPulseMutationIntent> reviewed,
         IReadOnlyList<MirrorPulseMutationIntent> current) =>
-        current.Count > 0 && current[^1].IsDirectory && reviewed.SequenceEqual(current) &&
+        current.Count > 0 && current[^1].IsDirectory && reviewed.Select(PortableReview).SequenceEqual(current.Select(PortableReview)) &&
         current.All(item => item.Kind == MirrorPulseWorkerChangeKind.Delete && item.JournalItemId is { } id &&
             id != Guid.Empty && item.OperationId != Guid.Empty && !string.IsNullOrWhiteSpace(item.ExpectedRevision));
+
+    // Worker reviews use slash paths, while the Windows journal router uses backslashes.
+    // Keep ordinal comparison and every other field, including the original object ID.
+    private static MirrorPulseMutationIntent PortableReview(MirrorPulseMutationIntent item) =>
+        item with { RelativePath = item.RelativePath.Replace('\\', '/') };
 
     private Guid? _afterAtomicDirectoryJournal;
 
