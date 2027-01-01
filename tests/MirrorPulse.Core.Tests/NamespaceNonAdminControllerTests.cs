@@ -67,7 +67,7 @@ public sealed partial class NamespaceNonAdminControllerTests
 
     private static async Task RunAsync(string scenario, int count = 0)
     {
-        string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-controller-tests", Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-controller-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
