@@ -457,7 +457,7 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
                 return ValueTask.FromResult(result);
             });
         Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
-        fixture.Source.Set(fixture.First, "v2", "new", lastWriteTime: timestamp ? DateTimeOffset.UnixEpoch : null);
+        fixture.Source.Set(fixture.First, "v2", "new", lastWriteTime: timestamp ? DateTimeOffset.UnixEpoch : null, useDefaultTimestamp: false);
         bool echo = !replacement && result == MirrorPulsePollRevision.ConfirmedUpload;
         Assert.AreEqual(!echo || timestamp, await poller.PollOnceAsync(fixture.Instance));
         Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
@@ -643,9 +643,9 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
         }
 
         internal void Set(RootRegistration root, string revision, string remoteId = "same", string relativePath = "file.bin",
-            DateTimeOffset? lastWriteTime = null)
+            DateTimeOffset? lastWriteTime = null, bool useDefaultTimestamp = true)
         {
-            var source = new FakeDirectorySource(); source.Set(new FakeEntry(remoteId, revision, CloudItemKind.File, relativePath, 1, lastWriteTime));
+            var source = new FakeDirectorySource(useDefaultTimestamp); source.Set(new FakeEntry(remoteId, revision, CloudItemKind.File, relativePath, 1, lastWriteTime));
             _sources[root.UniquenessKey] = source;
         }
         public ValueTask<CloudRemoteDirectoryPage> ReadPageAsync(InstanceId instanceId, string path, ReadOnlyMemory<byte> cursor, int size, CancellationToken token) =>
