@@ -83,9 +83,11 @@ if(@($reviews | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -an
 Assert-Content $otherFile "$source2\sample.txt" $other
 Write-Host 'Unregistered offline file retained for review without blocking registered files'
 Move-Item -LiteralPath $loose -Destination "$env:RUNNER_TEMP\unregistered.txt" -ErrorAction Stop
-Wait-Until 'unregistered removal recorded without a pending upload or remote delete' {
-    $history=(Invoke-Client @('--no-start','sync','blocked','--limit','100')).items
-    @($history | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -and $_.reason -eq 'UnregisteredFileRemoved' }).Count -eq 1 -and
+# sync blocked exposes outstanding reviews only. The catalog test separately
+# verifies the durable removal disposition and replay after a lost acknowledgement.
+Wait-Until 'unregistered review settled without a pending upload or remote delete' {
+    $pending=Invoke-Client @('--no-start','sync','blocked','--limit','100')
+    $null -ne $pending.items -and $pending.total -eq 0 -and @($pending.items).Count -eq 0 -and
         (Invoke-Client @('--no-start','status')).pendingUploads -eq 0 -and !(Test-Path "$source\unregistered.txt")
 }
 if((Get-FileHash "$env:RUNNER_TEMP\unregistered.txt").Hash -ne $looseHash){throw 'Moved file changed'}

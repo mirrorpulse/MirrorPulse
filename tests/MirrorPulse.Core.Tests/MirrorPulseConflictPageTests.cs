@@ -159,6 +159,9 @@ public sealed class MirrorPulseConflictPageTests
         Assert.IsTrue(await Record(review, removed));
         Assert.IsFalse(await Record(review, removed.AddSeconds(1)));
         Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+        var outstanding = await catalog.ReadBlockedPageAsync(100, null, default, actionableOnly: true);
+        Assert.AreEqual(0L, outstanding.Total);
+        Assert.IsEmpty(outstanding.Items);
         var history = (await catalog.ReadBlockedLocalOperationsAsync()).Single();
         Assert.AreEqual(review with
         {
