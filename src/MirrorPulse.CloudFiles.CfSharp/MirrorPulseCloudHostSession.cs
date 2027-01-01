@@ -1655,7 +1655,8 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             var route = router.ResolveCurrentPath(file.FullPath);
             var root = router.GetRegistration(route.InstanceId, route.RootKey);
             using var admission = namespaceWork.Enter([root.RootId]);
-            var service = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch);
+            var service = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch,
+                provider as MirrorPulseDemandProvider);
             // Hydration calls back into the Worker. Never reserve its instance scheduler while waiting for data.
             ValueTask<bool> Apply(CancellationToken token) =>
                 service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token, shell);

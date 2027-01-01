@@ -49,6 +49,18 @@ public sealed partial class MirrorPulseNamespaceCreationCoordinator
                 snapshot.IsPlaceholder || snapshot.LocalBinding != observed || snapshot.Attributes is not { } flags ||
                 flags.HasFlag(FileAttributes.ReparsePoint) ||
                 !isDirectory && flags.HasFlag(FileAttributes.Hidden) && MirrorPulseJournalUploadPump.IsOfficeOwnerFile(path)) return false;
+            // A file with explicit permissions needs review. Reject it before
+            // associating a journal row, so one such child cannot stall a scan.
+            // CreateAdmittedAsync independently repeats this under the birth guard.
+            if (!isDirectory)
+            {
+                await using var parentLease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(parent, router, stop).ConfigureAwait(false);
+                var parentFacts = await parentLease.InspectAsync(stop).ConfigureAwait(false);
+                if (parentFacts.LocalObject != directory.LocalObject || !parentFacts.IsDirectory ||
+                    !MirrorPulseWindowsNamespaceInheritance.MatchesDiscoveredFile(
+                        MirrorPulseWindowsNamespaceInheritance.CreateInheritedDacl(parentFacts.Dacl, false), facts.Dacl))
+                    return false;
+            }
             // Do not start a durable birth while another process has the file
             // exclusively open. A failed conversion would fence the entire root.
             // CfSharp must acquire its own exclusive handle during conversion.

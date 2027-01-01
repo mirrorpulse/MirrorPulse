@@ -50,7 +50,9 @@ public sealed partial class MirrorPulseJournalUploadPump
             _availabilityChecks.TryRemove(path, out _);
             try
             {
-                var snapshot = await _fileSystem.GetFile(path).InspectAsync(token).ConfigureAwait(false);
+                var file = _fileSystem.GetFile(path);
+                if (Directory.Exists(file.FullPath)) continue;
+                var snapshot = await file.InspectAsync(token).ConfigureAwait(false);
                 if (snapshot.Exists && snapshot.IsPlaceholder && !snapshot.IsTombstone &&
                     MirrorPulseFileAvailability.ShellRequest(snapshot.PinState, snapshot.ContentAvailability,
                         snapshot.SynchronizationState, snapshot.ModifiedDataSize) is { } pin)

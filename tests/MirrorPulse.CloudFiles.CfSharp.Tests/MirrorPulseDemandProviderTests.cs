@@ -101,6 +101,22 @@ public sealed class MirrorPulseDemandProviderTests
     }
 
     [TestMethod]
+    public async Task ExplicitRecallDoesNotClearALaterReleaseWhenItsStreamCompletes()
+    {
+        var instance = InstanceId.New();
+        var provider = new MirrorPulseDemandProvider([instance], new RecordingRangeTransport([1, 2]));
+        byte[] identity = MirrorPulsePlaceholderIdentity.Create(instance, "file", "v1").Encode();
+        await using var recall = await provider.RecallAsync(identity, () => provider.OpenReadAsync("file", identity, 2, 0, 2));
+        Assert.AreEqual(2, await recall.ReadAsync(new byte[2]));
+        Assert.IsFalse(provider.Hydrations.Reader.TryRead(out _));
+
+        await using var ordinary = await provider.OpenReadAsync("file", identity, 2, 0, 2);
+        Assert.AreEqual(2, await ordinary.ReadAsync(new byte[2]));
+        Assert.IsTrue(provider.Hydrations.Reader.TryRead(out var hint));
+        CollectionAssert.AreEqual(identity, hint.Identity);
+    }
+
+    [TestMethod]
     public async Task SeekedHydrationUsesOnlyMatchingInstanceAndBoundedRange()
     {
         var first = InstanceId.New();

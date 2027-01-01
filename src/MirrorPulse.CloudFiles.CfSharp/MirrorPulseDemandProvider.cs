@@ -31,6 +31,17 @@ public interface IMirrorPulseDirectoryPageSource
 public sealed class MirrorPulseDemandProvider : ICloudDemandProvider
 {
     private const int DirectoryPageSize = 128;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _explicitRecalls = new();
+
+    internal async ValueTask<T> RecallAsync<T>(ReadOnlyMemory<byte> identity, Func<ValueTask<T>> recall)
+    {
+        string key = Convert.ToBase64String(identity.Span);
+        if (!_explicitRecalls.TryAdd(key, 0))
+            throw new InvalidOperationException("A recall is already active for this placeholder.");
+        try { return await recall().ConfigureAwait(false); }
+        finally { _explicitRecalls.TryRemove(key, out _); }
+    }
+
     internal readonly record struct HydrationHint(string Path, byte[] Identity);
     internal System.Threading.Channels.Channel<HydrationHint> Hydrations { get; } =
         System.Threading.Channels.Channel.CreateBounded<HydrationHint>(new System.Threading.Channels.BoundedChannelOptions(256)
@@ -290,8 +301,14 @@ public sealed class MirrorPulseDemandProvider : ICloudDemandProvider
             if (_rootRouter is not null)
                 await _rootRouter.RequireCurrentCallbackAsync(new(instanceId, rootKey!, adapterPath), retainedIdentity, cancellationToken).ConfigureAwait(false);
             stage = MirrorPulseProviderReadStage.StreamCreation;
+            // Capture the origin now. A stream may finish after a subsequent
+            // Explorer release, when its current pin no longer identifies the read.
+            bool explicitRecall = !_explicitRecalls.IsEmpty && _explicitRecalls.ContainsKey(Convert.ToBase64String(retainedIdentity));
             Stream stream = new WorkerRangeStream(_transport, instanceId, adapterPath, retainedIdentity, fileSize, rootKey, admission,
-                () => Hydrations.Writer.TryWrite(new(normalizedPath, retainedIdentity)));
+                () =>
+                {
+                    if (!explicitRecall) Hydrations.Writer.TryWrite(new(normalizedPath, retainedIdentity));
+                });
             return stream;
         }
         catch (Exception error)

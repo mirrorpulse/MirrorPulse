@@ -9,7 +9,8 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 [SupportedOSPlatform("windows10.0.26100")]
 internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog catalog, MirrorPulseRootRouter router,
-    MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor, Func<InstanceId, bool> mayDispatch)
+    MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor, Func<InstanceId, bool> mayDispatch,
+    MirrorPulseDemandProvider? provider = null)
 {
     public AvailabilityStage Stage { get; private set; } = AvailabilityStage.Admission;
 
@@ -55,6 +56,13 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
                     committed = true;
                 }
                 Stage = AvailabilityStage.NativeChange;
+                return pin && provider is not null
+                    ? await provider.RecallAsync(before.PlaceholderIdentity, ApplyContentAsync).ConfigureAwait(false)
+                    : await ApplyContentAsync().ConfigureAwait(false);
+            }).ConfigureAwait(false);
+
+            async ValueTask<CloudItemSnapshot> ApplyContentAsync()
+            {
                 if (!shell)
                     return (await file.SetAvailabilityAsync(pin ? CloudAvailabilityTarget.AlwaysAvailable :
                         CloudAvailabilityTarget.OnlineOnly, CancellationToken.None).ConfigureAwait(false)).Snapshot;
@@ -64,7 +72,7 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
                 if (pin) await file.HydrateAsync(CloudFileRange.WholeFile, token).ConfigureAwait(false);
                 else await file.DehydrateAsync(CloudFileRange.ToEnd(0), cancellationToken: token).ConfigureAwait(false);
                 return await file.InspectAsync(token).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            }
             Stage = AvailabilityStage.Confirmation;
             if (after.LocalBinding != before.LocalBinding || after.ItemId != itemId ||
                 after.ContentAvailability != (pin ? CloudContentAvailability.FullyAvailable : CloudContentAvailability.OnlineOnly) ||

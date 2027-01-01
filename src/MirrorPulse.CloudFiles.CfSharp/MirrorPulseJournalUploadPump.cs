@@ -260,8 +260,12 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             _mayDispatch(root.InstanceId) && deferred.Contains(root.RootId) && !pendingRoots.Contains(root.RootId));
         bool mandatoryRescan = _source.RequiresFullRescan ||
             await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.RescanDecision, async () => await _catalog.ReadFullRescanAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false) is not null;
+        // Acknowledging the last metadata row can empty the feed before
+        // all shell requests have run. Do not wait for an unrelated native
+        // notification to drain the next batch or schedule a retry.
+        bool shellWork = _availabilityWork is not null || !_availabilityOrder.IsEmpty;
         MirrorPulseJournalUploadBatch batch = mandatoryRescan ? new([], 0, true) :
-            await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.JournalSource, async () => enabledDeferredRoot || atomicJournalRecovery || journalMoveRecovery
+            await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.JournalSource, async () => shellWork || enabledDeferredRoot || atomicJournalRecovery || journalMoveRecovery
                 ? await _source.ReadBeforeRequestedRescanAsync(cancellationToken).ConfigureAwait(false)
                 : await _source.ReadPendingAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         // A requested scan must not project a moved original before its authoritative

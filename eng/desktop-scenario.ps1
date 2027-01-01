@@ -58,13 +58,25 @@ Wait-Until 'original Host stopped before editing' { !(Get-Process -Id $old -Erro
 [IO.File]::AppendAllText($localFile,' offline before startup')
 $loose=Join-Path "$root\Photos" 'unregistered.txt'
 [IO.File]::WriteAllText($loose,'local only')
+# Preserve the same access rights but make the test file explicitly
+# permissioned. Ordinary inherited offline files should now upload.
+$acl=Get-Acl -LiteralPath $loose
+$acl.SetAccessRuleProtection($true,$true)
+Set-Acl -LiteralPath $loose -AclObject $acl
+$protectedAcl=(Get-Acl -LiteralPath $loose).Sddl
+$ordinary=Join-Path "$root\Photos" 'offline-new.txt'
+[IO.File]::WriteAllText($ordinary,'ordinary offline creation')
+$ordinaryHash=(Get-FileHash $ordinary).Hash
 $looseHash=(Get-FileHash $loose).Hash
 $offlineHash=(Get-FileHash $localFile).Hash
 if($original -eq $offlineHash -or (Get-FileHash "$source\sample.txt").Hash -ne $original){throw 'Invalid offline edit fixture'}
 $null=Invoke-Client @('host','start')
 Wait-Until 'retained edit synchronized after Host shutdown' {
-    (Get-FileHash "$source\sample.txt").Hash -eq $offlineHash -and (Invoke-Client @('--no-start','status')).pendingUploads -eq 0
+    (Test-Path "$source\offline-new.txt") -and (Get-FileHash "$source\offline-new.txt").Hash -eq $ordinaryHash -and
+        (Get-FileHash "$source\sample.txt").Hash -eq $offlineHash -and (Invoke-Client @('--no-start','status')).pendingUploads -eq 0
 }
+Assert-Content $ordinary "$source\offline-new.txt" $ordinaryHash
+if((Get-Acl -LiteralPath $loose).Sddl -cne $protectedAcl){throw 'Offline file permissions changed'}
 $reviews=(Invoke-Client @('--no-start','sync','blocked','--limit','100')).items
 if(@($reviews | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -and $_.reason -eq 'NamespaceIdentityReviewRequired' }).Count -ne 1 -or
     (Test-Path "$source\unregistered.txt") -or (Get-FileHash $loose).Hash -ne $looseHash){throw 'Unregistered file was not isolated'}
