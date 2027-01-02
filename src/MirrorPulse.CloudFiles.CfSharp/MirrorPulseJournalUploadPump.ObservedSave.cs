@@ -14,17 +14,24 @@ public sealed partial class MirrorPulseJournalUploadPump
     // Match the lifecycle of each staging and backup name, not its spelling.
     // Reuse is valid only after the previous generation has relinquished that name.
     internal static bool TryPlanReplacement(MirrorPulseWorkerChangeCommand[] rows, MirrorPulseWorkerChangeCommand[] moves,
-        out string name, out HashSet<string> temporary)
+        out string name, out HashSet<string> temporary, bool allowRetiredStage = false)
     {
         static string Key(string path) => path.Replace('\\', '/');
         name = string.Empty;
         temporary = new(StringComparer.OrdinalIgnoreCase);
-        int firstPair = moves.Length % 2;
-        if (rows.Length == 0 || moves.Length < 2 || moves[firstPair].PreviousRelativePath is not { } original) return false;
-        name = Key(original);
+        if (rows.Length == 0 || moves.Length == 0) return false;
+        // An overwrite rename has no outbound move. Every incoming file must
+        // still close a matching create, even when a staging name is reused.
+        string destination = Key(moves[^1].RelativePath);
+        bool direct = moves.All(move => Key(move.RelativePath) == destination);
+        int firstPair = direct ? moves.Length : moves.Length % 2;
+        if (!direct && moves[firstPair].PreviousRelativePath is null) return false;
+        name = direct ? destination : Key(moves[firstPair].PreviousRelativePath!);
         string? parent = Path.GetDirectoryName(name);
         var active = new Dictionary<string, (Guid? Id, bool Backup)>(StringComparer.OrdinalIgnoreCase);
         var generations = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
+        var reservations = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        Guid? reservedMove = null;
         Guid? installed = null;
         var operations = new HashSet<Guid>();
         var earlyWrites = new HashSet<string>(StringComparer.Ordinal);
@@ -35,12 +42,15 @@ public sealed partial class MirrorPulseJournalUploadPump
             if (row.Sequence <= sequence || row.IsDirectory || row.InstanceId != rows[0].InstanceId ||
                 row.RootKey != rows[0].RootKey || row.PreviousInstanceId is not null ||
                 row.PreviousRootKey is { } key && key != row.RootKey || !operations.Add(row.OperationId)) return false;
+            if (reservedMove is { } next && next != row.OperationId) return false;
+            reservedMove = null;
             sequence = row.Sequence;
             string path = Key(row.RelativePath);
             if (Path.GetDirectoryName(path) != parent) return false;
             switch (row.Kind)
             {
                 case MirrorPulseWorkerChangeKind.Create:
+                    if (direct && row.ItemId is null) return false;
                     if (path == name || !Start(path, row.ItemId, false)) return false;
                     earlyWrites.Remove(path);
                     temporary.Add(path);
@@ -49,7 +59,16 @@ public sealed partial class MirrorPulseJournalUploadPump
                     if (index >= moves.Length || moves[index] != row || row.PreviousRelativePath is not { } from) return false;
                     if (index < firstPair || (index - firstPair) % 2 == 1)
                     {
-                        if (path != name || !Finish(Key(from), row.ItemId, false)) return false;
+                        if (path != name || Path.GetDirectoryName(Key(from)) != parent) return false;
+                        if (!active.ContainsKey(Key(from)) && allowRetiredStage && index == moves.Length - 1 &&
+                            moves.Length <= 2 && row.ItemId is null && !temporary.Contains(Key(from)) &&
+                            earlyWrites.Remove(Key(from)))
+                        {
+                            // Shape only. Projection must find a settled local tombstone
+                            // for this exact source before recording a retirement.
+                            temporary.Add(Key(from));
+                        }
+                        else if (!Finish(Key(from), row.ItemId, false)) return false;
                         installed = row.ItemId;
                     }
                     else
@@ -62,8 +81,31 @@ public sealed partial class MirrorPulseJournalUploadPump
                     index++;
                     break;
                 case MirrorPulseWorkerChangeKind.Delete:
-                    if (!Finish(path, row.ItemId, true)) return false;
-                    break;
+                    if (active.TryGetValue(path, out var pending) && pending.Backup)
+                    {
+                        if (!Finish(path, row.ItemId, true)) return false;
+                        break;
+                    }
+                    // ReplaceFile may reserve an empty backup name and release
+                    // it just before moving the original there. Reuse can emit
+                    // a second release with the same local journal identity.
+                    if (!direct && index >= firstPair && index < moves.Length &&
+                        (index - firstPair) % 2 == 0 && moves[index].ItemId is null &&
+                        Key(moves[index].RelativePath) == path && row.ItemId is { } reservation &&
+                        reservation != Guid.Empty)
+                    {
+                        reservedMove = moves[index].OperationId;
+                        if (active.TryGetValue(path, out var slot))
+                        {
+                            if (slot.Id != reservation) return false;
+                            active.Remove(path);
+                            reservations[path] = reservation;
+                        }
+                        else if (!reservations.TryGetValue(path, out var previous) || previous != reservation ||
+                            !generations.TryGetValue(path, out var released) || !released.Contains(reservation)) return false;
+                        break;
+                    }
+                    return false;
                 case MirrorPulseWorkerChangeKind.ContentUpdate:
                     // Unbound writes can arrive after a rename. Their item and bytes
                     // still have to pass the durable checks before settlement.
@@ -107,13 +149,14 @@ public sealed partial class MirrorPulseJournalUploadPump
     private async ValueTask<bool?> TryObservedSaveAsync(MirrorPulseWorkerChangeCommand[] rows, CancellationToken token)
     {
         var moves = rows.Where(r => r.Kind == MirrorPulseWorkerChangeKind.Move).ToArray();
-        if (moves.Length < 2) return null;
+        if (moves.Length == 0) return null;
         // Reopening and saving can append another replacement to this chain.
         // Wait for a quiet interval before taking a durable retirement receipt.
         var age = DateTimeOffset.UtcNow - rows[^1].ObservedAt;
         if (age >= TimeSpan.Zero && age < TimeSpan.FromSeconds(2)) return false;
-        if (!TryPlanReplacement(rows, moves, out string name, out var temporary)) return null;
-        if (moves.Length % 2 == 1) moves = moves[1..];
+        if (!TryPlanReplacement(rows, moves, out string name, out var temporary, allowRetiredStage: true)) return null;
+        bool direct = moves.All(move => move.RelativePath.Replace('\\', '/') == name);
+        if (!direct && moves.Length % 2 == 1) moves = moves[1..];
         var first = rows[0];
         var root = _router.GetRegistration(first.InstanceId, first.RootKey);
         string relative = root.DirectoryName + "/" + name;
@@ -151,7 +194,7 @@ public sealed partial class MirrorPulseJournalUploadPump
                 await _catalog.ReadNamespaceMemberByBindingAsync(binding, token).ConfigureAwait(false) is not null) return false;
             var identity = await _catalog.ReadNamespaceMemberIdentityAsync(old.MemberId, token).ConfigureAwait(false);
             if (identity.ItemId is not { } id || identity.AcceptanceOperationId is not { } acceptance ||
-                moves[0].ItemId is { } moved && moved != id) return false;
+                !direct && moves[0].ItemId is { } moved && moved != id) return false;
             var proof = await _catalog.ReadContentAcceptanceProofAsync(acceptance, token).ConfigureAwait(false);
             if (proof is null || proof.AcceptedItemId != id || proof.AcceptedRevision != revision ||
                 proof.RemoteId != identity.RemoteId || proof.UploadBinding.LocalObject != old.LocalObject) return false;
@@ -240,10 +283,21 @@ public sealed partial class MirrorPulseJournalUploadPump
             !await IsSettledLocalTombstoneAsync(target, file.RelativePath, tx.Operations, token).ConfigureAwait(false)) return false;
         var source = rows.LastOrDefault(r => r.Kind == MirrorPulseWorkerChangeKind.Create &&
             r.Sequence < incoming.Sequence && r.RelativePath == incoming.PreviousRelativePath);
-        if (source?.ItemId is not { } sourceId || !displaced.TryGetValue(sourceId, out var final) ||
+        string stage = Path.Combine(Path.GetDirectoryName(file.RelativePath)!, Path.GetFileName(incoming.PreviousRelativePath!));
+        if (source is null)
+        {
+            // A reused scratch name may emit only an unbound write and rename.
+            // Never transfer the retired identity or authorize a remote deletion.
+            if (incoming.ItemId is not null ||
+                !rows.Any(r => r.Kind == MirrorPulseWorkerChangeKind.ContentUpdate && r.ItemId is null &&
+                    r.Sequence < incoming.Sequence && r.RelativePath == incoming.PreviousRelativePath) ||
+                await tx.Items.GetByRelativePathAsync(stage, token).ConfigureAwait(false) is not { } retired ||
+                !await IsSettledLocalTombstoneAsync(retired, stage, tx.Operations, token).ConfigureAwait(false)) return false;
+        }
+        else if (source.ItemId is not { } sourceId || !displaced.TryGetValue(sourceId, out var final) ||
             incoming.ItemId is { } mapped && mapped != sourceId ||
             final.LocalFileId is { } local && local != index ||
-            final.RelativePath != file.RelativePath && final.RelativePath != Path.Combine(Path.GetDirectoryName(file.RelativePath)!, Path.GetFileName(source.RelativePath))) return false;
+            final.RelativePath != file.RelativePath && final.RelativePath != stage) return false;
         if (!replay)
         {
             await _catalog.RecordObservedSaveAsync(intent, save, token).ConfigureAwait(false);

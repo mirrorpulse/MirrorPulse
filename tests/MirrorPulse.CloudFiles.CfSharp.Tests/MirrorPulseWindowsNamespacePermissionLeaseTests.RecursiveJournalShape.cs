@@ -585,9 +585,9 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         Assert.AreEqual(members[0].OriginalRevision, verified.Root.OriginalRevision);
         var file = source.First(m => !m.IsDirectory);
         var missing = new RecursiveJournalProjectionWorker(source.Where(m => m != file).ToArray(), root.DirectoryName)
-            { PreserveFileRevision = true };
+        { PreserveFileRevision = true };
         var extra = new RecursiveJournalProjectionWorker([.. source, file with { TargetPath = file.TargetPath + ".other" }], root.DirectoryName)
-            { PreserveFileRevision = true };
+        { PreserveFileRevision = true };
         foreach (var invalid in new[] { missing, extra })
             await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() =>
                 MirrorPulseJournalDirectoryMoveProjectionPlan.VerifySourceAsync(fixture, root.DirectoryName, invalid, token));

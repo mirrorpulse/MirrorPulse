@@ -32,6 +32,40 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             current = next;
         }
         Assert.IsTrue(Plan(rows.ToArray()));
+        var direct = rows.Where((_, i) => i % 5 is 0 or 1 or 3).ToArray();
+        Assert.IsTrue(Plan(direct));
+        Assert.IsFalse(Plan(direct.Skip(1).ToArray()));
+        var reuse = new[] { rows[1], rows[3] with { ItemId = null } };
+        Assert.IsFalse(Plan(reuse));
+        Assert.IsTrue(MirrorPulseJournalUploadPump.TryPlanReplacement(reuse, [reuse[1]], out _, out var scratch, allowRetiredStage: true));
+        Assert.IsTrue(scratch.SetEquals([stage]));
+        var unrelated = reuse[0] with { RelativePath = "other/" + stage };
+        Assert.IsFalse(MirrorPulseJournalUploadPump.TryPlanReplacement([unrelated, reuse[1]], [reuse[1]], out _, out _, allowRetiredStage: true));
+        Assert.IsFalse(MirrorPulseJournalUploadPump.TryPlanReplacement([reuse[0], rows[3]], [rows[3]], out _, out _, allowRetiredStage: true));
+        var mismatched = direct.ToArray();
+        mismatched[^1] = mismatched[^1] with { ItemId = Guid.NewGuid() };
+        Assert.IsFalse(Plan(mismatched));
+        mismatched[^1] = direct[^1] with { PreviousRelativePath = "other/" + stage };
+        Assert.IsFalse(Plan(mismatched));
+
+        var allocated = new List<MirrorPulseWorkerChangeCommand>();
+        Guid reservation = Guid.NewGuid();
+        for (int i = 0; i < rounds; i++)
+        {
+            var group = rows.GetRange(i * 5, 5);
+            allocated.AddRange(group.Take(2));
+            if (i == 0) allocated.Add(group[0] with { RelativePath = backup, ItemId = reservation, OperationId = Guid.NewGuid() });
+            allocated.Add(group[4] with { ItemId = reservation, OperationId = Guid.NewGuid() });
+            allocated.Add(group[2] with { ItemId = null });
+            allocated.Add(group[3] with { ItemId = null });
+            allocated.Add(group[4] with { ItemId = reservation });
+        }
+        var reserved = allocated.Select((r, i) => r with { Sequence = i + 1 }).ToArray();
+        Assert.IsTrue(Plan(reserved));
+        Assert.IsFalse(Plan(reserved.SkipLast(1).ToArray()));
+        reserved[3] = reserved[3] with { ItemId = Guid.NewGuid() };
+        Assert.IsFalse(Plan(reserved));
+
         var early = rows.Select(r => r with { Sequence = r.Sequence + 1 }).ToArray();
         var write = rows[1] with { Sequence = 1, OperationId = Guid.NewGuid() };
         Assert.IsTrue(Plan([write, .. early]));
