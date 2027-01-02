@@ -6,7 +6,8 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
 {
     private async Task<MirrorPulseNamespaceMemberMoveIntent> PrepareDirectoryMoveAdmittedAsync(Guid operationId,
-        MirrorPulseNamespaceMemberRegistration member, Guid targetParentMemberId, string targetName, RemoteMoveRequest? remoteRequest, CancellationToken token)
+        MirrorPulseNamespaceMemberRegistration member, Guid targetParentMemberId, string targetName, RemoteMoveRequest? remoteRequest, CancellationToken token,
+        MirrorPulseObservedDirectoryMove? observed = null)
     {
         _actor.AssertAccess();
         var location = await _catalog.ReadNamespaceMemberLocationAsync(member.MemberId, token).ConfigureAwait(false);
@@ -52,6 +53,21 @@ public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
             await using var targetLease = await MirrorPulseWindowsNamespacePermissionLease.OpenMetadataAsync(targetDirectory, _router, token).ConfigureAwait(false);
             var sourceBefore = await InspectParentAsync(sourceDirectory, sourceLease, sourceProof, intent.Source, intent, token).ConfigureAwait(false);
             var targetBefore = await InspectParentAsync(targetDirectory, targetLease, targetProof, intent.Target, intent, token).ConfigureAwait(false);
+            if (observed is not null)
+            {
+                // Explorer already moved this tree. No call to PrepareMoveAsync or MoveAsync
+                // is valid here. Validate every target object against the old catalog first.
+                intent = intent with { Version = 4, DirectoryMoveEvidence = observed.Encode() };
+                if ((await source.InspectAsync(token).ConfigureAwait(false)).Exists)
+                    throw new InvalidDataException("The original directory path is occupied.");
+                await using var moved = await OpenDirectoryMoveObjectsAsync(entries, intent, atTarget: true, token).ConfigureAwait(false);
+                await RequireJournalTreeAsync(intent, entries, observed, token).ConfigureAwait(false);
+                await ReinspectDirectoryMoveObjectsAsync(moved, intent, atTarget: true, token).ConfigureAwait(false);
+                MirrorPulseNamespaceBirthProtectionVerifier.RequireUnchangedParent(sourceBefore, await sourceLease.InspectAsync(token).ConfigureAwait(false));
+                MirrorPulseNamespaceBirthProtectionVerifier.RequireUnchangedParent(targetBefore, await targetLease.InspectAsync(token).ConfigureAwait(false));
+                prepared = await _catalog.PrepareNamespaceMemberMoveAsync(intent, token).ConfigureAwait(false);
+                return;
+            }
             if (!string.Equals(intent.Source.RelativePath, intent.Target.RelativePath, StringComparison.OrdinalIgnoreCase) &&
                 (await target.InspectAsync(token).ConfigureAwait(false)).Exists)
                 throw new IOException("The requested directory destination is occupied.");

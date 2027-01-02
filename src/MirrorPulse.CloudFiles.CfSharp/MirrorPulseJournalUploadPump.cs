@@ -159,7 +159,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             if (fileSystem is not null && namespaceActor is not null && namespaceExecution is not null &&
                 namespaceWork is not null && mutations is not null && directories is not null)
             {
-                _directoryMoveAdmission = new(catalog, state, router, fileSystem);
+                _directoryMoveAdmission = new(catalog, state, router, fileSystem,
+                    new(fileSystem, state, catalog, router, namespaceExecution, namespaceActor), directories);
                 _directoryMoveRecovery = new(catalog, state, router, feed, mutations, directories,
                     new(fileSystem, state, catalog, router, namespaceActor, namespaceExecution));
             }
@@ -208,7 +209,11 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 catch (Exception error) when (error is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
                 {
                     _cycleFailure = error is InvalidDataException ? "JournalIntegrityFailure" : "JournalCycleFailed";
-                    if (error is InvalidDataException) await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                    if (error is InvalidDataException)
+                    {
+                        await LogFailureAsync("JournalIntegrityFailure", error, null, cancellationToken).ConfigureAwait(false);
+                        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                    }
                     dispatched = false;
                 }
                 if (!dispatched || !Health.Healthy)
@@ -818,7 +823,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 if (worker.DirectoryPhase is { } phase)
                     fields.Add(new("workerDirectoryPhase", phase));
             }
-            if (message is "JournalReadFailed" or "JournalDirectoryMoveRecoveryFailed")
+            if (message is "JournalReadFailed" or "JournalIntegrityFailure" or "JournalDirectoryMoveRecoveryFailed")
             {
                 fields.Add(new("journalReadStage", MirrorPulseJournalReadDiagnostics.Stage(exception).ToString()));
                 fields.Add(new("journalReadFailureKind", MirrorPulseJournalReadDiagnostics.Kind(exception)));

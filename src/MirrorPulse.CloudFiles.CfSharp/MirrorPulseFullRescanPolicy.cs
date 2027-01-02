@@ -421,7 +421,8 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                             var receipt = await _contentConfirmation.ReconfirmObservedContentAsync(
                                 (CloudFile)observation.Item, proof, ordinary ? binding : null, cancellationToken).ConfigureAwait(false);
                             if (!receipt.MayAcknowledge)
-                                throw new MirrorPulseMutationAmbiguousException("Accepted rescan content could not be reconfirmed.");
+                                throw new MirrorPulseMutationAmbiguousException(
+                                    $"Accepted rescan content could not be reconfirmed ({receipt.Outcome}, {receipt.Stage}, {receipt.NativeStage}, ordinary={ordinary}, prepared={receipt.NativeIdentityPrepared}, applied={receipt.NativeApplied}, error={receipt.NativeErrorHResult:X8}).");
                             continue;
                         }
                     }

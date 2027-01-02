@@ -53,7 +53,7 @@ public sealed record MirrorPulseNamespaceMemberMoveIntent(int Version, Guid Oper
     public MirrorPulseNamespaceRemoteMoveReference? RemoteEntry { get; init; }
 }
 
-/// <summary>A durable before-native start; it is not evidence that the move occurred.</summary>
+/// <summary>Versions 1 and 2 start native work. Version 3 starts verification of an already observed journal move.</summary>
 public sealed record MirrorPulseNamespaceMemberMoveStart(int Version, Guid OperationId, DateTimeOffset StartedAt)
 {
     /// <summary>The actual official source revision observed before remote dispatch, including an explicit null in version 2.</summary>
@@ -182,6 +182,8 @@ public sealed partial class MirrorPulseProductCatalog
             var intent = await ReadNamespaceMemberMoveCoreAsync(start.OperationId, transaction, cancellationToken).ConfigureAwait(false)
                 ?? throw new FileNotFoundException("The move intent is missing.");
             if (start.StartedAt < intent.PreparedAt) throw new InvalidOperationException("Move execution cannot precede admission.");
+            if ((start.Version == 3) != (intent.Version == 4))
+                throw new InvalidOperationException("An observed move requires a separate verification start.");
             if (start.Version == 2 && intent.RemoteEntry is null)
                 throw new InvalidOperationException("Only an original remote move may retain a pre-dispatch official revision.");
             var replay = await ReadNamespaceMemberMoveStartCoreAsync(start.OperationId, transaction, cancellationToken).ConfigureAwait(false);
@@ -211,8 +213,8 @@ public sealed partial class MirrorPulseProductCatalog
 
     private static void ValidateNamespaceMemberMoveStart(MirrorPulseNamespaceMemberMoveStart start)
     {
-        if (start.Version is not (1 or 2) || start.OperationId == Guid.Empty || start.StartedAt == default ||
-            start.Version == 1 && start.OriginalOfficialRemoteRevision is not null ||
+        if (start.Version is not (1 or 2 or 3) || start.OperationId == Guid.Empty || start.StartedAt == default ||
+            start.Version != 2 && start.OriginalOfficialRemoteRevision is not null ||
             start.OriginalOfficialRemoteRevision is { } revision && (revision.Length > 16_384 || revision.Contains('\0')))
             throw new ArgumentException("A versioned before-native start requires its bounded original evidence.", nameof(start));
     }

@@ -574,6 +574,30 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             OriginalRevision = $"native-v2:0000000000000001:{(index + 1).ToString("x32", CultureInfo.InvariantCulture)}:{(member.IsDirectory ? "directory" : "file")}:1",
         }).ToArray();
         var fixture = original with { Members = members };
+        var source = members.Select(member => member with
+        {
+            TargetPath = member.SourcePath,
+            OriginalRevision = member.IsDirectory ? member.OriginalRevision![..^1] + "2" : member.OriginalRevision
+        }).ToArray();
+        var before = new RecursiveJournalProjectionWorker(source, root.DirectoryName) { PreserveFileRevision = true };
+        var verified = await MirrorPulseJournalDirectoryMoveProjectionPlan.VerifySourceAsync(fixture, root.DirectoryName, before, token);
+        Assert.AreEqual(source[0].OriginalRevision, verified.ConditionalRevision);
+        Assert.AreEqual(members[0].OriginalRevision, verified.Root.OriginalRevision);
+        var file = source.First(m => !m.IsDirectory);
+        var missing = new RecursiveJournalProjectionWorker(source.Where(m => m != file).ToArray(), root.DirectoryName)
+            { PreserveFileRevision = true };
+        var extra = new RecursiveJournalProjectionWorker([.. source, file with { TargetPath = file.TargetPath + ".other" }], root.DirectoryName)
+            { PreserveFileRevision = true };
+        foreach (var invalid in new[] { missing, extra })
+            await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() =>
+                MirrorPulseJournalDirectoryMoveProjectionPlan.VerifySourceAsync(fixture, root.DirectoryName, invalid, token));
+        before.PreserveFileRevision = false;
+        await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() =>
+            MirrorPulseJournalDirectoryMoveProjectionPlan.VerifySourceAsync(fixture, root.DirectoryName, before, token));
+        before.PreserveFileRevision = true;
+        before.ReplaceFileGeneration = true;
+        await Assert.ThrowsExactlyAsync<MirrorPulseMutationAmbiguousException>(() =>
+            MirrorPulseJournalDirectoryMoveProjectionPlan.VerifySourceAsync(fixture, root.DirectoryName, before, token));
         var remote = new RecursiveJournalProjectionWorker(members, root.DirectoryName);
         var plan = await MirrorPulseJournalDirectoryMoveProjectionPlan.CreateAsync(fixture, members[0].OriginalRevision!, router, remote, token);
         Assert.HasCount(3, plan);
@@ -592,6 +616,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         : IMirrorPulseWorkerDirectoryPageSource, IMirrorPulseWorkerMutationTransport
     {
         public bool ReplaceFileGeneration { get; set; }
+        public bool PreserveFileRevision { get; set; }
 
         public ValueTask<string?> DeleteAsync(MirrorPulseWorkerDeleteRequest request, CancellationToken cancellationToken) =>
             throw new AssertFailedException("Directory Move recovery must not send a Delete.");
@@ -611,7 +636,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 string revision = member.OriginalRevision!;
                 if (!member.IsDirectory) revision = ReplaceFileGeneration
                     ? "native-v2:0000000000000001:00000000000000000000000000000009:file:2"
-                    : revision[..^1] + "2";
+                    : PreserveFileRevision ? revision : revision[..^1] + "2";
                 entries.Add(new(path, revision, member.IsDirectory ? "Directory" : "File", path,
                     member.IsDirectory ? null : 4, null, null, false));
             }

@@ -930,7 +930,7 @@ public sealed partial class NamespaceNonAdminControllerTests
                                     if(@($selection.names|Where-Object {$_ -ceq $method}).Count -ne 1){throw 'Require each shell method exactly once.'}
                                 }
                             }
-                            if(@($catalog.requiredCases.($shellMethods[0])).Count -ne 9 -or @($catalog.requiredCases.($shellMethods[1])).Count -ne 4){throw 'Require all shell and restart cases.'}
+                            if(@($catalog.requiredCases.($shellMethods[0])).Count -ne 9 -or @($catalog.requiredCases.($shellMethods[1])).Count -ne 6){throw 'Require all shell and restart cases.'}
                             $priorShell=@($parameters.TestNames|Where-Object {$_ -cnotin $shellMethods})
                             $beforeDeletionWindows=@($priorShell|Where-Object {$_ -cnotin $deletionWindows})
                             $previousCatalog=@($beforeDeletionWindows|Where-Object {$_ -cne $inheritanceProbe})
@@ -949,7 +949,7 @@ public sealed partial class NamespaceNonAdminControllerTests
                                 $beforeDeletion=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount 180 -TestNames $beforeDeletionWindows -Scope $scope
                                 if($beforeDeletion -ne $current+15000){throw 'Require the independent inheritance probe deadline.'}
                                 $priorShellBudget=Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount 182 -TestNames $priorShell -Scope $scope
-                                if($expanded -ne $priorShellBudget+9*30000+4*45000){throw 'Retain all shell and discovery deadlines.'}
+                                if($expanded -ne $priorShellBudget+9*30000+6*45000){throw 'Retain all shell and discovery deadlines.'}
                                 if($priorShellBudget -ne $beforeDeletion+2*65000){throw 'Preserve the two 65-second conflict recovery deadlines.'}
                                 if($beforeRestart -ne $prior+$replacementWriterBudgetDelta){throw 'Retain all five bounded replacement owner windows.'}
                                 if($beforeRemoteMove -ne $beforeRestart+$activeReplacementBudget){throw 'Both active replacement restart cases retain their 65-second deadlines.'}
@@ -966,7 +966,7 @@ public sealed partial class NamespaceNonAdminControllerTests
                         $unsealedExecutionBudget=4*90000
                         $fileTransferRecoveryBudget=25*45000
                         $originalCatalogCount=$Count-6-$fileTransferRecovery.Count
-                        $expectedCatalogBudget=120000+($originalCatalogCount-10+51)*15000+18*30000+28*15000+6*45000+6*15000+4*45000+5*15000+6*45000+2*45000+2*45000+4*60000+10*60000+15000+2*45000+50000+13*15000+29*50000+50000+50000+50000+50000+50000+75000+50000+19*65000+4*60000+10*95000-5*15000+$unsealedExecutionBudget+$fileTransferRecoveryBudget+$replacementWriterBudgetDelta+$activeReplacementBudget+$reenabledRemoteMoveBudget+2*50000+9*30000+4*45000
+                        $expectedCatalogBudget=120000+($originalCatalogCount-10+51)*15000+18*30000+28*15000+6*45000+6*15000+4*45000+5*15000+6*45000+2*45000+2*45000+4*60000+10*60000+15000+2*45000+50000+13*15000+29*50000+50000+50000+50000+50000+50000+75000+50000+19*65000+4*60000+10*95000-5*15000+$unsealedExecutionBudget+$fileTransferRecoveryBudget+$replacementWriterBudgetDelta+$activeReplacementBudget+$reenabledRemoteMoveBudget+2*50000+9*30000+6*45000
                         $maximum=if ($Scenario -eq 'budget-catalog') {$expectedCatalogBudget} else {1800000}
                         if ($rejected -or $budget -lt 600000 -or $budget -gt $maximum) { throw 'The whole-suite envelope is missing or unbounded.' }
                         if ($Scenario -eq 'budget-catalog' -and $budget -ne $expectedCatalogBudget) {

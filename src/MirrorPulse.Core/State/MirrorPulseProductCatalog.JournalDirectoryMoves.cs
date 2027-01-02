@@ -453,16 +453,22 @@ public sealed partial class MirrorPulseProductCatalog
             mutation.Origin != MirrorPulseMutationOrigin.Journal || mutation.Kind != MirrorPulseWorkerChangeKind.Move || !mutation.IsDirectory ||
             mutation.ContentLength is not null || mutation.ContentSha256 is not null || mutation.UploadBinding is not null ||
             admission.Members is not { Count: > 0 and <= 65536 } || !admission.Root.IsDirectory ||
-            string.IsNullOrEmpty(mutation.ExpectedRevision) || mutation.ExpectedRevision != admission.Root.OriginalRevision ||
+            string.IsNullOrEmpty(mutation.ExpectedRevision) || mutation.ExpectedRevision != admission.ConditionalRevision ||
             mutation.PreviousRelativePath is not { Length: > 0 } source || string.IsNullOrWhiteSpace(mutation.RelativePath) ||
             !MatchesJournalDirectoryMovePath(admission.Root.SourcePath, source) ||
             !MatchesJournalDirectoryMovePath(admission.Root.TargetPath, mutation.RelativePath))
             throw new InvalidDataException("The original journal directory Move admission is incomplete or disagrees with its mutation.");
         var graph = await ReadNamespaceDirectoryMoveCompletionGraphCoreAsync(admission.LocalMoveOperationId, transaction, token).ConfigureAwait(false);
         var move = await ReadNamespaceMemberMoveCoreAsync(admission.LocalMoveOperationId, transaction, token).ConfigureAwait(false);
-        if (graph is null || move is null || move.RootId != admission.RootId || move.Version != 1 || move.RemoteEntry is not null ||
+        if (graph is null || move is null || move.RootId != admission.RootId || move.Version is not (1 or 4) || move.RemoteEntry is not null ||
             graph.Snapshot.Entries.Count != admission.Members.Count)
             throw new InvalidDataException("The journal Move lost its retained controlled subtree.");
+        if (admission.VerifiedSourceRevision is { } verified && (move.Version != 4 ||
+            !MirrorPulseLocalDirectoryMoveRevision.IsSameObject(admission.Root.OriginalRevision, verified, true)))
+            throw new InvalidDataException("A directory precondition cannot replace the original object.");
+        if (move.Version == 4 && MirrorPulseObservedDirectoryMove.Read(move) != new MirrorPulseObservedDirectoryMove(
+            admission.JournalOperationId, admission.JournalSequence, admission.OriginalJournalPayloadSha256))
+            throw new InvalidDataException("Another journal operation cannot claim an observed directory position.");
         for (int index = 0; index < admission.Members.Count; index++)
         {
             var member = admission.Members[index];

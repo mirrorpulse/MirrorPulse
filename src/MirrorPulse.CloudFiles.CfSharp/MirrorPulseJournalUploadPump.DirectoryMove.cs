@@ -37,7 +37,7 @@ public sealed partial class MirrorPulseJournalUploadPump
                 MirrorPulseLocalOperationBlockReason.UnsupportedDurableDirectoryMove, command.ObservedAt), token).ConfigureAwait(false);
             return false;
         }
-        var intent = Intent(command, admission.Root.OriginalRevision);
+        var intent = Intent(command, admission.ConditionalRevision);
         if (retained is not null && retained.Intent != intent) return null;
         await _catalog.StartJournalDirectoryMoveAsync(admission, intent, token).ConfigureAwait(false);
         bool done = await _directoryMoveRecovery.ResumeAsync(command.OperationId, token).ConfigureAwait(false);

@@ -18,7 +18,7 @@ public sealed partial class MirrorPulseProductCatalog
         ValidatePermissionSid(intent.RoleSid, role: true);
         ValidatePermissionRelativePath(intent.Source.RelativePath);
         ValidatePermissionRelativePath(intent.Target.RelativePath);
-        if (intent.Version is not (1 or 2 or 3) || (intent.Version == 2) != (intent.RemoteEntry is not null) ||
+        if (intent.Version is not (1 or 2 or 3 or 4) || (intent.Version == 2) != (intent.RemoteEntry is not null) ||
             intent.OperationId == Guid.Empty || intent.MemberId == Guid.Empty || intent.ProtectionId == Guid.Empty ||
             intent.RootId.Value == Guid.Empty || intent.ItemId == Guid.Empty || intent.Source.ParentMemberId == Guid.Empty ||
             intent.Target.ParentMemberId == Guid.Empty || intent.Source.ParentProtectionId == Guid.Empty || intent.Target.ParentProtectionId == Guid.Empty ||
@@ -51,6 +51,7 @@ public sealed partial class MirrorPulseProductCatalog
                     .Any(revision => revision is not null && (revision.Length > 16_384 || revision.Contains('\0'))))
                 throw new ArgumentException("A remote move requires its complete bounded original batch reference.", nameof(intent));
         }
+        if (intent.Version == 4) _ = MirrorPulseObservedDirectoryMove.Read(intent);
         if (intent.DirectoryMoveEvidence is { } encoded)
         {
             try

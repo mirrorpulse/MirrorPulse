@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using CfSharp;
+using MirrorPulse.Core.CloudFiles;
 using MirrorPulse.Core.Contracts;
 using MirrorPulse.Core.State;
 using MirrorPulse.Core.Sync;
@@ -10,7 +11,8 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 /// <summary>Correlates the exact CfSharp root Move with the previously settled controlled subtree.</summary>
 [SupportedOSPlatform("windows10.0.16299")]
 internal sealed class MirrorPulseJournalDirectoryMoveAdmissionReader(MirrorPulseProductCatalog catalog,
-    MirrorPulseCfSharpStateSession state, MirrorPulseRootRouter router, CloudFileSystem fileSystem)
+    MirrorPulseCfSharpStateSession state, MirrorPulseRootRouter router, CloudFileSystem fileSystem,
+    MirrorPulseNamespaceMemberMoveCoordinator? observedMoves = null, IMirrorPulseWorkerDirectoryPageSource? directories = null)
 {
     internal async Task<MirrorPulseJournalDirectoryMoveAdmission?> ReadAsync(MirrorPulseWorkerChangeCommand command,
         CancellationToken token)
@@ -30,11 +32,18 @@ internal sealed class MirrorPulseJournalDirectoryMoveAdmissionReader(MirrorPulse
         var registered = await catalog.ReadNamespaceMemberByBindingAsync(binding, token).ConfigureAwait(false);
         if (registered is null || !registered.IsDirectory || registered.RootId != route.RootId) return null;
         var location = await catalog.ReadNamespaceMemberLocationAsync(registered.MemberId, token).ConfigureAwait(false);
+        if (location.RelativePath == source && observedMoves is not null &&
+            !string.Equals(source, target, StringComparison.OrdinalIgnoreCase) &&
+            OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+        {
+            if (!await observedMoves.TryObserveDirectoryAsync(command, registered, source, target, token).ConfigureAwait(false)) return null;
+            location = await catalog.ReadNamespaceMemberLocationAsync(registered.MemberId, token).ConfigureAwait(false);
+        }
         if (location.RelativePath != target || location.CurrentPositionOperationId is not { } positionId) return null;
         var localMove = await catalog.ReadNamespaceMemberMoveAsync(positionId, token).ConfigureAwait(false);
         if (localMove is null || localMove.MemberId != registered.MemberId || localMove.RootId != route.RootId ||
             localMove.ItemId != rootItemId || localMove.Source.RelativePath != source || localMove.Target.RelativePath != target ||
-            localMove.DirectoryMoveEvidence is null || localMove.Version != 1 || localMove.RemoteEntry is not null)
+            localMove.DirectoryMoveEvidence is null || localMove.Version is not (1 or 4) || localMove.RemoteEntry is not null)
             return null;
 
         var seal = await catalog.ReadNamespaceDirectoryMoveSnapshotAsync(positionId, token).ConfigureAwait(false);
@@ -88,8 +97,14 @@ internal sealed class MirrorPulseJournalDirectoryMoveAdmissionReader(MirrorPulse
         }
         string digest = Convert.ToHexString(SHA256.HashData(original.Payload.Span));
         await transaction.RollbackAsync(token).ConfigureAwait(false);
-        return new(command.OperationId, command.Sequence, digest, positionId, route.RootId,
-            command.InstanceId, command.RootKey, members.AsReadOnly());
+        if (localMove.Version == 4 && MirrorPulseObservedDirectoryMove.Read(localMove) !=
+            new MirrorPulseObservedDirectoryMove(command.OperationId, command.Sequence, digest))
+            throw new InvalidDataException("The observed directory Move does not match this journal entry.");
+        var admission = new MirrorPulseJournalDirectoryMoveAdmission(command.OperationId, command.Sequence, digest, positionId,
+            route.RootId, command.InstanceId, command.RootKey, members.AsReadOnly());
+        if (localMove.Version != 4 || directories is null) return admission;
+        return await MirrorPulseJournalDirectoryMoveProjectionPlan.VerifySourceAsync(admission, route.DirectoryName,
+            directories, token).ConfigureAwait(false);
 
         string SyncPath(string path) => Path.GetRelativePath(fileSystem.Root.FullPath,
             router.ResolveUploadPath(command.InstanceId, command.RootKey, path)).Replace('\\', '/');

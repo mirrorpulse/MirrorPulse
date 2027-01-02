@@ -9,6 +9,9 @@ public sealed partial class MirrorPulseProductCatalog
     {
         var intent = await ReadNamespaceMemberMoveCoreAsync(completion.OperationId, transaction, token).ConfigureAwait(false)
             ?? throw new FileNotFoundException("The directory settlement lost its original intent.");
+        if ((intent.Version == 4) != (completion.PublicResult.Outcome == MirrorPulseNamespaceDirectoryMovePublicOutcome.JournalObserved) ||
+            intent.Version == 4 && completion.PublicResult.DurableStateEntriesUpdated != 0)
+            throw new InvalidDataException("Journal verification cannot claim a provider-controlled projection.");
         var snapshot = await ReadNamespaceDirectoryMoveSnapshotCoreAsync(completion.OperationId, transaction, token).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Directory settlement requires its original complete admission snapshot.");
         var start = await ReadNamespaceMemberMoveStartCoreAsync(completion.OperationId, transaction, token, false).ConfigureAwait(false)

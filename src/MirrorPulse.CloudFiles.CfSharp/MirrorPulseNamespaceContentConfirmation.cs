@@ -125,6 +125,10 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
             receipt = ordinary is null
                 ? await ConfirmAndSaveAsync(file, proof, reconfirm, token).ConfigureAwait(false)
                 : await MirrorPulseContentConfirmation.RestoreOrdinaryAsync(file, proof, token).ConfigureAwait(false);
+            // Converting an ordinary rewrite can lose its mark handle after
+            // preparation, just like initial confirmation. Never prepare twice.
+            if (ordinary is not null && MirrorPulseContentConfirmation.CanRecheckPreparedMark(receipt) && !token.IsCancellationRequested)
+                receipt = await MirrorPulseContentConfirmation.RecheckAsync(file, proof, token).ConfigureAwait(false);
             if (!receipt.MayAcknowledge) return;
             CancellationToken durable = CancellationToken.None;
             RequireProtectedObject(await childLease.InspectAsync(durable).ConfigureAwait(false), await file.InspectAsync(durable).ConfigureAwait(false),
