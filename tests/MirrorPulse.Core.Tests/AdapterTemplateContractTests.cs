@@ -5,8 +5,7 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class AdapterTemplateContractTests
 {
-    private static readonly string TemplateRoot = Path.GetFullPath(
-        Path.Combine(AppContext.BaseDirectory, "../../../../../Adapters/template"));
+    private static readonly string TemplateRoot = Path.Combine(TestRepository.FindRepositoryRoot(), "Adapters/template");
 
     [TestMethod]
     public void TemplateManifestDeclaresSupportedRuntimePayloadsAndRoots()

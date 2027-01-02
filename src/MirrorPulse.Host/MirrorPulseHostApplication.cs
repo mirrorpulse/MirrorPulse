@@ -436,7 +436,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
 
         var (uploadConflictCount, notifications) = await _catalog.ReadConflictPreviewAsync(
             cloud.LivePreviewConflictIds, cancellationToken).ConfigureAwait(false);
-        var blocked = await _catalog.ReadBlockedPageAsync(50, null, cancellationToken).ConfigureAwait(false);
+        var blocked = await _catalog.ReadBlockedPageAsync(50, null, cancellationToken, actionableOnly: true).ConfigureAwait(false);
         return new MirrorPulseAppStatusResponse(cloud.PendingUploadCount,
             cloud.PendingRemoteConflictCount, entries, notifications,
             PendingUploadConflicts: uploadConflictCount,
@@ -590,7 +590,7 @@ public sealed partial class MirrorPulseHostApplication : IAsyncDisposable
         dispatcher.Register<BlockedPageArguments, ControlBlockedPage>(
             MirrorPulseControlCommands.SyncBlocked, async (request, token) =>
             {
-                var page = await _catalog.ReadBlockedPageAsync(request.Limit, request.Cursor, token).ConfigureAwait(false);
+                var page = await _catalog.ReadBlockedPageAsync(request.Limit, request.Cursor, token, actionableOnly: true).ConfigureAwait(false);
                 return new ControlBlockedPage(page.Items.Select(row => new BlockedOperationItem(
                     row.OperationId, row.RelativePath, row.Reason.ToString())).ToArray(), page.Total, page.NextCursor);
             });

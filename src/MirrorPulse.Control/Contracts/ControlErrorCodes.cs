@@ -27,6 +27,7 @@ public static class MirrorPulseControlErrorCodes
     public const string HostStartTimeout = "mp.control.hostStartTimeout";
     public const string RequestTimeout = "mp.control.requestTimeout";
     public const string HostBusy = "mp.control.hostBusy";
+    public const string DeploymentResumeBlocked = "mp.control.deploymentResumeBlocked";
     public const string DeploymentRemovalBlocked = "mp.control.deploymentRemovalBlocked";
     public const string RootLabelPendingRemoteBatch = "mp.control.rootLabelPendingRemoteBatch";
     public const string Unauthorized = "mp.control.unauthorized";
@@ -57,12 +58,13 @@ public static class MirrorPulseControlErrorCodes
             UnknownCommand or ProtocolVersionUnsupported => "The Host does not support this request. Check the installed version.",
             FrameTooLarge => "The control message exceeds the size limit.",
             SyncLocationUnavailable => "Reconnect the original drive and sync folder and retry.",
-            HostUnavailable => "The Host or its storage is unavailable.",
-            HostExecutableNotFound or HostPathUntrusted or HostStartFailed => "Check the MirrorPulse Host installation.",
+            HostUnavailable or HostStartFailed => "The Host or its storage is unavailable.",
+            HostExecutableNotFound or HostPathUntrusted => "Check the MirrorPulse Host installation.",
             HostStartTimeout or RequestTimeout => "The control request timed out.",
             HostBusy => "The Host is busy. Try again shortly.",
             ProtectedRootRenameRequired => Core.Host.AdapterConfigurationValidationException.ProtectedRenameMessage,
             ConflictChoiceBusy => "Another conflict resolution is in progress.",
+            DeploymentResumeBlocked => "Check the sync folder before resuming synchronization.",
             DeploymentRemovalBlocked => "Resolve outstanding work before removing the deployment.",
             RootLabelPendingRemoteBatch => "Wait for the remote batch to finish before preparing the root label.",
             Unauthorized or Forbidden => "The current user cannot perform this operation.",

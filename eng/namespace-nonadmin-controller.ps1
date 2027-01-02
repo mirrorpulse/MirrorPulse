@@ -95,7 +95,9 @@ function Get-OrdinaryUserNamespaceBudgetMilliseconds {
     $fileTransferRecovery.Add($prefix+'NativeHostTransferResumesInterruptedSourceRetirementAcrossRoles', 3)
     $fileTransferRecovery.Add($prefix+'NativeHostTransferCompletesRecreatedAcceptedSourceAfterBothRootAudits', 1)
     $inheritanceProbe = 'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseNamespacePermissionPolicyTests.UnmodifiedParentPredictsBothFileAndDirectoryInheritance'
-    $additionalSelections = @(@($inheritanceProbe,$preparation,$approval,$rootPreparation,$rootExecution,$rootRecovery,$rootRuntime,$rootAdmission,$rootPublic,$rootUnsealedExecution,$capturedUnsealedExecution,$rootCancellation,$unsealedCancellation,$legacyInitializer,$bornCancellation,$disabledImport,$disabledCreation,$disabledCreationRole,$disabledMove,$disabledRetirement,$disabledReplacement,$residentReplacement,$activeReplacement,$journalRescan,$reenabledRemoteMove)+@($keepRemote.Keys)+@($deleteRejections.Keys)+@($directoryJournal.Keys)+@($fileTransferRecovery.Keys) | Where-Object {$_ -cin $TestNames}).Count
+    $childShell = 'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeChildFileShellOperations'
+    $discovery = 'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions'
+    $additionalSelections = @(@($childShell,$discovery,$inheritanceProbe,$preparation,$approval,$rootPreparation,$rootExecution,$rootRecovery,$rootRuntime,$rootAdmission,$rootPublic,$rootUnsealedExecution,$capturedUnsealedExecution,$rootCancellation,$unsealedCancellation,$legacyInitializer,$bornCancellation,$disabledImport,$disabledCreation,$disabledCreationRole,$disabledMove,$disabledRetirement,$disabledReplacement,$residentReplacement,$activeReplacement,$journalRescan,$reenabledRemoteMove)+@($keepRemote.Keys)+@($deleteRejections.Keys)+@($directoryJournal.Keys)+@($fileTransferRecovery.Keys) | Where-Object {$_ -cin $TestNames}).Count
     if ($TestCount -gt 112 -and (-not $PSBoundParameters.ContainsKey('TestNames') -or $additionalSelections -lt $TestCount-112)) {
         throw 'The additional namespace case requires its explicit original preparation selection.'
     }
@@ -148,6 +150,8 @@ function Get-OrdinaryUserNamespaceBudgetMilliseconds {
             if ($name -ceq $disabledRetirement) { $transferDeadlineMilliseconds += 50000 }
             if ($name -ceq $disabledReplacement) { $transferDeadlineMilliseconds += 50000 }
             if ($name -ceq $journalRescan) { $transferDeadlineMilliseconds += 50000 }
+            if ($name -ceq $childShell) { $executions += 8; $transferDeadlineMilliseconds += 9*15000 }
+            if ($name -ceq $discovery) { $executions += 5; $transferDeadlineMilliseconds += 6*30000 }
             if ($name -ceq $reenabledRemoteMove) { $transferDeadlineMilliseconds += 50000 }
             # Two independent 45-second original identity starts retain their full deadlines.
             if ($name -ceq $residentReplacement) { $executions++; $transferDeadlineMilliseconds += 60000 }

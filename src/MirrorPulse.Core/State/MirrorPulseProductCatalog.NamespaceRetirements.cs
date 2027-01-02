@@ -68,6 +68,10 @@ public sealed record MirrorPulseNamespaceRetirement(Guid OperationId, MirrorPuls
     [JsonInclude]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     internal long? ReleasedSourceNameEpoch { get; init; }
+
+    [JsonInclude]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal MirrorPulseObservedSave? ObservedSave { get; init; }
 }
 
 public sealed partial class MirrorPulseProductCatalog
@@ -272,6 +276,8 @@ public sealed partial class MirrorPulseProductCatalog
         if (payload.Length > 131_072 || fingerprint.Length != 32 || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(payload), fingerprint)) throw new InvalidDataException("The namespace retirement fingerprint is invalid.");
         var retirement = JsonSerializer.Deserialize<MirrorPulseNamespaceRetirement>(payload, TopologyJsonOptions) ?? throw new InvalidDataException("The namespace retirement is empty.");
         ValidateNamespaceRetirementIntent(retirement.Intent);
+        if (retirement.ObservedSave is { } save)
+            ValidateObservedSave(retirement, save);
         ValidateReleasedPlaceholderRetirement(retirement);
         if (retirement.RemoteSourceNameEpoch is { } epoch && (epoch < 2 || retirement.Phase != MirrorPulseNamespaceRetirementPhase.Completed ||
                 retirement.Intent.RemoteEntry?.Version != 2) || retirement.Intent.RemoteEntry?.Version == 2 &&

@@ -8,11 +8,15 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="16" Padding="32" MaxWidth="760">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" MaxWidth="760">
+        <StackPanel Spacing="12" Padding="24,24,24,36">
             <TextBlock Text="{x:Bind text:AppLanguage.Get('Settings.Trust')}" Style="{StaticResource TitleTextBlockStyle}"
                        TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Trust.Policy')}" TextWrapping="Wrap" />
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Trust.Policy')}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
             <InfoBar x:Name="UnsignedPackageWarning" IsOpen="True" IsClosable="False" Severity="Warning"
                      Title="{x:Bind text:AppLanguage.Get('Trust.Unsigned')}" Message="{x:Bind text:AppLanguage.Get('Trust.UnsignedHelp')}" />
         </StackPanel>

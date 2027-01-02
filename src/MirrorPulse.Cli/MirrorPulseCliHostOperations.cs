@@ -78,8 +78,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     public async Task EnsureStartedAsync(CancellationToken cancellationToken)
     {
-        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-        _ = await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        _ = await _startup.EnsureReadyAsync(_client, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<int> RunHostCommandAsync(
@@ -138,8 +137,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
     {
         var previous = await _client.RestartHostAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         await MirrorPulseHostExit.WaitAsync(previous.ProcessId, _exitTimeout, cancellationToken).ConfigureAwait(false);
-        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-        var current = await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        var current = await _startup.EnsureReadyAsync(_client, cancellationToken).ConfigureAwait(false);
         if (current.ProcessId == previous.ProcessId || !current.CanRestart)
         {
             throw new MirrorPulseControlException(new ControlError(
@@ -776,7 +774,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     foreach (var row in ((MirrorPulseControlConflictList)result).Items)
                         human += $"\n{text.LeftToRight(row.ConflictId)}  {row.RootLabel ?? text.LeftToRight(row.InstanceId)}  {text.LeftToRight(row.RelativePath)}  " +
                             $"{ConflictChoiceText.DescribeSource(row.Source, text)}  {ConflictChoiceText.DescribeKind(row.Reason, text)}" +
-                            (row.Operation is { } op ? $"  {text.LeftToRight(op.CommandId.ToString("D"))}  {text.LeftToRight(row.OperationAction ?? "")}  {ConflictChoiceText.DescribeStatus(row.Status, text)}" : "");
+                            (row.Operation is { } op ? $"  {text.LeftToRight(op.CommandId.ToString("D"))}  {text.LeftToRight(row.OperationAction ?? "")}  {ConflictChoiceText.DescribeStatus(row, text)}" : "");
                     if (((MirrorPulseControlConflictList)result).NextCursor is { } nextConflictCursor)
                         human += Environment.NewLine + text.Format("Cli.NextCursor", text.LeftToRight(nextConflictCursor));
                     break;
@@ -787,7 +785,7 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
                     human = text.Format("Cli.ConflictDetail", text.LeftToRight(selected.ConflictId), text.LeftToRight(selected.RelativePath),
                         ConflictChoiceText.DescribeSource(selected.Source, text)) + Environment.NewLine +
                         $"{text.LeftToRight(selected.InstanceId)}  {selected.RootLabel}  {text.LeftToRight(selected.RootId ?? "")}  " +
-                        $"{ConflictChoiceText.DescribeStatus(selected.Status, text)}  {ConflictChoiceText.DescribeKind(selected.Reason, text)}\n" +
+                        $"{ConflictChoiceText.DescribeStatus(selected, text)}  {ConflictChoiceText.DescribeKind(selected.Reason, text)}\n" +
                         ConflictChoiceText.Revisions(selected, text).ReplaceLineEndings(Environment.NewLine) + Environment.NewLine +
                         text.Format("Cli.ConflictAvailableActions", string.Join(", ", ConflictChoiceText.AvailableActions(selected).Select(text.LeftToRight)));
                     if (selected.Snapshot is { } snapshot) human += Environment.NewLine + text.Format("Cli.ConflictSnapshot", text.LeftToRight(snapshot));
@@ -1330,10 +1328,9 @@ public sealed partial class MirrorPulseCliHostOperations : IMirrorPulseCliHostOp
 
     private async Task<MirrorPulseHostStatus> StartAsync(CancellationToken cancellationToken)
     {
-        await _startup.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
         // A verified running Host is the result. A second start RPC can race
         // other simultaneous clients after the readiness observation.
-        return await _client.WaitForHostReadyAsync(cancellationToken).ConfigureAwait(false);
+        return await _startup.EnsureReadyAsync(_client, cancellationToken).ConfigureAwait(false);
     }
 
 }

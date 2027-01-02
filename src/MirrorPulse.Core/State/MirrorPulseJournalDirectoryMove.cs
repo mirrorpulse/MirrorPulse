@@ -10,6 +10,11 @@ internal sealed record MirrorPulseJournalDirectoryMoveAdmission(Guid JournalOper
     string OriginalJournalPayloadSha256, Guid LocalMoveOperationId, RootId RootId, InstanceId InstanceId,
     string RootKey, IReadOnlyList<MirrorPulseJournalDirectoryMoveMember> Members)
 {
+    // The original member versions remain the synchronization baselines.
+    // Only a verified external rename can carry a later directory precondition.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? VerifiedSourceRevision { get; init; }
+    internal string? ConditionalRevision => VerifiedSourceRevision ?? Root.OriginalRevision;
     internal MirrorPulseJournalDirectoryMoveMember Root => Members[0];
 }
 

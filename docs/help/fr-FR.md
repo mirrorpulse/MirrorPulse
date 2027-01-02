@@ -7,7 +7,7 @@ Démarrer. Consultez les [versions et architectures prises en charge](../windows
 
 1. Ouvrez la prise en main rapide et vérifiez où les fichiers apparaîtront dans
    l’Explorateur de fichiers. Si vous ignorez cette étape, vous pourrez la
-   reprendre depuis les paramètres.
+   reprendre depuis « À propos ».
 2. Pour un premier essai hors connexion, choisissez l’adaptateur de dossiers
    locaux. Utilisez un dossier de test situé en dehors du dossier de synchronisation
    de MirrorPulse. Saisissez le nom affiché dans l’Explorateur, vérifiez la
@@ -70,7 +70,7 @@ Comparez le chemin, le déploiement et les versions. `Retry` relance l’opérat
 
 Créez une sauvegarde séparée puis mettez à jour la même édition sur place. Vérifiez chaque déploiement après un changement de version de l’Adapter. Si la migration échoue, arrêtez et conservez ensemble la base et ses journaux. Protégez les identifiants et diagnostics. Seuls les services configurés reçoivent les fichiers synchronisés. MirrorPulse n’envoie aucune télémétrie.
 
-Reconnectez les sources, terminez les opérations et fermez les éditeurs. Dans les paramètres, lancez la préparation à la désinstallation. Vérifiez l’ouverture locale des fichiers avant de retirer cette édition dans les paramètres Windows. Pour une déconnexion temporaire, consultez l’aperçu. Libérer les fichiers en ligne vérifiés retire leurs espaces réservés locaux et conserve la version distante. Ne modifiez rien avant le remontage. En cas d’échec, gardez les deux copies et contactez l’assistance.
+Reconnectez les sources, terminez les opérations et fermez les éditeurs. Dans les paramètres, choisissez « Déconnecter la racine de synchronisation ». Vérifiez l’ouverture locale des fichiers avant de retirer cette édition dans les paramètres Windows. Pour une déconnexion temporaire, consultez l’aperçu. Libérer les fichiers en ligne vérifiés retire leurs espaces réservés locaux et conserve la version distante. Ne modifiez rien avant le remontage. En cas d’échec, gardez les deux copies et contactez l’assistance.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
 

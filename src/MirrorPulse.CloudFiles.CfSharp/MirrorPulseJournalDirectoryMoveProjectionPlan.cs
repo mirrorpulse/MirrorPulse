@@ -13,11 +13,54 @@ internal sealed record MirrorPulseJournalDirectoryMoveProjection(MirrorPulseJour
 [SupportedOSPlatform("windows10.0.16299")]
 internal static class MirrorPulseJournalDirectoryMoveProjectionPlan
 {
+    // Local child writes change parent timestamps. Check every source name and
+    // file version, including empty directories, before freezing the Worker CAS.
+    internal static async Task<MirrorPulseJournalDirectoryMoveAdmission> VerifySourceAsync(
+        MirrorPulseJournalDirectoryMoveAdmission admission, string label, IMirrorPulseWorkerDirectoryPageSource directories,
+        CancellationToken token)
+    {
+        string source = WorkerPath(admission.Root.SourcePath, label);
+        var pending = admission.Members.ToDictionary(m => WorkerPath(m.SourcePath, label), StringComparer.Ordinal);
+        string? revision = null;
+        foreach (var parent in admission.Members.Where(m => m.IsDirectory)
+            .Select(m => WorkerPath(m.SourcePath, label)).Append(Parent(source)))
+        {
+            bool outer = parent == Parent(source);
+            var cursors = new HashSet<string>(StringComparer.Ordinal);
+            ReadOnlyMemory<byte> cursor = default;
+            for (int pageIndex = 0; ; pageIndex++)
+            {
+                if (pageIndex >= 4096) throw new InvalidDataException("Directory source listing exceeded its limit.");
+                var page = await directories.ReadDirectoryPageAsync(new(admission.InstanceId, parent, cursor, 256,
+                    admission.RootKey), token).ConfigureAwait(false);
+                foreach (var entry in page.Entries)
+                {
+                    string path = entry.RelativePath.Replace('\\', '/');
+                    if (outer && path != source) continue;
+                    if (Parent(path) != parent || entry.IsDeleted || entry.RemoteId != path ||
+                        !pending.Remove(path, out var member) ||
+                        entry.ItemKind != (member.IsDirectory ? "Directory" : "File") ||
+                        !MirrorPulseLocalDirectoryMoveRevision.IsSameObject(member.OriginalRevision, entry.RemoteRevision, member.IsDirectory) ||
+                        !member.IsDirectory && member.OriginalRevision != entry.RemoteRevision)
+                        throw new MirrorPulseMutationAmbiguousException("The remote source no longer matches the observed subtree.");
+                    if (outer) revision = entry.RemoteRevision;
+                }
+                if (page.IsComplete) break;
+                cursor = page.ContinuationCursor;
+                if (cursor.IsEmpty || cursor.Length > 8192 || !cursors.Add(Convert.ToBase64String(cursor.Span)))
+                    throw new InvalidDataException("The source listing did not advance.");
+            }
+        }
+        if (pending.Count != 0 || revision is null)
+            throw new MirrorPulseMutationAmbiguousException("The directory source is incomplete.");
+        return revision == admission.Root.OriginalRevision ? admission : admission with { VerifiedSourceRevision = revision };
+    }
+
     internal static async Task<IReadOnlyList<MirrorPulseJournalDirectoryMoveProjection>> CreateAsync(
         MirrorPulseJournalDirectoryMoveAdmission admission, string workerAcceptedRevision,
         MirrorPulseRootRouter router, IMirrorPulseWorkerDirectoryPageSource directories, CancellationToken token)
     {
-        if (workerAcceptedRevision != admission.Root.OriginalRevision || string.IsNullOrEmpty(workerAcceptedRevision))
+        if (workerAcceptedRevision != admission.ConditionalRevision || string.IsNullOrEmpty(workerAcceptedRevision))
             throw new MirrorPulseMutationAmbiguousException("The durable Worker receipt does not match the original directory revision.");
         var root = router.GetRegistration(admission.InstanceId, admission.RootKey);
         if (root.RootId != admission.RootId)

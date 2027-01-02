@@ -10,7 +10,7 @@ public sealed record MirrorPulseNamespaceDirectoryMovePublicResult(MirrorPulseNa
     bool DurableProjectionCommitted, bool RequiresFullRescan, int DurableStateEntriesUpdated, DateTimeOffset ObservedAt);
 
 /// <summary>The two successful public reconciliation classifications accepted for product settlement.</summary>
-public enum MirrorPulseNamespaceDirectoryMovePublicOutcome { Projected, AlreadyProjected }
+public enum MirrorPulseNamespaceDirectoryMovePublicOutcome { Projected, AlreadyProjected, JournalObserved }
 
 /// <summary>Independent native, public projection and fresh protected-object evidence for one sealed member.</summary>
 public sealed record MirrorPulseNamespaceDirectoryMoveMemberCompletion(Guid MemberId, Guid ParentMemberId,

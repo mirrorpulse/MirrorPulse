@@ -424,7 +424,7 @@ public sealed partial class MirrorPulseProductCatalog
             plan.SourceRoute is null || plan.TargetRoute is null || plan.SourceRoute.InstanceId == plan.TargetRoute.InstanceId ||
             plan.SourceRoute.RootId == plan.TargetRoute.RootId || plan.SourceRoute.ProtocolVersion != 2 || plan.TargetRoute.ProtocolVersion != 2 ||
             plan.Members is not { Count: >= 1 and <= 65_536 } ||
-            plan.Originals is not { Version: 1, ThroughSequence: >= 0, Members.Count: <= 4096 } originals ||
+            plan.Originals is not { Version: 1 or 2, ThroughSequence: >= 0, Members.Count: <= 4096 } originals ||
             originals.OperationId != command.CommandId || originals.CapturedAt < plan.PreparedAt)
             throw new ArgumentException("Directory transfer admission requires one original command and distinct V2 instances.");
         if (plan.SourceParent?.Context.Member is not { IsDirectory: true } sourceParent ||
@@ -484,19 +484,42 @@ public sealed partial class MirrorPulseProductCatalog
                     content.Sha256.Any(character => !char.IsAsciiHexDigitUpper(character)))
                 throw new ArgumentException("Every file requires complete retained content and every directory requires exact membership.");
         }
+        var unbound = originals.Members.Where(m => m is { ItemId: null })
+            .Select(m => m.RelativePath?.Replace('\\', '/') ?? "").ToHashSet(StringComparer.Ordinal);
+        if ((originals.Version == 2) != (unbound.Count != 0))
+            throw new ArgumentException("Only V2 directory claims can preserve unbound content observations.");
+        var awaitingUpdate = new HashSet<string>(StringComparer.Ordinal);
         long previous = 0;
         foreach (var original in originals.Members)
         {
-            if (original is null || original.ItemId is not { } item || !publicItems.TryGetValue(item, out var member) ||
+            if (original is null ||
                 original.Sequence <= previous || original.Sequence > originals.ThroughSequence ||
                 original.ObservedAt == default || original.ObservedAt > originals.CapturedAt || original.PreviousRelativePath is not null ||
                 original.Kind is not (MirrorPulseWorkerChangeKind.Create or MirrorPulseWorkerChangeKind.ContentUpdate) ||
+                original.RelativePath is null)
+                throw new ArgumentException("Invalid original directory transfer observation.");
+            previous = original.Sequence;
+            string path = original.RelativePath.Replace('\\', '/');
+            if (unbound.Contains(path))
+            {
+                if (original.IsDirectory || original.Kind != MirrorPulseWorkerChangeKind.ContentUpdate)
+                    throw new ArgumentException("An unbound update must not span a creation or directory change.");
+                if (original.ItemId is null)
+                {
+                    awaitingUpdate.Add(path);
+                    continue;
+                }
+                awaitingUpdate.Remove(path);
+            }
+            if (original.ItemId is not { } item || !publicItems.TryGetValue(item, out var member) ||
+                unbound.Contains(path) && member.SourceRevision is null ||
                 original.IsDirectory != member.Source.Protection.Context.Member.IsDirectory ||
                 original.IsDirectory && original.Kind != MirrorPulseWorkerChangeKind.Create ||
-                original.RelativePath?.Replace('\\', '/') != member.Source.Protection.Context.Location.RelativePath)
+                path != member.Source.Protection.Context.Location.RelativePath)
                 throw new ArgumentException("The directory transfer journal must bind exact original scope, sequence and members.");
-            previous = original.Sequence;
         }
+        if (awaitingUpdate.Count != 0)
+            throw new ArgumentException("Each unbound update requires a later exact bound source update.");
         var ids = new HashSet<Guid>();
         if (DirectoryTransferIds(plan).Any(value => value.Id == Guid.Empty || !ids.Add(value.Id)))
             throw new ArgumentException("The original directory transfer identifiers must be distinct and nonempty.");

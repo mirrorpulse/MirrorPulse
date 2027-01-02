@@ -25,6 +25,7 @@ public sealed partial class InstanceConfigurationPage : Page
     public InstanceConfigurationPage()
     {
         InitializeComponent();
+        OptionalContent.Track(ConfigurationStatusBar);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -38,7 +39,7 @@ public sealed partial class InstanceConfigurationPage : Page
             if (!_configurationPageActive) return;
             if (_firstDeployment is not null && topology.Instances.Count != 0)
             {
-                Frame.Navigate(typeof(QuickStartPage));
+                MainWindow.FinishPage(Frame);
                 return;
             }
             if (ProductInfo.Edition.DirectAdapterId is not null)
@@ -89,7 +90,7 @@ public sealed partial class InstanceConfigurationPage : Page
                 {
                     XamlControl input = field.Kind switch
                     {
-                        AdapterConfigurationFieldKind.Choice => new ComboBox
+                        AdapterConfigurationFieldKind.Choice => new SolidComboBox
                         {
                             Header = field.Label,
                             ItemsSource = field.Options.ToArray(),
@@ -98,6 +99,8 @@ public sealed partial class InstanceConfigurationPage : Page
                         AdapterConfigurationFieldKind.Toggle => new ToggleSwitch
                         {
                             Header = field.Label,
+                            OnContent = AppLanguage.Get("Switch.On"),
+                            OffContent = AppLanguage.Get("Switch.Off"),
                             IsOn = bool.TryParse(field.DefaultValue, out bool enabled) && enabled,
                         },
                         AdapterConfigurationFieldKind.Secret => new PasswordBox
@@ -346,7 +349,7 @@ public sealed partial class InstanceConfigurationPage : Page
         catch (MirrorPulseControlException failure) when (_firstDeployment is not null &&
             failure.Error.Code == MirrorPulseControlErrorCodes.FirstDeploymentAlreadyExists)
         {
-            if (_configurationPageActive) Frame.Navigate(typeof(QuickStartPage));
+            if (_configurationPageActive) MainWindow.FinishPage(Frame);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -374,12 +377,7 @@ public sealed partial class InstanceConfigurationPage : Page
     private void ReturnToStorage()
     {
         if (!_configurationPageActive) return;
-        if (_firstDeployment is not null)
-        {
-            Frame.Navigate(typeof(QuickStartPage), _createdId);
-            return;
-        }
-        Frame.Navigate(ProductInfo.Edition.DirectAdapterId is null ? typeof(InstalledAdaptersPage) : typeof(SyncStatusPage));
+        MainWindow.FinishPage(Frame, _createdId);
     }
 
     private void FocusFieldError(XamlControl field, string key)

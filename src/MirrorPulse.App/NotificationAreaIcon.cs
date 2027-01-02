@@ -39,6 +39,13 @@ internal sealed class NotificationAreaIcon : IDisposable
         if (IsIconic(_window)) ShowWindow(_window, 9);
     }
 
+    public void RequestForeground()
+    {
+        // Explorer can keep the overflow flyout active after WinUI restores the window.
+        // Only request focus in response to an explicit notification area activation.
+        if (!_disposed && IsWindowVisible) SetForegroundWindow(_window);
+    }
+
     public void EnsureRegistered()
     {
         if (_disposed || IsRegistered) return;
@@ -179,6 +186,8 @@ internal sealed class NotificationAreaIcon : IDisposable
     private static extern int GetSystemMetricsForDpi(int index, uint dpi);
     [DllImport("user32.dll", EntryPoint = "IsWindowVisible")]
     private static extern bool IsWindowVisibleNative(nint window);
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern bool IsIconic(nint window);
     [DllImport("user32.dll", ExactSpelling = true)]

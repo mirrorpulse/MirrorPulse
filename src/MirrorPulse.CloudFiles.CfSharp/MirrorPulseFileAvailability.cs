@@ -9,12 +9,13 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 [SupportedOSPlatform("windows10.0.26100")]
 internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog catalog, MirrorPulseRootRouter router,
-    MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor, Func<InstanceId, bool> mayDispatch)
+    MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor, Func<InstanceId, bool> mayDispatch,
+    MirrorPulseDemandProvider? provider = null)
 {
     public AvailabilityStage Stage { get; private set; } = AvailabilityStage.Admission;
 
     public ValueTask<bool> ChangeAsync(CloudFile file, RootRegistration root, ICloudStateStore store, bool pin,
-        Action beginCommit, CancellationToken cancellationToken) =>
+        Action beginCommit, CancellationToken cancellationToken, bool shell = false) =>
         actor.RunAsync(async token => await execution.RunNormalUserOperationAsync(async () =>
         {
             actor.AssertAccess();
@@ -30,6 +31,8 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
 
             Stage = AvailabilityStage.Binding;
             var before = await file.InspectAsync(token).ConfigureAwait(false);
+            var requested = pin ? CloudPinState.Pinned : CloudPinState.Unpinned;
+            if (shell && (before.PinState != requested || !Clean(before))) return false;
             if (!before.Exists || before.IsTombstone || !before.IsPlaceholder || before.ItemId is not { } itemId ||
                 before.LocalBinding is not { } binding || before.PlaceholderIdentity.IsEmpty ||
                 facts.LocalObject != new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId))
@@ -43,7 +46,7 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
             if (route.InstanceId != root.InstanceId || route.RootKey != root.UniquenessKey)
                 throw new InvalidDataException("The selected deployment changed.");
             var committed = false;
-            var change = await ApplyWithOplockRetryAsync(pin, ValidateAsync, () =>
+            var after = await ApplyWithOplockRetryAsync<CloudItemSnapshot>(pin, ValidateAsync, async () =>
             {
                 if (!committed)
                 {
@@ -53,11 +56,24 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
                     committed = true;
                 }
                 Stage = AvailabilityStage.NativeChange;
-                return file.SetAvailabilityAsync(pin ? CloudAvailabilityTarget.AlwaysAvailable :
-                    CloudAvailabilityTarget.OnlineOnly, CancellationToken.None);
+                return pin && provider is not null
+                    ? await provider.RecallAsync(before.PlaceholderIdentity, ApplyContentAsync).ConfigureAwait(false)
+                    : await ApplyContentAsync().ConfigureAwait(false);
             }).ConfigureAwait(false);
+
+            async ValueTask<CloudItemSnapshot> ApplyContentAsync()
+            {
+                if (!shell)
+                    return (await file.SetAvailabilityAsync(pin ? CloudAvailabilityTarget.AlwaysAvailable :
+                        CloudAvailabilityTarget.OnlineOnly, CancellationToken.None).ConfigureAwait(false)).Snapshot;
+
+                // The shell owns the pin bit. Completing its content request must
+                // not write back an older preference after a second shell action.
+                if (pin) await file.HydrateAsync(CloudFileRange.WholeFile, token).ConfigureAwait(false);
+                else await file.DehydrateAsync(CloudFileRange.ToEnd(0), cancellationToken: token).ConfigureAwait(false);
+                return await file.InspectAsync(token).ConfigureAwait(false);
+            }
             Stage = AvailabilityStage.Confirmation;
-            var after = change.Snapshot;
             if (after.LocalBinding != before.LocalBinding || after.ItemId != itemId ||
                 after.ContentAvailability != (pin ? CloudContentAvailability.FullyAvailable : CloudContentAvailability.OnlineOnly) ||
                 after.PinState != (pin ? CloudPinState.Pinned : CloudPinState.Unpinned))
@@ -93,6 +109,7 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
                     current.LocalBinding != before.LocalBinding || current.IsTombstone ||
                     !current.PlaceholderIdentity.Span.SequenceEqual(before.PlaceholderIdentity.Span) ||
                     current.Length != before.Length || current.LastWriteTime != before.LastWriteTime ||
+                    shell && (current.PinState != requested || !Clean(current)) ||
                     !pin && !Clean(current))
                     throw new InvalidOperationException("The file changed during availability checks.");
                 RequireActive(root);
@@ -129,6 +146,15 @@ internal sealed class MirrorPulseFileAvailability(MirrorPulseProductCatalog cata
 
     private static bool Clean(CloudItemSnapshot snapshot) =>
         IsClean(snapshot.SynchronizationState, snapshot.ModifiedDataSize);
+
+    internal static bool? ShellRequest(CloudPinState pin, CloudContentAvailability content,
+        CloudSynchronizationState state, long? modifiedBytes) =>
+        !IsClean(state, modifiedBytes) ? null : (pin, content) switch
+        {
+            (CloudPinState.Pinned, CloudContentAvailability.OnlineOnly or CloudContentAvailability.PartiallyAvailable) => true,
+            (CloudPinState.Unpinned, CloudContentAvailability.FullyAvailable) => false,
+            _ => null
+        };
 
     internal static bool IsClean(CloudSynchronizationState state, long? modifiedBytes) =>
         state == CloudSynchronizationState.InSync && modifiedBytes == 0;

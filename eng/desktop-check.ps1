@@ -17,6 +17,20 @@ foreach ($invalid in '1.0','01.2.3','1.2.3.0','256.0.0','1.256.0','1.2.256','1.2
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $session = $installer.OpenPackage((Resolve-Path $Package).Path, 1)
 $database = $session.GetType().InvokeMember('Database', 'GetProperty', $null, $session, $null)
+$files = $database.OpenView('SELECT `FileName`, `FileSize` FROM `File`')
+$files.Execute()
+$views = @{}
+while ($file = $files.Fetch()) {
+    $name = $file.GetType().InvokeMember('StringData', 'GetProperty', $null, $file, @(1)).Split('|')[-1]
+    if ($name -like '*.xbf') {
+        $views[$name] = $file.GetType().InvokeMember('IntegerData', 'GetProperty', $null, $file, @(2))
+    }
+}
+$files.Close()
+foreach ($view in Get-ChildItem src/MirrorPulse.App -File -Filter '*.xaml') {
+    if ($views[$view.BaseName + '.xbf'] -le 0) { throw "MSI missing compiled view $($view.Name)." }
+}
+Write-Host "Verified $($views.Count) compiled desktop views in the MSI."
 function Set-TestProperty([string]$Name, [string]$Value) {
     $session.GetType().InvokeMember('Property', 'SetProperty', $null, $session, @($Name, $Value))
 }

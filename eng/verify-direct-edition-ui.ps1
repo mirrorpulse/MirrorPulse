@@ -78,15 +78,22 @@ try {
     } else {
         if ($StandardSyncPath) {
             $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize(1100, 740)
-            Invoke-Control 'ShellSettings'
+            Invoke-Control 'ShellAbout'
             Invoke-Control 'OpenQuickStart'
             $null = Find-Control 'SetupLater'
             Save-TutorialPage 'welcome'
             Invoke-Control 'SetupLater'
+            $null = Find-Control 'AboutProduct'
+            Invoke-Control 'ShellHome'
             $null = Find-Control 'HomeCounts'
-            Invoke-Control 'ShellSettings'
+            Invoke-Control 'ShellAbout'
             Invoke-Control 'OpenQuickStart'
             Open-LocalSetupForm
+            $field = (Find-Control 'AdapterInstanceName').Current.BoundingRectangle
+            $viewport = $window.Current.BoundingRectangle
+            if ($field.Width -le 0 -or $field.Left -lt $viewport.Left -or $field.Right -gt $viewport.Right) {
+                throw 'The deployment form extends beyond the desktop window.'
+            }
             if ($SetupLanguage) {
                 $labels = [xml][IO.File]::ReadAllText((Join-Path $PSScriptRoot "../src/MirrorPulse.UI.Resources/Strings/$SetupLanguage/Resources.resw"))
                 $create = @($labels.root.data | Where-Object name -CEQ 'Form.Create')
@@ -146,14 +153,18 @@ try {
             } while ([DateTime]::UtcNow -lt $until)
             Invoke-Control 'SetupExplorer'
             Invoke-Control 'SetupLater'
+            $null = Find-Control 'AboutProduct'
+            Invoke-Control 'ShellHome'
             $null = Find-Control 'HomeCounts'
-            Invoke-Control 'ShellSettings'
+            Invoke-Control 'ShellAbout'
             Invoke-Control 'OpenQuickStart'
             $null = Find-Control 'SetupExplorer'
             $setup = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
                 [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SetupConfigure'))
             if ($setup -and !$setup.Current.IsOffscreen) { throw 'Quick Start offered a second first deployment.' }
             Invoke-Control 'SetupLater'
+            $null = Find-Control 'AboutProduct'
+            Invoke-Control 'ShellHome'
             $null = Find-Control 'HomeCounts'
             return
         }
@@ -171,7 +182,7 @@ try {
             throw 'The direct edition About page did not identify the installed custom package.'
         }
         Invoke-Control 'ShellSettings'
-        foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','OpenQuickStart','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
+        foreach ($id in 'DisplayLanguage','SettingsInstallAdapter','PreviewPlaceholderRemoval','PrepareUninstall','ExportDiagnostics','ExitAndStopSync') {
             $null = Find-Control $id
         }
         Invoke-Control 'ShellHome'

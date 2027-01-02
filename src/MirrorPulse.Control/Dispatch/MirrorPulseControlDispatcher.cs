@@ -145,6 +145,9 @@ public static class MirrorPulseControlErrorMapper
                 retryable: true),
             MirrorPulse.Core.Conflicts.ConflictChoiceBusyException busy => new ControlError(
                 MirrorPulseControlErrorCodes.ConflictChoiceBusy, busy.Message, ErrorCategory.Conflict),
+            MirrorPulse.Core.Host.DeploymentResumeException => new ControlError(
+                MirrorPulseControlErrorCodes.DeploymentResumeBlocked,
+                "The sync folder could not be verified during resume.", ErrorCategory.Conflict),
             MirrorPulse.Core.Host.DeploymentRemovalException blocked => new ControlError(
                 MirrorPulseControlErrorCodes.DeploymentRemovalBlocked, blocked.Message, ErrorCategory.Conflict),
             MirrorPulse.Core.Host.AdapterConfigurationRevisionException => new ControlError(

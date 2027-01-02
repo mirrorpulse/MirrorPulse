@@ -216,6 +216,38 @@ public sealed class MirrorPulseJournalAdmissionPlannerTests
         Assert.AreEqual(0, requests);
     }
 
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task MetadataBatchRetainsEveryOriginalAndRespectsTurnBudget(bool admitted)
+    {
+        var sample = Rows()[0];
+        var rows = Enumerable.Range(1, 70).Select(n => sample with { Sequence = n, OperationId = Guid.NewGuid() }).ToArray();
+        var admission = new MirrorPulseJournalAdmissionPlanner(Plan(rows), rows.Length, 35);
+        var recorded = new List<Guid>();
+        var sizes = new List<int>();
+        int previous = 0;
+        while (!await admission.AdvanceAsync((row, _) =>
+        {
+            recorded.Add(row.OperationId);
+            return ValueTask.FromResult(false);
+        }, (_, _) => throw new AssertFailedException("Metadata cannot be uploaded."), default, (group, _) =>
+        {
+            if (!admitted) return ValueTask.FromResult(false);
+            sizes.Add(group.Count);
+            recorded.AddRange(group.Select(row => row.OperationId));
+            return ValueTask.FromResult(true);
+        }))
+        {
+            Assert.IsTrue(recorded.Count - previous <= 35);
+            previous = recorded.Count;
+        }
+        CollectionAssert.AreEqual(rows.Select(row => row.OperationId).ToArray(), recorded);
+        if (admitted) Assert.IsTrue(sizes is [32, 3, 32, 3]);
+        Assert.HasCount(admitted ? 0 : 70, admission.Result.CompleteWindow!);
+        Assert.IsEmpty(admission.Result.ReadyCommands);
+    }
+
     private sealed class CountedList<T>(IReadOnlyList<T> values) : IReadOnlyList<T>
     {
         internal int ElementReads { get; private set; }

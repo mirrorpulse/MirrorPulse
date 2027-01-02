@@ -11,6 +11,42 @@ namespace MirrorPulse.Core.Tests;
 public sealed partial class MirrorPulseNamespaceBirthCatalogTests
 {
     [TestMethod]
+    public async Task DirectoryTransferRetainsUnboundRewriteOnlyBeforeExactBoundUpdate()
+    {
+        using var fixture = new Fixture();
+        await using var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var plan = await PrepareDirectoryTransferFixtureAsync(catalog);
+        var bound = plan.Originals.Members.Single() with { Sequence = 2 };
+        var early = bound with
+        {
+            OperationId = Guid.NewGuid(),
+            Sequence = 1,
+            ItemId = null,
+            RelativePath = bound.RelativePath.Replace('/', '\\')
+        };
+        var claim = plan.Originals with { Version = 2, ThroughSequence = 2, Members = [early, bound] };
+        foreach (var invalid in new[]
+        {
+            claim with { Version = 1 },
+            claim with { Members = [early] },
+            claim with { Members = [bound with { Sequence = 1 }, early with { Sequence = 2 }] },
+            claim with { Members = [early with { RelativePath = "other" }, bound] },
+            claim with { Members = [early, bound with { ItemId = Guid.NewGuid() }] },
+            claim with { Members = [early, bound with { Kind = MirrorPulseWorkerChangeKind.Create }] },
+            claim with { Members = [early with { PreviousRelativePath = bound.RelativePath }, bound] }
+        })
+        {
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+                catalog.PrepareNamespaceDirectoryTransferAsync(plan with { Originals = invalid }));
+            Assert.IsEmpty(await catalog.ReadNamespaceDispatchFencedRootsAsync());
+        }
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => catalog.PrepareNamespaceDirectoryTransferAsync(
+            plan with { Originals = claim, Members = [plan.Members[0], plan.Members[1] with { SourceRevision = null }] }));
+        var retained = await catalog.PrepareNamespaceDirectoryTransferAsync(plan with { Originals = claim });
+        Assert.AreEqual(claim, retained.Originals);
+    }
+
+    [TestMethod]
     public async Task DirectoryTransferDiscoveryValidatesReservationsInBoundedOwnerPages()
     {
         using var fixture = new Fixture();

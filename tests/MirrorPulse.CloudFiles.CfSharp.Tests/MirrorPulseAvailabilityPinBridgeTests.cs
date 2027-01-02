@@ -10,6 +10,26 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed class MirrorPulseAvailabilityPinBridgeTests
 {
     [TestMethod]
+    [SupportedOSPlatform("windows10.0.26100")]
+    public void ShellAvailabilityRequiresExplicitIntentAndCleanContent()
+    {
+        static bool? Request(CloudPinState pin, CloudContentAvailability content, long? modified = 0,
+            CloudSynchronizationState state = CloudSynchronizationState.InSync) =>
+            MirrorPulseFileAvailability.ShellRequest(pin, content, state, modified);
+
+        const CloudContentAvailability online = CloudContentAvailability.OnlineOnly;
+        const CloudContentAvailability local = CloudContentAvailability.FullyAvailable;
+        Assert.AreEqual(true, Request(CloudPinState.Pinned, online));
+        Assert.AreEqual(false, Request(CloudPinState.Unpinned, local));
+        Assert.IsNull(Request(CloudPinState.Pinned, local));
+        Assert.IsNull(Request(CloudPinState.Unpinned, online));
+        Assert.IsNull(Request(CloudPinState.Unspecified, local));
+        Assert.IsNull(Request(CloudPinState.Unpinned, local, 1));
+        Assert.IsNull(Request(CloudPinState.Unpinned, local, null));
+        Assert.IsNull(Request(CloudPinState.Unpinned, local, 0, CloudSynchronizationState.NotInSync));
+    }
+
+    [TestMethod]
     [DataRow(1)]
     [DataRow(3)]
     [SupportedOSPlatform("windows10.0.26100")]

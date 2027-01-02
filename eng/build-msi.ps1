@@ -46,6 +46,11 @@ foreach ($file in 'MirrorPulse.App.exe','MirrorPulse.App.pri',"$command.exe",'ho
     'Assets\AppIcon.ico','Microsoft.UI.Xaml.dll','coreclr.dll','host\coreclr.dll','ThirdParty\LICENSE','ThirdParty\NOTICE') {
     if (!(Test-Path (Join-Path $payload $file) -PathType Leaf)) { throw "Missing desktop payload $file." }
 }
+# Unpackaged XAML lookup must work without the embedded PRI fallback.
+foreach ($view in Get-ChildItem src/MirrorPulse.App -File -Filter '*.xaml') {
+    $binary = Get-Item -LiteralPath (Join-Path $payload ($view.BaseName + '.xbf'))
+    if (!$binary.Length) { throw "Empty compiled view $($view.Name)." }
+}
 if ((Get-ChildItem $payload -Recurse).Name -match '^(draft|AGENTS\.md|ROADMAP\d*\.md|.*\.pfx|AppxManifest\.xml)$') {
     throw 'Unexpected desktop payload.'
 }

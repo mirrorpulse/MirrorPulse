@@ -74,7 +74,9 @@ public static partial class MirrorPulseNamespaceBirthProtectionVerifier
             snapshot.ItemId != original.ItemId || snapshot.RemoteId != original.RemoteId ||
             (transfer is not null && snapshot.SynchronizationState != CloudSynchronizationState.InSync))
             throw new InvalidDataException("The actual born object does not retain its original identity.");
-        if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(expectedDacl, facts.Dacl))
+        if (!MirrorPulseNamespacePermissionDescriptor.MatchesNativeReadback(expectedDacl, facts.Dacl) &&
+            (birth.IsDirectory || birth.Origin != MirrorPulseNamespaceBirthOrigin.LocalDiscovery ||
+                !MirrorPulseWindowsNamespaceInheritance.MatchesDiscoveredFile(expectedDacl, facts.Dacl)))
             throw new InvalidDataException("The born object does not inherit the retained parent's access entries.");
         RequireUnchangedParent(before, await parentLease.InspectAsync(cancellationToken).ConfigureAwait(false));
         var latest = await catalog.ReadLatestNamespaceBirthProtectionAsync(birthOperationId, cancellationToken).ConfigureAwait(false);

@@ -144,6 +144,8 @@ public sealed partial class MirrorPulseHostApplication
                 {
                     // The committed lifecycle operation retains its original failure.
                 }
+                if (enabled && stage == "RefreshRoot" && error is InvalidDataException)
+                    throw new DeploymentResumeException(error);
                 throw;
             }
         }

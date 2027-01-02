@@ -19,12 +19,43 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Caption glyphs change immediately. Keep their backing in the same
+             XAML theme frame instead of exposing the Mica cross-fade. -->
+        <Border IsHitTestVisible="False" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
         <TitleBar x:Name="AppTitleBar" IsBackButtonVisible="True" IsBackButtonEnabled="False" />
         <NavigationView x:Name="Shell" Grid.Row="1" IsBackButtonVisible="Collapsed"
+                        KeyboardAcceleratorPlacementMode="Hidden"
                         IsPaneToggleButtonVisible="False" IsSettingsVisible="False"
-                        PaneDisplayMode="Auto" IsTitleBarAutoPaddingEnabled="False"
+                        PaneDisplayMode="Left" IsTitleBarAutoPaddingEnabled="False"
                         OpenPaneLength="268" ExpandedModeThresholdWidth="940"
                         CompactModeThresholdWidth="640" IsPaneOpen="True">
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="ToolTipBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                            <SolidColorBrush x:Key="ToolTipBackground" Color="{ThemeResource SolidBackgroundFillColorTertiary}" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                            <SolidColorBrush x:Key="ToolTipBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </NavigationView.Resources>
             <NavigationView.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="Route_Invoked" />
                 <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="Route_Invoked" />
@@ -45,6 +76,7 @@
             </NavigationView.FooterMenuItems>
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -69,9 +101,16 @@
                         <HyperlinkButton x:Name="ReleaseLink" Content="{x:Bind text:AppLanguage.Get('Release.Open')}" />
                     </InfoBar.ActionButton>
                 </InfoBar>
-                <Frame x:Name="RootFrame" Grid.Row="3" />
+                <TextBlock x:Name="ParentLabel" AutomationProperties.AutomationId="PageParent" Grid.Row="3"
+                           Style="{StaticResource SupportingText}" Margin="24,16,24,0" Visibility="Collapsed" />
+                <Frame x:Name="RootFrame" Grid.Row="4" />
+                <StackPanel x:Name="Starting" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Margin="24" Spacing="12" IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite">
+                    <ProgressRing x:Name="StartupRing" IsActive="True" Width="36" Height="36"
+                                  AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />
+                    <TextBlock Text="{x:Bind text:AppLanguage.Get('Startup.Wait')}" TextWrapping="Wrap" TextAlignment="Center" />
+                </StackPanel>
             </Grid>
         </NavigationView>
-        <ProgressRing x:Name="Starting" Grid.Row="1" IsActive="True" Width="36" Height="36" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Startup.Wait')}" />
     </Grid>
 </Window>

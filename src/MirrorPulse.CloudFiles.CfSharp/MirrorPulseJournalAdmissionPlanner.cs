@@ -41,7 +41,8 @@ internal sealed class MirrorPulseJournalAdmissionPlanner
     internal async ValueTask<bool> AdvanceAsync(
         Func<MirrorPulseBlockedLocalOperation, CancellationToken, ValueTask<bool>> recordBlocked,
         Func<MirrorPulseWorkerChangeCommand, CancellationToken, ValueTask<bool>> admit,
-        CancellationToken token)
+        CancellationToken token,
+        Func<IReadOnlyList<MirrorPulseBlockedLocalOperation>, CancellationToken, ValueTask<bool>>? recordMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(recordBlocked); ArgumentNullException.ThrowIfNull(admit);
         if (Interlocked.Exchange(ref _reading, 1) != 0) throw new InvalidOperationException("Final journal admission has one scheduling owner.");
@@ -60,6 +61,24 @@ internal sealed class MirrorPulseJournalAdmissionPlanner
                         if (_next >= (_plan.BlockedOperations?.Count ?? 0)) { NextStage(); continue; }
                         if (remaining == 0) return false;
                         var blocked = _plan.BlockedOperations![_next];
+                        if (recordMetadata is not null && remaining > 1 &&
+                            blocked.Reason == MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange)
+                        {
+                            var group = new List<MirrorPulseBlockedLocalOperation> { blocked };
+                            while (group.Count < Math.Min(32, remaining) && _next + group.Count < _plan.BlockedOperations.Count)
+                            {
+                                var next = _plan.BlockedOperations[_next + group.Count];
+                                if (next.InstanceId != blocked.InstanceId || next.Reason != blocked.Reason) break;
+                                group.Add(next);
+                            }
+                            if (group.Count > 1 && await recordMetadata(group, token).ConfigureAwait(false))
+                            {
+                                foreach (var row in group) _acceptedMetadata.Add(row.OperationId);
+                                _next += group.Count;
+                                remaining -= group.Count;
+                                continue;
+                            }
+                        }
                         if (await recordBlocked(blocked, token).ConfigureAwait(false))
                         {
                             if (blocked.Reason != MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange)

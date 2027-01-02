@@ -22,6 +22,22 @@ public sealed class MirrorPulseJournalPumpRunner
     private readonly int _maximumCommandsPerCycle;
     private readonly int _maximumCommandsPerRoot;
     private (InstanceId Instance, string Root)? _nextRoute;
+    private readonly Dictionary<(InstanceId Instance, string Root), (long After, long Upper)> _sweeps = [];
+
+    // Rotate only the inspection budget. The dependency index still sees the entire
+    // original sequence, including deferred predecessors outside this sweep.
+    private (Queue<MirrorPulseWorkerChangeCommand> Commands, long Upper) BeginSweep(
+        IGrouping<(InstanceId InstanceId, string RootKey), MirrorPulseWorkerChangeCommand> group)
+    {
+        if (_sweeps.TryGetValue(group.Key, out var cursor))
+        {
+            var remaining = new Queue<MirrorPulseWorkerChangeCommand>(
+                group.Where(command => command.Sequence > cursor.After && command.Sequence <= cursor.Upper));
+            if (remaining.Count != 0) return (remaining, cursor.Upper);
+            _sweeps.Remove(group.Key);
+        }
+        return (new(group), group.Last().Sequence);
+    }
 
     public MirrorPulseJournalPumpRunner(int maximumCommandsPerCycle = 64, int maximumCommandsPerRoot = 8)
     {
@@ -89,7 +105,16 @@ public sealed class MirrorPulseJournalPumpRunner
         IReadOnlyList<MirrorPulseWorkerChangeCommand> ordered = ReferenceEquals(batch.ValidatedSequenceCommands, batch.ReadyCommands)
             ? batch.ReadyCommands : batch.ReadyCommands.OrderBy(command => command.Sequence).ToArray();
         var routes = ordered.GroupBy(command => (command.InstanceId, command.RootKey))
-            .Select(group => (Key: group.Key, Commands: new Queue<MirrorPulseWorkerChangeCommand>(group), Inspected: 0)).ToArray();
+            .Select(group =>
+            {
+                var (commands, upper) = BeginSweep(group);
+                return (Key: group.Key, Commands: commands, Upper: upper, Inspected: 0);
+            }).ToArray();
+        if (_sweeps.Count != 0)
+        {
+            var active = routes.Select(entry => entry.Key).ToHashSet();
+            foreach (var key in _sweeps.Keys.Where(key => !active.Contains(key)).ToArray()) _sweeps.Remove(key);
+        }
         if (routes.Length == 0) return false;
         int route = _nextRoute is { } cursor ? Array.FindIndex(routes, entry => entry.Key == cursor) : 0;
         if (route < 0) route = 0;
@@ -106,6 +131,8 @@ public sealed class MirrorPulseJournalPumpRunner
             int selected = eligibleRoutes.Dequeue();
             _nextRoute = routes[(selected + 1) % routes.Length].Key;
             MirrorPulseWorkerChangeCommand command = routes[selected].Commands.Dequeue();
+            if (routes[selected].Commands.Count == 0) _sweeps.Remove(routes[selected].Key);
+            else _sweeps[routes[selected].Key] = (command.Sequence, routes[selected].Upper);
             routes[selected].Inspected++;
             if (routes[selected].Commands.Count > 0 && routes[selected].Inspected < _maximumCommandsPerRoot) eligibleRoutes.Enqueue(selected);
             inspected++;

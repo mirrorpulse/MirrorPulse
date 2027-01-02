@@ -11,7 +11,9 @@ public sealed partial class AboutPage : Page
     public AboutPage()
     {
         InitializeComponent();
+        OptionalContent.Track(CheckResult, UpdateStatus);
         ProductTitle.Text = ProductInfo.Name;
+        ProjectHeading.Text = AppLanguage.Format("About.Project", AppLanguage.Text.LeftToRight("MirrorPulse"));
         var version = typeof(App).Assembly.GetName().Version;
         AppVersion.Text = AppLanguage.Format("Release.Version", AppLanguage.Text.LeftToRight(ProductInfo.ReleaseVersion));
         PackageIdentity.Text = $"{ProductInfo.Edition.IdentityPrefix}  ·  {version}";
@@ -23,6 +25,10 @@ public sealed partial class AboutPage : Page
             CheckResult.Text = AppLanguage.Get("Release.PreferenceError");
         }
     }
+
+    internal void SetHostPending(bool pending) => QuickStartButton.IsEnabled = !pending;
+
+    private void QuickStart_Click(object sender, RoutedEventArgs args) => Frame.Navigate(typeof(QuickStartPage));
 
     private void AutomaticChecks_Click(object sender, RoutedEventArgs args)
     {

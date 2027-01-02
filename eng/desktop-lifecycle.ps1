@@ -69,24 +69,24 @@ function Assert-Upgrade {
     }
     Stop-DesktopFixture -Interrupt
     $blocked=Start-Process msiexec.exe -ArgumentList '/x artifacts\desktop.msi /qn /norestart' -Wait -PassThru
-    if($blocked.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.0'){throw 'Active registration did not block removal'}
+    if($blocked.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne (ConvertTo-DesktopMsiVersion $Baseline)){throw 'Active registration did not block removal'}
     Assert-Root
     $icon = Join-Path $install 'Assets\AppIcon.ico'
     $digest = (Get-FileHash $icon).Hash
     $backup = Join-Path $env:TEMP 'repair-icon.ico'
     Move-Item -LiteralPath $icon -Destination $backup
     try {
-        Invoke-MsiTransaction fa desktop '1.0.0-preview.1'
+        Invoke-MsiTransaction fa desktop $Baseline
         if ((Get-FileHash $icon).Hash -cne $digest) { throw 'Repair did not restore the original icon.' }
     } finally {
         if (!(Test-Path $icon)) { Move-Item -LiteralPath $backup -Destination $icon }
     }
     Assert-Root
     Assert-InstallerFailures
-    Invoke-MsiTransaction i upgraded '1.0.0'
+    Invoke-MsiTransaction i upgraded $TargetVersion
     Test-UpgradeCredential read
     $downgrade = Start-Process msiexec.exe -ArgumentList '/i artifacts\desktop.msi /qn /norestart' -Wait -PassThru
-    if ($downgrade.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne '1.0.255') {
+    if ($downgrade.ExitCode -ne 1603 -or [DesktopMsi]::Version() -ne (ConvertTo-DesktopMsiVersion $TargetVersion)) {
         throw 'Downgrade was not refused or changed the installed version.'
     }
     $null=Invoke-Client @('host','start')
@@ -123,7 +123,7 @@ function Assert-Reinstall {
     Assert-Content $otherFile "$source2\sample.txt" $other
     . (Join-Path $PSScriptRoot desktop-failures.ps1)
     Assert-RetirementRecovery
-    Invoke-MsiTransaction i upgraded '1.0.0'
+    Invoke-MsiTransaction i upgraded $TargetVersion
     if((Get-FileHash "$install\Assets\AppIcon.ico").Hash -ne $script:originalIconHash){throw 'Reinstalled icon changed'}
     $cfg=Invoke-Client @('config')
     if($cfg.removalState -ne 'Disconnected' -or (Read-Shell read) -ne 'Absent'){throw 'Reinstall automatically remounted'}

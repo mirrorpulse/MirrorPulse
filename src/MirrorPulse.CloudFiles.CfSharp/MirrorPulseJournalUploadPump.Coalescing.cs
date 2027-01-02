@@ -8,7 +8,7 @@ using MirrorPulse.Core.Sync;
 
 namespace MirrorPulse.CloudFiles.CfSharp;
 
-internal enum MirrorPulseJournalCoalescingCheckpoint { AfterEffectsCompleted, AfterOriginalsAcknowledged, BeforeDirectoryCurrentWindow, DirectoryCurrentWindowRejected, DirectoryEffectsDeferred }
+internal enum MirrorPulseJournalCoalescingCheckpoint { AfterEffectsCompleted, AfterOriginalsAcknowledged, BeforeDirectoryCurrentWindow, DirectoryCurrentWindowRejected, DirectoryEffectsDeferred, AfterSaveReceipt, AfterSaveProjection }
 
 public sealed partial class MirrorPulseJournalUploadPump
 {
@@ -59,6 +59,16 @@ public sealed partial class MirrorPulseJournalUploadPump
                     .Select(member => unstarted[member.OperationId]).ToArray();
                 string localPath = _router.ResolveUploadPath(plan.InstanceId, plan.RootKey, plan.FinalPath);
                 string relative = Path.GetRelativePath(_syncRootPath, localPath).Replace(Path.DirectorySeparatorChar, '/');
+                // A long burst may still be in progress by the time we have
+                // read every owner. Recheck the actual target before recording
+                // a birth or an immutable upload plan, including renamed files.
+                if (!plan.IsDirectory && plan.Members.Count >= 8 &&
+                    plan.Effect is MirrorPulseCoalescedEffect.CreateFile or MirrorPulseCoalescedEffect.UpdateFile or
+                        MirrorPulseCoalescedEffect.MoveAndUpdateFile)
+                {
+                    var quiet = DateTime.UtcNow - File.GetLastWriteTimeUtc(localPath);
+                    if (quiet >= TimeSpan.Zero && quiet < TimeSpan.FromSeconds(2)) return false;
+                }
                 var memberIds = plan.Members.Select(member => member.OperationId).ToHashSet();
                 var moves = window.Where(row => row.Kind == MirrorPulseWorkerChangeKind.Move && memberIds.Contains(row.OperationId))
                     .OrderBy(row => row.Sequence).ToArray();

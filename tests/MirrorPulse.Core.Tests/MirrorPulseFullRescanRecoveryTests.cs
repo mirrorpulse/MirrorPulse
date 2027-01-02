@@ -9,12 +9,82 @@ namespace MirrorPulse.Core.Tests;
 [TestClass]
 public sealed class MirrorPulseFullRescanRecoveryTests
 {
+    private static string CreateTestRoot()
+    {
+        var workspace = Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath();
+        return Directory.CreateDirectory(Path.Combine(workspace, "MirrorPulse-tests", Guid.NewGuid().ToString("N"))).FullName;
+    }
+
+    [TestMethod]
+    public async Task RepeatedShutdownAfterAcknowledgementRediscoversChangesBeforeProjection()
+    {
+        string root = CreateTestRoot();
+        var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
+        Guid? generation = null;
+        var discoveries = new List<string>();
+        int projections = 0;
+        try
+        {
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths);
+                using var stop = new CancellationTokenSource();
+                string file = Path.Combine(root, "changed-between-attempts");
+                await File.WriteAllTextAsync(file, $"edit-{attempt}");
+                var recovery = new MirrorPulseFullRescanRecovery(catalog, async token =>
+                {
+                    discoveries.Add(await File.ReadAllTextAsync(file, token));
+                    return 1;
+                }, _ =>
+                {
+                    if (attempt < 3) stop.Cancel();
+                    return ValueTask.CompletedTask;
+                }, (id, _) =>
+                {
+                    Assert.AreEqual(generation, id);
+                    projections++;
+                    return ValueTask.CompletedTask;
+                });
+                if (attempt < 3)
+                {
+                    await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+                        recovery.RunAsync(new(attempt == 0), stop.Token).AsTask());
+                    var checkpoint = await catalog.ReadFullRescanAsync();
+                    Assert.IsNotNull(checkpoint);
+                    generation ??= checkpoint.Generation;
+                    Assert.AreEqual(generation, checkpoint.Generation);
+                    Assert.AreEqual(MirrorPulseFullRescanPhase.Acknowledging, checkpoint.Phase);
+                    Assert.AreEqual(0, projections);
+                    continue;
+                }
+                await recovery.RunAsync(new(false), stop.Token);
+                Assert.IsNull(await catalog.ReadFullRescanAsync());
+            }
+            Assert.AreEqual(1, projections);
+            Assert.HasCount(4, discoveries);
+            for (int index = 0; index < discoveries.Count; index++) Assert.AreEqual($"edit-{index}", discoveries[index]);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
+    public async Task CancellationAtEndOfDiscoveryDoesNotBeginAcknowledgement()
+    {
+        using var stop = new CancellationTokenSource();
+        var coordinator = new MirrorPulseFullRescanCoordinator(_ =>
+        {
+            stop.Cancel();
+            return ValueTask.FromResult(1);
+        }, _ => throw new AssertFailedException("Shutdown should leave discovery unacknowledged."));
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => coordinator.HandleAsync(new(true), stop.Token).AsTask());
+    }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task InterruptedDiscoveryKeepsGenerationAndDeferredRootsAcrossRestart(bool cancelled)
     {
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));
+        string root = CreateTestRoot();
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
         RootId offline = new(Guid.NewGuid());
         Guid generation;
@@ -55,7 +125,7 @@ public sealed class MirrorPulseFullRescanRecoveryTests
     [TestMethod]
     public async Task AckProjectionGapReplaysDiscoveryWithoutRepeatingRemoteWrite()
     {
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-tests", Guid.NewGuid().ToString("N"));
+        string root = CreateTestRoot();
         var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
         MirrorPulseMutationIntent intent = MirrorPulseMutationExecutorTests.Intent() with { Origin = MirrorPulseMutationOrigin.Rescan };
         int mutations = 0;

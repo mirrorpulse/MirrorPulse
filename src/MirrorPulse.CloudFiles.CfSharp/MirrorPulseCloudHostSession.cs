@@ -1176,7 +1176,12 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                         try
                         {
                             var audit = await new MirrorPulseNamespaceCurrentTreeAuditCoordinator(fileSystem, catalog, router,
-                                _namespaceExecution, _namespaceActor, _permissions).AuditRootAsync(member.MemberId, anchor, root.RootId, current)
+                                _namespaceExecution, _namespaceActor, _permissions)
+                            {
+                                // Resume may encounter ordinary files created while paused.
+                                // Isolate them exactly as on startup, before readmission.
+                                ReviewLooseFiles = root.State == RootRegistrationState.Active
+                            }.AuditRootAsync(member.MemberId, anchor, root.RootId, current)
                                 .ConfigureAwait(false);
                             if (audit.Inventory.FencedRoots.Count != 0 || _startupProtection != anchor ||
                                 audit.RoleSid != _namespaceExecution.RoleSid.Value || router.FindRegistration(root.RootId) != root)
@@ -1637,7 +1642,11 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
         }
 
         [SupportedOSPlatform("windows10.0.26100")]
-        public async ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken)
+        public ValueTask ChangeFileAvailabilityAsync(string relativePath, bool pin, Action beginCommit, CancellationToken cancellationToken) =>
+            ChangeAvailabilityCoreAsync(relativePath, pin, beginCommit, false, cancellationToken);
+
+        [SupportedOSPlatform("windows10.0.26100")]
+        private async ValueTask ChangeAvailabilityCoreAsync(string relativePath, bool pin, Action beginCommit, bool shell, CancellationToken cancellationToken)
         {
             if (router is null || catalog is null || _namespaceExecution is null || _namespaceActor is null ||
                 mayDispatch is null || namespaceWork is null)
@@ -1646,10 +1655,11 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
             var route = router.ResolveCurrentPath(file.FullPath);
             var root = router.GetRegistration(route.InstanceId, route.RootKey);
             using var admission = namespaceWork.Enter([root.RootId]);
-            var service = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch);
+            var service = new MirrorPulseFileAvailability(catalog, router, _namespaceExecution, _namespaceActor, mayDispatch,
+                provider as MirrorPulseDemandProvider);
             // Hydration calls back into the Worker. Never reserve its instance scheduler while waiting for data.
             ValueTask<bool> Apply(CancellationToken token) =>
-                service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token);
+                service.ChangeAsync(file, root, state.OpenStore, pin, beginCommit, token, shell);
             try
             {
                 if (pin) await WithCurrentLibraryAsync(Apply, cancellationToken).ConfigureAwait(false);
@@ -2364,7 +2374,13 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 _uploadPump = new MirrorPulseJournalUploadPump(feed, router!, catalog!, uploads!, stats!, state,
                     syncRootPath, dataRootPath, mayDispatch!, completion, conflicts, notifications, mutations,
                     uploads as IMirrorPulseWorkerRangeTransport, uploads as IMirrorPulseWorkerDirectoryPageSource, fileSystem, _scheduler,
-                    _namespaceActor, _namespaceExecution, namespaceWork, _conflictActions, _retiredSourceObservations, _rootLabelJournalRecovery, rootAdmission);
+                    _namespaceActor, _namespaceExecution, namespaceWork, _conflictActions, _retiredSourceObservations, _rootLabelJournalRecovery, rootAdmission)
+                {
+                    HydrationSource = provider as MirrorPulseDemandProvider,
+                    ShellAvailability = (path, pin, stop) => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)
+                        ? ChangeAvailabilityCoreAsync(path, pin, static () => { }, true, stop)
+                        : ValueTask.CompletedTask
+                };
                 if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) && initializeNamespaceOnStart &&
                     namespaceWork is not null && _namespaceExecution is not null && _namespaceActor is not null && _permissions is not null)
                     _uploadPump.UseClosedDirectoryMoveRecovery(RecoverClosedJournalDirectoryMoveAsync);
@@ -2376,6 +2392,18 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                             await stats!.StatAsync(request, stop).ConfigureAwait(false)).ConfigureAwait(false);
                     }, mayDispatch!, namespaceWork, (observed, stop) =>
                         MirrorPulseConflictRemoteObservationProjection.PublishAsync(catalog!, observed, conflicts, notifications, stop));
+                // The live feed has no observations for edits made while the Host was
+                // stopped. Drain original operations first, then use the existing
+                // identity and revision checks. Disabled roots wait for admission.
+                if (initializeNamespaceOnStart)
+                {
+                    var requested = await catalog!.ReadDeferredRescanRootsAsync(cancellationToken).ConfigureAwait(false);
+                    foreach (var root in router!.Registrations)
+                    {
+                        if (!requested.Contains(root.RootId))
+                            await catalog.RequireRootRescanAsync(root.RootId, cancellationToken).ConfigureAwait(false);
+                    }
+                }
                 await _uploadPump.StartAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -2818,7 +2846,10 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 var route = router!.ResolvePath(conflict.RelativePath);
                 if (route.InstanceId != conflict.InstanceId) throw new InvalidDataException("The conflict belongs to another routed instance.");
                 var rootId = router.GetRegistration(route.InstanceId, route.RootKey).RootId;
-                if (originalDelete is null) admission = namespaceWork.Enter([rootId]);
+                if (originalDelete is null)
+                {
+                    if (!namespaceWork.TryEnter([rootId], out admission)) throw new ConflictRootNotReadyException();
+                }
                 else pendingAdmission = await namespaceWork.EnterPendingOperationAsync(rootId, requestCancellation).ConfigureAwait(false);
             }
             using (admission)
@@ -2876,28 +2907,27 @@ public sealed class CfSharpMirrorPulseCloudRuntimeFactory : IMirrorPulseCloudRun
                 var snapshot = await fileSystem.GetFile(relative).InspectAsync(stop).ConfigureAwait(false);
                 if (snapshot.ItemId != item.ItemId) return MirrorPulsePollRevision.SnapshotItemChanged;
                 if (snapshot.LocalBinding is not { } binding) return MirrorPulsePollRevision.MissingBinding;
-                if (item.LocalFileId is { } reference)
-                {
-                    if (snapshot.LocalFileId != reference) return MirrorPulsePollRevision.BindingChanged;
-                }
-                else
-                {
-                    // Confirmation can leave the optional file reference unset. Require the
-                    // acknowledged upload for this exact volume, sync root and native object.
-                    if (catalog is null || string.IsNullOrEmpty(item.RemoteRevision)) return MirrorPulsePollRevision.MissingReceipt;
-                    var proof = await catalog.ReadAcknowledgedContentProofAsync(root.InstanceId, root.UniquenessKey,
-                        item.ItemId, item.RemoteRevision, new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber,
-                            binding.SyncRootFileId, binding.LocalFileId), stop).ConfigureAwait(false);
-                    if (proof is null || proof.AcceptedItemId != item.ItemId || proof.RemoteId != item.RemoteId ||
-                        proof.AcceptedRevision != item.RemoteRevision || proof.Length != length)
-                        return MirrorPulsePollRevision.MissingReceipt;
-                }
+                if (item.LocalFileId is { } reference && snapshot.LocalFileId != reference)
+                    return MirrorPulsePollRevision.BindingChanged;
                 if (!CloudPlaceholderIdentity.TryDecode(snapshot.PlaceholderIdentity.Span, out var native) ||
                     native.ItemId != item.ItemId || native.RemoteId != item.RemoteId || native.RemoteRevision != item.RemoteRevision)
                     return MirrorPulsePollRevision.IdentityChanged;
-                return snapshot.RemoteId == identity.RemoteId && snapshot.Length == length && !snapshot.IsTombstone &&
-                    MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, identity.RemoteRevision)
-                    ? MirrorPulsePollRevision.Confirmed : MirrorPulsePollRevision.ContentChanged;
+                if (snapshot.RemoteId != identity.RemoteId || snapshot.Length != length || snapshot.IsTombstone ||
+                    !MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, identity.RemoteRevision))
+                    return MirrorPulsePollRevision.ContentChanged;
+
+                // A native reference proves continuity, but only an acknowledged upload
+                // can explain an addition that was absent from the previous listing.
+                if (catalog is not null && !string.IsNullOrEmpty(item.RemoteRevision))
+                {
+                    var proof = await catalog.ReadAcknowledgedContentProofAsync(root.InstanceId, root.UniquenessKey,
+                        item.ItemId, item.RemoteRevision, new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber,
+                            binding.SyncRootFileId, binding.LocalFileId), stop).ConfigureAwait(false);
+                    if (proof is not null && proof.AcceptedItemId == item.ItemId && proof.RemoteId == item.RemoteId &&
+                        proof.AcceptedRevision == item.RemoteRevision && proof.Length == length)
+                        return MirrorPulsePollRevision.ConfirmedUpload;
+                }
+                return item.LocalFileId is null ? MirrorPulsePollRevision.MissingReceipt : MirrorPulsePollRevision.Confirmed;
             }, token);
 
         public ValueTask<IReadOnlySet<Guid>> ReadMaterializedRemoteItemsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken token) =>

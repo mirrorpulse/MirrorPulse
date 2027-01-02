@@ -12,7 +12,14 @@ public static class ConflictChoiceText
 
     public static string DescribeKind(string reason, ProductText text) => Label("Conflict.Kind.", reason, text);
 
-    public static string DescribeStatus(string status, ProductText text) => Label("Conflict.Status.", status, text);
+    public static string DescribeStatus(string status, ProductText text) =>
+        text.Strings.GetValueOrDefault("Conflict.Status." + status)
+        ?? ControlMessageText.DescribeOperationState(status, text);
+
+    public static string DescribeStatus(MirrorPulseControlConflict row, ProductText text) =>
+        row.Status == "executing" && row.Operation?.ErrorCode is "ConflictRecoveryPending" or "ConflictRootNotReady"
+            ? ControlMessageText.DescribeOperationState("pending", text)
+            : DescribeStatus(row.Status, text);
 
     public static string DescribeAction(string action, ProductText text) => Label("Conflict.Action.", action, text);
 
@@ -75,9 +82,15 @@ public static class ConflictChoiceText
         text ??= English;
         if (conflict.BlockedActions is { Count: > 0 } blocked)
         {
+            if (conflict.ActionBlockReason is "ConflictHistoryReadOnly" or "ConflictNoLongerPending" &&
+                blocked.Values.All(reason => reason == conflict.ActionBlockReason))
+            {
+                yield return Explain(conflict.ActionBlockReason, text);
+                yield break;
+            }
             foreach (var group in blocked.GroupBy(item => item.Value, StringComparer.Ordinal))
                 yield return text.Format("Conflict.UnavailableActions",
-                    string.Join(", ", group.Select(item => text.LeftToRight(item.Key))), Explain(group.Key, text));
+                    string.Join(", ", group.Select(item => DescribeAction(item.Key, text))), Explain(group.Key, text));
         }
         else if (conflict.ActionBlockReason is { } reason)
             yield return Explain(reason, text);

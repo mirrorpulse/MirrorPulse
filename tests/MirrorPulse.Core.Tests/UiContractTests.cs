@@ -6,7 +6,7 @@ public sealed class UiContractTests
     [TestMethod]
     public void InitialWinUiPagesExposeStableContracts()
     {
-        var appRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App"));
+        var appRoot = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App");
         var pages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["MainPage.xaml"] = ["x:Name=\"Welcome\"", "GetStartedButton", "Conflicts_Click"],

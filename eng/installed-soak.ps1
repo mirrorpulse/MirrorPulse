@@ -136,7 +136,17 @@ function Invoke-InstalledSoak($Edition, $Peer, [string]$Id, [string]$Directory, 
             (Get-FileHash -LiteralPath $file).Hash -cne $sample.sha256) { throw 'Offline change did not survive restart.' }
         Assert-ResidentMedia $Media $Origin $Directory
         Save-SoakCheckpoint 'Restart verified'
-        $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Id)
+        try {
+            $null = Invoke-EditionCli $Edition @('--no-start','instance','enable','--instance-id',$Id)
+        } catch {
+            $sample.enableFailure = $true
+            Save-SoakCheckpoint 'Enable failed'
+            $snapshot = Invoke-EditionCli $Edition @('--no-start','status')
+            $snapshot | Select-Object pendingUploads,pendingUploadConflicts,pendingRemoteConflicts | Format-List | Out-Host
+            $snapshot.instances | Where-Object instanceId -CEQ $Id |
+                Select-Object enabled,workerConnected,state,errorCode | Format-List | Out-Host
+            throw
+        }
         $sample.afterRecovery = Wait-SoakState $Edition $Id $true $false
         foreach ($item in $hashes.Keys) {
             foreach ($folder in $Directory,$Origin) {

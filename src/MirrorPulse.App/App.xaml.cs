@@ -87,10 +87,21 @@ public partial class App : Application
         }
 #endif
         DesktopStartupDiagnostics.Stage = "CreateWindow";
-        var window = _window = new MainWindow();
+        MainWindow window;
+        try { window = _window = new MainWindow(); }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            DesktopStartupDiagnostics.Record(failure);
+            throw;
+        }
         DesktopStartupDiagnostics.Stage = "RegisterTray";
         var tray = _tray = new NotificationAreaIcon(WinRT.Interop.WindowNative.GetWindowHandle(window),
-            () => window.DispatcherQueue.TryEnqueue(ShowWindow));
+            () => window.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_quitting || _window != window) return;
+                ShowWindow();
+                _tray?.RequestForeground();
+            }));
         window.AppWindow.Closing += (_, closing) =>
         {
             if (_exitConfirmed) return;
@@ -210,6 +221,8 @@ public partial class App : Application
         try
         {
             MirrorPulseAppStatusResponse status = await AppControl.Client.GetStatusAsync();
+            if (_quitting || _tray?.IsWindowVisible != true) return;
+            await _window.ObserveStatusAsync(status);
             _shownNotifications.IntersectWith(status.Notifications.Where(item => !item.Snoozed).Select(item => item.ConflictId));
             MirrorPulseAppNotification? next = status.Notifications.FirstOrDefault(item =>
                 !item.Snoozed && !_shownNotifications.Contains(item.ConflictId));

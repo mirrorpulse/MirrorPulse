@@ -7,7 +7,7 @@ Consulta las [versiones y arquitecturas de Windows admitidas](../windows-support
 
 1. Abre el inicio rápido y comprueba dónde aparecerán los archivos en el
    Explorador de archivos. Si omites la configuración, puedes retomarla desde
-   los ajustes.
+   «Acerca de».
 2. Para la primera prueba sin conexión, elige el adaptador de carpetas locales.
    Usa una carpeta de prueba fuera de la carpeta de sincronización de MirrorPulse.
    Escribe el nombre que se mostrará en el Explorador, revisa la configuración
@@ -69,7 +69,7 @@ Compara la ruta, la implementación y las versiones. `Retry` repite la operació
 
 Guarda una copia independiente y actualiza la misma edición sin desinstalarla. Revisa cada implementación al cambiar la versión del Adapter. Si falla la migración, detente y conserva la base de datos y sus diarios juntos. Protege las credenciales y los diagnósticos. Solo los servicios configurados reciben archivos sincronizados. MirrorPulse no envía telemetría.
 
-Reconecta los orígenes, termina las operaciones y cierra los editores. En Configuración, elige preparar la desinstalación. Verifica que puedas abrir los archivos localmente antes de quitar la edición en Configuración de Windows. Para desconectar temporalmente, consulta la vista previa. Liberar archivos verificados disponibles solo en línea quita los marcadores locales y conserva el contenido remoto. No modifiques los archivos hasta volver a montar la carpeta. Si falla la verificación, conserva ambas copias y contacta con soporte.
+Reconecta los orígenes, termina las operaciones y cierra los editores. En Configuración, elige «Desconectar la raíz de sincronización». Verifica que puedas abrir los archivos localmente antes de quitar la edición en Configuración de Windows. Para desconectar temporalmente, consulta la vista previa. Liberar archivos verificados disponibles solo en línea quita los marcadores locales y conserva el contenido remoto. No modifiques los archivos hasta volver a montar la carpeta. Si falla la verificación, conserva ambas copias y contacta con soporte.
 
 [CLI](../cli.md) · [MirrorPulse Issues](https://github.com/mirrorpulse/MirrorPulse/issues)
 

@@ -130,7 +130,9 @@ internal static class MirrorPulseConflictQueries
                 }
             }
         }
-        string? blockReason = pending is null ? "ConflictNoLongerPending" :
+        // Operation detail projects a historical snapshot. It never queried the current pending row.
+        string? blockReason = arguments.OperationId is not null ? "ConflictHistoryReadOnly" :
+            pending is null ? "ConflictNoLongerPending" :
             !detail.Enabled ? "ConflictDeploymentUnavailable" :
             latest is { Terminal: false } ? "ConflictAlreadyOwned" :
             actions.Count != 0 ? null : upload ? "ConflictOriginalUnavailable" : "ConflictRemoteEvidenceUnavailable";
@@ -141,7 +143,7 @@ internal static class MirrorPulseConflictQueries
         {
             string name = action.ToString();
             if (action == MirrorPulseConflictAction.Defer || actions.Contains(name)) continue;
-            string? unavailable = blockReason is "ConflictNoLongerPending" or "ConflictDeploymentUnavailable" or "ConflictAlreadyOwned"
+            string? unavailable = blockReason is "ConflictHistoryReadOnly" or "ConflictNoLongerPending" or "ConflictDeploymentUnavailable" or "ConflictAlreadyOwned"
                 ? blockReason : null;
             blocked.Add(name, unavailable ?? (action switch
             {

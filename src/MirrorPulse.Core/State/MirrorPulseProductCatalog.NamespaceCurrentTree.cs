@@ -103,7 +103,20 @@ public sealed partial class MirrorPulseProductCatalog
             {
                 if (treeRetirement is not null) throw new InvalidDataException("A retired inventory member has competing leaf and tree owners.");
                 if (retirement.Intent.MemberId != id || retirement.Intent.LocalObject != member.LocalObject ||
-                    retirement.StartedAt is null || retirement.NativeDeletedAt is null || retirement.CompletedAt is null)
+                    retirement.CompletedAt is null)
+                    throw new InvalidDataException("A retired inventory member lost its correlated retirement receipt.");
+                if (retirement.ObservedSave is { } save)
+                {
+                    // An editor replaced the object. The Host never performed a native delete.
+                    // Correlate the predecessor with its immutable upload proof, even if the
+                    // successor has since been edited or replaced again.
+                    var proof = await ReadContentAcceptanceProofCoreAsync(save.AcceptanceId, cancellationToken, transaction).ConfigureAwait(false);
+                    if (member.IsDirectory || member.RootId != retirement.Intent.RootId || member.OwnerSid != retirement.Intent.OwnerSid ||
+                        proof is null || proof.UploadBinding.LocalObject != member.LocalObject ||
+                        proof.AcceptedItemId != save.OriginalItemId || proof.AcceptedRevision != save.Revision)
+                        throw new InvalidDataException("An observed save lost its original content acceptance.");
+                }
+                else if (retirement.StartedAt is null || retirement.NativeDeletedAt is null)
                     throw new InvalidDataException("A retired inventory member lost its correlated deletion receipt.");
                 retired.Add(retirement);
             }

@@ -167,6 +167,18 @@ public sealed class DeferredP079GateTests
             $disabledRetirement='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDisabledRootControlledRetirementRetainsOriginalJournalAcrossFreshRolesWithoutDispatch'
             $disabledReplacement='MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDisabledRootControlledReplacementRetainsBytesBackupAndJournalAcrossFreshRolesWithoutDispatch'
             $residentReplacement=$keepRemotePrefix+'NativeResidentInSyncReplacementRetainsOriginalBytesJournalAndDirtyContentWithoutSourceCalls'
+            # These post-S06 methods are independently budgeted in the current controller.
+            $shell=@(
+                'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseManagedRootNamespaceTests.NativeChildFileShellOperations',
+                'MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions'
+            )
+            foreach($method in $shell){
+                if(@($catalog.required.namespace|Where-Object {$_ -ceq $method}).Count -ne 1 -or
+                   @($catalog.required.native|Where-Object {$_ -ceq $method}).Count -ne 1 -or
+                   $method -cin $catalog.required.deferredP079){throw 'Missing or deferred shell coverage.'}
+            }
+            $catalog.required.namespace=@($catalog.required.namespace|Where-Object {$_ -cnotin $shell})
+            $catalog.required.native=@($catalog.required.native|Where-Object {$_ -cnotin $shell})
             $names=@($catalog.required.namespace | Where-Object {$_ -cnotin $keepRemote -and $_ -cne $disabledCreation -and $_ -cne $disabledCreationRole -and $_ -cne $disabledMove -and $_ -cne $disabledRetirement -and $_ -cne $disabledReplacement -and $_ -cne $residentReplacement})
             if($names.Count -ne 125 -or @($catalog.required.native|Where-Object {$_ -cnotin $keepRemote -and $_ -cne $disabledCreation -and $_ -cne $disabledCreationRole -and $_ -cne $disabledMove -and $_ -cne $disabledRetirement -and $_ -cne $disabledReplacement -and $_ -cne $residentReplacement}).Count -ne 150 -or @($catalog.required.deferredP079).Count -ne 5){throw 'Required scope names changed.'}
             # Keep this historical envelope independent of the replacement writer's current owner windows.
@@ -231,7 +243,7 @@ public sealed class DeferredP079GateTests
             try{Get-OrdinaryUserNamespaceBudgetMilliseconds -TestCount 109 -Scope S06|Out-Null}catch{$refused=$true}
             if(-not $refused){throw 'Count-only selection cannot establish S06 scope.'}
             """;
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-p079-budget-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-p079-budget-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
@@ -253,7 +265,7 @@ public sealed class DeferredP079GateTests
         var required = catalog.RootElement.GetProperty("required");
         string[] names = required.GetProperty("deferredP079").EnumerateArray().Select(item => item.GetString()!).ToArray();
         if (addForeign) names = names.Append(required.GetProperty("native")[0].GetString()!).ToArray();
-        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-p079-results-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-p079-results-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {

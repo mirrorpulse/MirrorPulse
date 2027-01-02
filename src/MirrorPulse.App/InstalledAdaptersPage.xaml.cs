@@ -270,9 +270,9 @@ public sealed partial class InstalledAdaptersPage : Page
     private static TextBlock Heading(string text) => new() { Text = text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     private static TextBlock Detail(string text) => new() { Text = text, Opacity = 0.76, FontSize = 13, TextWrapping = TextWrapping.Wrap };
 
-    private static ComboBox VersionList(AdapterDeploymentGroup group, int selected, string label)
+    private static SolidComboBox VersionList(AdapterDeploymentGroup group, int selected, string label)
     {
-        var box = new ComboBox { ItemsSource = group.Versions.Select(item => item.Version).ToArray(), SelectedIndex = selected };
+        var box = new SolidComboBox { ItemsSource = group.Versions.Select(item => item.Version).ToArray(), SelectedIndex = selected };
         AutomationProperties.SetName(box, label);
         return box;
     }
@@ -300,6 +300,5 @@ public sealed partial class InstalledAdaptersPage : Page
         return grid;
     }
 
-    private void SyncStatusButton_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SyncStatusPage));
     private void InstallAdapterButton_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(AdapterInstallPage));
 }

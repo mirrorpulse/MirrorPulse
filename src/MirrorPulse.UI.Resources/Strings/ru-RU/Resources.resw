@@ -151,7 +151,7 @@
     <value>Развёртывания: {0:N0} · Подключено: {1:N0}</value>
   </data>
   <data name="Home.Counts" xml:space="preserve">
-    <value>Ожидают отправки: {0:N0} · Удалённые конфликты: {1:N0} · Конфликты отправки: {2:N0}</value>
+    <value>Локальные операции в очереди: {0:N0} · Удалённые конфликты: {1:N0} · Конфликты отправки: {2:N0}</value>
   </data>
   <data name="Home.Review" xml:space="preserve">
     <value>Проверьте отмеченные ниже развёртывания.</value>
@@ -312,6 +312,9 @@
   <data name="Error.RequestSize" xml:space="preserve">
     <value>Запрос слишком велик. Уменьшите объём данных и повторите попытку.</value>
   </data>
+  <data name="Error.ResumeBlocked" xml:space="preserve">
+    <value>Не удалось проверить папку и возобновить синхронизацию. Проверьте заблокированные локальные операции на главной странице и сохраните несинхронизированные файлы.</value>
+  </data>
   <data name="Error.RemovalBlocked" xml:space="preserve">
     <value>Завершите ожидающие операции перед удалением развёртывания.</value>
   </data>
@@ -466,7 +469,7 @@
     <value>Тема приложения</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>Применить настройки</value>
+    <value>Сохранить и включить</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>Выберите поведение при входе. Разрешением на запуск управляет Windows.</value>
@@ -502,7 +505,7 @@
     <value>Отключить…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>Подготовиться к удалению</value>
+    <value>Отключить корень синхронизации</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>Отключить пустую папку синхронизации</value>
@@ -529,7 +532,7 @@
     <value>Некоторые адаптеры не в сети</value>
   </data>
   <data name="Sync.InitialUploads" xml:space="preserve">
-    <value>Ожидают отправки: —</value>
+    <value>Локальные операции в очереди: —</value>
   </data>
   <data name="Sync.InitialRemote" xml:space="preserve">
     <value>Ожидающие удалённые конфликты: —</value>
@@ -597,11 +600,17 @@
   <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
     <value>Это развёртывание недоступно.</value>
   </data>
+  <data name="ConflictReason.ConflictHistoryReadOnly" xml:space="preserve">
+    <value>История доступна только для чтения. Доступные действия указаны в списке нерешённых конфликтов.</value>
+  </data>
   <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
     <value>Этот конфликт больше не ожидает обработки.</value>
   </data>
   <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
     <value>Другое решение уже обрабатывается.</value>
+  </data>
+  <data name="ConflictReason.ConflictRootNotReady" xml:space="preserve">
+    <value>Ожидание восстановления папки синхронизации. Действие повторится автоматически.</value>
   </data>
   <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
     <value>Предыдущее решение ещё проверяется. Результат остаётся в ожидании.</value>
@@ -643,7 +652,7 @@
     <value>Не удалось загрузить страницу. Обновите её для повторного подключения.</value>
   </data>
   <data name="Conflict.Count" xml:space="preserve">
-    <value>{0:N0} из {1:N0}</value>
+    <value>На этой странице показано {0:N0} из {1:N0}</value>
   </data>
   <data name="Conflict.Missing" xml:space="preserve">
     <value>Конфликт недоступен</value>
@@ -736,7 +745,7 @@
     <value>Проверенная копия каталога находится в закрытой папке состояния этого выпуска. Не передавайте её другим. Копия не содержит данных файлов и сохраняется после удаления приложения.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
-    <value>Ожидают отправки: {0} · удалённые конфликты: {1} · заблокированные операции: {2} · конфликты отправки: {3} · подключения: {4} · требуют внимания: {5}</value>
+    <value>Локальные операции в очереди: {0} · удалённые конфликты: {1} · заблокированные операции: {2} · конфликты отправки: {3} · подключения: {4} · требуют внимания: {5}</value>
   </data>
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Установки: {0} · подключения: {1} · корневые папки: {2}</value>
@@ -1171,22 +1180,22 @@
     <value>Обновление хранилища</value>
   </data>
   <data name="Sync.UploadCount.Zero" xml:space="preserve">
-    <value>Нет ожидающих отправки файлов</value>
+    <value>Нет ожидающих локальных операций</value>
   </data>
   <data name="Sync.UploadCount.One" xml:space="preserve">
-    <value>{0:N0} файл ожидает отправки</value>
+    <value>{0:N0} локальная операция в очереди</value>
   </data>
   <data name="Sync.UploadCount.Two" xml:space="preserve">
-    <value>{0:N0} файла ожидают отправки</value>
+    <value>{0:N0} локальные операции в очереди</value>
   </data>
   <data name="Sync.UploadCount.Few" xml:space="preserve">
-    <value>{0:N0} файла ожидают отправки</value>
+    <value>{0:N0} локальные операции в очереди</value>
   </data>
   <data name="Sync.UploadCount.Many" xml:space="preserve">
-    <value>{0:N0} файлов ожидают отправки</value>
+    <value>{0:N0} локальных операций в очереди</value>
   </data>
   <data name="Sync.UploadCount.Other" xml:space="preserve">
-    <value>{0:N0} файлов ожидают отправки</value>
+    <value>{0:N0} локальных операций в очереди</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>Нерешённые конфликты: удалённые — {0:N0}, при отправке — {1:N0}</value>
@@ -1316,6 +1325,15 @@
   </data>
   <data name="Operation.CancelTooLate" xml:space="preserve">
     <value>Операция прошла этап, на котором её можно отменить.</value>
+  </data>
+  <data name="Operation.State.queued" xml:space="preserve">
+    <value>В очереди</value>
+  </data>
+  <data name="Operation.State.executing" xml:space="preserve">
+    <value>Выполняется</value>
+  </data>
+  <data name="Operation.State.submitted" xml:space="preserve">
+    <value>Отправлено</value>
   </data>
   <data name="Operation.State.accepted" xml:space="preserve">
     <value>Принята</value>
@@ -1681,4 +1699,26 @@
   <data name="Release.Enabled" xml:space="preserve"><value>Ежедневная проверка включена.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>Проверка только вручную.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>Нет доступа к настройке обновлений.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>Вкл.</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>Выкл.</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>Язык и оформление</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>Запуск и выход</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>Перед отключением проверьте, какие файлы останутся на этом устройстве.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>Хранилища и развёртывания</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>Обновления приложения</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>Нет нерешённых конфликтов</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>История конфликтов пуста</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>На этой странице совпадений нет</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Это изменение метаданных не поддерживается</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Незарегистрированный файл удалён только локально</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>Конфликт версий. Не удалось подтвердить подлинность заменившего файла. Перезапись приостановлена. Сохраните копию вне папки синхронизации и сравните её с удалённой версией.</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Проверьте идентификатор локального объекта</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>Обновлено</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>Настройки сохранены.</value></data>
+  <data name="About.Project" xml:space="preserve"><value>Проект {0}</value></data>
+  <data name="About.Website" xml:space="preserve"><value>Официальный сайт</value></data>
+  <data name="About.Source" xml:space="preserve"><value>Код на GitHub</value></data>
+  <data name="About.Issues" xml:space="preserve"><value>Сообщить о проблеме</value></data>
+  <data name="About.Notice" xml:space="preserve"><value>Сторонние компоненты (NOTICE)</value></data>
+  <data name="About.License" xml:space="preserve"><value>Лицензия (Apache-2.0)</value></data>
 </root>

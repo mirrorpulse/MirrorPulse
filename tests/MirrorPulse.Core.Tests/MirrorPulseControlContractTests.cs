@@ -17,6 +17,45 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseControlContractTests
 {
     [TestMethod]
+    public void StartupExitDoesNotDiagnoseMissingInstallationWithoutEvidence()
+    {
+        foreach (string locale in new[] { "ar-SA", "en-US", "es-ES", "fr-FR", "ru-RU", "zh-CN" })
+        {
+            var text = MirrorPulse.Core.Localization.ProductText.Select(locale, []);
+            Assert.AreEqual(text.Get("Error.HostUnavailable"), ControlMessageText.Describe(MirrorPulseControlErrorCodes.HostStartFailed, text));
+            Assert.AreNotEqual(ControlMessageText.Describe(MirrorPulseControlErrorCodes.HostExecutableNotFound, text),
+                ControlMessageText.Describe(MirrorPulseControlErrorCodes.HostStartFailed, text));
+            Assert.IsFalse(ControlMessageText.CanRecoverOnHostReady(MirrorPulseControlErrorCodes.HostStartFailed));
+        }
+    }
+
+    [TestMethod]
+    public void ConflictHistoryLocalizesRequestAndOperationStatesInEveryLanguage()
+    {
+        foreach (string locale in new[] { "ar-SA", "en-US", "es-ES", "fr-FR", "ru-RU", "zh-CN" })
+        {
+            var text = MirrorPulse.Core.Localization.ProductText.Select(locale, []);
+            foreach (string state in new[] { "queued", "executing", "submitted", "resolved", "superseded", "failed", "cancelled" })
+                Assert.AreEqual(text.Get("Operation.State." + state), ConflictChoiceText.DescribeStatus(state, text));
+            Assert.AreEqual(text.Get("Conflict.Status.Pending"), ConflictChoiceText.DescribeStatus("Pending", text));
+            Assert.AreNotEqual(ConflictChoiceText.DescribeStatus("executing", text), ConflictChoiceText.DescribeStatus("resolved", text));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(MirrorPulseControlErrorCodes.HostStartTimeout, true)]
+    [DataRow(MirrorPulseControlErrorCodes.RequestTimeout, true)]
+    [DataRow(MirrorPulseControlErrorCodes.HostUnavailable, true)]
+    [DataRow(MirrorPulseControlErrorCodes.SyncLocationUnavailable, false)]
+    [DataRow(MirrorPulseControlErrorCodes.HostPathUntrusted, false)]
+    [DataRow("mp.catalog.CatalogCorrupt", false)]
+    [DataRow("mp.catalog.CatalogRecoveryRequired", false)]
+    public void LateHostReadinessOnlyClearsTransientStartupFailures(string code, bool expected)
+    {
+        Assert.AreEqual(expected, ControlMessageText.CanRecoverOnHostReady(code));
+    }
+
+    [TestMethod]
     public void UnavailableSyncLocationOffersRecoveryWithoutCatalogReplacement()
     {
         var failure = MirrorPulseHostStartupCoordinator.StartupExit(MirrorPulseHostStartupCoordinator.SyncLocationUnavailableExitCode);
@@ -539,7 +578,7 @@ public sealed class MirrorPulseControlContractTests
         string executable = Path.Combine(root, "MirrorPulse.Host.exe");
         await File.WriteAllTextAsync(executable, "test");
         await using var coordinator = new MirrorPulseHostStartupCoordinator(
-            options: new MirrorPulseHostStartupOptions
+            new($"MirrorPulse-startup-test-{Guid.NewGuid():N}"), options: new MirrorPulseHostStartupOptions
             {
                 DevelopmentHostPath = executable,
                 DeveloperMode = false,
@@ -556,7 +595,7 @@ public sealed class MirrorPulseControlContractTests
     public async Task HostStartupCoordinatorReportsMissingTrustedHost()
     {
         await using var coordinator = new MirrorPulseHostStartupCoordinator(
-            options: new MirrorPulseHostStartupOptions
+            new($"MirrorPulse-startup-test-{Guid.NewGuid():N}"), options: new MirrorPulseHostStartupOptions
             {
                 InstalledHostPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "Host.exe"),
             });

@@ -45,7 +45,6 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
     private readonly MirrorPulseHostLocator _locator;
     private readonly MirrorPulseHostStartupOptions _options;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private Process? _startedProcess;
     private bool _disposed;
 
     public const int SyncLocationUnavailableExitCode = 49;
@@ -64,7 +63,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
             return new("mp.catalog." + kind, CatalogRecoveryGuidance.For(kind), Core.Contracts.ErrorCategory.Storage,
                 retryable: kind == CatalogRecoveryKind.CatalogInUse);
         return new(MirrorPulseControlErrorCodes.HostStartFailed,
-            "The MirrorPulse Host exited before opening its control channel.",
+            "The MirrorPulse Host exited before it was ready.",
             Core.Contracts.ErrorCategory.Native, retryable: true);
     }
 
@@ -123,12 +122,27 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
 
     public async Task EnsureStartedAsync(CancellationToken cancellationToken = default)
     {
+        using var launched = await OpenChannelAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Observe only this call's launch. A listener may open before initialization fails.</summary>
+    public async Task<MirrorPulseHostStatus> EnsureReadyAsync(MirrorPulseControlClient client, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        using var launched = await OpenChannelAsync(cancellationToken).ConfigureAwait(false);
+        return await client.WaitForHostReadyAsync(() => launched is { HasExited: true } ? launched.ExitCode : null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Process?> OpenChannelAsync(CancellationToken cancellationToken)
+    {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (await _locator.IsRunningAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
         {
-            return;
+            return null;
         }
 
+        Process? process = null;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -149,16 +163,15 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                 if (remaining > TimeSpan.Zero && await _locator.IsRunningAsync(
                         remaining < _options.PollInterval ? remaining : _options.PollInterval,
                         cancellationToken).ConfigureAwait(false))
-                    return;
+                    return null;
             }
 
             if (await _locator.IsRunningAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
             {
-                return;
+                return null;
             }
 
             string executable = ResolveExecutablePath();
-            Process process;
             try
             {
                 process = Process.Start(new ProcessStartInfo
@@ -184,8 +197,6 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                         retryable: true));
             }
 
-            _startedProcess?.Dispose();
-            _startedProcess = process;
             // Initialization belongs to the edition once launched. A caller
             // deadline or Ctrl+C stops only this observer.
             var startup = Stopwatch.StartNew();
@@ -200,7 +211,7 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                 if (await _locator.IsRunningAsync(
                         _options.PollInterval, cancellationToken).ConfigureAwait(false))
                 {
-                    return;
+                    return process;
                 }
 
                 await Task.Delay(_options.PollInterval, cancellationToken).ConfigureAwait(false);
@@ -213,27 +224,25 @@ public sealed class MirrorPulseHostStartupCoordinator : IAsyncDisposable
                     MirrorPulse.Core.Contracts.ErrorCategory.Network,
                     retryable: true));
         }
+        catch
+        {
+            process?.Dispose();
+            throw;
+        }
         finally
         {
             _gate.Release();
         }
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
+            _disposed = true;
+            _gate.Dispose();
         }
-
-        _disposed = true;
-        _gate.Dispose();
-        if (_startedProcess is not null)
-        {
-            _startedProcess.Dispose();
-        }
-
-        await ValueTask.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public string ResolveExecutablePath()

@@ -19,6 +19,7 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 [SupportedOSPlatform("windows10.0.16299")]
 public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
 {
+    private readonly MirrorPulseNamespaceCreationCoordinator? _discovery;
     private readonly CloudLocalChangeFeed _feed;
     private readonly MirrorPulseRootRouter _router;
     private readonly MirrorPulseJournalUploadSource _source;
@@ -112,12 +113,24 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         _directoryConfirmation = new(catalog, router, state, namespaceActor, namespaceExecution);
         _namespaceWork = namespaceWork;
         if (namespaceExecution is not null && namespaceActor is not null && fileSystem is not null)
+        {
             _review = new(fileSystem, catalog, router, namespaceExecution, namespaceActor);
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+                _discovery = new(fileSystem, state, catalog, router, namespaceExecution, namespaceActor);
+        }
         if (fileSystem is not null)
         {
             var policy = new MirrorPulseFullRescanPolicy(fileSystem, feed, state, router, catalog,
                 uploads, stats, mayDispatch, mutations, ranges, directories, conflicts, notifications,
-                _scheduler, namespaceActor, namespaceExecution, namespaceWork);
+                _scheduler, namespaceActor, namespaceExecution, namespaceWork)
+            {
+                // The hint is consumed after rescan releases its scheduler and
+                // root leases. Recheck current ownership before changing a pin.
+                PinnedFileObserved = QueueAvailabilityCheck,
+                ResidentFileObserved = (file, snapshot) => HydrationSource?.Hydrations.Writer.TryWrite(
+                    new(file.FullPath, snapshot.PlaceholderIdentity.ToArray()))
+            };
+            _inventory = policy;
             // The upload pump is the single owner of its reconciliation attempts.
             CloudLocalChangeRescan? boundary = null;
             _rescan = new(catalog, token =>
@@ -146,7 +159,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             if (fileSystem is not null && namespaceActor is not null && namespaceExecution is not null &&
                 namespaceWork is not null && mutations is not null && directories is not null)
             {
-                _directoryMoveAdmission = new(catalog, state, router, fileSystem);
+                _directoryMoveAdmission = new(catalog, state, router, fileSystem,
+                    new(fileSystem, state, catalog, router, namespaceExecution, namespaceActor), directories);
                 _directoryMoveRecovery = new(catalog, state, router, feed, mutations, directories,
                     new(fileSystem, state, catalog, router, namespaceActor, namespaceExecution));
             }
@@ -170,6 +184,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             await _feed.StartAsync(cancellationToken).ConfigureAwait(false);
             _ownsFeed = true;
         }
+        if (ShellAvailability is not null) _source.MetadataObserved = QueueAvailabilityCheck;
         _loop = Task.Run(() => RunAsync(_shutdown.Token), CancellationToken.None);
     }
 
@@ -182,6 +197,11 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 bool dispatched;
                 try
                 {
+                    if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100))
+                    {
+                        await RefreshHydratedFilesAsync(cancellationToken).ConfigureAwait(false);
+                        await RefreshShellAvailabilityAsync(cancellationToken).ConfigureAwait(false);
+                    }
                     dispatched = await _runner.RunCycleAsync(ReadPendingAsync,
                         DispatchAsync, ReportFailureAsync, cancellationToken).ConfigureAwait(false);
                     _cycleFailure = null;
@@ -189,7 +209,11 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 catch (Exception error) when (error is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
                 {
                     _cycleFailure = error is InvalidDataException ? "JournalIntegrityFailure" : "JournalCycleFailed";
-                    if (error is InvalidDataException) await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                    if (error is InvalidDataException)
+                    {
+                        await LogFailureAsync("JournalIntegrityFailure", error, null, cancellationToken).ConfigureAwait(false);
+                        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+                    }
                     dispatched = false;
                 }
                 if (!dispatched || !Health.Healthy)
@@ -241,8 +265,12 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             _mayDispatch(root.InstanceId) && deferred.Contains(root.RootId) && !pendingRoots.Contains(root.RootId));
         bool mandatoryRescan = _source.RequiresFullRescan ||
             await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.RescanDecision, async () => await _catalog.ReadFullRescanAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false) is not null;
+        // Acknowledging the last metadata row can empty the feed before
+        // all shell requests have run. Do not wait for an unrelated native
+        // notification to drain the next batch or schedule a retry.
+        bool shellWork = _availabilityWork is not null || !_availabilityOrder.IsEmpty;
         MirrorPulseJournalUploadBatch batch = mandatoryRescan ? new([], 0, true) :
-            await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.JournalSource, async () => enabledDeferredRoot || atomicJournalRecovery || journalMoveRecovery
+            await MirrorPulseJournalReadDiagnostics.AtStageAsync(MirrorPulseJournalReadStage.JournalSource, async () => shellWork || enabledDeferredRoot || atomicJournalRecovery || journalMoveRecovery
                 ? await _source.ReadBeforeRequestedRescanAsync(cancellationToken).ConfigureAwait(false)
                 : await _source.ReadPendingAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         // A requested scan must not project a moved original before its authoritative
@@ -305,6 +333,23 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         if (_review is null) return true;
         var root = _router.GetRegistration(command.InstanceId, command.RootKey);
         string? from = previous is null ? null : root.DirectoryName + "/" + previous.Replace('\\', '/');
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) && _discovery is not null &&
+            command is { Kind: MirrorPulseWorkerChangeKind.Create, ItemId: not null })
+        {
+            CloudItem item = command.IsDirectory ? _fileSystem!.GetDirectory(relative) : _fileSystem!.GetFile(relative);
+            var current = await item.InspectAsync(token).ConfigureAwait(false);
+            if (current is { Exists: true, IsPlaceholder: false, LocalBinding: { } binding })
+                await _discovery.TryDiscoverAsync(relative, binding, command, _stats, token, command.IsDirectory).ConfigureAwait(false);
+            // A pre-publication rename has no remote move. Only an exact final local birth
+            // belonging to this Create may use its current registered position.
+            if (from is not null && current.LocalBinding is { } local &&
+                await _catalog.ReadNamespaceMemberByBindingAsync(new(local.VolumeSerialNumber, local.SyncRootFileId, local.LocalFileId), token).ConfigureAwait(false)
+                    is { Origin: MirrorPulseNamespaceMemberOrigin.ProtectedBirth } member &&
+                await _catalog.ReadNamespaceBirthAsync(member.OriginId, token).ConfigureAwait(false) is
+                { Origin: MirrorPulseNamespaceBirthOrigin.LocalDiscovery } birth && birth.RelativePath == relative &&
+                await _catalog.ReadNamespaceBirthPlanAsync(member.OriginId, token).ConfigureAwait(false) is { } plan && plan.ItemId == command.ItemId)
+                from = null;
+        }
         var result = await _review.ReviewAsync(root.RootId, relative, command.IsDirectory, from, token, command, _state.OpenStore, moves).ConfigureAwait(false);
         if (result == NamespaceReviewResult.MemberVerified) return true;
         await LogDispatchBoundaryAsync(command, result.ToString(), null, token).ConfigureAwait(false);
@@ -320,10 +365,26 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         if (!await MirrorPulseJournalDispatchReadiness.MayDispatchAsync(command, _router, _catalog, _mayDispatch, cancellationToken).ConfigureAwait(false))
             return false;
         if (_completedCoalescedOriginals.Contains(command.OperationId)) return true;
+        if (_discovery is not null && !command.IsDirectory &&
+            command.Kind is MirrorPulseWorkerChangeKind.Create or MirrorPulseWorkerChangeKind.ContentUpdate)
+        {
+            // Leave an actively written file in the original journal. Do not reserve a
+            // namespace birth, persist a hash, or hold up independent files on this root.
+            string path = _router.ResolveUploadPath(command.InstanceId, command.RootKey, command.RelativePath);
+            if (File.Exists(path))
+            {
+                if (IsActiveWordStage(path)) return false;
+                if (IsOfficeOwnerFile(path) && (File.GetAttributes(path) & FileAttributes.Hidden) != 0) return false;
+                var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(path);
+                if (age >= TimeSpan.Zero && age < TimeSpan.FromMilliseconds(500)) return false;
+            }
+        }
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) &&
             await TryDispatchJournalDirectoryMoveAsync(command, cancellationToken).ConfigureAwait(false) is { } directoryMove) return directoryMove;
         if (await TryDispatchAtomicDirectoryAsync(command, cancellationToken).ConfigureAwait(false) is { } atomic) return atomic;
         var retry = await _catalog.ReadSingleUploadRetryAsync(command.OperationId, cancellationToken).ConfigureAwait(false);
+        if (retry is null && await TryReconcileTransientCreationAsync(command, cancellationToken).ConfigureAwait(false) is { } reconciled)
+            return reconciled;
         if (retry is null && await TryDispatchCoalescedAsync(command, cancellationToken).ConfigureAwait(false) is { } coalesced) return coalesced;
         if (command.Kind is MirrorPulseWorkerChangeKind.Move or MirrorPulseWorkerChangeKind.Delete ||
             command.IsDirectory && command.Kind == MirrorPulseWorkerChangeKind.Create)
@@ -377,6 +438,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 // with no pending content change. Do not mark or suppress a window:
                 // a later real write clears InSync and has its own journal operation.
                 dispatchPhase = "AcknowledgeObservedContent";
+                if (command.ItemId is null && await TrySettleUnboundWritesAsync(command, observed, revision!,
+                    syncRootRelativePath, cancellationToken).ConfigureAwait(false)) return true;
                 await new MirrorPulseJournalAcceptedObservationAcknowledgement(_state, _completion, _log).AcknowledgeAsync(
                     command, _router.GetRegistration(command.InstanceId, command.RootKey), observed, revision, cancellationToken).ConfigureAwait(false);
                 return true;
@@ -450,6 +513,34 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
         catch (Exception loggingFailure) when (loggingFailure is not OperationCanceledException) { }
     }
 
+    private async ValueTask<bool> MatchesRescanDirectoryAsync(MirrorPulseWorkerChangeCommand command, string path,
+        CloudItemSnapshot snapshot, MirrorPulseWorkerDirectoryEntry remote, CancellationToken token)
+    {
+        var root = _router.GetRegistration(command.InstanceId, command.RootKey);
+        if (snapshot.LocalBinding is not { } binding ||
+            !MirrorPulseJournalContentPolicy.IsAcceptedDirectoryObservation(snapshot, root, remote.RemoteId)) return false;
+        var member = await _catalog.ReadNamespaceMemberByBindingAsync(
+            new(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId), token).ConfigureAwait(false);
+        if (member is not { IsDirectory: true } || member.RootId != root.RootId) return false;
+        var current = await _catalog.ReadNamespaceMemberIdentityAsync(member.MemberId, token).ConfigureAwait(false);
+        if (current.AcceptanceOperationId is not { } id || current.ItemId != snapshot.ItemId || current.RemoteId != snapshot.RemoteId) return false;
+        var proof = await _catalog.ReadDirectoryAcceptanceAsync(id, token).ConfigureAwait(false);
+        if (proof is null || proof.MemberId != member.MemberId || proof.LocalObject != member.LocalObject ||
+            proof.RelativePath != path || proof.AcceptedItemId != current.ItemId || proof.AcceptedRevision != snapshot.RemoteRevision) return false;
+        var record = await _catalog.ReadMutationAsync(id, token).ConfigureAwait(false);
+        if (record is not
+            {
+                State: MirrorPulseMutationState.Acknowledged, Intent.Origin: MirrorPulseMutationOrigin.Rescan,
+                Intent.Kind: MirrorPulseWorkerChangeKind.Create
+            } || record.UpdatedAt < command.ObservedAt ||
+            record.Intent.RelativePath != command.RelativePath || record.Intent.RootKey != command.RootKey ||
+            record.Intent.InstanceId != command.InstanceId) return false;
+        await using var tx = await _state.OpenStore.BeginTransactionAsync(token).ConfigureAwait(false);
+        var original = await tx.Operations.GetAsync(command.OperationId, token).ConfigureAwait(false);
+        await tx.RollbackAsync(token).ConfigureAwait(false);
+        return original is { Kind: CloudStateOperationKind.Create, ItemId: null } && original.Sequence == command.Sequence;
+    }
+
     private async ValueTask<bool> DispatchMutationAsync(
         MirrorPulseWorkerChangeCommand command,
         CancellationToken cancellationToken)
@@ -475,6 +566,16 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                         await _fileSystem.GetDirectory(syncRootRelativePath).InspectAsync(cancellationToken).ConfigureAwait(false),
                         _router.GetRegistration(command.InstanceId, command.RootKey), observedRemote.RemoteId))
                 {
+                    if (command.ItemId is null && _review is not null)
+                    {
+                        // A notification predating discovery has no item to rebind.
+                        // Settle only this observation, keeping the verified rescan revision.
+                        var directory = await _fileSystem.GetDirectory(syncRootRelativePath).InspectAsync(cancellationToken).ConfigureAwait(false);
+                        if (!await MatchesRescanDirectoryAsync(command, syncRootRelativePath, directory, observedRemote, cancellationToken).ConfigureAwait(false))
+                            return false;
+                        await _completion.AcknowledgeSuccessfulUploadAsync(command.OperationId, null, cancellationToken).ConfigureAwait(false);
+                        return true;
+                    }
                     // A complete rescan already accepted this owned namespace.
                     // Persist the observed result without another remote create.
                     await _mutationExecutor.ExecuteAsync(Intent(command, null),
@@ -492,6 +593,8 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             {
                 // Reconciliation above can finish a previously started effect.
                 // An ordinary feed entry alone cannot authorize a new deletion.
+                if (await TrySettleLooseFileAsync(command, syncRootRelativePath, cancellationToken).ConfigureAwait(false))
+                    return true;
                 return await HoldLocalDeletionAsync(command, cancellationToken).ConfigureAwait(false);
             }
 
@@ -692,6 +795,11 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
             await _loop.ConfigureAwait(false);
         }
 
+        if (_availabilityWork is not null)
+        {
+            try { await _availabilityWork.ConfigureAwait(false); }
+            catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
+        }
         if (_ownsFeed) await _feed.DisposeAsync().ConfigureAwait(false);
         if (_ownsScheduler) await _scheduler.DisposeAsync().ConfigureAwait(false);
         _wake.Dispose();
@@ -715,7 +823,7 @@ public sealed partial class MirrorPulseJournalUploadPump : IAsyncDisposable
                 if (worker.DirectoryPhase is { } phase)
                     fields.Add(new("workerDirectoryPhase", phase));
             }
-            if (message is "JournalReadFailed" or "JournalDirectoryMoveRecoveryFailed")
+            if (message is "JournalReadFailed" or "JournalIntegrityFailure" or "JournalDirectoryMoveRecoveryFailed")
             {
                 fields.Add(new("journalReadStage", MirrorPulseJournalReadDiagnostics.Stage(exception).ToString()));
                 fields.Add(new("journalReadFailureKind", MirrorPulseJournalReadDiagnostics.Kind(exception)));

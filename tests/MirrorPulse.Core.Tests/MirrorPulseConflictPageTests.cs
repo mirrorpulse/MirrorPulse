@@ -14,6 +14,57 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseConflictPageTests
 {
     [TestMethod]
+    public async Task ReplacementConflictUpgradesExistingReviewWithoutGrantingTransientCleanup()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Docs/report.doc",
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, DateTimeOffset.UtcNow);
+        var conflict = review with
+        {
+            Reason = MirrorPulseLocalOperationBlockReason.LocalReplacementConflict,
+            ObservedAt = review.ObservedAt.AddSeconds(1)
+        };
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        await catalog.SaveBlockedLocalOperationAsync(conflict);
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(conflict, default));
+        await catalog.ClearBlockedLocalOperationAsync(review.OperationId);
+        Assert.IsFalse(await catalog.CompleteVerifiedReplacementAsync(review, default));
+        Assert.IsFalse(await catalog.CompleteVerifiedReplacementAsync(conflict with { ObservedAt = review.ObservedAt }, default));
+        Assert.AreEqual(conflict, (await catalog.ReadBlockedPageAsync(10, null, default, actionableOnly: true)).Items.Single());
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+        Assert.IsTrue((await catalog.ReadReplacementReviewIdsAsync(default)).Contains(conflict.OperationId));
+        Assert.IsTrue(await catalog.CompleteVerifiedReplacementAsync(conflict, default));
+        Assert.IsEmpty(await catalog.ReadReplacementReviewIdsAsync(default));
+    }
+
+    [TestMethod]
+    public async Task PathReviewCompletionPreservesNewerEvidenceOtherInstancesAndDeletionDecisions()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Photos/~$you.doc",
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, DateTimeOffset.UtcNow);
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review with { ObservedAt = review.ObservedAt.AddTicks(-1) }, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review with { InstanceId = InstanceId.New() }, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review with { RelativePath = "Photos/you.doc" }, default));
+        var later = review with { ObservedAt = review.ObservedAt.AddSeconds(1) };
+        await catalog.SaveBlockedLocalOperationAsync(later);
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        Assert.IsTrue(await catalog.CompletePathReviewAsync(later, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        var deletion = review with { Reason = MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired };
+        await catalog.SaveBlockedLocalOperationAsync(deletion);
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(review, default));
+        Assert.IsFalse(await catalog.CompletePathReviewAsync(deletion, default));
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+    }
+
+    [TestMethod]
     [DataRow(MirrorPulseConflictAction.Retry)]
     [DataRow(MirrorPulseConflictAction.DeleteLocal)]
     [DataRow(MirrorPulseConflictAction.DeleteRemote)]
@@ -27,7 +78,7 @@ public sealed class MirrorPulseConflictPageTests
         await fixture.SaveAsync(original);
         var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, action);
         if (action == MirrorPulseConflictAction.KeepBoth)
-            request = request with { Side = MirrorPulseConflictPreservedSide.Local, Destination = Path.Combine(Path.GetTempPath(), "copy.bin") };
+            request = request with { Side = MirrorPulseConflictPreservedSide.Local, Destination = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "copy.bin") };
         var snapshot = MirrorPulseProductCatalog.ConflictSnapshot(original);
         var first = await fixture.Catalog.EnqueueObservedConflictAsync(request, snapshot);
         await fixture.Catalog.DisposeAsync();
@@ -58,16 +109,66 @@ public sealed class MirrorPulseConflictPageTests
         Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
         await catalog.ClearBlockedLocalOperationAsync(unrouted.OperationId);
         foreach (var reason in Enum.GetValues<MirrorPulseLocalOperationBlockReason>()
-            .Where(reason => reason != metadata.Reason).OrderBy(reason => reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired))
+            .Where(reason => reason != metadata.Reason && reason != MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved).OrderBy(reason => reason == MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired))
         {
             var pending = metadata with { OperationId = Guid.NewGuid(), Reason = reason };
             Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
             await catalog.SaveBlockedLocalOperationAsync(pending);
             Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default), reason.ToString());
             await catalog.ClearBlockedLocalOperationAsync(pending.OperationId);
+            if (reason == MirrorPulseLocalOperationBlockReason.LocalReplacementConflict)
+            {
+                Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+                Assert.IsTrue(await catalog.CompleteVerifiedReplacementAsync(pending, default));
+                Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+            }
         }
         Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
         Assert.Contains(metadata, await catalog.ReadBlockedLocalOperationsAsync());
+    }
+
+    [TestMethod]
+    public async Task LooseFileRemovalRequiresExactPriorReviewAndSurvivesLostFeedAcknowledgement()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var catalog = fixture.Catalog;
+        var observed = DateTimeOffset.UtcNow;
+        var review = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), InstanceId.New(), "Photos/extra.txt",
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired, observed);
+        var id = Guid.NewGuid();
+        Task<bool> Record(MirrorPulseBlockedLocalOperation original, DateTimeOffset time) =>
+            catalog.RecordLooseFileRemovalAsync(original, id, "extra.txt", time, default);
+        var removed = observed.AddSeconds(1);
+        Assert.IsFalse(await Record(review, removed));
+        await catalog.SaveBlockedLocalOperationAsync(review);
+        Assert.IsFalse(await Record(review with { InstanceId = InstanceId.New() }, removed));
+        Assert.IsFalse(await Record(review with { RelativePath = "Photos/other.txt" }, removed));
+        Assert.IsFalse(await Record(review, observed.AddSeconds(-1)));
+        Assert.IsFalse(await catalog.RecordLooseFileRemovalAsync(review, id, "other.txt", removed, default));
+        var unrelated = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), review.InstanceId, "other.txt",
+            MirrorPulseLocalOperationBlockReason.UnsupportedDirectoryCreate, removed);
+        await catalog.SaveBlockedLocalOperationAsync(unrelated);
+        Assert.IsFalse(await catalog.RecordLooseFileRemovalAsync(review, unrelated.OperationId, "extra.txt", removed, default));
+        Assert.Contains(review, await catalog.ReadBlockedLocalOperationsAsync());
+        await catalog.ClearBlockedLocalOperationAsync(unrelated.OperationId);
+        Assert.IsTrue(await catalog.HasDisconnectBlockerAsync(default));
+        await catalog.SaveBlockedLocalOperationAsync(new(id, review.InstanceId, "extra.txt",
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, removed));
+        Assert.IsTrue(await Record(review, removed));
+        await catalog.ClearBlockedLocalOperationAsync(id);
+        Assert.IsTrue(await Record(review, removed));
+        Assert.IsFalse(await Record(review, removed.AddSeconds(1)));
+        Assert.IsFalse(await catalog.HasDisconnectBlockerAsync(default));
+        var outstanding = await catalog.ReadBlockedPageAsync(100, null, default, actionableOnly: true);
+        Assert.AreEqual(0L, outstanding.Total);
+        Assert.IsEmpty(outstanding.Items);
+        var history = (await catalog.ReadBlockedLocalOperationsAsync()).Single();
+        Assert.AreEqual(review with
+        {
+            Reason = MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved,
+            OperationId = id,
+            ObservedAt = removed
+        }, history);
     }
 
     [TestMethod]
@@ -85,6 +186,55 @@ public sealed class MirrorPulseConflictPageTests
             Reason = MirrorPulseLocalOperationBlockReason.RequestIdentityMismatch
         });
         Assert.AreEqual(held, (await fixture.Catalog.ReadBlockedLocalOperationsAsync()).Single());
+    }
+
+    [TestMethod]
+    public async Task ReopenedStatusPreservesUnroutedEvidenceAndReviewsAcrossMetadataPages()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var id = InstanceId.New();
+        var now = DateTimeOffset.UtcNow;
+        var history = Enumerable.Range(0, 128).Select(i => new MirrorPulseBlockedLocalOperation(
+            Guid.NewGuid(), id, "Docs/example.doc", MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange,
+            now.AddSeconds(i))).ToArray();
+        foreach (var row in history) await fixture.Catalog.SaveBlockedLocalOperationAsync(row);
+        var held = new MirrorPulseBlockedLocalOperation(Guid.NewGuid(), id, "Docs/example.doc",
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired, now.AddMinutes(3));
+        var unknown = history[0] with { OperationId = Guid.NewGuid(), InstanceId = null };
+        await fixture.Catalog.SaveBlockedLocalOperationAsync(held);
+        await fixture.Catalog.SaveBlockedLocalOperationAsync(unknown);
+        await fixture.Catalog.DisposeAsync();
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        foreach (var batch in history.Chunk(32)) await reopened.SaveUnsupportedMetadataAsync(batch, default);
+        var first = await reopened.ReadBlockedPageAsync(1, null, default, actionableOnly: true);
+        Assert.AreEqual(2L, first.Total);
+        Assert.AreEqual(unknown, first.Items.Single());
+        Assert.IsNotNull(first.NextCursor);
+        var second = await reopened.ReadBlockedPageAsync(1, first.NextCursor, default, actionableOnly: true);
+        Assert.AreEqual(held, second.Items.Single());
+        Assert.IsNull(second.NextCursor);
+        Assert.IsTrue(await reopened.HasDisconnectBlockerAsync(default));
+        Assert.HasCount(130, await reopened.ReadBlockedLocalOperationsAsync());
+    }
+
+    [TestMethod]
+    public async Task ActionablePageExcludesAssignedHistoryWithoutDeletingEvidence()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var instance = MirrorPulse.Core.Contracts.InstanceId.New();
+        foreach (var reason in new[] { MirrorPulseLocalOperationBlockReason.UnsupportedMetadataChange,
+            MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired,
+            MirrorPulseLocalOperationBlockReason.UnregisteredFileRemoved,
+            MirrorPulseLocalOperationBlockReason.LocalDeletionReviewRequired })
+            await fixture.Catalog.SaveBlockedLocalOperationAsync(new(Guid.NewGuid(), instance, "Docs/file", reason, DateTimeOffset.UtcNow));
+        var page = await fixture.Catalog.ReadBlockedPageAsync(1, null, default, actionableOnly: true);
+        Assert.AreEqual(2L, page.Total);
+        Assert.IsNotNull(page.NextCursor);
+        var next = await fixture.Catalog.ReadBlockedPageAsync(1, page.NextCursor, default, actionableOnly: true);
+        Assert.HasCount(1, next.Items);
+        Assert.IsNull(next.NextCursor);
+        Assert.AreNotEqual(page.Items[0].OperationId, next.Items[0].OperationId);
+        Assert.HasCount(4, await fixture.Catalog.ReadBlockedLocalOperationsAsync());
     }
 
     [TestMethod]
@@ -221,7 +371,7 @@ public sealed class MirrorPulseConflictPageTests
         var original = Record(1, DateTimeOffset.UtcNow, false);
         await fixture.SaveAsync(original);
         var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.KeepBoth,
-            MirrorPulseConflictPreservedSide.Local, Path.Combine(Path.GetTempPath(), "archive.bin"));
+            MirrorPulseConflictPreservedSide.Local, Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "archive.bin"));
         await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
         {
             Assert.AreEqual(request, intent.Request);
@@ -321,6 +471,43 @@ public sealed class MirrorPulseConflictPageTests
         await executor.RecoverPageAsync(default);
         Assert.AreEqual(reject ? "failed" : "resolved", (await executor.SubmitAsync(request, default)).State);
         Assert.AreEqual(reject, await catalog.HasPendingUploadConflictAsync(id));
+    }
+
+    [TestMethod]
+    public async Task ConflictRecoveryWaitsForRootAndKeepsTheSameCommand()
+    {
+        await using var fixture = await Fixture.OpenAsync();
+        var original = Record(1, DateTimeOffset.UtcNow, true);
+        await fixture.SaveAsync(original);
+        var upload = new MirrorPulseConflictRecord(Guid.NewGuid(), original.InstanceId, "upload",
+            original.RelativePath.Replace('/', '\\'), MirrorPulseConflictReason.Content,
+            MirrorPulseVersionComparison.Diverged, "local", "remote", original.DetectedAt,
+            source: MirrorPulseConflictSource.Upload);
+        await fixture.SaveAsync(upload);
+        var uploadRequest = new ConflictRequest(Guid.NewGuid(), upload.ConflictId, MirrorPulseConflictAction.KeepLocal);
+        await fixture.Catalog.EnqueueConflictRequestAsync(uploadRequest);
+        await fixture.Catalog.SaveUserCommandAsync(new(uploadRequest.CommandId, "keeplocal", upload.ConflictId.ToString("D"), "resolved"));
+        var request = new ConflictRequest(Guid.NewGuid(), original.ConflictId, MirrorPulseConflictAction.KeepLocal);
+        bool ready = false;
+        int effects = 0;
+        await using var executor = new ConflictCommandExecutor(fixture.Catalog, async (intent, token) =>
+        {
+            Assert.AreEqual(request, intent.Request);
+            if (!ready) throw new ConflictRootNotReadyException();
+            effects++;
+            await fixture.Catalog.SaveUserCommandAsync(new(request.CommandId, "keeplocal", original.ConflictId.ToString("D"), "resolved"), token);
+            return new(request.CommandId, original.ConflictId, "resolved");
+        }, default);
+        Assert.AreEqual("ConflictRootNotReady", (await executor.SubmitAsync(request, default)).ErrorCode);
+        await executor.RecoverPageAsync(default);
+        Assert.AreEqual(0, effects);
+        Assert.AreEqual("resolved", (await fixture.Catalog.ReadConflictRequestAsync(uploadRequest.CommandId))!.State);
+        Assert.AreEqual("executing", (await fixture.Catalog.ReadConflictRequestAsync(request.CommandId))!.State);
+        Assert.IsNull(await fixture.Catalog.ReadUserCommandAsync(request.CommandId, default));
+        ready = true;
+        await executor.RecoverPageAsync(default);
+        Assert.AreEqual("resolved", (await executor.SubmitAsync(request, default)).State);
+        Assert.AreEqual(1, effects);
     }
 
     [TestMethod]
@@ -547,7 +734,7 @@ public sealed class MirrorPulseConflictPageTests
         internal MirrorPulseProductCatalog Catalog { get; } = catalog;
         internal static async Task<Fixture> OpenAsync()
         {
-            string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-conflict-page-" + Guid.NewGuid().ToString("N"));
+            string root = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-conflict-page-" + Guid.NewGuid().ToString("N"));
             var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
             return new(root, paths, await MirrorPulseProductCatalog.OpenAsync(paths));
         }
@@ -556,7 +743,7 @@ public sealed class MirrorPulseConflictPageTests
         public async ValueTask DisposeAsync()
         {
             await Catalog.DisposeAsync();
-            string prefix = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar + "MirrorPulse-conflict-page-";
+            string prefix = Path.GetFullPath(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar + "MirrorPulse-conflict-page-";
             if (!Path.GetFullPath(root).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Owned fixture escaped its temporary parent.");
             Directory.Delete(root, recursive: true);
         }

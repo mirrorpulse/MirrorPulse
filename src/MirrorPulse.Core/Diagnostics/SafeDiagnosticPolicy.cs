@@ -37,6 +37,7 @@ public static class SafeDiagnosticPolicy
         ["ShellRootOwnershipMismatch"] = "The existing Shell registration belongs to another provider.",
         ["ShellRootPathMismatch"] = "The existing Shell registration belongs to another sync root.",
         ["ShellRootRegistrationFailed"] = "Windows rejected the Shell root registration.",
+        ["JournalIntegrityFailure"] = "Local journal validation failed. The original operations were retained.",
         ["JournalReadFailed"] = "The local journal could not be read.",
         ["JournalDirectoryMoveRecoveryFailed"] = "An original directory Move remains pending at a recovery boundary.",
         ["RootLabelJournalRecoveryFailed"] = "An accepted root notification requires another metadata recovery attempt.",

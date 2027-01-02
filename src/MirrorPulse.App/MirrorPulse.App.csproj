@@ -14,6 +14,9 @@
     <WinUISDKReferences>false</WinUISDKReferences>
     <!-- The resource compiler still produces the WinUI PRI for unpackaged deployment. -->
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Unpackaged WinUI must be able to load its application and page dictionaries
+         even when embedded XBF lookup in the process PRI is unavailable. -->
+    <DisableEmbeddedXbf>true</DisableEmbeddedXbf>
     <WindowsPackageType>None</WindowsPackageType>
     <EnableWinAppRunSupport>false</EnableWinAppRunSupport>
     <WindowsAppSDKSelfContained Condition="'$(RuntimeIdentifier)' != ''">true</WindowsAppSDKSelfContained>
@@ -63,6 +66,16 @@
     <ProjectReference Include="..\MirrorPulse.Control\MirrorPulse.Control.csproj" />
     <ProjectReference Include="..\MirrorPulse.CloudFiles.CfSharp\MirrorPulse.CloudFiles.CfSharp.csproj" />
   </ItemGroup>
+
+  <Target Name="PublishCompiledViews" BeforeTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <_DesktopView Include="@(ApplicationDefinition);@(Page)" />
+      <ResolvedFileToPublish Include="@(_DesktopView->'$(IntermediateOutputPath)%(RelativeDir)%(Filename).xbf')">
+        <RelativePath>%(Filename).xbf</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
   <!-- Publish Properties -->
   <PropertyGroup>

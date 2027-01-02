@@ -23,6 +23,7 @@ public sealed partial class NotificationsPage : Page
     public NotificationsPage()
     {
         InitializeComponent();
+        OptionalContent.Track(Detail, Message);
         Loaded += async (_, _) => await LoadAsync(null, _target);
         Unloaded += (_, _) => { _generation++; _timer.Stop(); };
         _timer.Tick += async (_, _) =>
@@ -37,11 +38,6 @@ public sealed partial class NotificationsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         if (Guid.TryParse(e.Parameter as string, out var id)) _target = id;
-    }
-
-    private void Back_Click(object sender, RoutedEventArgs args)
-    {
-        if (Frame.CanGoBack) Frame.GoBack();
     }
 
     private async void History_Toggled(object sender, RoutedEventArgs args)
@@ -77,6 +73,7 @@ public sealed partial class NotificationsPage : Page
         int generation = ++_generation;
         _busy = true;
         Actions.Visibility = Visibility.Collapsed;
+        ConflictDetails.Visibility = Visibility.Collapsed;
         Snooze.IsEnabled = false;
         try
         {
@@ -105,28 +102,35 @@ public sealed partial class NotificationsPage : Page
         if (NotificationsList is not null && !_busy) FilterPage();
     }
 
+    private static string RowLabel(MirrorPulseControlConflict row) =>
+        $"{MachineText(DisplayPath(row.RelativePath))}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   " +
+                $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   |   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}" +
+                (row.Operation is null ? "" : $"   |   {ActionLabel(row.OperationAction ?? "")}   {ConflictChoiceText.DescribeStatus(row, AppLanguage.Text)}");
+
     private void FilterPage()
     {
-        _visible = _page.Where(row => $"{row.RelativePath} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
-            .Contains(Filter.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        _visible = _page.Where(row => $"{DisplayPath(row.RelativePath)} {row.InstanceId} {row.RootLabel} {row.Source} {row.Reason}"
+            .Contains(DisplayPath(Filter.Text.Trim()), StringComparison.OrdinalIgnoreCase)).ToArray();
         // Multiple observations of the same path can have identical captions.
         // Give each row its own container and automation peer even in that case.
         NotificationsList.ItemsSource = _visible.Select(row =>
         {
-            var label = $"{MachineText(row.RelativePath)}   |   {row.RootLabel ?? MachineText(row.InstanceId)}   |   " +
-                $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   |   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}" +
-                (row.Operation is null ? "" : $"   |   {ActionLabel(row.OperationAction ?? "")}   {ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}");
+            var label = RowLabel(row);
             var item = new ListViewItem { Content = label };
             AutomationProperties.SetAutomationId(item, "ConflictRow." + row.ConflictId);
             AutomationProperties.SetName(item, label + "   " + MachineText(row.ConflictId));
             return item;
         }).ToArray();
         CountText.Text = AppLanguage.Format("Conflict.Count", _visible.Length, _page.Count);
+        ConflictDetails.Visibility = Visibility.Visible;
         if (_target is null)
         {
             _selected = null;
             Detail.Text = "";
-            SelectionTitle.Text = AppLanguage.Get("Conflict.Select");
+            Reminders.Visibility = Visibility.Collapsed;
+            SelectionTitle.Text = AppLanguage.Get(_visible.Length > 0 ? "Conflict.Select"
+                : _page.Count > 0 ? "Conflict.NoMatches"
+                : ShowHistory.IsOn ? "Conflict.NoHistory" : "Conflict.NoPending");
             Cancel.Visibility = Visibility.Collapsed;
         }
     }
@@ -141,6 +145,8 @@ public sealed partial class NotificationsPage : Page
 
     private async Task ShowAsync(Guid id)
     {
+        ConflictDetails.Visibility = Visibility.Visible;
+        Reminders.Visibility = Visibility.Collapsed;
         int generation = ++_generation;
         _target = id;
         _selected = null;
@@ -158,11 +164,39 @@ public sealed partial class NotificationsPage : Page
                 Detail.Text = MachineText(id.ToString("D"));
                 return;
             }
+            // Both the command callback and the timer read detail by ID. That
+            // endpoint can return a historical snapshot after the pending row is
+            // gone. Requery the page so its cursor, count and next row agree.
+            if (!ShowHistory.IsOn && row.Status != "Pending" &&
+                _page.Any(item => item.ConflictId == row.ConflictId))
+            {
+                var page = await AppControl.Client.QueryConflictsAsync(new(40, _cursor, History: false));
+                if (generation != _generation) return;
+                _page = page.Items;
+                _next = page.NextCursor;
+                Next.IsEnabled = _next is not null;
+                FilterPage();
+            }
             _selected = row;
-            SelectionTitle.Text = MachineText(row.RelativePath);
+            bool canRemind = _operation is null && row.Status == "Pending";
+            Snooze.Visibility = canRemind ? Visibility.Visible : Visibility.Collapsed;
+            Reminders.Visibility = canRemind || row.CanCancel ? Visibility.Visible : Visibility.Collapsed;
+            int selectedIndex = NotificationsList.SelectedIndex;
+            if (_operation is { } operationId && NotificationsList.SelectedItem is ListViewItem historyItem &&
+                selectedIndex >= 0 && selectedIndex < _visible.Length &&
+                _visible[selectedIndex].Operation?.CommandId == operationId)
+            {
+                var label = RowLabel(row);
+                if (!Equals(historyItem.Content, label))
+                {
+                    historyItem.Content = label;
+                    AutomationProperties.SetName(historyItem, label + "   " + MachineText(row.ConflictId));
+                }
+            }
+            SelectionTitle.Text = MachineText(DisplayPath(row.RelativePath));
             Detail.Text = $"{row.RootLabel}   {MachineText(row.InstanceId)}\n{MachineText(row.ConflictId)}\n" +
                 $"{ConflictChoiceText.DescribeSource(row.Source, AppLanguage.Text)}   {ConflictChoiceText.DescribeKind(row.Reason, AppLanguage.Text)}   " +
-                $"{ConflictChoiceText.DescribeStatus(row.Status, AppLanguage.Text)}\n" + Revisions(row);
+                $"{ConflictChoiceText.DescribeStatus(row, AppLanguage.Text)}\n" + Revisions(row);
             foreach (string reason in ConflictChoiceText.DescribeUnavailable(row, AppLanguage.Text))
                 Detail.Text += $"\n{reason}";
             foreach (var copy in row.Copies ?? [])
@@ -227,7 +261,7 @@ public sealed partial class NotificationsPage : Page
         {
             var summary = new TextBlock
             {
-                Text = $"{row.RootLabel}\n{MachineText(row.RelativePath)}\n{Revisions(row)}\n" + ConfirmationText(action, row, request),
+                Text = $"{row.RootLabel}\n{MachineText(DisplayPath(row.RelativePath))}\n{Revisions(row)}\n" + ConfirmationText(action, row, request),
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true
             };
@@ -301,6 +335,8 @@ public sealed partial class NotificationsPage : Page
         ConflictChoiceText.DescribeAction(code, AppLanguage.Text);
 
     private static string SideLabel(string code) => ConflictChoiceText.DescribeSide(code, AppLanguage.Text);
+
+    private static string DisplayPath(string path) => path.Replace('/', '\\');
 
     private static string MachineText(string value) => AppLanguage.Text.LeftToRight(value);
 }

@@ -9,6 +9,10 @@ namespace MirrorPulse.Control.Contracts;
 /// <summary>Localizes stable control codes without displaying arbitrary server text or inputs.</summary>
 public static class ControlMessageText
 {
+    public static bool CanRecoverOnHostReady(string? code) => code is
+        MirrorPulseControlErrorCodes.RequestTimeout or MirrorPulseControlErrorCodes.HostStartTimeout
+        or MirrorPulseControlErrorCodes.HostUnavailable;
+
     public static bool CanOfferCatalogBackup(string? code) => code is
         "mp.catalog.CatalogVersionUnsupported" or "mp.catalog.CatalogCorrupt" or "mp.catalog.CatalogRecoveryRequired";
 
@@ -32,15 +36,15 @@ public static class ControlMessageText
             MirrorPulseControlErrorCodes.UpdateConfigurationRejected => "Error.UpdateConfigurationRejected",
             MirrorPulseControlErrorCodes.StaleAdapterConfiguration => "Error.Stale",
             MirrorPulseControlErrorCodes.ProtectedRootRenameRequired => "Error.ProtectedRename",
-            MirrorPulseControlErrorCodes.HostUnavailable => "Error.HostUnavailable",
-            MirrorPulseControlErrorCodes.HostExecutableNotFound or MirrorPulseControlErrorCodes.HostPathUntrusted
-                or MirrorPulseControlErrorCodes.HostStartFailed => "Error.HostInstall",
+            MirrorPulseControlErrorCodes.HostUnavailable or MirrorPulseControlErrorCodes.HostStartFailed => "Error.HostUnavailable",
+            MirrorPulseControlErrorCodes.HostExecutableNotFound or MirrorPulseControlErrorCodes.HostPathUntrusted => "Error.HostInstall",
             MirrorPulseControlErrorCodes.RequestTimeout or MirrorPulseControlErrorCodes.HostStartTimeout => "Error.Timeout",
             MirrorPulseControlErrorCodes.OperationCancelled => "Error.Cancelled",
             MirrorPulseControlErrorCodes.HostBusy or MirrorPulseControlErrorCodes.ConflictChoiceBusy => "Error.Busy",
             MirrorPulseControlErrorCodes.Forbidden or MirrorPulseControlErrorCodes.Unauthorized => "Error.Access",
             MirrorPulseControlErrorCodes.StorageFailure => "Error.Storage",
             MirrorPulseControlErrorCodes.FrameTooLarge => "Error.RequestSize",
+            MirrorPulseControlErrorCodes.DeploymentResumeBlocked => "Error.ResumeBlocked",
             MirrorPulseControlErrorCodes.DeploymentRemovalBlocked => "Error.RemovalBlocked",
             MirrorPulseControlErrorCodes.RootLabelPendingRemoteBatch => "Error.RenameWait",
             MirrorPulseControlErrorCodes.OperationNotFound => "Error.OperationMissing",

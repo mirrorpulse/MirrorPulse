@@ -18,8 +18,7 @@ internal static class AppControl
         {
             if (_stopped) return;
             await using var startup = new MirrorPulseHostStartupCoordinator(options: new() { InstalledHostPath = InstalledHost });
-            await startup.EnsureStartedAsync(token).ConfigureAwait(false);
-            await Client.WaitForHostReadyAsync(token).ConfigureAwait(false);
+            await startup.EnsureReadyAsync(Client, token).ConfigureAwait(false);
         }
         finally { Lifecycle.Release(); }
     }

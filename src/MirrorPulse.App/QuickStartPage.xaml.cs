@@ -41,6 +41,7 @@ public sealed partial class QuickStartPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        _dismissedForSession = true;
         _instanceId = e.Parameter is InstanceId instance ? instance.ToString() : null;
     }
 
@@ -172,6 +173,6 @@ public sealed partial class QuickStartPage : Page
         {
             // An unpackaged development process may not have a Windows settings store.
         }
-        ((App)Application.Current).CurrentWindow.NavigateHome();
+        MainWindow.FinishPage(Frame);
     }
 }

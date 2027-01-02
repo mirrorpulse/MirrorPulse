@@ -18,6 +18,7 @@ public sealed partial class AdapterInstallPage : Page
     public AdapterInstallPage()
     {
         InitializeComponent();
+        OptionalContent.Track(InstallResult, InstallStatusBar);
         EditionNotice.Text = AppLanguage.Format("Install.ScopedChoose", ProductInfo.Name);
     }
 
@@ -126,8 +127,10 @@ public sealed partial class AdapterInstallPage : Page
 
     private async Task LoadPublishersAsync()
     {
+        PublisherRows.Visibility = Visibility.Collapsed;
         PublisherRows.Children.Clear();
         var publishers = await AppControl.Client.ListAdapterPublishersAsync();
+        PublisherRows.Visibility = Visibility.Visible;
         if (publishers.Count == 0) PublisherRows.Children.Add(new TextBlock { Text = AppLanguage.Get("Install.None") });
         foreach (var publisher in publishers)
         {
@@ -189,7 +192,7 @@ public sealed partial class AdapterInstallPage : Page
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(ProductInfo.Edition.DirectAdapterId is null ? typeof(InstalledAdaptersPage) : typeof(MainPage));
+        MainWindow.FinishPage(Frame);
 
     private async void InstallButton_Click(object sender, RoutedEventArgs e)
     {

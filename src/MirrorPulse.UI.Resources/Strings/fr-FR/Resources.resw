@@ -151,7 +151,7 @@
     <value>Déploiements : {0:N0} · Connectés : {1:N0}</value>
   </data>
   <data name="Home.Counts" xml:space="preserve">
-    <value>Envois en attente : {0:N0} · Conflits distants : {1:N0} · Conflits d’envoi : {2:N0}</value>
+    <value>Opérations locales en attente : {0:N0} · Conflits distants : {1:N0} · Conflits d’envoi : {2:N0}</value>
   </data>
   <data name="Home.Review" xml:space="preserve">
     <value>Vérifiez les déploiements signalés ci-dessous.</value>
@@ -312,6 +312,9 @@
   <data name="Error.RequestSize" xml:space="preserve">
     <value>La requête est trop volumineuse. Réduisez la quantité de données et réessayez.</value>
   </data>
+  <data name="Error.ResumeBlocked" xml:space="preserve">
+    <value>La vérification du dossier a échoué. La synchronisation n’a pas repris. Consultez les opérations locales bloquées dans Accueil et conservez les fichiers non synchronisés.</value>
+  </data>
   <data name="Error.RemovalBlocked" xml:space="preserve">
     <value>Terminez les opérations en attente avant de supprimer le déploiement.</value>
   </data>
@@ -466,7 +469,7 @@
     <value>Thème de l’application</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>Appliquer les préférences</value>
+    <value>Enregistrer et activer</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>Choisissez votre préférence à la connexion. Windows décide si le démarrage est autorisé.</value>
@@ -502,7 +505,7 @@
     <value>Déconnecter…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>Préparer la désinstallation</value>
+    <value>Déconnecter la racine de synchronisation</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>Déconnecter le dossier de synchronisation vide</value>
@@ -529,7 +532,7 @@
     <value>Certains adaptateurs sont hors ligne</value>
   </data>
   <data name="Sync.InitialUploads" xml:space="preserve">
-    <value>Envois en attente : —</value>
+    <value>Opérations locales en attente : —</value>
   </data>
   <data name="Sync.InitialRemote" xml:space="preserve">
     <value>Conflits distants en attente : —</value>
@@ -597,11 +600,17 @@
   <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
     <value>Ce déploiement est indisponible.</value>
   </data>
+  <data name="ConflictReason.ConflictHistoryReadOnly" xml:space="preserve">
+    <value>L’historique est en lecture seule. Consultez les conflits en attente pour voir les actions disponibles.</value>
+  </data>
   <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
     <value>Ce conflit n’est plus en attente.</value>
   </data>
   <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
     <value>Un autre choix est déjà en cours de traitement.</value>
+  </data>
+  <data name="ConflictReason.ConflictRootNotReady" xml:space="preserve">
+    <value>En attente du rétablissement du dossier de synchronisation. Le choix sera réessayé automatiquement.</value>
   </data>
   <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
     <value>Le choix précédent est toujours en cours de vérification. Son résultat reste en attente.</value>
@@ -643,7 +652,7 @@
     <value>Impossible de charger la page. Actualisez-la pour vous reconnecter.</value>
   </data>
   <data name="Conflict.Count" xml:space="preserve">
-    <value>{0:N0} sur {1:N0}</value>
+    <value>Sur cette page, {0:N0} sur {1:N0} affichés</value>
   </data>
   <data name="Conflict.Missing" xml:space="preserve">
     <value>Conflit indisponible</value>
@@ -736,7 +745,7 @@
     <value>Une copie vérifiée du catalogue se trouve dans le dossier d’état privé de cette édition. Gardez-la confidentielle. Elle ne contient pas le contenu des fichiers et reste après la désinstallation.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
-    <value>Téléversements en attente : {0} · conflits distants : {1} · opérations bloquées : {2} · conflits de téléversement : {3} · déploiements : {4} · à vérifier : {5}</value>
+    <value>Opérations locales en attente : {0} · conflits distants : {1} · opérations bloquées : {2} · conflits de téléversement : {3} · déploiements : {4} · à vérifier : {5}</value>
   </data>
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>Installations : {0} · déploiements : {1} · racines : {2}</value>
@@ -1171,22 +1180,22 @@
     <value>Actualisation du stockage</value>
   </data>
   <data name="Sync.UploadCount.Zero" xml:space="preserve">
-    <value>Aucun envoi en attente</value>
+    <value>Aucune opération locale en attente</value>
   </data>
   <data name="Sync.UploadCount.One" xml:space="preserve">
-    <value>{0:N0} envoi en attente</value>
+    <value>{0:N0} opération locale en attente</value>
   </data>
   <data name="Sync.UploadCount.Two" xml:space="preserve">
-    <value>{0:N0} envois en attente</value>
+    <value>{0:N0} opérations locales en attente</value>
   </data>
   <data name="Sync.UploadCount.Few" xml:space="preserve">
-    <value>{0:N0} envois en attente</value>
+    <value>{0:N0} opérations locales en attente</value>
   </data>
   <data name="Sync.UploadCount.Many" xml:space="preserve">
-    <value>{0:N0} envois en attente</value>
+    <value>{0:N0} opérations locales en attente</value>
   </data>
   <data name="Sync.UploadCount.Other" xml:space="preserve">
-    <value>{0:N0} envois en attente</value>
+    <value>{0:N0} opérations locales en attente</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>Conflits en attente : {0:N0} à distance, {1:N0} lors de l’envoi</value>
@@ -1316,6 +1325,15 @@
   </data>
   <data name="Operation.CancelTooLate" xml:space="preserve">
     <value>L’opération a dépassé le stade où elle peut être annulée.</value>
+  </data>
+  <data name="Operation.State.queued" xml:space="preserve">
+    <value>En attente</value>
+  </data>
+  <data name="Operation.State.executing" xml:space="preserve">
+    <value>En cours</value>
+  </data>
+  <data name="Operation.State.submitted" xml:space="preserve">
+    <value>Envoyée</value>
   </data>
   <data name="Operation.State.accepted" xml:space="preserve">
     <value>Acceptée</value>
@@ -1681,4 +1699,26 @@
   <data name="Release.Enabled" xml:space="preserve"><value>La vérification quotidienne est activée.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>Vérification manuelle uniquement.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>Impossible d’accéder au réglage de mise à jour.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>Activé</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>Désactivé</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>Langue et apparence</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>Démarrage et fermeture</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>Avant de vous déconnecter, vérifiez quels fichiers resteront sur cet appareil.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>Stockage et déploiements</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>Mises à jour de l’application</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>Aucun conflit en attente</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>Aucun historique de conflits</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>Aucun résultat sur cette page</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>Cette modification des métadonnées n’est pas prise en charge</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>Fichier non enregistré retiré localement uniquement</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>Conflit de versions. Impossible de vérifier le fichier de remplacement. Écrasement suspendu. Enregistrez une copie hors du dossier synchronisé et comparez-la à la version distante.</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>Vérifiez l’identité de cet élément local</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>À jour</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>Préférences enregistrées.</value></data>
+  <data name="About.Project" xml:space="preserve"><value>Projet {0}</value></data>
+  <data name="About.Website" xml:space="preserve"><value>Site officiel</value></data>
+  <data name="About.Source" xml:space="preserve"><value>Code sur GitHub</value></data>
+  <data name="About.Issues" xml:space="preserve"><value>Signaler un problème</value></data>
+  <data name="About.Notice" xml:space="preserve"><value>Mentions tierces (NOTICE)</value></data>
+  <data name="About.License" xml:space="preserve"><value>Licence (Apache-2.0)</value></data>
 </root>

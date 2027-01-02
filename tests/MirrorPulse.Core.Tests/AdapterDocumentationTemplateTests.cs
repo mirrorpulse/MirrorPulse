@@ -15,7 +15,7 @@ public sealed class AdapterDocumentationTemplateTests
     [TestMethod]
     public void AdapterTemplateDocumentsTheAuthoringContract()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Adapters/template/README.md"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "Adapters/template/README.md");
         var content = File.ReadAllText(path);
 
         foreach (var section in RequiredSections)

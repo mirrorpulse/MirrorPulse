@@ -161,6 +161,8 @@ public sealed partial class MirrorPulseProductCatalog
         var intent = await ReadNamespaceMemberMoveCoreAsync(operationId, transaction, token, validateRelocationChain).ConfigureAwait(false)
             ?? throw new InvalidDataException("The start lost its original move intent.");
         if (start.StartedAt < intent.PreparedAt) throw new InvalidDataException("The start predates its original move admission.");
+        if ((start.Version == 3) != (intent.Version == 4))
+            throw new InvalidDataException("The move start does not match its evidence source.");
         if (start.Version == 2 && intent.RemoteEntry is null)
             throw new InvalidDataException("A retained ordinary move start cannot acquire a remote projection baseline.");
         if (snapshot is not null) snapshot.MoveStarts[key] = start;

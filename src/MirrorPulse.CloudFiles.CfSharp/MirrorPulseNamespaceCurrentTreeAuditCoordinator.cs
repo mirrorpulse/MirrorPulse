@@ -18,6 +18,8 @@ public sealed class MirrorPulseNamespaceCurrentTreeAuditCoordinator(CloudFileSys
     MirrorPulseRootRouter router, MirrorPulseNamespaceExecutionSession execution, MirrorPulseNamespaceActor actor,
     MirrorPulseNamespacePermissionCoordinator permissions)
 {
+    internal bool ReviewLooseFiles { get; init; }
+
     public ValueTask<MirrorPulseNamespaceCurrentTreeAudit> AuditAsync(Guid anchorMemberId, MirrorPulseNamespaceAnchorProtection anchorGuard,
         CancellationToken cancellationToken = default) => AuditAdmittedAsync(anchorMemberId, anchorGuard, null, cancellationToken);
 
@@ -140,11 +142,34 @@ public sealed class MirrorPulseNamespaceCurrentTreeAuditCoordinator(CloudFileSys
                     var expected = inventory.Members.Where(member => member.Context.Member.RootId == root.Context.Member.RootId)
                         .ToDictionary(member => member.Context.Location.RelativePath, StringComparer.OrdinalIgnoreCase);
                     var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var reviewed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     await using var lease = await MirrorPulseWindowsNamespacePermissionTreeLease.OpenAsync(
                         fileSystem.GetDirectory(root.Context.Location.RelativePath), router, stop).ConfigureAwait(false);
                     await foreach (var actual in lease.InspectObjectsAsync(stop).ConfigureAwait(false))
                     {
-                        if (!expected.TryGetValue(actual.RelativePath, out var retained) || !seen.Add(actual.RelativePath) ||
+                        // Ordinary startup and resume may isolate unregistered files and
+                        // directories. The tree lease retains every ancestor and visits
+                        // each child independently, including in unregistered subtrees.
+                        // It never counts toward the registered inventory or authorizes a mutation.
+                        if (!expected.TryGetValue(actual.RelativePath, out var retained))
+                        {
+                            if (!ReviewLooseFiles || scopeRoot is null || actual.RootId != scopeRoot ||
+                                actual.LinkCount != 1 || !reviewed.Add(actual.RelativePath) ||
+                                await catalog.ReadNamespaceMemberByBindingAsync(actual.LocalObject, stop).ConfigureAwait(false) is not null)
+                                throw new InvalidDataException("Unexpected object in the current namespace inventory.");
+                            var extra = await lease.GetItem(actual.RelativePath).InspectAsync(stop).ConfigureAwait(false);
+                            if (!extra.Exists || extra.IsPlaceholder || extra.IsTombstone ||
+                                extra.Kind != (actual.IsDirectory ? CloudItemKind.Directory : CloudItemKind.File) ||
+                                extra.Attributes is not { } flags || flags.HasFlag(FileAttributes.ReparsePoint) ||
+                                extra.LocalBinding is not { } binding || actual.LocalObject !=
+                                    new MirrorPulseLocalFileBinding(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId))
+                                throw new InvalidDataException("Cannot isolate an unverified local object.");
+                            var block = MirrorPulseFullRescanPolicy.CreateBlock(router.ResolvePath(actual.RelativePath),
+                                actual.RelativePath, MirrorPulseLocalOperationBlockReason.NamespaceIdentityReviewRequired);
+                            await catalog.SaveBlockedLocalOperationAsync(block, stop).ConfigureAwait(false);
+                            continue;
+                        }
+                        if (!seen.Add(actual.RelativePath) ||
                             actual.LocalObject != retained.Context.Member.LocalObject || actual.OwnerSid != retained.Context.Member.OwnerSid ||
                             actual.RootId != retained.Context.Member.RootId || actual.IsDirectory != retained.Context.Member.IsDirectory || actual.LinkCount != 1 ||
                             actual.Dacl != retained.Context.Verification.Dacl)

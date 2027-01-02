@@ -53,7 +53,45 @@ if(!$member.memberId){throw 'Missing member identity'}
 Write-Host "Local and source verified SHA256=$original second=$other"
 Assert-Root
 $old=(Invoke-Client @('--no-start','host','status')).processId
-$null=Invoke-Client @('host','restart')
+$null=Invoke-Client @('--no-start','host','stop')
+Wait-Until 'original Host stopped before editing' { !(Get-Process -Id $old -ErrorAction SilentlyContinue) }
+[IO.File]::AppendAllText($localFile,' offline before startup')
+$loose=Join-Path "$root\Photos" 'unregistered.txt'
+[IO.File]::WriteAllText($loose,'local only')
+# Preserve the same access rights but make the test file explicitly
+# permissioned. Ordinary inherited offline files should now upload.
+$acl=Get-Acl -LiteralPath $loose
+$acl.SetAccessRuleProtection($true,$true)
+Set-Acl -LiteralPath $loose -AclObject $acl
+$protectedAcl=(Get-Acl -LiteralPath $loose).Sddl
+$ordinary=Join-Path "$root\Photos" 'offline-new.txt'
+[IO.File]::WriteAllText($ordinary,'ordinary offline creation')
+$ordinaryHash=(Get-FileHash $ordinary).Hash
+$looseHash=(Get-FileHash $loose).Hash
+$offlineHash=(Get-FileHash $localFile).Hash
+if($original -eq $offlineHash -or (Get-FileHash "$source\sample.txt").Hash -ne $original){throw 'Invalid offline edit fixture'}
+$null=Invoke-Client @('host','start')
+Wait-Until 'retained edit synchronized after Host shutdown' {
+    (Test-Path "$source\offline-new.txt") -and (Get-FileHash "$source\offline-new.txt").Hash -eq $ordinaryHash -and
+        (Get-FileHash "$source\sample.txt").Hash -eq $offlineHash -and (Invoke-Client @('--no-start','status')).pendingUploads -eq 0
+}
+Assert-Content $ordinary "$source\offline-new.txt" $ordinaryHash
+if((Get-Acl -LiteralPath $loose).Sddl -cne $protectedAcl){throw 'Offline file permissions changed'}
+$reviews=(Invoke-Client @('--no-start','sync','blocked','--limit','100')).items
+if(@($reviews | Where-Object { $_.relativePath -eq 'Photos/unregistered.txt' -and $_.reason -eq 'NamespaceIdentityReviewRequired' }).Count -ne 1 -or
+    (Test-Path "$source\unregistered.txt") -or (Get-FileHash $loose).Hash -ne $looseHash){throw 'Unregistered file was not isolated'}
+Assert-Content $otherFile "$source2\sample.txt" $other
+Write-Host 'Unregistered offline file retained for review without blocking registered files'
+Move-Item -LiteralPath $loose -Destination "$env:RUNNER_TEMP\unregistered.txt" -ErrorAction Stop
+# sync blocked exposes outstanding reviews only. The catalog test separately
+# verifies the durable removal disposition and replay after a lost acknowledgement.
+Wait-Until 'unregistered review settled without a pending upload or remote delete' {
+    $pending=Invoke-Client @('--no-start','sync','blocked','--limit','100')
+    $null -ne $pending.items -and $pending.total -eq 0 -and @($pending.items).Count -eq 0 -and
+        (Invoke-Client @('--no-start','status')).pendingUploads -eq 0 -and !(Test-Path "$source\unregistered.txt")
+}
+if((Get-FileHash "$env:RUNNER_TEMP\unregistered.txt").Hash -ne $looseHash){throw 'Moved file changed'}
+$original=$offlineHash
 $new=(Invoke-Client @('--no-start','host','status')).processId
 if(!$new -or $old -eq $new){throw 'Host did not restart'}
 Assert-Root

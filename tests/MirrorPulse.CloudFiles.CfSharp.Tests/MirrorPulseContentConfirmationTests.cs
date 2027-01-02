@@ -14,15 +14,28 @@ public sealed class MirrorPulseContentConfirmationTests
 {
     public TestContext TestContext { get; set; } = null!;
     [TestMethod]
-    public void OnlyAnUnappliedInvalidHandleAfterCommittedPreparationAllowsAnObservation()
+    public void OnlyKnownHandleLossAfterCommittedPreparationAllowsAnObservation()
     {
         var mark = MirrorPulseContentConfirmationStage.Mark;
         var lost = new MirrorPulseContentConfirmationReceipt(MirrorPulseContentConfirmationOutcome.Failed, mark, mark,
             true, false, false, true, 10, 2, 0, null, unchecked((int)0x80070006), null, false, null, DateTimeOffset.UtcNow);
         Assert.IsFalse(lost.MayAcknowledge);
         Assert.IsTrue(MirrorPulseContentConfirmation.CanRecheckPreparedMark(lost));
+        var reference = lost with
+        {
+            Outcome = MirrorPulseContentConfirmationOutcome.ProtectionLost,
+            Stage = MirrorPulseContentConfirmationStage.Reference,
+            NativeStage = MirrorPulseContentConfirmationStage.Reference,
+            NativeErrorHResult = unchecked((int)0x80131509)
+        };
+        Assert.IsFalse(reference.MayAcknowledge);
+        Assert.IsTrue(MirrorPulseContentConfirmation.CanRecheckPreparedMark(reference));
         foreach (var other in new[]
         {
+            reference with { NativeStage = mark }, reference with { NativeApplied = true },
+            reference with { Outcome = MirrorPulseContentConfirmationOutcome.Failed },
+            reference with { NativeErrorHResult = lost.NativeErrorHResult },
+            reference with { DurableProjectionCommitted = false }, reference with { NativeIdentityPrepared = false },
             lost with { Stage = MirrorPulseContentConfirmationStage.Read },
             lost with { NativeStage = MirrorPulseContentConfirmationStage.Prepare },
             lost with { NativeIdentityPrepared = false }, lost with { NativeApplied = true },

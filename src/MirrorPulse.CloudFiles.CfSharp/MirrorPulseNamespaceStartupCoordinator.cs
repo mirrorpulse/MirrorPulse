@@ -107,7 +107,13 @@ internal sealed class MirrorPulseNamespaceStartupCoordinator(CloudFileSystem fil
                             .InitializeAsync(pending.Intent.OperationId, cancellationToken).ConfigureAwait(false);
                     else
                     {
-                        var coordinator = new MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(fileSystem, catalog, selected, execution, actor, scheduler, permissions) { Progress = progress };
+                        var coordinator = new MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(fileSystem, catalog, selected, execution, actor, scheduler, permissions)
+                        {
+                            Progress = progress,
+                            ReviewLooseFiles = pending.Intent.IsScoped && pending.Intent.ReplacementOperationId is null &&
+                                pending.Intent.RetirementBatchOperationId is null && pending.Intent.RootLabelCancellation is null &&
+                                pending.Intent.JournalDirectoryMoveOperationId is null
+                        };
                         result = pending.Intent.ReplacementOperationId is { } replacementId
                             ? await coordinator.RecoverReplacementRootAsync(pending.Intent.OperationId, pending.Intent.Roots[0].RootId,
                                 replacementId, null, cancellationToken).ConfigureAwait(false)
@@ -237,7 +243,8 @@ internal sealed class MirrorPulseNamespaceStartupCoordinator(CloudFileSystem fil
             operationId = Guid.NewGuid();
             await using var owned = drained is null ? await work.BeginRecoveryAsync([root.RootId], cancellationToken).ConfigureAwait(false) : null;
             var recovery = drained ?? owned!;
-            var result = await new MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(fileSystem, catalog, router, execution, actor, scheduler, permissions) { Progress = progress }
+            var result = await new MirrorPulseNamespaceCurrentTreeRecoveryCoordinator(fileSystem, catalog, router, execution, actor, scheduler, permissions)
+            { Progress = progress, ReviewLooseFiles = drained is null }
                 .RecoverRootAsync(operationId.Value, root.RootId, cancellationToken).ConfigureAwait(false);
             await result.DisposeAsync().ConfigureAwait(false);
             // Disabled roots still need their native protection and identity audit,

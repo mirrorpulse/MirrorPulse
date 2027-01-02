@@ -15,10 +15,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid>
-            <TextBlock Text="{x:Bind text:AppLanguage.Get('Navigation.Adapters')}" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button Content="{x:Bind text:AppLanguage.Get('Sync.Status')}" Click="SyncStatusButton_Click" />
+        <Grid ColumnSpacing="12" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{x:Bind text:AppLanguage.Get('Navigation.Adapters')}" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                 <Button Content="{x:Bind text:AppLanguage.Get('Adapter.Install')}" Style="{ThemeResource AccentButtonStyle}" Click="InstallAdapterButton_Click" />
             </StackPanel>
         </Grid>
@@ -30,12 +29,12 @@
             </Grid.ColumnDefinitions>
             <TextBox x:Name="Search" PlaceholderText="{x:Bind text:AppLanguage.Get('Adapters.Search')}" TextChanged="SearchChanged"
                      AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.SearchName')}" AutomationProperties.AutomationId="AdapterSearch" />
-            <ComboBox x:Name="Sort" Grid.Column="1" SelectedIndex="0" MinWidth="156" SelectionChanged="SortChanged"
+            <text:SolidComboBox x:Name="Sort" Grid.Column="1" SelectedIndex="0" MinWidth="156" SelectionChanged="SortChanged"
                       AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.Sort')}" AutomationProperties.AutomationId="AdapterSort">
                 <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Adapters.Name')}" />
                 <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Adapters.Newest')}" />
                 <ComboBoxItem Content="{x:Bind text:AppLanguage.Get('Home.Attention')}" />
-            </ComboBox>
+            </text:SolidComboBox>
             <Button Grid.Column="2" Click="Refresh_Click" AutomationProperties.Name="{x:Bind text:AppLanguage.Get('Adapters.Refresh')}"
                     AutomationProperties.AutomationId="AdapterCatalogRefresh"
                     ToolTipService.ToolTip="{x:Bind text:AppLanguage.Get('Adapters.Refresh')}">

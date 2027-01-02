@@ -1,5 +1,10 @@
-param([switch]$Child,[string]$ExpectedSid)
+param([switch]$Child,[string]$ExpectedSid,
+    [string]$Baseline='1.0.0-preview.1',[string]$TargetVersion='1.0.0')
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot desktop-version.ps1)
+if ([version](ConvertTo-DesktopMsiVersion $Baseline) -ge [version](ConvertTo-DesktopMsiVersion $TargetVersion)) {
+    throw 'Expected a strictly increasing MSI version pair.'
+}
 if ($Child) {
     $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
     $principal=[Security.Principal.WindowsPrincipal]::new($identity)
@@ -30,10 +35,10 @@ if ($Child) {
         throw 'The installer accepted a machine-wide override.'
     }
     Write-Host "Machine-wide override refused with exit $($machine.ExitCode)"
-    Invoke-MsiTransaction i desktop '1.0.0-preview.1'
+    Invoke-MsiTransaction i desktop $Baseline
     $cli = Join-Path $install 'mp.exe'
     $settings = (& $cli --json update status | ConvertFrom-Json).data
-    if ($LASTEXITCODE -or !$settings.automatic -or $settings.installed -cne '1.0.0-preview.1' -or
+    if ($LASTEXITCODE -or !$settings.automatic -or $settings.installed -cne $Baseline -or
         $settings.source -cne 'https://github.com/mirrorpulse/MirrorPulse/releases') { throw 'Incorrect initial release settings.' }
     $manual = (& $cli --json update disable | ConvertFrom-Json).data
     if ($LASTEXITCODE -or $manual.automatic -or $manual.state -cne 'Manual') { throw 'Could not disable automatic checks.' }
@@ -118,7 +123,7 @@ if ($Child) {
     $start.WorkingDirectory=$install
     . ./desktop-scenario.ps1
     $updated = Invoke-Client @('update','status')
-    if ($updated.automatic -or $updated.installed -cne '1.0.0' -or $updated.state -cne 'Manual') {
+    if ($updated.automatic -or $updated.installed -cne $TargetVersion -or $updated.state -cne 'Manual') {
         throw 'Upgrade or reinstall reset the update preference.'
     }
     if (!(Invoke-Client @('update','enable')).automatic) { throw 'Could not re-enable daily checks.' }
@@ -145,7 +150,7 @@ try {
     if(!(Get-NetFirewallProfile | Where-Object Enabled) -or $rules.Count -ne 3){throw 'Offline isolation unavailable'}
     Write-Host 'Outbound blocked for installed App, CLI and Host'
     $credential=[pscredential]::new("$env:COMPUTERNAME\$test",$password)
-    $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child -ExpectedSid $($user.SID.Value)" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
+    $runnerProcess=Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList "-NoProfile -NonInteractive -File $stage\desktop-account.ps1 -Child -Baseline $Baseline -TargetVersion $TargetVersion -ExpectedSid $($user.SID.Value)" -WorkingDirectory $stage -Credential $credential -LoadUserProfile -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\standard-output.txt" -RedirectStandardError "$env:TEMP\standard-errors.txt" -PassThru
     $done=$runnerProcess.WaitForExit(480000)
     Get-Content "$env:TEMP\standard-output.txt"
     Get-Content "$env:TEMP\standard-errors.txt" -Tail 15

@@ -8,6 +8,39 @@ namespace MirrorPulse.Core.Tests;
 public sealed partial class MirrorPulseNamespaceBirthCatalogTests
 {
     [TestMethod]
+    public async Task ObservedDirectoryMoveRetainsOnlyItsOwnJournalReceiptAndVerificationStart()
+    {
+        using var fixture = new Fixture();
+        var receipt = new MirrorPulseObservedDirectoryMove(Guid.NewGuid(), 42, Convert.ToHexString(SHA256.HashData("move"u8)));
+        foreach (var invalid in new[] { "", "AB", new string('G', 64), new string('a', 64), new string('F', 66) })
+            Assert.ThrowsExactly<InvalidDataException>(() => (receipt with { PayloadSha256 = invalid }).Encode());
+        await using (var catalog = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths))
+        {
+            var setup = await PrepareMovableMemberAsync(catalog, directory: true);
+            var intent = setup.Move with { Version = 4, OperationId = receipt.PositionId, DirectoryMoveEvidence = receipt.Encode() };
+            foreach (var invalid in new[]
+            {
+                receipt with { OperationId = Guid.NewGuid() },
+                receipt with { Sequence = 43 },
+                receipt with { PayloadSha256 = new string('A', 64) }
+            })
+                await Assert.ThrowsExactlyAsync<InvalidDataException>(() => catalog.PrepareNamespaceMemberMoveAsync(
+                    intent with { DirectoryMoveEvidence = invalid.Encode() }));
+            Assert.IsNull(await catalog.ReadNamespaceMemberMoveAsync(receipt.PositionId));
+            await catalog.PrepareNamespaceMemberMoveAsync(intent);
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => catalog.RecordNamespaceMemberMoveStartAsync(
+                new(1, receipt.PositionId, intent.PreparedAt)));
+            await catalog.RecordNamespaceMemberMoveStartAsync(new(3, receipt.PositionId, intent.PreparedAt));
+        }
+        await using var reopened = await MirrorPulseProductCatalog.OpenAsync(fixture.Paths);
+        var restored = await reopened.ReadNamespaceMemberMoveAsync(receipt.PositionId);
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(receipt, MirrorPulseObservedDirectoryMove.Read(restored));
+        Assert.AreEqual(3, (await reopened.ReadNamespaceMemberMoveStartAsync(receipt.PositionId))?.Version);
+        Assert.IsNull(await reopened.ReadNamespaceMemberMoveCompletionAsync(receipt.PositionId));
+    }
+
+    [TestMethod]
     public async Task DirectoryMoveSnapshotRetainsMovedDescendantsAndProtectionAcrossOwners()
     {
         using var fixture = new Fixture();

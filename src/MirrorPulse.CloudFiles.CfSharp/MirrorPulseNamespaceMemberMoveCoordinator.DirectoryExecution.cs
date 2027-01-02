@@ -11,9 +11,9 @@ public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
         _actor.AssertAccess();
         var snapshot = await _catalog.ReadNamespaceDirectoryMoveSnapshotAsync(intent.OperationId, token).ConfigureAwait(false)
             ?? throw new InvalidDataException("Directory execution requires the original sealed subtree.");
-        var proof = CloudDirectoryMoveProof.Decode(Convert.FromBase64String(intent.DirectoryMoveEvidence
+        var proof = intent.Version == 4 ? null : CloudDirectoryMoveProof.Decode(Convert.FromBase64String(intent.DirectoryMoveEvidence
             ?? throw new InvalidDataException("Directory execution requires its original public evidence.")));
-        RequireDirectoryMoveProof(proof, intent);
+        if (proof is not null) RequireDirectoryMoveProof(proof, intent);
         var childProof = await ReadProofAsync(intent.MemberId, intent.ProtectionId, intent, token).ConfigureAwait(false);
         var sourceProof = await ReadProofAsync(intent.Source.ParentMemberId, intent.Source.ParentProtectionId, intent, token).ConfigureAwait(false);
         var targetProof = await ReadProofAsync(intent.Target.ParentMemberId, intent.Target.ParentProtectionId, intent, token).ConfigureAwait(false);
@@ -33,6 +33,18 @@ public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
             var sourceBefore = await InspectParentAsync(sourceParent, sourceLease, sourceProof, intent.Source, intent, token).ConfigureAwait(false);
             var targetBefore = await InspectParentAsync(targetParent, targetLease, targetProof, intent.Target, intent, token).ConfigureAwait(false);
             var sourceSnapshot = await source.InspectAsync(token).ConfigureAwait(false);
+            if (proof is null)
+            {
+                if (sourceSnapshot.Exists || observeRemoteOnly)
+                    throw new InvalidDataException("The original observed move can no longer be verified.");
+                var observed = MirrorPulseObservedDirectoryMove.Read(intent);
+                await RequireJournalTreeAsync(intent, snapshot.Entries, observed, token).ConfigureAwait(false);
+                if (start is null)
+                    await _catalog.RecordNamespaceMemberMoveStartAsync(new(3, intent.OperationId, DateTimeOffset.UtcNow), token).ConfigureAwait(false);
+                result = await SettleDirectoryMoveAsync(intent, snapshot, null, childProof, sourceProof, targetProof,
+                    sourceLease, targetLease, sourceParent, targetParent, sourceBefore, targetBefore, token).ConfigureAwait(false);
+                return;
+            }
             bool atTarget = !sourceSnapshot.Exists;
             if (atTarget && start is null)
                 throw new InvalidDataException("A missing source cannot create a before-native start retrospectively.");

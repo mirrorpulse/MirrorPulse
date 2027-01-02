@@ -157,6 +157,15 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                     await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => coordinator.ApplyAsync(root.InstanceId, update, cancellationToken: deadline.Token).AsTask());
                     var pending = (await catalog.ReadNamespaceRemoteUpdateAsync(root.InstanceId, update.BatchId, 0, deadline.Token))!;
                     Assert.AreEqual(original, pending.Plan); Assert.IsNull(pending.Outcome);
+                    var recovery = new MirrorPulseRemoteUpdateCoordinator(fileSystem, state, catalog, router, execution, actor);
+                    await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+                        recovery.SettleRecordedAsync(pending, null, deadline.Token).AsTask());
+                    Assert.AreEqual(pending, (await catalog.ReadPendingNamespaceRemoteUpdatesAsync(root.RootId, deadline.Token)).Single());
+                    await using var work = new MirrorPulseNamespaceWorkAdmission([root.RootId]);
+                    var startup = await new MirrorPulseNamespaceStartupCoordinator(fileSystem, catalog, router, execution, actor, scheduler, permissions, work)
+                        .StartAsync(deadline.Token);
+                    await using var startupGuard = startup.Guard;
+                    Assert.IsFalse(startup.Roots.Single().Admitted);
                     Assert.IsFalse(await new MirrorPulseRemoteNamespaceFence(router, catalog).CanPollAsync(root, deadline.Token));
                     CollectionAssert.AreEqual(new byte[] { 1 }, (await coordinator.ReadCursorAsync(root.InstanceId, deadline.Token))!.Value.ToArray());
                     string? revision = CloudPlaceholderIdentity.Decode((await item.InspectAsync(deadline.Token)).PlaceholderIdentity.Span).RemoteRevision;

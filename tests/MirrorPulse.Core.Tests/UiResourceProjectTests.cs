@@ -6,7 +6,7 @@ public sealed class UiResourceProjectTests
     [TestMethod]
     public void UiResourceProjectTargetsWindowsAndHasLocaleRoot()
     {
-        var projectPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.UI.Resources/MirrorPulse.UI.Resources.csproj"));
+        var projectPath = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.UI.Resources/MirrorPulse.UI.Resources.csproj");
         var stringsPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Strings");
         var project = File.ReadAllText(projectPath);
 

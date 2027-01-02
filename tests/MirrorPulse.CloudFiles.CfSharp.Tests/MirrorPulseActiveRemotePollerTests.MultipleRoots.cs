@@ -437,6 +437,38 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
     }
 
     [TestMethod]
+    [DataRow(MirrorPulsePollRevision.ConfirmedUpload, false, false)]
+    [DataRow(MirrorPulsePollRevision.ConfirmedUpload, true, false)]
+    [DataRow(MirrorPulsePollRevision.ConfirmedUpload, false, true)]
+    [DataRow(MirrorPulsePollRevision.Confirmed, false, false)]
+    [DataRow(MirrorPulsePollRevision.MissingReceipt, false, false)]
+    public async Task FirstObservationRequiresAnAcknowledgedUploadAndPreservesTimes(
+        MirrorPulsePollRevision result, bool timestamp, bool replacement)
+    {
+        await using var fixture = await RootPollFixture.CreateAsync();
+        fixture.Roots = [fixture.First];
+        if (!replacement) fixture.Source.SetEmpty(fixture.First);
+        int checks = 0;
+        await using var poller = fixture.Poller(
+            readMaterializedItems: (ids, _) => ValueTask.FromResult<IReadOnlySet<Guid>>(ids.ToHashSet()),
+            compareFileRevision: (_, _, _, _, _) =>
+            {
+                checks++;
+                return ValueTask.FromResult(result);
+            });
+        Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
+        fixture.Source.Set(fixture.First, "v2", "new", lastWriteTime: timestamp ? DateTimeOffset.UnixEpoch : null, useDefaultTimestamp: false);
+        bool echo = !replacement && result == MirrorPulsePollRevision.ConfirmedUpload;
+        Assert.AreEqual(!echo || timestamp, await poller.PollOnceAsync(fixture.Instance));
+        Assert.IsFalse(await poller.PollOnceAsync(fixture.Instance));
+        Assert.AreEqual(replacement ? 0 : 1, checks);
+        Assert.AreEqual("v2", (await fixture.Snapshots.LoadAsync(fixture.First))!["new"].RemoteRevision);
+        if (echo && !timestamp) Assert.IsEmpty(fixture.Applied);
+        else if (echo) Assert.AreEqual(CloudRemoteChangeKind.MetadataUpdate, fixture.Applied.Single().Changes.Single().Kind);
+        else Assert.IsTrue(fixture.Applied.Single().Changes.Any(change => change.Kind == CloudRemoteChangeKind.FileUpsert));
+    }
+
+    [TestMethod]
     public async Task ChangedTimestampWaitsForTheExistingPlaceholderAndReplaysAsMetadataOnly()
     {
         await using var fixture = await RootPollFixture.CreateAsync();
@@ -555,7 +587,7 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
 
     private sealed class RootPollFixture : IAsyncDisposable
     {
-        private readonly string _directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-root-poll", Guid.NewGuid().ToString("N"));
+        private readonly string _directory = Path.Combine(Environment.GetEnvironmentVariable("MP_TEST_WORKSPACE") ?? Path.GetTempPath(), "MirrorPulse-root-poll", Guid.NewGuid().ToString("N"));
         private RootPollFixture() { }
         internal InstanceId Instance { get; } = InstanceId.New();
         internal RootRegistration[] Roots { get; set; } = [];
@@ -603,10 +635,17 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
     {
         private readonly Dictionary<string, FakeDirectorySource> _sources = new(StringComparer.Ordinal);
         internal List<string> Calls { get; } = [];
-        internal void Set(RootRegistration root, string revision, string remoteId = "same", string relativePath = "file.bin",
-            DateTimeOffset? lastWriteTime = null)
+        internal void SetEmpty(RootRegistration root)
         {
-            var source = new FakeDirectorySource(); source.Set(new FakeEntry(remoteId, revision, CloudItemKind.File, relativePath, 1, lastWriteTime));
+            var source = new FakeDirectorySource();
+            source.Set();
+            _sources[root.UniquenessKey] = source;
+        }
+
+        internal void Set(RootRegistration root, string revision, string remoteId = "same", string relativePath = "file.bin",
+            DateTimeOffset? lastWriteTime = null, bool useDefaultTimestamp = true)
+        {
+            var source = new FakeDirectorySource(useDefaultTimestamp); source.Set(new FakeEntry(remoteId, revision, CloudItemKind.File, relativePath, 1, lastWriteTime));
             _sources[root.UniquenessKey] = source;
         }
         public ValueTask<CloudRemoteDirectoryPage> ReadPageAsync(InstanceId instanceId, string path, ReadOnlyMemory<byte> cursor, int size, CancellationToken token) =>

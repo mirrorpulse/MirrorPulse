@@ -8,7 +8,7 @@ public sealed class MirrorPulseHostLease : IDisposable
     private readonly CurrentUserOwnerLock _ownerLock;
     private bool _disposed;
 
-    private MirrorPulseHostLease(CurrentUserOwnerLock ownerLock)
+    internal MirrorPulseHostLease(CurrentUserOwnerLock ownerLock)
     {
         _ownerLock = ownerLock;
     }

@@ -21,6 +21,97 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 [SupportedOSPlatform("windows10.0.19041")]
 public sealed class MirrorPulseFullRescanPolicyTests
 {
+    [TestMethod]
+    public async Task IndependentScansProgressWhileOneInstanceIsBusy()
+    {
+        InstanceId slow = InstanceId.New();
+        InstanceId fast = InstanceId.New();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var scheduler = new MirrorPulseInstanceScheduler();
+        int calls = 0;
+        async ValueTask<int> ScanAsync(InstanceId id, CancellationToken token)
+        {
+            Interlocked.Increment(ref calls);
+            return await scheduler.RunAsync<int>(id, async stop =>
+            {
+                if (id == slow) await release.Task.WaitAsync(stop);
+                else release.TrySetResult();
+                return id == slow ? 10 : 1;
+            }, token);
+        }
+        int count = await MirrorPulseFullRescanPolicy.RunInstancesAsync([slow, slow, fast], ScanAsync, timeout.Token);
+        Assert.AreEqual(11, count);
+        Assert.AreEqual(2, calls);
+    }
+
+    [TestMethod]
+    public async Task RepeatedInstanceScansBoundConcurrencyAndDoNotLoseWork()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var instances = Enumerable.Range(0, 64).Select(_ => InstanceId.New()).ToArray();
+        int active = 0;
+        for (int round = 0; round < 32; round++)
+        {
+            var seen = new System.Collections.Concurrent.ConcurrentDictionary<InstanceId, int>();
+            int count = await MirrorPulseFullRescanPolicy.RunInstancesAsync(instances.Concat(instances.Reverse()),
+                async (id, token) =>
+                {
+                    Assert.IsTrue(Interlocked.Increment(ref active) <= 2);
+                    try
+                    {
+                        await Task.Yield();
+                        token.ThrowIfCancellationRequested();
+                        Assert.IsTrue(seen.TryAdd(id, 1));
+                        return 1;
+                    }
+                    finally { Interlocked.Decrement(ref active); }
+                }, timeout.Token);
+            Assert.AreEqual(0, active);
+            Assert.AreEqual(instances.Length, count);
+            Assert.AreEqual(instances.Length, seen.Count);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task InterruptedScansDrainAndNeverAcknowledgePartialDiscovery(bool cancel)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        InstanceId first = InstanceId.New();
+        InstanceId second = InstanceId.New();
+        await using var scheduler = new MirrorPulseInstanceScheduler();
+        bool drained = false;
+        bool acknowledged = false;
+        ValueTask<int> ScanAsync(InstanceId id, CancellationToken token) =>
+            scheduler.RunAsync<int>(id, async stop =>
+            {
+                if (id == first)
+                {
+                    started.TrySetResult();
+                    try { await Task.Delay(Timeout.InfiniteTimeSpan, stop); }
+                    finally { drained = true; }
+                }
+                await started.Task.WaitAsync(stop);
+                if (!cancel) throw new IOException("Directory unavailable.");
+                shutdown.Cancel();
+                return 1;
+            }, token);
+        var coordinator = new MirrorPulseFullRescanCoordinator(
+            token => MirrorPulseFullRescanPolicy.RunInstancesAsync([first, second], ScanAsync, token),
+            _ => { acknowledged = true; return ValueTask.CompletedTask; });
+        Task RunAsync() => coordinator.HandleAsync(new(true), shutdown.Token).AsTask();
+        if (cancel) await Assert.ThrowsAsync<OperationCanceledException>(RunAsync);
+        else await Assert.ThrowsAsync<IOException>(RunAsync);
+        Assert.IsFalse(acknowledged);
+        Assert.IsTrue(drained);
+        Assert.AreEqual(1, await scheduler.RunAsync(first, _ => ValueTask.FromResult(1), timeout.Token));
+        Assert.AreEqual(1, await scheduler.RunAsync(second, _ => ValueTask.FromResult(1), timeout.Token));
+    }
+
     private static readonly string LoadedCfSharpVersion = typeof(CloudFileSystem).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? typeof(CloudFileSystem).Assembly.GetName().Version?.ToString() ?? "unknown";
@@ -419,14 +510,23 @@ public sealed class MirrorPulseFullRescanPolicyTests
         return (result, usn);
     }
 
-    private sealed class DiskWorker(string root) : IMirrorPulseWorkerUploadTransport, IMirrorPulseWorkerStatTransport,
+    internal sealed class DiskWorker(string root) : IMirrorPulseWorkerUploadTransport, IMirrorPulseWorkerStatTransport,
         IMirrorPulseWorkerRangeTransport, IMirrorPulseWorkerDirectoryPageSource, IMirrorPulseWorkerMutationTransport
     {
+        internal System.Collections.Concurrent.ConcurrentQueue<(string Name, Guid? Operation, string Hash)> Writes { get; } = new();
         public Dictionary<InstanceId, int> Uploads { get; } = [];
         public int Deletes { get; private set; }
         public string PathFor(InstanceId instance, string path) => Path.Combine(root, instance.ToString(), path.Replace('/', Path.DirectorySeparatorChar));
         private string? Revision(InstanceId instance, string path) => File.Exists(PathFor(instance, path))
-            ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(PathFor(instance, path)))) : null;
+            ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(PathFor(instance, path)))) :
+            Directory.Exists(PathFor(instance, path)) ? "directory:" + path.Replace('\\', '/') : null;
+        public ValueTask<string> CreateDirectoryAsync(MirrorPulseWorkerCreateDirectoryRequest request, CancellationToken cancellationToken)
+        {
+            string? actual = Revision(request.InstanceId, request.NormalizedPath);
+            if (actual is not null) throw new MirrorPulseWorkerMutationConflictException(null, actual);
+            Directory.CreateDirectory(PathFor(request.InstanceId, request.NormalizedPath));
+            return ValueTask.FromResult(Revision(request.InstanceId, request.NormalizedPath)!);
+        }
         public ValueTask<string?> StatAsync(MirrorPulseWorkerStatRequest request, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Revision(request.InstanceId, request.NormalizedPath));
         public async ValueTask<string> UploadAsync(MirrorPulseWorkerUploadRequest request, CancellationToken cancellationToken)
@@ -437,16 +537,18 @@ public sealed class MirrorPulseFullRescanPolicyTests
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await using (var target = File.Create(path)) await request.Content.CopyToAsync(target, cancellationToken);
             Uploads[request.InstanceId] = Uploads.GetValueOrDefault(request.InstanceId) + 1;
-            return Revision(request.InstanceId, request.NormalizedPath)!;
+            string digest = Revision(request.InstanceId, request.NormalizedPath)!;
+            Writes.Enqueue((request.NormalizedPath, request.OperationId, digest));
+            return digest;
         }
         public ValueTask<MirrorPulseWorkerDirectoryPage> ReadDirectoryPageAsync(MirrorPulseWorkerDirectoryPageRequest request, CancellationToken cancellationToken)
         {
             string path = PathFor(request.InstanceId, request.NormalizedPath);
-            MirrorPulseWorkerDirectoryEntry[] entries = Directory.Exists(path) ? Directory.GetFiles(path).Select(file =>
+            MirrorPulseWorkerDirectoryEntry[] entries = Directory.Exists(path) ? Directory.GetFileSystemEntries(path).Select(file =>
             {
                 string relative = Path.GetRelativePath(PathFor(request.InstanceId, string.Empty), file).Replace('\\', '/');
-                return new MirrorPulseWorkerDirectoryEntry("remote:" + relative, Revision(request.InstanceId, relative)!, "file", relative,
-                    new FileInfo(file).Length, null, null, false);
+                return new MirrorPulseWorkerDirectoryEntry("remote:" + relative, Revision(request.InstanceId, relative)!, Directory.Exists(file) ? "Directory" : "File", relative,
+                    Directory.Exists(file) ? 0 : new FileInfo(file).Length, null, null, false);
             }).ToArray() : [];
             return ValueTask.FromResult(new MirrorPulseWorkerDirectoryPage(entries, ReadOnlyMemory<byte>.Empty, true));
         }

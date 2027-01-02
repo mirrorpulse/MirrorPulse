@@ -20,7 +20,7 @@ public sealed class StartupSettingsPageTests
     [TestMethod]
     public void StartupSettingsPageExposesOptionalStartupAndSyncRoot()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/MirrorPulse.App/StartupSettingsPage.xaml"));
+        var path = Path.Combine(TestRepository.FindRepositoryRoot(), "src/MirrorPulse.App/StartupSettingsPage.xaml");
         var content = File.ReadAllText(path);
 
         StringAssert.Contains(content, "StartWithWindowsToggle");

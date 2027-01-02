@@ -6,7 +6,7 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
 {
     private async Task<MirrorPulseNamespaceMemberMoveCompletion> SettleDirectoryMoveAsync(MirrorPulseNamespaceMemberMoveIntent intent,
-        MirrorPulseNamespaceDirectoryMoveSnapshot snapshot, CloudDirectoryMoveReconciliationResult publicResult,
+        MirrorPulseNamespaceDirectoryMoveSnapshot snapshot, CloudDirectoryMoveReconciliationResult? publicResult,
         MirrorPulseNamespaceProtectionProof childProof, MirrorPulseNamespaceProtectionProof sourceProof, MirrorPulseNamespaceProtectionProof targetProof,
         MirrorPulseWindowsNamespacePermissionLease sourceLease, MirrorPulseWindowsNamespacePermissionLease targetLease,
         CloudDirectory sourceParent, CloudDirectory targetParent, MirrorPulseNamespacePermissionObject sourceBefore,
@@ -45,7 +45,10 @@ public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
         else if (rootProjection.ProjectedRemoteRevision != rootCandidate.RemoteRevision)
             throw new InvalidDataException("Fresh directory recovery disagrees with the original root projection.");
         await CheckpointAsync(MirrorPulseNamespaceMemberMoveCheckpoint.AfterOfficialProjection, token).ConfigureAwait(false);
-        var publicFacts = new MirrorPulseNamespaceDirectoryMovePublicResult(
+        var publicFacts = publicResult is null
+            ? new MirrorPulseNamespaceDirectoryMovePublicResult(MirrorPulseNamespaceDirectoryMovePublicOutcome.JournalObserved,
+                true, true, false, 0, DateTimeOffset.UtcNow)
+            : new MirrorPulseNamespaceDirectoryMovePublicResult(
             publicResult.Outcome == CloudDirectoryMoveReconciliationOutcome.Projected ? MirrorPulseNamespaceDirectoryMovePublicOutcome.Projected :
                 MirrorPulseNamespaceDirectoryMovePublicOutcome.AlreadyProjected,
             publicResult.NativeMoveObserved, publicResult.DurableProjectionCommitted, publicResult.RequiresFullRescan,
@@ -82,6 +85,8 @@ public sealed partial class MirrorPulseNamespaceMemberMoveCoordinator
                 await _catalog.ReadNamespaceMemberPositionAsync(item.Entry.MemberId, previous, token).ConfigureAwait(false) is null;
             entries.Add(new(item.Entry.MemberId, parentId, native, projection, completion, legacy));
         }
+        if (intent.Version == 4)
+            await RequireJournalTreeAsync(intent, snapshot.Entries, MirrorPulseObservedDirectoryMove.Read(intent), token).ConfigureAwait(false);
         var settled = await _catalog.CompleteNamespaceDirectoryMoveAsync(new(1, intent.OperationId, snapshot.PublicEvidenceSha256,
             publicFacts, entries[0].Completion, entries.AsReadOnly()), token).ConfigureAwait(false);
         return settled.Root;

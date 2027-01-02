@@ -234,6 +234,21 @@ public sealed class MirrorPulseHostStartupLifetimeTests
     }
 
     [TestMethod]
+    public async Task LaunchedHostExitingAfterOpeningPipePreservesStartupError()
+    {
+        int observations = 0;
+        await WithStatusPipeAsync(() => new("Starting", Environment.ProcessId, "fixture", DateTimeOffset.UtcNow, true, true),
+            async client =>
+            {
+                var failure = await Assert.ThrowsExactlyAsync<MirrorPulseControlException>(() =>
+                    client.WaitForHostReadyAsync(() => ++observations == 1 ? null : MirrorPulseHostStartupCoordinator.SyncLocationUnavailableExitCode,
+                        CancellationToken.None));
+                Assert.AreEqual(MirrorPulseControlErrorCodes.SyncLocationUnavailable, failure.Error.Code);
+                Assert.AreEqual(2, observations);
+            }, TimeSpan.FromSeconds(5));
+    }
+
+    [TestMethod]
     public async Task ReadinessRetriesOnlyObservationAfterATransientPipeFailure()
     {
         int attempts = 0;

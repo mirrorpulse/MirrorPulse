@@ -15,12 +15,25 @@ internal sealed class MirrorPulseManagedRootRenameApproval(MirrorPulseRootRouter
         string targetPath, bool isDirectory, bool sourceInScope, bool targetInScope, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!isDirectory || !sourceInScope || !targetInScope || identity.IsEmpty ||
+        if (!sourceInScope || identity.IsEmpty ||
             identity.Length > SyncRootRegistrationOptions.MaxFileIdentityLength)
             return CloudProviderPolicyDecision.Deny;
         try
         {
             string source = router.GetRelativePath(sourcePath);
+            // A child rename (including a move to the Recycle Bin) is a local action.
+            // It cannot authorize a remote mutation or consume a managed-root intent.
+            if (source.IndexOfAny(['/', '\\']) >= 0)
+            {
+                var child = router.Resolve(sourcePath, identity.Span);
+                if (child.RelativePath.Length == 0 || string.IsNullOrWhiteSpace(targetPath))
+                    return CloudProviderPolicyDecision.Deny;
+                if (targetInScope != router.ContainsCallbackPath(targetPath) ||
+                    targetInScope && router.ResolveCurrentPath(targetPath).RelativePath.Length == 0)
+                    return CloudProviderPolicyDecision.Deny;
+                return CloudProviderPolicyDecision.Allow;
+            }
+            if (!isDirectory || !targetInScope) return CloudProviderPolicyDecision.Deny;
             string target = router.GetRelativePath(targetPath);
             if (source.Length == 0 || target.Length == 0 || source.IndexOfAny(['/', '\\']) >= 0 || target.IndexOfAny(['/', '\\']) >= 0)
                 return CloudProviderPolicyDecision.Deny;
@@ -41,7 +54,7 @@ internal sealed class MirrorPulseManagedRootRenameApproval(MirrorPulseRootRouter
             return CloudProviderPolicyDecision.Allow;
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or InvalidOperationException or
-            NotSupportedException or ArgumentException or FormatException)
+            NotSupportedException or ArgumentException or FormatException or OverflowException)
         {
             return CloudProviderPolicyDecision.Deny;
         }

@@ -54,10 +54,30 @@ public sealed class MirrorPulseJournalCoalescingTests
         Assert.AreEqual(plan.PlanId, MirrorPulseJournalCoalescingPlanner.TryPlan(commands.Reverse().ToArray(), commands[0].ItemId!.Value, 100, new HashSet<Guid>())!.PlanId);
         Assert.AreNotEqual(plan.PlanId, commands[0].OperationId);
         Assert.IsNull(MirrorPulseJournalCoalescingPlanner.TryPlan(commands, commands[0].ItemId!.Value, 100, new HashSet<Guid> { commands[1].OperationId }));
-        var collision = commands[0] with { OperationId = Guid.NewGuid(), ItemId = Guid.NewGuid(), Sequence = 90 };
+        var collision = commands[0] with { OperationId = Guid.NewGuid(), ItemId = Guid.NewGuid(), Sequence = 90, RelativePath = "final.txt" };
         Assert.IsNull(MirrorPulseJournalCoalescingPlanner.TryPlan([.. commands, collision], commands[0].ItemId!.Value, 100, new HashSet<Guid>()));
         var independent = collision with { RelativePath = "unrelated.txt", Kind = MirrorPulseWorkerChangeKind.ContentUpdate, PreviousRelativePath = null };
         Assert.IsNotNull(MirrorPulseJournalCoalescingPlanner.TryPlan([.. commands, independent], commands[0].ItemId!.Value, 100, new HashSet<Guid>()));
+    }
+
+    [TestMethod]
+    public void ANewFileCanReuseTheVacatedNameOnlyAfterTheOriginalCreationMovedAway()
+    {
+        var chain = Chain(MirrorPulseWorkerChangeKind.Create, false);
+        Guid item = chain[0].ItemId!.Value;
+        var next = chain[0] with { OperationId = Guid.NewGuid(), ItemId = Guid.NewGuid(), Sequence = 90 };
+        MirrorPulseJournalCoalescingPlan? Plan(MirrorPulseWorkerChangeCommand other) =>
+            MirrorPulseJournalCoalescingPlanner.TryPlan([.. chain, other], item, 100, new HashSet<Guid>());
+        var result = Plan(next);
+        Assert.IsNotNull(result);
+        Assert.AreEqual(MirrorPulseCoalescedEffect.CreateFile, result.Effect);
+        Assert.AreEqual("final.txt", result.FinalPath);
+        CollectionAssert.AreEqual(chain.Select(row => row.OperationId).ToArray(), result.Members.Select(row => row.OperationId).ToArray());
+        Assert.IsNull(Plan(next with { IsDirectory = true }));
+        Assert.IsNull(Plan(next with { ItemId = null }));
+        Assert.IsNull(Plan(next with { Kind = MirrorPulseWorkerChangeKind.Delete }));
+        Assert.IsNull(Plan(next with { RelativePath = "FINAL.TXT" }));
+        Assert.IsNull(Plan(next with { PreviousRelativePath = "other.txt" }));
     }
 
     [TestMethod]

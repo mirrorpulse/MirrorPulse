@@ -36,6 +36,7 @@ public sealed class MirrorPulseFullRescanCoordinator
 
         var count = await _rescan(cancellationToken).ConfigureAwait(false);
         var normalizedCount = Math.Max(0, count);
+        cancellationToken.ThrowIfCancellationRequested();
         await _acknowledge(cancellationToken).ConfigureAwait(false);
         return new(true, normalizedCount);
     }

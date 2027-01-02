@@ -151,7 +151,7 @@
     <value>عمليات النشر: {0:N0} · المتصلة: {1:N0}</value>
   </data>
   <data name="Home.Counts" xml:space="preserve">
-    <value>عمليات الرفع المعلّقة: {0:N0} · التعارضات البعيدة: {1:N0} · تعارضات الرفع: {2:N0}</value>
+    <value>العمليات المحلية المعلّقة: {0:N0} · التعارضات البعيدة: {1:N0} · تعارضات الرفع: {2:N0}</value>
   </data>
   <data name="Home.Review" xml:space="preserve">
     <value>تحقق من عمليات النشر التي تتطلب الانتباه أدناه.</value>
@@ -312,6 +312,9 @@
   <data name="Error.RequestSize" xml:space="preserve">
     <value>حجم الطلب كبير جدًا. أرسل بيانات أقل ثم أعد المحاولة.</value>
   </data>
+  <data name="Error.ResumeBlocked" xml:space="preserve">
+    <value>تعذّر التحقق من عناصر المجلد واستئناف المزامنة. راجع العمليات المحلية المحظورة في الصفحة الرئيسية واحتفظ بالملفات غير المتزامنة.</value>
+  </data>
   <data name="Error.RemovalBlocked" xml:space="preserve">
     <value>أكمل العمليات المعلقة قبل إزالة النشر.</value>
   </data>
@@ -466,7 +469,7 @@
     <value>سمة التطبيق</value>
   </data>
   <data name="Settings.Apply" xml:space="preserve">
-    <value>تطبيق التفضيلات</value>
+    <value>حفظ وتفعيل</value>
   </data>
   <data name="Settings.StartHelp" xml:space="preserve">
     <value>اختر تفضيلك عند تسجيل الدخول. يتحكم Windows في السماح بالتشغيل التلقائي.</value>
@@ -502,7 +505,7 @@
     <value>قطع الاتصال…</value>
   </data>
   <data name="Settings.PrepareUninstall" xml:space="preserve">
-    <value>التحضير لإلغاء التثبيت</value>
+    <value>فصل جذر المزامنة</value>
   </data>
   <data name="Settings.DisconnectEmpty" xml:space="preserve">
     <value>قطع اتصال مجلد المزامنة الفارغ</value>
@@ -529,7 +532,7 @@
     <value>بعض المهايئات غير متصلة</value>
   </data>
   <data name="Sync.InitialUploads" xml:space="preserve">
-    <value>عمليات الرفع المعلّقة: —</value>
+    <value>العمليات المحلية المعلّقة: —</value>
   </data>
   <data name="Sync.InitialRemote" xml:space="preserve">
     <value>التعارضات البعيدة المعلّقة: —</value>
@@ -597,11 +600,17 @@
   <data name="ConflictReason.ConflictDeploymentUnavailable" xml:space="preserve">
     <value>هذا النشر غير متاح.</value>
   </data>
+  <data name="ConflictReason.ConflictHistoryReadOnly" xml:space="preserve">
+    <value>السجل للقراءة فقط. راجع التعارضات المعلقة لمعرفة الإجراءات المتاحة.</value>
+  </data>
   <data name="ConflictReason.ConflictNoLongerPending" xml:space="preserve">
     <value>لم يعد هذا التعارض معلّقًا.</value>
   </data>
   <data name="ConflictReason.ConflictAlreadyOwned" xml:space="preserve">
     <value>هناك إجراء آخر قيد المعالجة.</value>
+  </data>
+  <data name="ConflictReason.ConflictRootNotReady" xml:space="preserve">
+    <value>بانتظار استعادة مجلد المزامنة. ستتم إعادة المحاولة تلقائيًا.</value>
   </data>
   <data name="ConflictReason.ConflictRecoveryPending" xml:space="preserve">
     <value>لا يزال التحقق من الإجراء السابق جاريًا والنتيجة معلّقة.</value>
@@ -643,7 +652,7 @@
     <value>تعذّر تحميل الصفحة. حدّثها لإعادة الاتصال.</value>
   </data>
   <data name="Conflict.Count" xml:space="preserve">
-    <value>{0:N0} من {1:N0}</value>
+    <value>عرض {0:N0} من {1:N0} في هذه الصفحة</value>
   </data>
   <data name="Conflict.Missing" xml:space="preserve">
     <value>التعارض غير متاح</value>
@@ -736,7 +745,7 @@
     <value>توجد نسخة متحقّق منها من الفهرس في مجلد الحالة الخاص بهذا الإصدار. احتفظ بها سرية. لا تتضمن محتويات الملفات وتبقى بعد إلغاء التثبيت.</value>
   </data>
   <data name="Cli.StatusSummary" xml:space="preserve">
-    <value>الرفع المعلّق: {0} · التعارضات البعيدة: {1} · العمليات المحظورة: {2} · تعارضات الرفع: {3} · عمليات النشر: {4} · تحتاج إلى مراجعة: {5}</value>
+    <value>العمليات المحلية المعلّقة: {0} · التعارضات البعيدة: {1} · العمليات المحظورة: {2} · تعارضات الرفع: {3} · عمليات النشر: {4} · تحتاج إلى مراجعة: {5}</value>
   </data>
   <data name="Cli.TopologySummary" xml:space="preserve">
     <value>الحزم المثبّتة: {0} · عمليات النشر: {1} · الجذور: {2}</value>
@@ -1171,22 +1180,22 @@
     <value>جارٍ تحديث التخزين</value>
   </data>
   <data name="Sync.UploadCount.Zero" xml:space="preserve">
-    <value>لا توجد عمليات رفع معلّقة</value>
+    <value>لا توجد عمليات محلية معلّقة</value>
   </data>
   <data name="Sync.UploadCount.One" xml:space="preserve">
-    <value>عملية رفع واحدة معلّقة ({0:N0})</value>
+    <value>عملية محلية واحدة معلّقة ({0:N0})</value>
   </data>
   <data name="Sync.UploadCount.Two" xml:space="preserve">
-    <value>عمليتا رفع معلّقتان ({0:N0})</value>
+    <value>عمليتان محليتان معلّقتان ({0:N0})</value>
   </data>
   <data name="Sync.UploadCount.Few" xml:space="preserve">
-    <value>{0:N0} عمليات رفع معلّقة</value>
+    <value>{0:N0} عمليات محلية معلّقة</value>
   </data>
   <data name="Sync.UploadCount.Many" xml:space="preserve">
-    <value>{0:N0} عملية رفع معلّقة</value>
+    <value>{0:N0} عملية محلية معلّقة</value>
   </data>
   <data name="Sync.UploadCount.Other" xml:space="preserve">
-    <value>عمليات الرفع المعلّقة: {0:N0}</value>
+    <value>العمليات المحلية المعلّقة: {0:N0}</value>
   </data>
   <data name="Sync.ConflictCount" xml:space="preserve">
     <value>التعارضات المعلّقة: {0:N0} بعيدة، {1:N0} في الرفع</value>
@@ -1316,6 +1325,15 @@
   </data>
   <data name="Operation.CancelTooLate" xml:space="preserve">
     <value>تجاوزت العملية المرحلة التي يمكن إلغاؤها فيها.</value>
+  </data>
+  <data name="Operation.State.queued" xml:space="preserve">
+    <value>في قائمة الانتظار</value>
+  </data>
+  <data name="Operation.State.executing" xml:space="preserve">
+    <value>قيد التنفيذ</value>
+  </data>
+  <data name="Operation.State.submitted" xml:space="preserve">
+    <value>تم الإرسال</value>
   </data>
   <data name="Operation.State.accepted" xml:space="preserve">
     <value>مقبولة</value>
@@ -1681,4 +1699,26 @@
   <data name="Release.Enabled" xml:space="preserve"><value>التحقق اليومي مفعّل.</value></data>
   <data name="Release.Manual" xml:space="preserve"><value>يتم التحقق يدويًا فقط.</value></data>
   <data name="Release.PreferenceError" xml:space="preserve"><value>تعذّر الوصول إلى إعداد التحديث.</value></data>
+  <data name="Switch.On" xml:space="preserve"><value>تشغيل</value></data>
+  <data name="Switch.Off" xml:space="preserve"><value>إيقاف</value></data>
+  <data name="Settings.Personalize" xml:space="preserve"><value>اللغة والمظهر</value></data>
+  <data name="Settings.Session" xml:space="preserve"><value>بدء التشغيل والخروج</value></data>
+  <data name="Settings.RootHelp" xml:space="preserve"><value>عاين الملفات التي ستبقى على هذا الجهاز قبل قطع الاتصال.</value></data>
+  <data name="Home.Folders" xml:space="preserve"><value>التخزين وعمليات النشر</value></data>
+  <data name="About.Updates" xml:space="preserve"><value>تحديثات التطبيق</value></data>
+  <data name="Conflict.NoPending" xml:space="preserve"><value>لا توجد تعارضات معلّقة</value></data>
+  <data name="Conflict.NoHistory" xml:space="preserve"><value>لا يوجد سجل للتعارضات</value></data>
+  <data name="Conflict.NoMatches" xml:space="preserve"><value>لا توجد نتائج مطابقة في هذه الصفحة</value></data>
+  <data name="Sync.Blocked.UnsupportedMetadataChange" xml:space="preserve"><value>هذا التغيير في البيانات الوصفية غير مدعوم</value></data>
+  <data name="Sync.Blocked.UnregisteredFileRemoved" xml:space="preserve"><value>أُزيل الملف غير المسجل محليًا فقط</value></data>
+  <data name="Sync.Blocked.LocalReplacementConflict" xml:space="preserve"><value>تعارض في الإصدارات. تعذّر التحقق من هوية الملف البديل، فتوقفت الكتابة فوق الملف. احفظ نسخة خارج مجلد المزامنة وقارنها بالإصدار البعيد.</value></data>
+  <data name="Sync.Blocked.NamespaceIdentityReviewRequired" xml:space="preserve"><value>يجب التحقق من هوية هذا العنصر المحلي</value></data>
+  <data name="Sync.Poll.Current" xml:space="preserve"><value>محدّث</value></data>
+  <data name="Settings.Saved" xml:space="preserve"><value>تم حفظ التفضيلات.</value></data>
+  <data name="About.Project" xml:space="preserve"><value>مشروع {0}</value></data>
+  <data name="About.Website" xml:space="preserve"><value>الموقع الرسمي</value></data>
+  <data name="About.Source" xml:space="preserve"><value>المصدر على GitHub</value></data>
+  <data name="About.Issues" xml:space="preserve"><value>الإبلاغ عن مشكلة</value></data>
+  <data name="About.Notice" xml:space="preserve"><value>إشعارات الجهات الخارجية (NOTICE)</value></data>
+  <data name="About.License" xml:space="preserve"><value>الترخيص (Apache-2.0)</value></data>
 </root>

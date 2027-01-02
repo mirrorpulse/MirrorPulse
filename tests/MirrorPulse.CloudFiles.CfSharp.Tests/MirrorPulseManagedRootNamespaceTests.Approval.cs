@@ -122,6 +122,126 @@ public sealed partial class MirrorPulseManagedRootNamespaceTests
         }
     }
 
+    [TestMethod]
+    [DataRow("replace-child")]
+    [DataRow("backup-child")]
+    [DataRow("recycle-child")]
+    [DataRow("move-out-child")]
+    [DataRow("delete-child")]
+    [DataRow("rename-child")]
+    [DataRow("collision-child")]
+    [DataRow("cancel-child")]
+    [DataRow("cross-root-child")]
+    [DoNotParallelize]
+    [TestCategory("NativeCloudFiles")]
+    public async Task NativeChildFileShellOperations(string mode)
+    {
+        if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
+            Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
+        string root = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
+        var paths = new MirrorPulseStoragePaths(Path.Combine(root, "sync"), Path.Combine(root, "data"));
+        var registry = new CfSharpMirrorPulseCloudRootRegistry();
+        RootRegistration registration = AdapterRootRegistrationMapper.Map(AdapterId.Parse("example.child-approval"), InstanceId.New(),
+            new AdapterRootDefinition("docs", "Docs", "Docs", false), RootRegistrationState.Active, identityScope: RootIdentityScope.InstanceRoot);
+        var other = AdapterRootRegistrationMapper.Map(AdapterId.Parse("example.other"), InstanceId.New(),
+            new AdapterRootDefinition("other", "Other", "Other", false), RootRegistrationState.Active, identityScope: RootIdentityScope.InstanceRoot);
+        var router = new MirrorPulseRootRouter(paths.SyncRootPath, [registration, other]);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            registry.Register(new(paths.SyncRootPath, "0.1.0", Guid.NewGuid(), [1, 2, 3]));
+            await File.WriteAllTextAsync(Path.Combine(root, ".mp-namespace-fixture"), string.Empty, timeout.Token);
+            await using var catalog = await MirrorPulseProductCatalog.OpenAsync(paths, timeout.Token);
+            await SaveNamespaceTopologyAsync(catalog, registration, root, timeout.Token);
+            var probe = new DefaultRenameApprovalProbe(new MirrorPulseDemandProvider(router, new RejectedRenameProbeRanges(), catalog: catalog));
+            await using var fileSystem = new MirrorPulseCloudFileSystemBuilder(paths).WithStateStore(new MirrorPulseCfSharpStateSession(paths))
+                .WithContentProvider(probe).Build();
+            await fileSystem.StartAsync(timeout.Token);
+            Directory.CreateDirectory(Path.Combine(paths.SyncRootPath, "Docs", "Nested"));
+            var file = fileSystem.GetFile("Docs/Nested/unsent.txt");
+            await File.WriteAllBytesAsync(file.FullPath, [1, 2, 3], timeout.Token);
+            await file.ConvertToPlaceholderAsync(router.CreateFileIdentity(registration.InstanceId, "docs", "child", "v1"), cancellationToken: timeout.Token);
+            if (mode == "cancel-child")
+            {
+                using var cancelled = new CancellationTokenSource();
+                cancelled.Cancel();
+                var approval = new MirrorPulseManagedRootRenameApproval(router, catalog);
+                var identity = (await file.InspectAsync(timeout.Token)).PlaceholderIdentity;
+                await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                    await approval.EvaluateAsync(file.FullPath, identity, file.FullPath + ".tmp", false, true, true, cancelled.Token));
+                Assert.AreEqual(CloudProviderPolicyDecision.Deny, await approval.EvaluateAsync(file.FullPath, identity,
+                    Path.Combine(paths.SyncRootPath, "Other"), false, true, false, timeout.Token));
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(file.FullPath));
+                return;
+            }
+            if (mode == "cross-root-child")
+            {
+                Directory.CreateDirectory(Path.Combine(paths.SyncRootPath, "Other"));
+                string destination = Path.Combine(paths.SyncRootPath, "Other", "received.txt");
+                File.Move(file.FullPath, destination);
+                Assert.IsFalse(File.Exists(file.FullPath));
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(destination));
+                return;
+            }
+            if (mode == "collision-child")
+            {
+                string occupied = Path.Combine(paths.SyncRootPath, "Docs", "Nested", "Renamed.txt");
+                File.WriteAllBytes(occupied, [9, 8, 7]);
+                var denied = await RunNamespaceProcessAsync(root, "rename-child", timeout.Token);
+                Assert.IsFalse(denied.Completed);
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(file.FullPath));
+                CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, File.ReadAllBytes(occupied));
+                return;
+            }
+            bool replace = mode is "replace-child" or "backup-child";
+            if (replace)
+                await File.WriteAllBytesAsync(Path.Combine(paths.SyncRootPath, "Docs", "Nested", "replacement.tmp"), [4, 5, 6, 7], timeout.Token);
+            var result = await RunNamespaceProcessAsync(root, mode, timeout.Token);
+            Assert.IsTrue(result.Completed, $"{mode} {result.HResult:X8} {probe.Callback}");
+            if (replace)
+            {
+                CollectionAssert.AreEqual(new byte[] { 4, 5, 6, 7 }, await File.ReadAllBytesAsync(file.FullPath, timeout.Token));
+                if (mode == "backup-child")
+                    CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(file.FullPath + ".bak", timeout.Token));
+                return;
+            }
+            Assert.IsFalse(File.Exists(file.FullPath));
+            if (mode == "recycle-child" && Environment.GetEnvironmentVariable("MP_SHELL_TEST") == "1")
+            {
+                // Restrict restoration to this invocation's GUID directory and
+                // original file. Never issue a Recycle Bin-wide operation.
+                string parent = Path.GetDirectoryName(file.FullPath)!;
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true)!)!;
+                dynamic bin = shell.NameSpace(10);
+                bool found = false;
+                foreach (dynamic entry in bin.Items())
+                {
+                    if (!string.Equals(parent, entry.ExtendedProperty("System.Recycle.DeletedFrom") as string,
+                        StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals("unsent.txt", entry.ExtendedProperty("System.FileName") as string,
+                            StringComparison.OrdinalIgnoreCase)) continue;
+                    Assert.IsFalse(File.Exists(file.FullPath));
+                    shell.NameSpace(parent).MoveHere(entry, 0x414);
+                    found = true;
+                    break;
+                }
+                Assert.IsTrue(found, "The exact recycled fixture was not found.");
+                while (!File.Exists(file.FullPath)) await Task.Delay(100, timeout.Token);
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(file.FullPath, timeout.Token));
+            }
+            if (mode is not ("delete-child" or "recycle-child"))
+            {
+                var path = mode == "move-out-child" ? Path.Combine(root, "outside.txt") : Path.Combine(paths.SyncRootPath, "Docs", "Nested", "Renamed.txt");
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(path, timeout.Token));
+            }
+        }
+        finally
+        {
+            registry.Unregister(paths.SyncRootPath);
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
     private sealed class RejectedRenameProbeRanges : IMirrorPulseWorkerRangeTransport
     {
         public int Calls { get; private set; }
@@ -137,10 +257,17 @@ public sealed partial class MirrorPulseManagedRootNamespaceTests
     private sealed class DefaultRenameApprovalProbe(MirrorPulseDemandProvider provider) : ICloudDemandProvider
     {
         public int Denied { get; private set; }
+        public string? Callback { get; private set; }
+        public ValueTask<CloudProviderPolicyDecision> ApproveDeleteAsync(CloudProviderDeleteRequest request, CancellationToken token)
+        {
+            Callback = "Delete";
+            return provider.ApproveDeleteAsync(request, token);
+        }
         public int Allowed { get; private set; }
         public CloudProviderRenameRequest? LastAllowed { get; private set; }
         public async ValueTask<CloudProviderPolicyDecision> ApproveRenameAsync(CloudProviderRenameRequest request, CancellationToken token)
         {
+            Callback = $"Rename source={request.SourceInScope} target={request.TargetInScope} directory={request.IsDirectory}";
             var decision = await provider.ApproveRenameAsync(request, token);
             if (decision == CloudProviderPolicyDecision.Allow) { Allowed++; LastAllowed = request; }
             else Denied++;

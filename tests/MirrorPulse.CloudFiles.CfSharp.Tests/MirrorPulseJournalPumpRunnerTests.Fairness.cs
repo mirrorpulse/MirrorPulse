@@ -9,6 +9,35 @@ public sealed partial class MirrorPulseJournalPumpRunnerTests
     private static readonly string[] PersistentRootOrder = ["root-0", "root-1", "root-2", "root-3", "root-4", "root-5", "root-6", "root-0"];
 
     [TestMethod]
+    public async Task RetainedPrefixDoesNotStarveIndependentFilesOrReleaseDependentWrites()
+    {
+        var runner = new MirrorPulseJournalPumpRunner();
+        var instance = InstanceId.New();
+        var pending = Enumerable.Range(1, 175)
+            .Select(i => FairCommand(instance, "photos", i, $"held-{i}.tmp")).ToList();
+        var dependent = FairCommand(instance, "photos", 176, "held-1.tmp");
+        var independent = FairCommand(instance, "photos", 177, "五子棋.exe");
+        pending.Add(dependent);
+        pending.Add(independent);
+        var calls = new List<Guid>();
+        for (int cycle = 0; cycle < 24; cycle++)
+        {
+            int before = calls.Count;
+            await runner.RunCycleAsync(_ => ValueTask.FromResult(new MirrorPulseJournalUploadBatch(pending.ToArray(), 0, false)),
+                (command, _) =>
+                {
+                    calls.Add(command.OperationId);
+                    return ValueTask.FromResult(command == independent && pending.Remove(command));
+                }, (_, _, _, _) => throw new AssertFailedException(), CancellationToken.None);
+            Assert.IsLessThanOrEqualTo(8, calls.Count - before);
+            pending.Add(FairCommand(instance, "photos", cycle + 178, $"later-{cycle}.txt"));
+        }
+        Assert.AreEqual(1, calls.Count(id => id == independent.OperationId));
+        Assert.DoesNotContain(dependent.OperationId, calls);
+        Assert.AreEqual(2, calls.Count(id => id == pending[0].OperationId));
+    }
+
+    [TestMethod]
     public async Task BusyRootsCannotConsumeTheCycleOrPreventTheirPeersFromDispatching()
     {
         var runner = new MirrorPulseJournalPumpRunner(maximumCommandsPerCycle: 3, maximumCommandsPerRoot: 2);

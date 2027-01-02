@@ -10,6 +10,16 @@ namespace MirrorPulse.Core.Tests;
 public sealed class MirrorPulseJournalReadDiagnosticsTests
 {
     [TestMethod]
+    public void IntegrityFailureRetainsFixedStageWithoutExceptionText()
+    {
+        var safe = SafeDiagnosticPolicy.Sanitize(new LogEntry(LogLevel.Warning, "CloudFiles.Upload", "JournalIntegrityFailure",
+            DateTimeOffset.UtcNow, [new("journalReadStage", "FeedWindow"), new("exception", "PRIVATE_PATH")]));
+        Assert.AreEqual("JournalIntegrityFailure", safe.Code);
+        Assert.AreEqual("FeedWindow", safe.Fields["journalReadStage"]);
+        Assert.IsFalse(JsonSerializer.Serialize(safe).Contains("PRIVATE_", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public async Task DeepestReadBoundaryRetainsTheSameArgumentFailureAndOnlyFixedLogFields()
     {
         var original = new ArgumentException("PRIVATE_PATH token=PRIVATE_SECRET");

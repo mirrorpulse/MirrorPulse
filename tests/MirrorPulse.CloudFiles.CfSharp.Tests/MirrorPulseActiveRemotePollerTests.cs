@@ -525,7 +525,7 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
             fail ? throw new IOException("fixture before pending clear") : inner.ClearAsync(instanceId, batchId, cancellationToken);
     }
 
-    private sealed class FakeDirectorySource : IMirrorPulseDirectoryPageSource
+    private sealed class FakeDirectorySource(bool useDefaultTimestamp = true) : IMirrorPulseDirectoryPageSource
     {
         private readonly Dictionary<string, CloudRemoteDirectoryEntry> _entries = new(StringComparer.Ordinal);
         public int Reads { get; private set; }
@@ -538,7 +538,7 @@ public sealed partial class MirrorPulseActiveRemotePollerTests
                 CloudPlaceholderMetadata metadata = entry.Kind == CloudItemKind.Directory
                     ? CloudPlaceholderMetadata.CreateDirectoryBuilder().Build()
                     : CloudPlaceholderMetadata.CreateFileBuilder().Build();
-                if (entry.Kind == CloudItemKind.File)
+                if (entry.Kind == CloudItemKind.File && (useDefaultTimestamp || entry.LastWriteTime.HasValue))
                 {
                     metadata = CloudPlaceholderMetadata.CreateFileBuilder()
                         .WithLastWriteTime(entry.LastWriteTime ?? new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero))
