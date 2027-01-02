@@ -52,17 +52,18 @@ public static class MirrorPulseContentConfirmation
 
     internal static bool CanRecheckPreparedMark(MirrorPulseContentConfirmationReceipt receipt) => receipt is
     {
-        Outcome: MirrorPulseContentConfirmationOutcome.Failed,
-        Stage: MirrorPulseContentConfirmationStage.Mark,
-        NativeStage: MirrorPulseContentConfirmationStage.Mark,
         NativeIdentityPrepared: true,
         NativeApplied: false,
         NativeConfirmationVerified: false,
         DurableProjectionCommitted: true,
         NativeMarkHResult: null,
-        NativeErrorHResult: unchecked((int)0x80070006),
         ProjectionErrorHResult: null
-    };
+    } && receipt.Stage == receipt.NativeStage &&
+        (receipt.Outcome, receipt.Stage, receipt.NativeErrorHResult) is
+            (MirrorPulseContentConfirmationOutcome.Failed, MirrorPulseContentConfirmationStage.Mark, unchecked((int)0x80070006)) or
+            // After conversion CfSharp reacquires a reference for the verification
+            // pass. A lost reference permits one observation, never a second conversion.
+            (MirrorPulseContentConfirmationOutcome.ProtectionLost, MirrorPulseContentConfirmationStage.Reference, unchecked((int)0x80131509));
 
     internal static async ValueTask<MirrorPulseContentConfirmationReceipt> RestoreOrdinaryAsync(CloudFile file,
         MirrorPulseContentAcceptanceProof proof, CancellationToken token)
