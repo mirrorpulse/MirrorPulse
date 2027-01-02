@@ -204,6 +204,13 @@ public sealed partial class MirrorPulseJournalUploadPump
                 current = await file.InspectAsync(token).ConfigureAwait(false);
                 remote = await _stats.StatAsync(new(first.InstanceId, name, first.RootKey), token).ConfigureAwait(false);
             }
+            else if (current.IsPlaceholder && remote is not null &&
+                !MirrorPulseJournalContentPolicy.IsAcceptedObservation(current, root, remote))
+            {
+                await _inventory.ResumeAcceptedFileAsync(root.RootId, file, remote, null, token).ConfigureAwait(false);
+                current = await file.InspectAsync(token).ConfigureAwait(false);
+                remote = await _stats.StatAsync(new(first.InstanceId, name, first.RootKey), token).ConfigureAwait(false);
+            }
             if (!MirrorPulseJournalContentPolicy.IsAcceptedObservation(current, root, remote)) return false;
         }
         return await SettleObservedGroupAsync(rows, token, names.Where(name => !final.Contains(name))).ConfigureAwait(false);

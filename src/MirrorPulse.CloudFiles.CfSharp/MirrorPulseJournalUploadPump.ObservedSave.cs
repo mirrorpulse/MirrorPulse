@@ -6,6 +6,11 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 public sealed partial class MirrorPulseJournalUploadPump
 {
+    internal Action<MirrorPulseMutationIntent>? AcceptanceCheckpoint
+    {
+        init => _inventory!.AcceptanceCheckpoint = value;
+    }
+
     // Match the lifecycle of each staging and backup name, not its spelling.
     // Reuse is valid only after the previous generation has relinquished that name.
     internal static bool TryPlanReplacement(MirrorPulseWorkerChangeCommand[] rows, MirrorPulseWorkerChangeCommand[] moves,
@@ -22,6 +27,7 @@ public sealed partial class MirrorPulseJournalUploadPump
         var generations = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
         Guid? installed = null;
         var operations = new HashSet<Guid>();
+        var earlyWrites = new HashSet<string>(StringComparer.Ordinal);
         int index = 0;
         long sequence = 0;
         foreach (var row in rows)
@@ -36,6 +42,7 @@ public sealed partial class MirrorPulseJournalUploadPump
             {
                 case MirrorPulseWorkerChangeKind.Create:
                     if (path == name || !Start(path, row.ItemId, false)) return false;
+                    earlyWrites.Remove(path);
                     temporary.Add(path);
                     break;
                 case MirrorPulseWorkerChangeKind.Move:
@@ -60,13 +67,19 @@ public sealed partial class MirrorPulseJournalUploadPump
                 case MirrorPulseWorkerChangeKind.ContentUpdate:
                     // Unbound writes can arrive after a rename. Their item and bytes
                     // still have to pass the durable checks before settlement.
-                    if (path != name && !active.ContainsKey(path) && !temporary.Contains(path)) return false;
+                    if (path != name && !active.ContainsKey(path) && !temporary.Contains(path))
+                    {
+                        // A write notification can precede the staging Create. Require
+                        // that exact name to complete the same verified lifecycle.
+                        if (row.ItemId is not null) return false;
+                        earlyWrites.Add(path);
+                    }
                     break;
                 default:
                     return false;
             }
         }
-        return index == moves.Length && active.Count == 0 && !temporary.Contains(name);
+        return earlyWrites.Count == 0 && index == moves.Length && active.Count == 0 && !temporary.Contains(name);
 
         bool Start(string path, Guid? id, bool backup) => active.TryAdd(path, (id, backup));
 
@@ -151,9 +164,12 @@ public sealed partial class MirrorPulseJournalUploadPump
         else if (!snapshot.IsPlaceholder && !await ProjectObservedSaveAsync(file, rows, save, retained!.Intent, token, true).ConfigureAwait(false))
             return false;
 
-        if (revision == save.Revision && !MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, revision))
+        if (revision is not null && !MirrorPulseJournalContentPolicy.IsAcceptedObservation(snapshot, root, revision))
         {
-            await _inventory!.PublishObservedSaveAsync(root.RootId, relative, save, token).ConfigureAwait(false);
+            if (revision == save.Revision)
+                await _inventory!.PublishObservedSaveAsync(root.RootId, relative, save, token).ConfigureAwait(false);
+            if (snapshot.IsPlaceholder)
+                await _inventory!.ResumeAcceptedFileAsync(root.RootId, file, revision, save.Revision, token).ConfigureAwait(false);
             snapshot = await file.InspectAsync(token).ConfigureAwait(false);
             revision = await _stats.StatAsync(new(first.InstanceId, name, first.RootKey), token).ConfigureAwait(false);
         }

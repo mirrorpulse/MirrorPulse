@@ -32,6 +32,11 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
             current = next;
         }
         Assert.IsTrue(Plan(rows.ToArray()));
+        var early = rows.Select(r => r with { Sequence = r.Sequence + 1 }).ToArray();
+        var write = rows[1] with { Sequence = 1, OperationId = Guid.NewGuid() };
+        Assert.IsTrue(Plan([write, .. early]));
+        Assert.IsFalse(Plan([write with { ItemId = Guid.NewGuid() }, .. early]));
+        Assert.IsFalse(Plan([write with { RelativePath = stage + ".unrelated" }, .. early]));
         Assert.IsFalse(Plan(rows.Skip(1).ToArray()));
         Assert.IsFalse(Plan(rows.SkipLast(1).ToArray()));
         var invalid = rows.ToArray();
@@ -118,6 +123,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
     [DataRow("rename")]
     [DataRow("reuse")]
     [DataRow("editor")]
+    [DataRow("editorInterrupted")]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
     public async Task NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions(string scenario)
@@ -125,6 +131,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
         if (Environment.GetEnvironmentVariable("MIRRORPULSE_NATIVE_TEST") != "1")
             Assert.Inconclusive("Requires the disposable NativeCloudFiles verification environment.");
         MirrorPulseNamespaceExecutionSessionTests.AssertExpectedArchitecture();
+        bool editor = scenario is "editor" or "editorInterrupted";
         string directory = Path.Combine(Path.GetTempPath(), "MirrorPulse-native-tests", Guid.NewGuid().ToString("N"));
         var paths = new MirrorPulseStoragePaths(Path.Combine(directory, "sync"), Path.Combine(directory, "data"));
         var registry = new CfSharpMirrorPulseCloudRootRegistry();
@@ -169,21 +176,30 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         var target = fileSystem.GetFile("Docs/explorer.bin");
                         await role.RunNamespaceOperationAsync(async () =>
                         {
-                            if (scenario is not ("create" or "editor"))
+                            if (scenario != "create" && !editor)
                             {
                                 await File.WriteAllBytesAsync(original.FullPath, [], deadline.Token);
                                 await Task.Delay(500, deadline.Token);
                                 File.Move(original.FullPath, target.FullPath);
                             }
-                            await File.WriteAllBytesAsync(target.FullPath, scenario == "editor" ? [1, 2, 3] : [7, 8, 9], deadline.Token);
+                            await File.WriteAllBytesAsync(target.FullPath, editor ? [1, 2, 3] : [7, 8, 9], deadline.Token);
                             if (scenario == "reuse") await File.WriteAllBytesAsync(original.FullPath, [], deadline.Token);
                         });
                         await Task.Delay(900, deadline.Token);
                         var completion = new MirrorPulseJournalUploadCompletion(feed, state,
                             new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)));
+                        int interruptions = 0;
                         await using var pump = new MirrorPulseJournalUploadPump(feed, router, catalog, remote, remote, state,
                             paths.SyncRootPath, paths.DataRootPath, _ => true, completion, mutations: remote, ranges: remote,
-                            directories: remote, fileSystem: fileSystem, namespaceActor: actor, namespaceExecution: role);
+                            directories: remote, fileSystem: fileSystem, namespaceActor: actor, namespaceExecution: role)
+                        {
+                            AcceptanceCheckpoint = intent =>
+                            {
+                                if (scenario == "editorInterrupted" && intent.ExpectedRevision is not null &&
+                                    intent.RelativePath == "explorer.bin" && Interlocked.Increment(ref interruptions) == 1)
+                                    throw new IOException("Interrupted between durable acceptance and local confirmation.");
+                            }
+                        };
                         await pump.StartAsync(deadline.Token);
                         string destination = remote.PathFor(root.InstanceId, "explorer.bin");
                         int count = scenario == "reuse" ? 2 : 1;
@@ -193,7 +209,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         {
                             await Task.Delay(200, deadline.Token);
                             if (TestUploads() == count &&
-                                (scenario != "editor" || (await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token)).Count == 0) &&
+                                (!editor || (await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token)).Count == 0) &&
                                 (await target.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
                                 (scenario != "reuse" ||
                                     (await original.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
@@ -215,7 +231,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                                 if (write.Operation is not { } operation) continue;
                                 var mutation = await catalog.ReadMutationAsync(operation, deadline.Token);
                                 var receipt = await catalog.ReadContentConfirmationReceiptAsync(operation, deadline.Token);
-                                TestContext.WriteLine($"Upload {write.Name}: {mutation?.State} confirmed={receipt?.MayAcknowledge}");
+                                TestContext.WriteLine($"Upload {write.Name}: {mutation?.State} confirmed={receipt?.MayAcknowledge} outcome={receipt?.Outcome} stage={receipt?.Stage} native={receipt?.NativeStage}");
                             }
                             var blocked = await catalog.ReadBlockedLocalOperationsAsync(deadline.Token);
                             var journal = await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token);
@@ -228,8 +244,8 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         TestContext.WriteLine($"FANOUT tested={TestUploads()} fixture={remote.Writes.Count(row => row.Name == "original.bin")}");
                         Assert.AreEqual(count, TestUploads());
                         Assert.AreEqual(CloudSynchronizationState.InSync, (await target.InspectAsync(deadline.Token)).SynchronizationState);
-                        CollectionAssert.AreEqual(scenario == "editor" ? new byte[] { 1, 2, 3 } : new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));
-                        if (scenario == "editor")
+                        CollectionAssert.AreEqual(editor ? new byte[] { 1, 2, 3 } : new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));
+                        if (editor)
                         {
                             Assert.IsTrue(settled);
                             var prior = (await target.InspectAsync(deadline.Token)).LocalBinding;
@@ -257,6 +273,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                             Assert.AreNotEqual(prior, saved.LocalBinding);
                             Assert.AreEqual(CloudSynchronizationState.InSync, saved.SynchronizationState);
                             Assert.IsEmpty(await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token));
+                            Assert.AreEqual(scenario == "editorInterrupted" ? 1 : 0, interruptions);
                             Assert.AreEqual(2, TestUploads());
                             Assert.AreEqual(0, remote.Deletes);
                             CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));

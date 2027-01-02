@@ -22,6 +22,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
     MirrorPulseNamespaceExecutionSession? namespaceExecution = null,
     MirrorPulseNamespaceWorkAdmission? namespaceWork = null)
 {
+    internal Action<MirrorPulseMutationIntent>? AcceptanceCheckpoint { get; set; }
     internal Action<string>? PinnedFileObserved { get; init; }
     internal Action<CloudFile, CloudItemSnapshot>? ResidentFileObserved { get; init; }
 
@@ -92,6 +93,37 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
 
     internal ValueTask<int> PublishObservedSaveAsync(RootId root, string path, MirrorPulseObservedSave save, CancellationToken token) =>
         ReconcileCoreAsync([root], token, path, save);
+
+    // Single-path discovery excludes existing placeholders and incomplete uploads.
+    // A retry after remote acceptance may only finish the original local confirmation.
+    internal async ValueTask ResumeAcceptedFileAsync(RootId rootId, CloudFile file, string revision,
+        string? expectedRevision, CancellationToken token)
+    {
+        var route = router.ResolvePath(file.RelativePath);
+        var root = router.GetRegistration(route.InstanceId, route.RootKey);
+        if (root.RootId != rootId || root.State != RootRegistrationState.Active || !mayDispatch(route.InstanceId) ||
+            (await catalog.ReadNamespaceDispatchFencedRootsAsync(token).ConfigureAwait(false)).Contains(rootId)) return;
+        var matches = (await catalog.ReadIncompleteMutationsAsync(token).ConfigureAwait(false))
+            .Where(r => r.Intent.InstanceId == route.InstanceId && r.Intent.RootKey == route.RootKey &&
+                r.Intent.RelativePath == route.RelativePath).Take(2).ToArray();
+        if (matches is not [var record] || record.State != MirrorPulseMutationState.RemoteAccepted ||
+            record.AcceptedRevision != revision || record.Intent.ExpectedRevision != expectedRevision ||
+            record.Intent.Origin != MirrorPulseMutationOrigin.Rescan || record.Intent.Kind != MirrorPulseWorkerChangeKind.ContentUpdate ||
+            await catalog.ReadContentAcceptanceProofAsync(record.Intent.OperationId, token).ConfigureAwait(false) is not { } proof) return;
+
+        var remote = await FindRemoteAsync(route, token).ConfigureAwait(false);
+        var identity = new CloudPlaceholderIdentity(proof.AcceptedItemId, proof.RemoteId, revision);
+        if (remote.RemoteRevision != revision || remote.ItemKind != "File" || remote.Length != proof.Length ||
+            !MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, remote.RemoteId, identity)) return;
+        await router.RequireCurrentCallbackAsync(route, identity.Encode(), token).ConfigureAwait(false);
+        await _executor.ReconcileAsync(record, _readback.VerifyAsync, async (accepted, ct) =>
+        {
+            if (accepted != revision) throw new MirrorPulseMutationAmbiguousException();
+            var receipt = await _contentConfirmation.ConfirmAsync(file, proof, ct).ConfigureAwait(false);
+            if (!receipt.MayAcknowledge)
+                throw new MirrorPulseMutationAmbiguousException($"Local confirmation still pending ({receipt.Outcome}).");
+        }, token).ConfigureAwait(false);
+    }
 
     private async ValueTask<int> ReconcileCoreAsync(HashSet<RootId> admitted, CancellationToken cancellationToken,
         string? newFile = null, MirrorPulseObservedSave? save = null, InstanceId? scope = null)
@@ -415,6 +447,7 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                         proof = new(intent.OperationId, intent.UploadBinding!, identity.ItemId, identity.RemoteId, revision,
                             intent.ContentLength!.Value, intent.ContentSha256!);
                         await catalog.SaveContentAcceptanceProofAsync(proof, token).ConfigureAwait(false);
+                        AcceptanceCheckpoint?.Invoke(intent);
                     }
                     MirrorPulseContentConfirmationReceipt receipt = await _contentConfirmation.ConfirmAsync(
                         fileSystem.GetFile(path), proof, token).ConfigureAwait(false);

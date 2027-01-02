@@ -151,7 +151,7 @@ function Get-OrdinaryUserNamespaceBudgetMilliseconds {
             if ($name -ceq $disabledReplacement) { $transferDeadlineMilliseconds += 50000 }
             if ($name -ceq $journalRescan) { $transferDeadlineMilliseconds += 50000 }
             if ($name -ceq $childShell) { $executions += 8; $transferDeadlineMilliseconds += 9*15000 }
-            if ($name -ceq $discovery) { $executions += 3; $transferDeadlineMilliseconds += 4*30000 }
+            if ($name -ceq $discovery) { $executions += 5; $transferDeadlineMilliseconds += 6*30000 }
             if ($name -ceq $reenabledRemoteMove) { $transferDeadlineMilliseconds += 50000 }
             # Two independent 45-second original identity starts retain their full deadlines.
             if ($name -ceq $residentReplacement) { $executions++; $transferDeadlineMilliseconds += 60000 }

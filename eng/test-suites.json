@@ -3,6 +3,8 @@
   "requiredCases": {
     "MirrorPulse.CloudFiles.CfSharp.Tests.MirrorPulseWindowsNamespacePermissionLeaseTests.NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions": [
       "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"create\")",
+      "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"editor\")",
+      "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"editorInterrupted\")",
       "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"registration\")",
       "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"rename\")",
       "NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions (\"reuse\")"
