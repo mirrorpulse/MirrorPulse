@@ -131,6 +131,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         string destination = remote.PathFor(root.InstanceId, "explorer.bin");
                         int count = scenario == "reuse" ? 2 : 1;
                         int TestUploads() => remote.Writes.Count(row => row.Name != "original.bin");
+                        bool settled = false;
                         for (int i = 0; i < 60; i++)
                         {
                             await Task.Delay(200, deadline.Token);
@@ -139,10 +140,25 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                                 (scenario != "reuse" ||
                                     (await original.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
                                     (await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token)).Count == 0))
+                            {
+                                settled = true;
                                 break;
+                            }
                         }
-                        if (TestUploads() != count)
+                        if (!settled)
                         {
+                            foreach (var probe in scenario == "reuse" ? new[] { target, original } : new[] { target })
+                            {
+                                var snapshot = await probe.InspectAsync(deadline.Token);
+                                TestContext.WriteLine($"Local {probe.RelativePath}: {snapshot.ItemId} {snapshot.SynchronizationState} placeholder={snapshot.IsPlaceholder} bytes={snapshot.Length} binding={snapshot.LocalFileId}");
+                            }
+                            foreach (var write in remote.Writes)
+                            {
+                                if (write.Operation is not { } operation) continue;
+                                var mutation = await catalog.ReadMutationAsync(operation, deadline.Token);
+                                var receipt = await catalog.ReadContentConfirmationReceiptAsync(operation, deadline.Token);
+                                TestContext.WriteLine($"Upload {write.Name}: {mutation?.State} confirmed={receipt?.MayAcknowledge}");
+                            }
                             var blocked = await catalog.ReadBlockedLocalOperationsAsync(deadline.Token);
                             var journal = await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token);
                             TestContext.WriteLine($"Writes: {string.Join(",", remote.Writes.Select(w => w.Name))}");
