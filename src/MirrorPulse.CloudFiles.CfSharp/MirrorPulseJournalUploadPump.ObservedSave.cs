@@ -6,6 +6,86 @@ namespace MirrorPulse.CloudFiles.CfSharp;
 
 public sealed partial class MirrorPulseJournalUploadPump
 {
+    // Match the lifecycle of each staging and backup name, not its spelling.
+    // Reuse is valid only after the previous generation has relinquished that name.
+    internal static bool TryPlanReplacement(MirrorPulseWorkerChangeCommand[] rows, MirrorPulseWorkerChangeCommand[] moves,
+        out string name, out HashSet<string> temporary)
+    {
+        static string Key(string path) => path.Replace('\\', '/');
+        name = string.Empty;
+        temporary = new(StringComparer.OrdinalIgnoreCase);
+        int firstPair = moves.Length % 2;
+        if (rows.Length == 0 || moves.Length < 2 || moves[firstPair].PreviousRelativePath is not { } original) return false;
+        name = Key(original);
+        string? parent = Path.GetDirectoryName(name);
+        var active = new Dictionary<string, (Guid? Id, bool Backup)>(StringComparer.OrdinalIgnoreCase);
+        var generations = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
+        Guid? installed = null;
+        var operations = new HashSet<Guid>();
+        int index = 0;
+        long sequence = 0;
+        foreach (var row in rows)
+        {
+            if (row.Sequence <= sequence || row.IsDirectory || row.InstanceId != rows[0].InstanceId ||
+                row.RootKey != rows[0].RootKey || row.PreviousInstanceId is not null ||
+                row.PreviousRootKey is { } key && key != row.RootKey || !operations.Add(row.OperationId)) return false;
+            sequence = row.Sequence;
+            string path = Key(row.RelativePath);
+            if (Path.GetDirectoryName(path) != parent) return false;
+            switch (row.Kind)
+            {
+                case MirrorPulseWorkerChangeKind.Create:
+                    if (path == name || !Start(path, row.ItemId, false)) return false;
+                    temporary.Add(path);
+                    break;
+                case MirrorPulseWorkerChangeKind.Move:
+                    if (index >= moves.Length || moves[index] != row || row.PreviousRelativePath is not { } from) return false;
+                    if (index < firstPair || (index - firstPair) % 2 == 1)
+                    {
+                        if (path != name || !Finish(Key(from), row.ItemId, false)) return false;
+                        installed = row.ItemId;
+                    }
+                    else
+                    {
+                        if (Key(from) != name || path == name ||
+                            installed is not null && row.ItemId is not null && installed != row.ItemId ||
+                            !Start(path, row.ItemId, true)) return false;
+                        temporary.Add(path);
+                    }
+                    index++;
+                    break;
+                case MirrorPulseWorkerChangeKind.Delete:
+                    if (!Finish(path, row.ItemId, true)) return false;
+                    break;
+                case MirrorPulseWorkerChangeKind.ContentUpdate:
+                    // Unbound writes can arrive after a rename. Their item and bytes
+                    // still have to pass the durable checks before settlement.
+                    if (path != name && !active.ContainsKey(path) && !temporary.Contains(path)) return false;
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return index == moves.Length && active.Count == 0 && !temporary.Contains(name);
+
+        bool Start(string path, Guid? id, bool backup) => active.TryAdd(path, (id, backup));
+
+        bool Finish(string path, Guid? id, bool backup)
+        {
+            if (!active.Remove(path, out var current) || current.Backup != backup ||
+                current.Id is not null && id is not null && id != current.Id) return false;
+            // When the move is unbound, the feed can associate multiple creates
+            // or deletes with the same path record. Only a bound move identifies
+            // the transferred object. Projection still verifies the original,
+            // the final native file, and every displaced local record.
+            if (!generations.TryGetValue(path, out var seen)) generations.Add(path, seen = []);
+            if ((current.Id ?? id) is not { } association) return seen.Add(Guid.Empty) && seen.Count == 1;
+            if (association == Guid.Empty || seen.Contains(Guid.Empty)) return false;
+            if (!seen.Add(association) && (backup ? current.Id : id) is not null) return false;
+            return true;
+        }
+    }
+
     // An editor can rename the old file away, install a new file, then
     // remove the backup. Only a closed same-parent chain can replace a
     // previously accepted version. None of these observations authorize
@@ -19,41 +99,11 @@ public sealed partial class MirrorPulseJournalUploadPump
         // Wait for a quiet interval before taking a durable retirement receipt.
         var age = DateTimeOffset.UtcNow - rows[^1].ObservedAt;
         if (age >= TimeSpan.Zero && age < TimeSpan.FromSeconds(2)) return false;
-        static string Key(string path) => path.Replace('\\', '/');
-        // The initial Save As may still be pending when the same editor
-        // reuses its temporary name. It predates the accepted predecessor.
-        var initial = moves.Length % 2 == 1 ? moves[0] : null;
-        if (initial is not null) moves = moves[1..];
-        if (moves[0].PreviousRelativePath is not { } original) return null;
-        string name = Key(original);
+        if (!TryPlanReplacement(rows, moves, out string name, out var temporary)) return null;
+        if (moves.Length % 2 == 1) moves = moves[1..];
         var first = rows[0];
         var root = _router.GetRegistration(first.InstanceId, first.RootKey);
         string relative = root.DirectoryName + "/" + name;
-        var temporary = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < moves.Length; i += 2)
-        {
-            var outgoing = moves[i];
-            var incoming = moves[i + 1];
-            if (outgoing.PreviousRelativePath is not { } source || Key(source) != name ||
-                incoming.PreviousRelativePath is not { } from || Key(incoming.RelativePath) != name ||
-                !temporary.Add(Key(from)) || !temporary.Add(Key(outgoing.RelativePath)) ||
-                !rows.Any(r => r.Kind == MirrorPulseWorkerChangeKind.Create && r.Sequence < incoming.Sequence &&
-                    Key(r.RelativePath) == Key(from)) ||
-                !rows.Any(r => r.Kind == MirrorPulseWorkerChangeKind.Delete && r.Sequence > outgoing.Sequence &&
-                    Key(r.RelativePath) == Key(outgoing.RelativePath))) return null;
-        }
-        if (initial is not null)
-        {
-            if (initial.PreviousRelativePath is not { } staged || Key(initial.RelativePath) != name ||
-                !rows.Any(r => r.Sequence < initial.Sequence && r.Kind == MirrorPulseWorkerChangeKind.Create &&
-                    Key(r.RelativePath) == Key(staged))) return null;
-            temporary.Add(Key(staged));
-        }
-        if (temporary.Contains(name) || temporary.Any(path => Path.GetDirectoryName(path) != Path.GetDirectoryName(name)) ||
-            rows.Any(r => r.Kind is not (MirrorPulseWorkerChangeKind.Create or MirrorPulseWorkerChangeKind.Move or
-                MirrorPulseWorkerChangeKind.Delete or MirrorPulseWorkerChangeKind.ContentUpdate) ||
-                Key(r.RelativePath) == name && r.Kind is MirrorPulseWorkerChangeKind.Create or MirrorPulseWorkerChangeKind.Delete))
-            return null;
         var ready = _planningBatch!.ReadyCommands.Select(r => r.OperationId).ToHashSet();
         foreach (var row in rows)
         {

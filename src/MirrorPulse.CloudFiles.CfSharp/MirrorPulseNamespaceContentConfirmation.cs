@@ -20,8 +20,12 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
         MirrorPulseContentAcceptanceProof proof, CancellationToken cancellationToken) => ConfirmCoreAsync(file, proof, false, cancellationToken);
 
     /// <summary>Reconfirms an unchanged accepted placeholder without replacing its historical acceptance or receipt.</summary>
-    public async ValueTask<MirrorPulseContentConfirmationReceipt> ReconfirmObservedContentAsync(CloudFile file,
-        MirrorPulseContentAcceptanceProof proof, CancellationToken cancellationToken)
+    public ValueTask<MirrorPulseContentConfirmationReceipt> ReconfirmObservedContentAsync(CloudFile file,
+        MirrorPulseContentAcceptanceProof proof, CancellationToken cancellationToken) =>
+        ReconfirmObservedContentAsync(file, proof, null, cancellationToken);
+
+    internal async ValueTask<MirrorPulseContentConfirmationReceipt> ReconfirmObservedContentAsync(CloudFile file,
+        MirrorPulseContentAcceptanceProof proof, MirrorPulseUploadBinding? ordinary, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file); ArgumentNullException.ThrowIfNull(proof);
         var accepted = await catalog.ReadMutationAsync(proof.OperationId, cancellationToken).ConfigureAwait(false);
@@ -31,14 +35,20 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
             accepted.Intent.RootKey != route.RootKey || router.GetRegistration(route.InstanceId, route.RootKey).State != RootRegistrationState.Active ||
             await catalog.ReadContentAcceptanceProofAsync(proof.OperationId, cancellationToken).ConfigureAwait(false) != proof ||
             (await catalog.ReadContentConfirmationReceiptAsync(proof.OperationId, cancellationToken).ConfigureAwait(false))?.MayAcknowledge != true ||
-            !snapshot.Exists || !snapshot.IsPlaceholder || snapshot.IsTombstone || snapshot.ItemId != proof.AcceptedItemId ||
-            !snapshot.PlaceholderIdentity.Span.SequenceEqual(new CloudPlaceholderIdentity(proof.AcceptedItemId, proof.RemoteId, proof.AcceptedRevision ?? string.Empty).Encode()))
+            !snapshot.Exists || snapshot.IsTombstone || snapshot.ItemId != proof.AcceptedItemId ||
+            (ordinary is null
+                ? !snapshot.IsPlaceholder || !snapshot.PlaceholderIdentity.Span.SequenceEqual(
+                    new CloudPlaceholderIdentity(proof.AcceptedItemId, proof.RemoteId, proof.AcceptedRevision ?? string.Empty).Encode())
+                : namespaceActor is null || snapshot.IsPlaceholder || snapshot.RemoteRevision != proof.AcceptedRevision ||
+                    snapshot.RemoteId != proof.RemoteId || ordinary.LocalObject != proof.UploadBinding.LocalObject ||
+                    ordinary.Preparation != MirrorPulseContentPreparation.ConvertRegularFile ||
+                    ordinary.NamespaceIdentity?.AcceptanceOperationId != proof.OperationId))
             throw new InvalidDataException("Observation reconfirmation requires the actual completed acceptance and its unchanged native identity.");
-        return await ConfirmCoreAsync(file, proof, true, cancellationToken).ConfigureAwait(false);
+        return await ConfirmCoreAsync(file, proof, true, cancellationToken, ordinary).ConfigureAwait(false);
     }
 
     private async ValueTask<MirrorPulseContentConfirmationReceipt> ConfirmCoreAsync(CloudFile file,
-        MirrorPulseContentAcceptanceProof proof, bool reconfirm, CancellationToken cancellationToken)
+        MirrorPulseContentAcceptanceProof proof, bool reconfirm, CancellationToken cancellationToken, MirrorPulseUploadBinding? ordinary = null)
     {
         ArgumentNullException.ThrowIfNull(file); ArgumentNullException.ThrowIfNull(proof);
         ArgumentNullException.ThrowIfNull(proof.UploadBinding);
@@ -54,6 +64,8 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
             // Registration uses this same actor. Decide membership under admission so an
             // unregistered file cannot become registered during its confirmation boundary.
             var member = await catalog.ReadNamespaceMemberByBindingAsync(proof.UploadBinding.LocalObject, token).ConfigureAwait(false);
+            if (ordinary is not null && (member is null || member.MemberId != ordinary.NamespaceIdentity!.MemberId))
+                throw new InvalidOperationException("The ordinary file lost its registered owner.");
             if (member is null) return await ConfirmAndSaveAsync(file, proof, reconfirm, token).ConfigureAwait(false);
             if (namespaceExecution is null)
                 throw new InvalidOperationException("Registered member confirmation requires the Host's namespace execution role.");
@@ -68,7 +80,7 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
                 mutation.Intent.InstanceId != route.InstanceId || mutation.Intent.RootKey != route.RootKey ||
                 (await catalog.ReadNamespaceRecoveryRootsAsync(token).ConfigureAwait(false)).Contains(member.RootId.Value))
                 throw new InvalidOperationException("Content confirmation requires this member's committed location and unfenced owning root.");
-            return await ConfirmProtectedMemberAsync(file, proof, member, location, namespaceExecution, namespaceActor, reconfirm, token).ConfigureAwait(false);
+            return await ConfirmProtectedMemberAsync(file, proof, member, location, namespaceExecution, namespaceActor, reconfirm, ordinary, token).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -76,7 +88,7 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
     private async Task<MirrorPulseContentConfirmationReceipt> ConfirmProtectedMemberAsync(CloudFile file,
         MirrorPulseContentAcceptanceProof proof, MirrorPulseNamespaceMemberRegistration member,
         MirrorPulseNamespaceMemberLocation location, MirrorPulseNamespaceExecutionSession execution,
-        MirrorPulseNamespaceActor actor, bool reconfirm, CancellationToken token)
+        MirrorPulseNamespaceActor actor, bool reconfirm, MirrorPulseUploadBinding? ordinary, CancellationToken token)
     {
         // Validate durable acceptance and predecessor identity before the public native mark.
         if (await catalog.ReadContentAcceptanceProofAsync(proof.OperationId, token).ConfigureAwait(false) != proof)
@@ -84,6 +96,8 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
         var identity = await catalog.ReadNamespaceMemberIdentityAsync(member.MemberId, token).ConfigureAwait(false);
         var previous = ReadPreviousIdentity(proof.UploadBinding, member.MemberId);
         bool replay = identity.AcceptanceOperationId == proof.OperationId;
+        if (ordinary is not null && (!reconfirm || !replay))
+            throw new InvalidDataException("Only the current acknowledged member can recover its placeholder.");
         if (replay ? identity.ItemId != proof.AcceptedItemId || identity.RemoteId != proof.RemoteId :
             identity.ItemId != previous.ItemId || identity.RemoteId != previous.RemoteId)
             throw new InvalidDataException("Protected confirmation cannot rewrite a superseded member identity.");
@@ -108,7 +122,9 @@ public sealed partial class MirrorPulseNamespaceContentConfirmation(MirrorPulseP
             RequireProtectedObject(parentBefore, await parent.InspectAsync(token).ConfigureAwait(false), parentMember, parentProof, parentLocation.RelativePath);
             RequireProtectedObject(await childLease.InspectAsync(token).ConfigureAwait(false), await file.InspectAsync(token).ConfigureAwait(false),
                 member, childProof, location.RelativePath);
-            receipt = await ConfirmAndSaveAsync(file, proof, reconfirm, token).ConfigureAwait(false);
+            receipt = ordinary is null
+                ? await ConfirmAndSaveAsync(file, proof, reconfirm, token).ConfigureAwait(false)
+                : await MirrorPulseContentConfirmation.RestoreOrdinaryAsync(file, proof, token).ConfigureAwait(false);
             if (!receipt.MayAcknowledge) return;
             CancellationToken durable = CancellationToken.None;
             RequireProtectedObject(await childLease.InspectAsync(durable).ConfigureAwait(false), await file.InspectAsync(durable).ConfigureAwait(false),

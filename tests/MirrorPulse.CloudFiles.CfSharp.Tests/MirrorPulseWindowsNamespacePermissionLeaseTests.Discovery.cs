@@ -13,6 +13,62 @@ namespace MirrorPulse.CloudFiles.CfSharp.Tests;
 public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
 {
     [TestMethod]
+    [DataRow("project/data", "project/stage", "project/previous", 1)]
+    [DataRow("旅行/文稿.md", "旅行/.swap", "旅行/bak", 3)]
+    [DataRow("image.png", "render.cache", "saved.png", 32)]
+    public void ReplacementUsesOrderedGenerationsRegardlessOfFileName(string name, string stage, string backup, int rounds)
+    {
+        var instance = InstanceId.New();
+        var rows = new List<MirrorPulseWorkerChangeCommand>();
+        Guid current = Guid.NewGuid();
+        for (int i = 0; i < rounds; i++)
+        {
+            Guid next = Guid.NewGuid();
+            Add(MirrorPulseWorkerChangeKind.Create, stage, next);
+            Add(MirrorPulseWorkerChangeKind.ContentUpdate, stage, null);
+            Add(MirrorPulseWorkerChangeKind.Move, backup, current, name);
+            Add(MirrorPulseWorkerChangeKind.Move, name, next, stage);
+            Add(MirrorPulseWorkerChangeKind.Delete, backup, current);
+            current = next;
+        }
+        Assert.IsTrue(Plan(rows.ToArray()));
+        Assert.IsFalse(Plan(rows.Skip(1).ToArray()));
+        Assert.IsFalse(Plan(rows.SkipLast(1).ToArray()));
+        var invalid = rows.ToArray();
+        invalid[2] = invalid[2] with { RelativePath = "other/backup" };
+        invalid[4] = invalid[4] with { RelativePath = "other/backup" };
+        Assert.IsFalse(Plan(invalid));
+        invalid = rows.ToArray();
+        invalid[3] = invalid[3] with { ItemId = Guid.NewGuid() };
+        Assert.IsFalse(Plan(invalid));
+        invalid = rows.ToArray();
+        invalid[3] = invalid[3] with { PreviousRootKey = "other" };
+        Assert.IsFalse(Plan(invalid));
+        if (rounds > 1)
+        {
+            invalid = rows.ToArray();
+            invalid[7] = invalid[7] with { ItemId = Guid.NewGuid() };
+            invalid[9] = invalid[9] with { ItemId = invalid[7].ItemId };
+            Assert.IsFalse(Plan(invalid));
+            invalid = rows.ToArray();
+            invalid[5] = invalid[5] with { ItemId = invalid[0].ItemId };
+            invalid[8] = invalid[8] with { ItemId = invalid[0].ItemId };
+            Assert.IsFalse(Plan(invalid));
+            invalid[8] = invalid[8] with { ItemId = null };
+            invalid[7] = invalid[7] with { ItemId = null };
+            invalid[9] = invalid[9] with { ItemId = invalid[4].ItemId };
+            Assert.IsTrue(Plan(invalid));
+        }
+
+        void Add(MirrorPulseWorkerChangeKind kind, string path, Guid? item, string? source = null) =>
+            rows.Add(new(Guid.NewGuid(), rows.Count + 1, instance, "root", kind, path, null, source, false, item, DateTimeOffset.UtcNow));
+
+        static bool Plan(MirrorPulseWorkerChangeCommand[] commands) =>
+            MirrorPulseJournalUploadPump.TryPlanReplacement(commands,
+                commands.Where(c => c.Kind == MirrorPulseWorkerChangeKind.Move).ToArray(), out _, out _);
+    }
+
+    [TestMethod]
     public void OriginalBeforeReuseRequiresOneOrderedSameRootRenameAndDistinctSuccessor()
     {
         var create = new MirrorPulseWorkerChangeCommand(Guid.NewGuid(), 1, new(Guid.NewGuid()), "root",
@@ -61,6 +117,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
     [DataRow("create")]
     [DataRow("rename")]
     [DataRow("reuse")]
+    [DataRow("editor")]
     [DoNotParallelize]
     [TestCategory("NativeCloudFiles")]
     public async Task NativeDiscoveryRetainsTheOriginalFileAcrossRestartAndRejectsRemoteCollisions(string scenario)
@@ -112,13 +169,13 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         var target = fileSystem.GetFile("Docs/explorer.bin");
                         await role.RunNamespaceOperationAsync(async () =>
                         {
-                            if (scenario != "create")
+                            if (scenario is not ("create" or "editor"))
                             {
                                 await File.WriteAllBytesAsync(original.FullPath, [], deadline.Token);
                                 await Task.Delay(500, deadline.Token);
                                 File.Move(original.FullPath, target.FullPath);
                             }
-                            await File.WriteAllBytesAsync(target.FullPath, [7, 8, 9], deadline.Token);
+                            await File.WriteAllBytesAsync(target.FullPath, scenario == "editor" ? [1, 2, 3] : [7, 8, 9], deadline.Token);
                             if (scenario == "reuse") await File.WriteAllBytesAsync(original.FullPath, [], deadline.Token);
                         });
                         await Task.Delay(900, deadline.Token);
@@ -136,6 +193,7 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         {
                             await Task.Delay(200, deadline.Token);
                             if (TestUploads() == count &&
+                                (scenario != "editor" || (await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token)).Count == 0) &&
                                 (await target.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
                                 (scenario != "reuse" ||
                                     (await original.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
@@ -170,7 +228,39 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                         TestContext.WriteLine($"FANOUT tested={TestUploads()} fixture={remote.Writes.Count(row => row.Name == "original.bin")}");
                         Assert.AreEqual(count, TestUploads());
                         Assert.AreEqual(CloudSynchronizationState.InSync, (await target.InspectAsync(deadline.Token)).SynchronizationState);
-                        CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));
+                        CollectionAssert.AreEqual(scenario == "editor" ? new byte[] { 1, 2, 3 } : new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));
+                        if (scenario == "editor")
+                        {
+                            Assert.IsTrue(settled);
+                            var prior = (await target.InspectAsync(deadline.Token)).LocalBinding;
+                            Assert.IsNotNull(prior);
+                            await role.RunNamespaceOperationAsync(() =>
+                            {
+                                string stage = target.FullPath + ".stage";
+                                string backup = target.FullPath + ".previous";
+                                for (int pass = 0; pass < 3; pass++)
+                                {
+                                    File.WriteAllBytes(stage, pass == 2 ? [7, 8, 9] : [(byte)pass]);
+                                    File.Move(target.FullPath, backup);
+                                    File.Move(stage, target.FullPath);
+                                    File.Delete(backup);
+                                }
+                                return Task.CompletedTask;
+                            });
+                            for (int attempt = 0; attempt < 60; attempt++)
+                            {
+                                await Task.Delay(200, deadline.Token);
+                                if (TestUploads() == 2 && (await target.InspectAsync(deadline.Token)).SynchronizationState == CloudSynchronizationState.InSync &&
+                                    (await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token)).Count == 0) break;
+                            }
+                            var saved = await target.InspectAsync(deadline.Token);
+                            Assert.AreNotEqual(prior, saved.LocalBinding);
+                            Assert.AreEqual(CloudSynchronizationState.InSync, saved.SynchronizationState);
+                            Assert.IsEmpty(await ReadRecursiveJournalOriginalsAsync(state.OpenStore, deadline.Token));
+                            Assert.AreEqual(2, TestUploads());
+                            Assert.AreEqual(0, remote.Deletes);
+                            CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(destination, deadline.Token));
+                        }
                         if (scenario == "reuse")
                         {
                             Assert.AreEqual(0L, new FileInfo(remote.PathFor(root.InstanceId, "新建 文本文档.txt")).Length);
@@ -208,6 +298,32 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 var verified = await inspector.InspectAsync("Docs/explorer.bin", false, deadline.Token);
                 Assert.IsNotNull(verified.NativeItemId);
                 CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, await File.ReadAllBytesAsync(fileSystem.GetFile("Docs/explorer.bin").FullPath, deadline.Token));
+                if (scenario == "reuse" && owner == 1)
+                {
+                    // A truncate rewrite can turn a hydrated placeholder into an ordinary
+                    // file while retaining the registered native object. Verify both paths.
+                    var backend = new MirrorPulseFullRescanPolicyTests.DiskWorker(Path.Combine(directory, "source"));
+                    var reopened = fileSystem.GetFile("Docs/explorer.bin");
+                    var before = await reopened.InspectAsync(deadline.Token);
+                    await using var rescanFeed = fileSystem.CreateLocalChangeFeed(new() { BatchSize = 1 });
+                    await rescanFeed.StartAsync(deadline.Token);
+                    var policy = new MirrorPulseFullRescanPolicy(fileSystem, rescanFeed, state, router, catalog,
+                        backend, backend, _ => true, mutations: backend, ranges: backend, directories: backend,
+                        namespaceActor: actor, namespaceExecution: role);
+                    foreach (bool changed in new[] { false, true })
+                    {
+                        byte[] bytes = changed ? [3, 2, 1] : [7, 8, 9];
+                        await role.RunNamespaceOperationAsync(() => File.WriteAllBytesAsync(reopened.FullPath, bytes, deadline.Token));
+                        await policy.ReconcileAsync(deadline.Token);
+                        var verifiedWrite = await reopened.InspectAsync(deadline.Token);
+                        Assert.AreEqual(before.LocalBinding, verifiedWrite.LocalBinding);
+                        Assert.AreEqual(before.ItemId, verifiedWrite.ItemId);
+                        Assert.AreEqual(CloudSynchronizationState.InSync, verifiedWrite.SynchronizationState);
+                        Assert.AreEqual(changed ? 1 : 0, backend.Writes.Count(write => write.Name == "explorer.bin"));
+                        CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(
+                            backend.PathFor(root.InstanceId, "explorer.bin"), deadline.Token));
+                    }
+                }
             }
         }
         finally

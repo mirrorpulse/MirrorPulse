@@ -356,18 +356,44 @@ public sealed class MirrorPulseFullRescanPolicy(CloudFileSystem fileSystem, Clou
                     lockedSnapshot.RemoteRevision is not null || path != newFile) return 0;
                 expected = save.Revision;
             }
-            if (pending is null && expected is not null && prior is not null && pendingMoves.Contains(prior.ItemId) &&
+            bool ordinary = !lockedSnapshot.IsPlaceholder && ordinaryBaseline is not null &&
+                binding.Preparation == MirrorPulseContentPreparation.ConvertRegularFile &&
+                binding.NamespaceIdentity is not null;
+            if (pending is null && expected is not null && prior is not null &&
                 lockedSnapshot.ItemId == prior.ItemId && lockedSnapshot.RemoteId == prior.RemoteId &&
-                lockedSnapshot.RemoteRevision == expected && binding.Preparation == MirrorPulseContentPreparation.ReplacePlaceholderIdentity)
+                lockedSnapshot.RemoteRevision == expected &&
+                (ordinary || binding.Preparation == MirrorPulseContentPreparation.ReplacePlaceholderIdentity))
             {
-                // An original Move retains its own remote baseline. Reconciliation must not
-                // create an independent upload or conflict for the already accepted bytes.
                 var proof = await catalog.ReadAcknowledgedContentProofAsync(route.InstanceId, route.RootKey, prior.ItemId, expected,
                     binding.LocalObject, cancellationToken).ConfigureAwait(false);
                 if (proof is not null && proof.RemoteId == prior.RemoteId && proof.Length == content.Length &&
+                    proof.AcceptedItemId == prior.ItemId && proof.AcceptedRevision == expected &&
                     string.Equals(proof.Sha256, hash, StringComparison.OrdinalIgnoreCase) &&
-                    lockedSnapshot.PlaceholderIdentity.Span.SequenceEqual(new CloudPlaceholderIdentity(prior.ItemId, proof.RemoteId, expected).Encode()))
-                    continue;
+                    (ordinary ? binding.NamespaceIdentity!.AcceptanceOperationId == proof.OperationId :
+                        lockedSnapshot.PlaceholderIdentity.Span.SequenceEqual(new CloudPlaceholderIdentity(prior.ItemId, proof.RemoteId, expected).Encode())))
+                {
+                    // A pending Move owns its original remote baseline.
+                    if (pendingMoves.Contains(prior.ItemId)) continue;
+                    if (directories is not null)
+                    {
+                        var remote = await FindRemoteAsync(route, cancellationToken).ConfigureAwait(false);
+                        var root = router.GetRegistration(route.InstanceId, route.RootKey);
+                        var acceptedIdentity = new CloudPlaceholderIdentity(proof.AcceptedItemId, proof.RemoteId, expected);
+                        if (remote.RemoteRevision == expected && remote.Length == proof.Length &&
+                            remote.ItemKind == "File" && MirrorPulsePlaceholderIdentity.IdentifiesBackendObject(root, remote.RemoteId, acceptedIdentity))
+                        {
+                            // Recheck the exact bytes and binding under native protection.
+                            // Do not issue a second Worker write for an unchanged file.
+                            await router.RequireCurrentCallbackAsync(route, acceptedIdentity.Encode(), cancellationToken).ConfigureAwait(false);
+                            await content.DisposeAsync().ConfigureAwait(false);
+                            var receipt = await _contentConfirmation.ReconfirmObservedContentAsync(
+                                (CloudFile)observation.Item, proof, ordinary ? binding : null, cancellationToken).ConfigureAwait(false);
+                            if (!receipt.MayAcknowledge)
+                                throw new MirrorPulseMutationAmbiguousException("Accepted rescan content could not be reconfirmed.");
+                            continue;
+                        }
+                    }
+                }
             }
             var intent = pending?.Intent ?? new MirrorPulseMutationIntent(StableId($"upload/{route.InstanceId}/{route.RootKey}/{route.RelativePath}/{expected}/{hash}/{binding.LocalObject.VolumeSerialNumber:X16}/{binding.LocalObject.SyncRootFileId:N}/{binding.LocalObject.LocalFileId:N}"),
                 route.InstanceId, route.RootKey, MirrorPulseWorkerChangeKind.ContentUpdate, route.RelativePath, null, false,

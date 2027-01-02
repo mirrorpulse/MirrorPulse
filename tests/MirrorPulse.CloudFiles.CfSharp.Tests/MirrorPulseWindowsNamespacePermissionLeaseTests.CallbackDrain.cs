@@ -96,6 +96,10 @@ public sealed partial class MirrorPulseWindowsNamespacePermissionLeaseTests
                 await using var drainedApplication = await admission.BeginRecoveryAsync([registration.RootId], timeout.Token);
                 Assert.IsFalse(admission.IsAdmitted(registration.RootId));
                 Task disposing = fileSystem.DisposeAsync().AsTask();
+                // Disposal can yield before entering Stopping. Keep the projection
+                // paused until we observe the transition or disposal ends prematurely.
+                while (fileSystem.LifecycleState == CloudFileSystemLifecycleState.Started && !disposing.IsCompleted)
+                    await Task.Delay(10, timeout.Token);
                 Assert.AreEqual(CloudFileSystemLifecycleState.Stopping, fileSystem.LifecycleState);
                 Assert.IsFalse(disposing.IsCompleted); Assert.IsFalse(pause.StoreDisposed.Task.IsCompleted);
                 pause.Release.TrySetResult(); await disposing.WaitAsync(timeout.Token);

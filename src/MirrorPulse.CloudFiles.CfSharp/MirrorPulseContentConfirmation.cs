@@ -64,6 +64,17 @@ public static class MirrorPulseContentConfirmation
         ProjectionErrorHResult: null
     };
 
+    internal static async ValueTask<MirrorPulseContentConfirmationReceipt> RestoreOrdinaryAsync(CloudFile file,
+        MirrorPulseContentAcceptanceProof proof, CancellationToken token)
+    {
+        var binding = proof.UploadBinding.LocalObject;
+        var request = new CloudContentConfirmationRequest(
+            new(binding.VolumeSerialNumber, binding.SyncRootFileId, binding.LocalFileId),
+            new(proof.AcceptedItemId, proof.RemoteId, proof.AcceptedRevision ?? string.Empty), proof.Length,
+            Convert.FromHexString(proof.Sha256), CloudContentPreparation.ConvertRegularFile, []);
+        return MapReceipt(await file.ConfirmUploadedContentAsync(request, token).ConfigureAwait(false));
+    }
+
     internal static async ValueTask<MirrorPulseContentConfirmationReceipt> RecheckAsync(CloudFile file,
         MirrorPulseContentAcceptanceProof proof, CancellationToken token) =>
         MapReceipt(await file.ConfirmUploadedContentAsync(CreateObservationRequest(proof), token).ConfigureAwait(false));
